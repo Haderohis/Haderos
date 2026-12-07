@@ -106,7 +106,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
       {/* Pochette en fond de carte, faible opacité */}
       {item.cover_url && (
         <div className="absolute inset-0 rounded-[8px] overflow-hidden pointer-events-none" aria-hidden="true">
-          <img src={item.cover_url} alt="" className="w-full h-full object-cover opacity-[0.18]" />
+          <img src={item.cover_url} alt="" className="h-full w-auto max-w-none opacity-[0.18]" />
         </div>
       )}
       {isCottagecore && item._decoIdx === 0 && <><LeafBig   width={22} rotate={-25} style={{ position:'absolute', left:-9,  top:-8,  zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={20}  style={{ position:'absolute', left:'44%',top:-9,  zIndex:10, pointerEvents:'none' }} /><LeafSmall width={12} rotate={70}  style={{ position:'absolute', right:-5, bottom:-5,zIndex:10, pointerEvents:'none' }} /><Mushroom  width={16} rotate={-8}  style={{ position:'absolute', right:-7, top:'35%',zIndex:10, pointerEvents:'none' }} /></>}

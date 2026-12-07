@@ -17,10 +17,43 @@ function formatOwnedLabel(ownedArr, total) {
   return `${count} tome${count !== 1 ? 's' : ''}`
 }
 
+// ─── ConfirmSheet ─────────────────────────────────────────────────────────────
+function ConfirmSheet({ title, message, confirmLabel = 'Supprimer', onConfirm, onClose }) {
+  const [busy, setBusy] = useState(false)
+  const handleConfirm = async () => {
+    setBusy(true)
+    await onConfirm()
+    setBusy(false)
+    onClose()
+  }
+  return (
+    <BottomSheet onClose={onClose}>
+      <h2 className="text-[17px] font-bold text-dark">{title}</h2>
+      {message && <p className="text-[14px] text-muted leading-snug">{message}</p>}
+      <div className="flex gap-3 mt-2">
+        <button
+          onClick={onClose}
+          className="flex-1 h-12 bg-soft text-primary font-semibold rounded-[12px]"
+        >
+          Annuler
+        </button>
+        <button
+          onClick={handleConfirm}
+          disabled={busy}
+          className="flex-1 h-12 bg-[#ef4444] text-white font-semibold rounded-[12px] disabled:opacity-40"
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </BottomSheet>
+  )
+}
+
 // ─── MangaCard ────────────────────────────────────────────────────────────────
 function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCottagecore = false }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+  const [confirm, setConfirm] = useState(null) // { type: 'volume', n } | { type: 'series' }
   const [editTitle, setEditTitle] = useState(item.title)
   const [myOwned, setMyOwned] = useState(item.myOwned ?? [])
   const [ongoing, setOngoing] = useState(item.ongoing ?? true)
@@ -46,7 +79,11 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
     return 'bg-[#d5d3dc] text-black'
   }
 
-  const toggleVolume = async (n) => {
+  const toggleVolume = async (n, confirmed = false) => {
+    if (myOwned.includes(n) && !confirmed) {
+      setConfirm({ type: 'volume', n })
+      return
+    }
     const next = myOwned.includes(n)
       ? myOwned.filter(v => v !== n)
       : [...myOwned, n].sort((a, b) => a - b)
@@ -149,7 +186,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
               </button>
               {item.myItemId && (
                 <button
-                  onClick={() => { setMenuOpen(false); onDelete(item.myItemId) }}
+                  onClick={() => { setMenuOpen(false); setConfirm({ type: 'series' }) }}
                   className="w-full px-4 py-3 text-left text-[13px] text-[#ef4444] font-medium hover:bg-[#fee2e2]"
                 >
                   Supprimer
@@ -159,6 +196,23 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
           )}
         </div>
       </div>
+
+      {confirm?.type === 'volume' && (
+        <ConfirmSheet
+          title={`Supprimer le tome ${confirm.n} ?`}
+          message={`Le tome ${confirm.n} de « ${item.title} » sera retiré de ta collection.`}
+          onConfirm={() => toggleVolume(confirm.n, true)}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+      {confirm?.type === 'series' && (
+        <ConfirmSheet
+          title={`Supprimer « ${item.title} » ?`}
+          message="La série et tous tes tomes possédés seront supprimés de ta collection."
+          onConfirm={() => onDelete(item.myItemId)}
+          onClose={() => setConfirm(null)}
+        />
+      )}
 
       {editOpen && (
         <BottomSheet onClose={() => setEditOpen(false)}>

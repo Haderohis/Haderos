@@ -37,3 +37,6 @@ Thumbs.db
 # Capacitor
 android/
 ios/
+
+# Sortie de npm run deploy
+deploy/

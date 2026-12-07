@@ -1,0 +1,18 @@
+{
+  "name": "@haderos/auth",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Connexion / inscription Supabase partagée entre toutes les apps Haderos",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1",
+    "react-router-dom": "^6.26.0"
+  }
+}

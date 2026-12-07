@@ -324,7 +324,13 @@ Liste verticale. Chaque carte :
 - **Modifier le titre** → BottomSheet avec TextField titre uniquement
 - **Marquer comme terminé / Marquer en cours** → toggle `ongoing` immédiat, masque/affiche le `+`
 - **Retirer le dernier tome**
-- **Supprimer**
+- **Supprimer** → `ConfirmSheet` de confirmation avant suppression de la série
+
+#### Confirmation de suppression (`ConfirmSheet`, dans `Collection.jsx`)
+BottomSheet avec titre, message, boutons **Annuler** (`bg-soft text-primary`) / **Supprimer** (`bg-[#ef4444]`).
+- Décocher un tome que je possède (chip de volume) → « Supprimer le tome N ? » avant `toggleVolume(n, true)`
+- Cocher un tome reste immédiat (pas de confirmation)
+- Menu ⋮ → Supprimer → confirmation avant `onDelete`
 
 #### Couleurs des chips de volumes (partage)
 - `#6c63ff` (violet foncé) — possédé par les deux

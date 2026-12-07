@@ -1,12 +1,24 @@
-﻿export default function BottomSheet({ onClose, children, innerClassName }) {
+﻿import { useRef } from 'react'
+
+// Ferme uniquement si le pointerdown ET le click ont eu lieu sur le fond lui-même.
+// Évite les fermetures involontaires quand un élément interne (ex. liste
+// d'autocomplétion qui dépasse de la feuille) disparaît entre pointerdown et click,
+// ou quand on sélectionne du texte en relâchant hors de la feuille.
+export default function BottomSheet({ onClose, children, innerClassName }) {
+  const pressedOnBackdrop = useRef(false)
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-dark/30"
-      onClick={onClose}
+      onPointerDown={e => { pressedOnBackdrop.current = e.target === e.currentTarget }}
+      onClick={e => {
+        const shouldClose = pressedOnBackdrop.current && e.target === e.currentTarget
+        pressedOnBackdrop.current = false
+        if (shouldClose) onClose()
+      }}
     >
       <div
         className={`w-full bg-white/95 backdrop-blur-md rounded-t-[20px] p-6 flex flex-col gap-4 max-h-[85dvh] ${innerClassName ?? 'overflow-y-auto'}`}
-        onClick={e => e.stopPropagation()}
       >
         {children}
       </div>

@@ -103,12 +103,18 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
 
   return (
     <div className={`bg-white/70 border rounded-[8px] p-2 flex flex-col gap-2 relative ${isCottagecore ? 'cc-border' : 'border-white/85'}`}>
+      {/* Pochette en fond de carte, faible opacité */}
+      {item.cover_url && (
+        <div className="absolute inset-0 rounded-[8px] overflow-hidden pointer-events-none" aria-hidden="true">
+          <img src={item.cover_url} alt="" className="w-full h-full object-cover opacity-[0.18]" />
+        </div>
+      )}
       {isCottagecore && item._decoIdx === 0 && <><LeafBig   width={22} rotate={-25} style={{ position:'absolute', left:-9,  top:-8,  zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={20}  style={{ position:'absolute', left:'44%',top:-9,  zIndex:10, pointerEvents:'none' }} /><LeafSmall width={12} rotate={70}  style={{ position:'absolute', right:-5, bottom:-5,zIndex:10, pointerEvents:'none' }} /><Mushroom  width={16} rotate={-8}  style={{ position:'absolute', right:-7, top:'35%',zIndex:10, pointerEvents:'none' }} /></>}
       {isCottagecore && item._decoIdx === 1 && <><Mushroom  width={24} rotate={10}  style={{ position:'absolute', right:-9, top:-8,  zIndex:10, pointerEvents:'none' }} /><LeafSmall width={12} rotate={55}  style={{ position:'absolute', left:'40%',top:-7,  zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={-20} style={{ position:'absolute', left:-6,  bottom:-5,zIndex:10, pointerEvents:'none' }} /><LeafBig   width={16} rotate={30}  style={{ position:'absolute', left:-7,  top:'30%',zIndex:10, pointerEvents:'none' }} /></>}
       {isCottagecore && item._decoIdx === 2 && <><Flower    width={16} rotate={30}  style={{ position:'absolute', left:-7,  top:-7,  zIndex:10, pointerEvents:'none' }} /><LeafSmall width={12} rotate={65}  style={{ position:'absolute', left:'46%',top:-6,  zIndex:10, pointerEvents:'none' }} /><LeafBig   width={18} rotate={-10} style={{ position:'absolute', right:-8, top:-6,  zIndex:10, pointerEvents:'none' }} /><Mushroom  width={15} rotate={20}  style={{ position:'absolute', right:-6, bottom:-5,zIndex:10, pointerEvents:'none' }} /></>}
       {isCottagecore && item._decoIdx === 3 && <><LeafSmall width={13} rotate={50}  style={{ position:'absolute', left:-5,  top:-6,  zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={-30} style={{ position:'absolute', left:'42%',top:-7,  zIndex:10, pointerEvents:'none' }} /><Mushroom  width={20} rotate={-15} style={{ position:'absolute', right:-8, bottom:-7,zIndex:10, pointerEvents:'none' }} /><LeafBig   width={16} rotate={45}  style={{ position:'absolute', left:-7,  bottom:-5,zIndex:10, pointerEvents:'none' }} /></>}
       {/* Row 1 — title + ownership chips + "En cours" */}
-      <div className="flex items-center gap-1.5 min-w-0">
+      <div className="relative flex items-center gap-1.5 min-w-0">
         <p className="text-[14px] font-bold text-dark leading-snug truncate flex-1 min-w-0">{item.title}</p>
         {item.myItemId && (
           <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-soft text-primary shrink-0 whitespace-nowrap">Moi</span>
@@ -118,13 +124,8 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
         )}
       </div>
 
-      {/* Row 2 — cover + volumes + menu */}
-      <div className="flex items-center gap-3">
-        {item.cover_url
-          ? <img src={item.cover_url} alt={item.title} className="w-[34px] h-[48px] object-cover rounded-[4px] shrink-0" />
-          : <div className="w-[34px] h-[48px] bg-soft rounded-[4px] shrink-0" />
-        }
-
+      {/* Row 2 — volumes + menu */}
+      <div className="relative flex items-center gap-3">
         {/* Volume chips — horizontal scroll, centered when few */}
         <div className="flex-1 overflow-x-auto min-w-0 flex">
           <div className="flex items-center gap-1 mx-auto py-1 px-1">

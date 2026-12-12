@@ -3,7 +3,6 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { ProtectedRoute } from '@haderos/auth'
 
 const Soirees = lazy(() => import('./pages/Soirees'))
-const CreateEvent = lazy(() => import('./pages/CreateEvent'))
 const Invite = lazy(() => import('./pages/Invite'))
 const EventLayout = lazy(() => import('./pages/event/EventLayout'))
 const Infos = lazy(() => import('./pages/event/Infos'))
@@ -23,9 +22,7 @@ export default function App() {
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<P><Soirees /></P>} />
-          <Route path="/new" element={<P><CreateEvent /></P>} />
           <Route path="/i/:code" element={<Invite />} />
-          <Route path="/e/:id/edit" element={<P><CreateEvent /></P>} />
           <Route path="/e/:id" element={<P><EventLayout /></P>}>
             <Route index element={<Infos />} />
             <Route path="apports" element={<Apports />} />

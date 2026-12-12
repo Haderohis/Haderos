@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useOutletContext, useLocation } from 'react-router-dom'
+import { useNavigate, useOutletContext, useLocation } from 'react-router-dom'
 import { supabase } from '@haderos/auth'
 import { Icon, Avatar, Badge, themeGradient, formatLong } from '../../lib/ui'
 import { RSVPS } from '../Invite'
 import { inviteUrl } from './EventLayout'
+import EventSheet from '../../components/EventSheet'
 
 const rsvpLabel = { yes: 'Tu viens', maybe: 'Tu viens peut-être', no: 'Tu ne viens pas' }
 
@@ -15,6 +16,7 @@ export default function Infos() {
   const [items, setItems] = useState([])
   const [spots, setSpots] = useState([])
   const [showAll, setShowAll] = useState(false)
+  const [editingEvent, setEditingEvent] = useState(false)
 
   useEffect(() => {
     supabase.from('party_items').select('name, taken_by').eq('event_id', event.id).not('taken_by', 'is', null).then(({ data }) => setItems(data ?? []))
@@ -136,12 +138,13 @@ export default function Infos() {
 
       {isOrga ? (
         <div className="flex gap-2">
-          <Link to={`/e/${event.id}/edit`} className="flex-1 flex items-center justify-center gap-2 h-11 rounded-xl bg-white text-dark text-sm font-semibold"><Icon name="edit" size={16} />Modifier</Link>
+          <button onClick={() => setEditingEvent(true)} className="flex-1 flex items-center justify-center gap-2 h-11 rounded-xl bg-white text-dark text-sm font-semibold"><Icon name="edit" size={16} />Modifier</button>
           <button onClick={remove} className="flex-1 flex items-center justify-center gap-2 h-11 rounded-xl bg-white text-red-600 text-sm font-semibold"><Icon name="trash" size={16} />Supprimer</button>
         </div>
       ) : (
         <button onClick={leave} className="h-11 text-sm font-semibold text-muted">Quitter la soirée</button>
       )}
+      {editingEvent && <EventSheet event={event} onClose={() => setEditingEvent(false)} onSaved={reload} />}
     </main>
   )
 }

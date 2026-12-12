@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase, useAuth } from '@haderos/auth'
 import { Page, Header, Icon, Segmented, Badge, AvatarStack, Spinner, ErrorBox, themeGradient, formatShort, primaryBtn } from '../lib/ui'
 import BottomSheet from '../components/BottomSheet'
+import EventSheet from '../components/EventSheet'
 
 export const PENDING_INVITE_KEY = 'party_pending_invite'
 
@@ -13,6 +14,7 @@ export default function Soirees() {
   const [events, setEvents] = useState(null)
   const [error, setError] = useState('')
   const [menu, setMenu] = useState(false)
+  const [creating, setCreating] = useState(false)
 
   // Invitation ouverte avant de se connecter / confirmer son e-mail : on y revient
   useEffect(() => {
@@ -70,8 +72,10 @@ export default function Soirees() {
       </main>
 
       <div className="fixed left-0 right-0 bottom-6 px-4 max-w-lg mx-auto">
-        <Link to="/new" className={primaryBtn}><Icon name="plus" size={18} />Créer une soirée</Link>
+        <button onClick={() => setCreating(true)} className={`${primaryBtn} w-full`}><Icon name="plus" size={18} />Créer une soirée</button>
       </div>
+
+      {creating && <EventSheet onClose={() => setCreating(false)} />}
 
       {menu && (
         <BottomSheet onClose={() => setMenu(false)}>

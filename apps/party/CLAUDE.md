@@ -20,10 +20,10 @@ src/
 │   └── questions.js         # Questions « Qui pourrait… », actions / vérités
 ├── components/
 │   ├── PartyLogo.jsx
-│   └── BottomSheet.jsx      # copie de celui de tools
+│   ├── BottomSheet.jsx      # copie de celui de tools
+│   └── EventSheet.jsx       # Modal du bas en 3 étapes (nom → date/lieu/heure/thème → options), création et modification
 └── pages/
     ├── Soirees.jsx          # Mes soirées (à venir / passées) + menu (déconnexion)
-    ├── CreateEvent.jsx      # Créer ou modifier une soirée (thème, options)
     ├── Invite.jsx           # Invitation publique /i/:code (RSVP, redirige vers /login si besoin)
     ├── event/
     │   ├── EventLayout.jsx  # Charge soirée + participants, onglets, partage du lien → <Outlet context>
@@ -43,10 +43,8 @@ supabase/
 | Path | Page | Protégée |
 |---|---|---|
 | `/` | Mes soirées | Oui |
-| `/new` | Créer une soirée | Oui |
 | `/i/:code` | Invitation (aperçu lisible sans compte) | Non |
 | `/e/:id` (+ `apports`, `couchage`, `jeux`, `jeux/qui-pourrait`, `jeux/action-verite`) | Soirée | Oui |
-| `/e/:id/edit` | Modifier (orga) | Oui |
 | `/login`, `/reset-password` | Auth partagée | Non |
 
 Une invitation ouverte sans être connecté garde le code dans `localStorage` (`party_pending_invite`) : après connexion ou confirmation d'e-mail, Mes soirées renvoie vers l'invitation.

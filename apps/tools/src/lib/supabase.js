@@ -1,13 +1,2 @@
-import { createClient } from '@supabase/supabase-js'
-
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
-
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error(
-    'Variables VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY manquantes. ' +
-    'Copier .env.example en .env.local et renseigner vos valeurs.'
-  )
-}
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+// Le client Supabase est partagé entre toutes les apps Haderos (packages/auth).
+export { supabase } from '@haderos/auth'

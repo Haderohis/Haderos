@@ -34,7 +34,8 @@ src/
 ├── main.jsx                 # Point d'entrée
 ├── pages/
 │   ├── Home.jsx
-│   ├── Login.jsx
+│   ├── Login.jsx            # <LoginPage> de @haderos/auth
+│   ├── ResetPassword.jsx    # <ResetPasswordPage> de @haderos/auth
 │   ├── Checklist.jsx        # Deux modes : Worklist (DnD, filtres, tags, liens) + Checklist (groupes simples, persistant)
 │   ├── Expenses.jsx         # Dépenses partagées + remboursements
 │   ├── Settings.jsx         # Placeholder
@@ -49,15 +50,16 @@ src/
 │   ├── FormFields.jsx       # TextField, DateField, SelectField, FieldLabel…
 │   ├── NotificationBell.jsx # Cloche + panel notifications (partage accept/refus)
 │   ├── RestTimer.jsx        # Timer de récupération 90s avec bip sonore
-│   └── ProtectedRoute.jsx
+│   ├── ToolsLogo.jsx        # Logo utilisé par Login / ResetPassword
+│   └── ProtectedRoute.jsx   # Ré-exporte celui de @haderos/auth
 ├── hooks/
-│   ├── useAuth.js           # Session, signIn, signOut
+│   ├── useAuth.js           # Ré-exporte useAuth de @haderos/auth (auth partagée)
 │   ├── useProfile.js        # Prénom/nom/display_name depuis Supabase
 │   ├── useNotifications.js  # Abonnement temps réel + acceptShare/declineShare
 │   ├── useMangaSearch.js    # Recherche manga via Jikan API (debounce + abort)
 │   └── useComicsSearch.js   # Recherche comics via Open Library API (debounce + abort)
 ├── lib/
-│   ├── supabase.js          # Client Supabase initialisé
+│   ├── supabase.js          # Ré-exporte le client de @haderos/auth (même projet pour toutes les apps)
 │   └── date.js              # Utilitaire toDateStr() partagé (évite décalage timezone)
 supabase/
 ├── expenses_migration.sql

@@ -7,7 +7,11 @@ import { GameShell } from './QuiPourrait'
 // Jeu local : un téléphone qui tourne, désigne un joueur au hasard parmi les inscrits.
 export default function ActionVerite() {
   const { event, members } = useOutletContext()
-  const players = members.filter(m => m.rsvp === 'yes')
+  return <ActionVeriteGame players={members.filter(m => m.rsvp === 'yes')} backTo={`/e/${event.id}/jeux`} />
+}
+
+// players : [{ user_id, display_name }]
+export function ActionVeriteGame({ players, backTo }) {
   const [player, setPlayer] = useState(null)
   const [card, setCard] = useState(null) // { kind, text }
   const [seen, setSeen] = useState([])
@@ -25,7 +29,7 @@ export default function ActionVerite() {
   }
 
   return (
-    <GameShell title="Action ou vérité" backTo={`/e/${event.id}/jeux`}>
+    <GameShell title="Action ou vérité" backTo={backTo}>
       <main className="flex-1 flex flex-col gap-5 px-4 pt-4 pb-6">
         {player ? (
           <div className="flex flex-col items-center gap-2 pt-2">

@@ -80,6 +80,7 @@ export default function Soirees() {
       {menu && (
         <BottomSheet onClose={() => setMenu(false)}>
           <p className="text-sm text-muted">Connecté en tant que <span className="font-semibold text-dark">{user?.email}</span></p>
+          <Link to="/jeux" onClick={() => setMenu(false)} className="h-12 flex items-center gap-2 px-4 rounded-xl bg-primary text-white font-semibold"><Icon name="dice" size={18} />Jouer sans soirée</Link>
           <a href="/tools/" className="h-12 flex items-center px-4 rounded-xl bg-soft font-semibold text-dark">Aller sur Tools</a>
           <a href="/" className="h-12 flex items-center px-4 rounded-xl bg-soft font-semibold text-dark">Accueil Haderos</a>
           <button onClick={signOut} className="h-12 flex items-center gap-2 px-4 rounded-xl border border-primary text-primary font-semibold">

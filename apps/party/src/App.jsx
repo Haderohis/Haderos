@@ -11,6 +11,9 @@ const Couchage = lazy(() => import('./pages/event/Couchage'))
 const Jeux = lazy(() => import('./pages/event/Jeux'))
 const QuiPourrait = lazy(() => import('./pages/event/QuiPourrait'))
 const ActionVerite = lazy(() => import('./pages/event/ActionVerite'))
+const FreeGames = lazy(() => import('./pages/free/FreeGames'))
+const FreeQuiPourrait = lazy(() => import('./pages/free/FreeQuiPourrait'))
+const FreeActionVerite = lazy(() => import('./pages/free/FreeActionVerite'))
 const Login = lazy(() => import('./pages/Login'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 
@@ -31,6 +34,9 @@ export default function App() {
             <Route path="jeux/qui-pourrait" element={<QuiPourrait />} />
             <Route path="jeux/action-verite" element={<ActionVerite />} />
           </Route>
+          <Route path="/jeux" element={<P><FreeGames /></P>} />
+          <Route path="/jeux/qui-pourrait" element={<P><FreeQuiPourrait /></P>} />
+          <Route path="/jeux/action-verite" element={<P><FreeActionVerite /></P>} />
           <Route path="/login" element={<Login />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="*" element={<Navigate to="/" replace />} />

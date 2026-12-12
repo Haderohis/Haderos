@@ -15,31 +15,49 @@ App disponible sur `haderos.com/party` (prod) · `localhost:5175` (dev).
 ```
 src/
 ├── App.jsx                  # Routes (basename dynamique via import.meta.env.BASE_URL)
-├── main.jsx                 # Point d'entrée
-├── index.css                # Tailwind + reset
+├── lib/
+│   ├── ui.jsx               # Icônes, Avatar, Header, Badge, thèmes (dégradés), formats de date, classes communes
+│   └── questions.js         # Questions « Qui pourrait… », actions / vérités
 ├── components/
-│   └── PartyLogo.jsx
+│   ├── PartyLogo.jsx
+│   └── BottomSheet.jsx      # copie de celui de tools
 └── pages/
-    ├── Home.jsx             # Placeholder + état connecté/déconnecté
-    ├── Login.jsx            # <LoginPage> de @haderos/auth
-    └── ResetPassword.jsx    # <ResetPasswordPage> de @haderos/auth
-public/
-└── .htaccess    # SPA fallback Apache (RewriteBase /party/)
+    ├── Soirees.jsx          # Mes soirées (à venir / passées) + menu (déconnexion)
+    ├── CreateEvent.jsx      # Créer ou modifier une soirée (thème, options)
+    ├── Invite.jsx           # Invitation publique /i/:code (RSVP, redirige vers /login si besoin)
+    ├── event/
+    │   ├── EventLayout.jsx  # Charge soirée + participants, onglets, partage du lien → <Outlet context>
+    │   ├── Infos.jsx        # Infos, ma réponse, participants, modifier/supprimer/quitter
+    │   ├── Apports.jsx      # Qui ramène quoi (temps réel)
+    │   ├── Couchage.jsx     # Couchages déclarés par l'orga, chacun réserve sa place (temps réel)
+    │   ├── Jeux.jsx         # Liste des jeux
+    │   ├── QuiPourrait.jsx  # Jeu multi-téléphones (votes en temps réel) + GameShell
+    │   └── ActionVerite.jsx # Jeu local sur un téléphone
+    ├── Login.jsx / ResetPassword.jsx   # écrans partagés de @haderos/auth
+supabase/
+└── party_migration.sql      # schéma complet (tables party_*, RLS, fonctions) à lancer une fois
 ```
 
 ## Routes
 
 | Path | Page | Protégée |
 |---|---|---|
-| `/` | Home | Non |
-| `/login` | Connexion / inscription (partagée) | Non |
-| `/reset-password` | Nouveau mot de passe | Non |
+| `/` | Mes soirées | Oui |
+| `/new` | Créer une soirée | Oui |
+| `/i/:code` | Invitation (aperçu lisible sans compte) | Non |
+| `/e/:id` (+ `apports`, `couchage`, `jeux`, `jeux/qui-pourrait`, `jeux/action-verite`) | Soirée | Oui |
+| `/e/:id/edit` | Modifier (orga) | Oui |
+| `/login`, `/reset-password` | Auth partagée | Non |
 
-Pour protéger une page : `import { ProtectedRoute } from '@haderos/auth'`.
+Une invitation ouverte sans être connecté garde le code dans `localStorage` (`party_pending_invite`) : après connexion ou confirmation d'e-mail, Mes soirées renvoie vers l'invitation.
 
-## Contenu actuel
+## Schéma base de données
 
-Page placeholder "en construction" avec connexion partagée — à développer.
+Voir `supabase/party_migration.sql`. Tables : `party_events` (code d'invitation, options apports/couchage/jeux), `party_members` (rôle organizer/guest, rsvp yes/maybe/no, `display_name` copié du profil), `party_items`, `party_beds`, `party_bed_spots` (une place par personne, capacité vérifiée par trigger), `party_game_rounds`, `party_game_votes`.
+
+- RLS : on ne voit une soirée et ses données que si on en est membre (`party_is_member`). On devient membre seulement via `rpc('party_join', { code, answer })` ; le créateur est ajouté comme organisateur par trigger.
+- `rpc('party_invite_preview', { code })` est accessible sans compte (aperçu de l'invitation).
+- Temps réel activé sur items, bed_spots, game_rounds, game_votes.
 
 ## Palette de couleurs
 
@@ -71,7 +89,3 @@ VITE_SUPABASE_URL=...
 VITE_SUPABASE_ANON_KEY=...
 ```
 Client : `import { supabase, useAuth } from '@haderos/auth'`. Préfixer les tables de party par `party_` pour ne pas mélanger avec celles de tools ; la table `profiles` est commune.
-
-## Schéma base de données
-
-À définir selon les fonctionnalités de gestion d'événements.

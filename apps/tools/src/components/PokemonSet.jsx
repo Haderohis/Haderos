@@ -290,7 +290,7 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
           <p className="text-[12px] text-muted -mb-1">Choisis la carte à mettre dans le classeur</p>
           {kinds.length > 1 && (
             <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-1 px-1">
-              {['all', ...['SAR', 'AR', 'V'].filter(k => kinds.includes(k))].map(k => (
+              {['all', ...['SAR', 'AR', 'CHR', 'V'].filter(k => kinds.includes(k))].map(k => (
                 <button key={k} onClick={() => setKind(k)} style={NOMIN}
                   className={`h-8 px-3.5 rounded-full text-[12px] font-semibold whitespace-nowrap ${kind === k ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}>
                   {k === 'all' ? `Toutes · ${all.length}` : `${RARITY_LABEL[k]} · ${all.filter(c => c.r === k).length}`}

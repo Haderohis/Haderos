@@ -1,5 +1,6 @@
 // Génère src/data/pokemon-ar-ja.json : les cartes japonaises collectionnables par Pokémon
 //   AR  = « Illustration rare », SAR = « Special illustration rare »,
+//   CHR = « Character Rare » (ancêtre des AR, sets Soleil et Lune / Épée et Bouclier)
 //   V   = V full art (« Ultra Rare » / « Character Super Rare » des sets Épée et Bouclier dont le nom finit par V)
 // (même règle que RARITIES dans src/lib/pokemon.js)
 // avec numéro de Pokédex et nom du set, + les noms français des 1025 Pokémon (le classeur montre tout le Pokédex). À relancer quand un nouveau set sort :
@@ -16,6 +17,7 @@ const pool = async (items, n, fn) => { const out = []; let i = 0; await Promise.
 const SOURCES = [
   { r: 'AR', rarity: 'Illustration rare' },
   { r: 'SAR', rarity: 'Special illustration rare' },
+  { r: 'CHR', rarity: 'Character Rare' },
   { r: 'V', rarity: 'Ultra Rare', keep: c => /^S\d/.test(c.id) && /V$/.test(c.name) },
   { r: 'V', rarity: 'Character Super Rare', keep: c => /V$/.test(c.name) },
 ]
@@ -46,4 +48,4 @@ const skip = list.map(c => c.id).filter(id => !cards.some(c => c.id === id))
 const out = { generated: new Date().toISOString().slice(0, 10), names, skip, cards: cards.sort((a, b) => a.dex - b.dex || a.id.localeCompare(b.id)) }
 const file = join(dirname(fileURLToPath(import.meta.url)), '../src/data/pokemon-ar-ja.json')
 writeFileSync(file, JSON.stringify(out))
-console.log(`${out.cards.length} cartes (${['AR','SAR','V'].map(r => `${out.cards.filter(c => c.r === r).length} ${r}`).join(', ')}), ${new Set(cards.map(c => c.dex)).size} Pokémon avec carte, ${Object.values(names).filter(Boolean).length}/${MAX_DEX} noms, ${out.cards.filter(c => !c.img).length} sans image → ${file}`)
+console.log(`${out.cards.length} cartes (${['AR','SAR','CHR','V'].map(r => `${out.cards.filter(c => c.r === r).length} ${r}`).join(', ')}), ${new Set(cards.map(c => c.dex)).size} Pokémon avec carte, ${Object.values(names).filter(Boolean).length}/${MAX_DEX} noms, ${out.cards.filter(c => !c.img).length} sans image → ${file}`)

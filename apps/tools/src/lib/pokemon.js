@@ -13,10 +13,11 @@ const DAY = 86400000
 export const RARITIES = [
   { r: 'AR', label: 'AR', rarity: 'Illustration rare' },
   { r: 'SAR', label: 'SAR', rarity: 'Special illustration rare' },
+  { r: 'CHR', label: 'CHR', rarity: 'Character Rare' },
   { r: 'V', label: 'V full art', rarity: 'Ultra Rare', keep: c => /^S\d/.test(c.id) && /V$/.test(c.name) },
   { r: 'V', label: 'V full art', rarity: 'Character Super Rare', keep: c => /V$/.test(c.name) },
 ]
-export const RARITY_LABEL = { AR: 'AR', SAR: 'SAR', V: 'V full art' }
+export const RARITY_LABEL = { AR: 'AR', SAR: 'SAR', CHR: 'CHR', V: 'V full art' }
 
 const readCache = (k) => { try { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); return v && Date.now() - v.at < DAY ? v.data : null } catch { return null } }
 const writeCache = (k, data) => { try { localStorage.setItem(k, JSON.stringify({ at: Date.now(), data })) } catch { /* quota */ } }
@@ -47,7 +48,7 @@ async function loadData() {
   const byDex = {}
   const byId = {}
   for (const c of cards) { c.r ??= 'AR'; (byDex[c.dex] ??= []).push(c); byId[c.id] = c }
-  const order = { SAR: 0, AR: 1, V: 2 }
+  const order = { SAR: 0, AR: 1, CHR: 2, V: 3 }
   for (const list of Object.values(byDex)) list.sort((a, b) => order[a.r] - order[b.r])
   return { names: base.names, byDex, byId, count: cards.length }
 }

@@ -247,17 +247,15 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
                   <p className="text-[12px] text-muted truncate">{shortDate(g.played_at)} · {g.tier ? rankLabel(g) : 'importée de Riot'}</p>
                 </div>
                 {g.delta != null || g.tier ? <DeltaLp delta={g.delta} className="text-[14px] shrink-0" /> : null}
+                {!g.units?.length && <ReviewDot done={!!g.comment?.trim()} />}
               </div>
-              {g.units?.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pb-1">
-                  {[...g.units].sort((a, b) => (b.rarity ?? 0) - (a.rarity ?? 0) || (b.tier ?? 0) - (a.tier ?? 0)).map((u, i) => <ChampionIcon key={i} unit={u} champions={champions} size={30} />)}
+              {/* Champions + petit indicateur de review (le commentaire complet est dans la fiche de la partie) */}
+              {g.units?.length > 0 && <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0 flex flex-wrap gap-1.5">
+                  {[...(g.units ?? [])].sort((a, b) => (b.rarity ?? 0) - (a.rarity ?? 0) || (b.tier ?? 0) - (a.tier ?? 0)).map((u, i) => <ChampionIcon key={i} unit={u} champions={champions} size={30} />)}
                 </div>
-              )}
-              {g.comment?.trim() ? (
-                <p className="text-[13px] text-dark/85 leading-snug whitespace-pre-line line-clamp-4 rounded-[14px] bg-soft/60 border border-line px-3 py-2.5">{g.comment}</p>
-              ) : (
-                <p className="text-[13px] font-semibold rounded-[14px] border border-dashed px-3 py-2.5" style={{ color: CORAL, borderColor: CORAL + '66' }}>Review à écrire</p>
-              )}
+                <ReviewDot done={!!g.comment?.trim()} />
+              </div>}
             </button>
           ))}
         </div>
@@ -501,5 +499,23 @@ function PastSetsCard({ sets }) {
         </div>
       )}
     </section>
+  )
+}
+
+// Pastille de review : coche aurore si la review est écrite, crayon corail sinon
+function ReviewDot({ done }) {
+  return (
+    <span
+      className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${done ? 'bg-aurora' : 'border border-dashed'}`}
+      style={done ? undefined : { borderColor: CORAL + '99' }}
+      title={done ? 'Review écrite' : 'Review à écrire'}
+      aria-label={done ? 'Review écrite' : 'Review à écrire'}
+    >
+      {done ? (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+      ) : (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={CORAL} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
+      )}
+    </span>
   )
 }

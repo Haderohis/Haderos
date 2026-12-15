@@ -65,6 +65,7 @@ export default function Home() {
   const [sheet, setSheet] = useState(null)        // 'sleep' | 'weight' | 'morning' | null
   const [logsLoaded, setLogsLoaded] = useState(false)
   const [todayEvents, setTodayEvents] = useState(null) // événements du calendrier aujourd'hui (les miens + partagés)
+  const [tomorrowEvents, setTomorrowEvents] = useState([]) // événements qui commencent demain → encart de rappel
   const [recoveryDates, setRecoveryDates] = useState(new Set()) // jours de récup déclarés
   const [recoveryError, setRecoveryError] = useState(false)
 
@@ -127,6 +128,12 @@ export default function Home() {
       .or(`end_date.gte.${todayStr},and(end_date.is.null,event_date.eq.${todayStr})`)
       .order('start_time', { ascending: true, nullsFirst: true })
       .then(({ data }) => setTodayEvents(data ?? []))
+    supabase
+      .from('calendar_events')
+      .select('id, title, event_date, end_date, start_time')
+      .eq('event_date', toDateStr(addDays(today, 1)))
+      .order('start_time', { ascending: true, nullsFirst: true })
+      .then(({ data }) => setTomorrowEvents(data ?? []))
   }, [user])
 
   const fetchRecovery = () => {
@@ -198,6 +205,9 @@ export default function Home() {
               </h2>
             </div>
           </section>
+
+          {/* ── Rappel : événement(s) demain (n'apparaît que s'il y en a) ── */}
+          {tomorrowEvents.length > 0 && <TomorrowCard events={tomorrowEvents} onClick={() => navigate('/calendar')} />}
 
           {/* ── Sommeil + Poids ── */}
           <div className="grid grid-cols-2 gap-3">
@@ -319,6 +329,33 @@ function TodayEventBadge({ events, onClick }) {
         <p className="text-[13px] font-medium leading-tight mt-0.5 text-white/90">Aucun événement</p>
       )}
     </div>
+  )
+}
+
+// Rappel des événements de demain, entre l'encart du haut et Sommeil / Poids
+function TomorrowCard({ events, onClick }) {
+  return (
+    <button onClick={onClick} className="relative overflow-hidden w-full text-left rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5">
+      <div className="absolute inset-0 bg-aurora opacity-[0.08] pointer-events-none" />
+      <div className="relative w-11 h-11 shrink-0 rounded-full bg-aurora flex items-center justify-center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+        </svg>
+      </div>
+      <div className="relative flex-1 min-w-0">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Demain · n’oublie pas</p>
+        <div className="mt-0.5 flex flex-col">
+          {events.slice(0, 3).map(e => (
+            <p key={e.id} className="text-[15px] font-semibold tracking-tight text-dark truncate">
+              {e.start_time && <span className="text-muted font-medium">{fmtTime(e.start_time)} · </span>}
+              {e.title}
+            </p>
+          ))}
+          {events.length > 3 && <p className="text-[12px] text-muted">+{events.length - 3} autre{events.length - 3 > 1 ? 's' : ''}</p>}
+        </div>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="relative shrink-0"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
   )
 }
 

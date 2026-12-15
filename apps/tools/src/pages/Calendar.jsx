@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { useTheme } from '../contexts/ThemeContext'
+import chromeLiquide from '../assets/chrome-liquide.jpg'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import { TextField, DateField, SubmitButton } from '../components/FormFields'
@@ -803,8 +804,22 @@ export default function Calendar() {
               </div>
             </div>
 
-            {selectedEvents.length === 0 && (
-              <div className={`bg-surface border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
+            {selectedEvents.length === 0 && theme === 'kaizen' && (
+              <div
+                className="relative mt-2 h-[150px] rounded-[24px] overflow-hidden border border-line bg-surface bg-cover bg-center"
+                style={{ backgroundImage: `url(${chromeLiquide})` }}
+              >
+                <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/30 to-transparent" />
+                <div className="relative h-full flex flex-col justify-end p-5">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Journée libre</p>
+                  <p className="text-[26px] tracking-tight font-semibold text-dark leading-tight">Aucun événement</p>
+                  <p className="text-[12px] text-muted">pour le moment</p>
+                </div>
+              </div>
+            )}
+
+            {selectedEvents.length === 0 && theme !== 'kaizen' && (
+              <div className={`bg-surface border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? 'cc-border' : 'border-line'}`}>
                 <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">Aucun événement</p>
                 <p className="text-[11px] text-accent">pour le moment</p>
               </div>

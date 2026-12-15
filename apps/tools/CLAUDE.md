@@ -143,7 +143,7 @@ RLS : `owner_all` (CRUD par `user_id`) + `shared_read` (SELECT si partage accept
 - Tous les events sont visibles par le partenaire qui a un partage accepté
 
 ### `health_logs`
-`id` · `user_id` · `log_date` (date, jour du réveil) · `bed_time` (time) · `wake_time` (time) · `sleep_minutes` (int) · `weight_kg` (numeric) · `created_at` · `updated_at`
+`id` · `user_id` · `log_date` (date, jour du réveil) · `bed_time` (time) · `wake_time` (time) · `sleep_minutes` (int) · `weight_kg` (numeric) · `is_recovery` (bool) · `created_at` · `updated_at`
 Contrainte unique : `(user_id, log_date)` · RLS : CRUD par `user_id` · Migration : `supabase/health_logs_migration.sql`
 
 ### `presentiel_days`
@@ -233,7 +233,7 @@ signUp(email, password, { pseudo, firstName, lastName })
 Refonte 2026-12 (pendant la refonte, seuls Accueil et Calendrier sont dans le menu : `VISIBLE_PATHS` dans `Drawer.jsx`).
 - **Encart du haut** : `<LiquidShader>` (WebGL, chrome liquide irisé, pause hors écran / onglet caché, image fixe `assets/chrome-liquide.jpg` si pas de WebGL ou si animations réduites) + date du jour + « Bonjour Prénom » (`profiles.first_name`).
 - **Sommeil** et **Poids** côte à côte, table `health_logs` (une ligne par jour) : clic → BottomSheet de saisie (coucher/lever ou pesée), upsert `onConflict: 'user_id,log_date'`. Poids affiché = moyenne 7 jours + écart avec les 7 jours d'avant + courbe 14 jours.
-- **Sport** : streak = semaines d'affilée avec au moins une séance (séance = `sport_sessions` avec ≥ 1 exercice), pastilles de la semaine, état « fait aujourd'hui », bouton « J'y vais » → `/sport` si pas de séance aujourd'hui.
+- **Sport** : streak en **jours d'affilée** depuis le début de la série ; jour actif = séance (`sport_sessions` avec ≥ 1 exercice) ou jour de récup (`health_logs.is_recovery`). 3 jours d'affilée sans jour actif → 0. Pastilles de la semaine, état du jour, boutons « J'y vais » (→ `/sport`) et « Récup » si pas de séance aujourd'hui.
 - L'ancien « Plat du jour » a été retiré (voir l'historique git).
 
 ## Page Checklist (`/checklist`)

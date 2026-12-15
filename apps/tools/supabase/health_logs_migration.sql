@@ -20,3 +20,6 @@ CREATE POLICY "own_all" ON health_logs
   FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 CREATE INDEX IF NOT EXISTS health_logs_user_date ON health_logs (user_id, log_date DESC);
+
+-- Jour de récupération déclaré depuis l'accueil (ne casse pas le streak sport)
+ALTER TABLE health_logs ADD COLUMN IF NOT EXISTS is_recovery boolean NOT NULL DEFAULT false;

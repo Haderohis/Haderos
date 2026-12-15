@@ -66,6 +66,8 @@ export default function Home() {
   const [healthError, setHealthError] = useState(false)
   const [sessionDates, setSessionDates] = useState(null) // Set des jours avec au moins 1 exercice
   const [sheet, setSheet] = useState(null)        // 'sleep' | 'weight' | null
+  const [recoveryDates, setRecoveryDates] = useState(new Set()) // jours de récup déclarés
+  const [recoveryError, setRecoveryError] = useState(false)
 
   useEffect(() => {
     if (!loading && !user) navigate('/login')
@@ -87,6 +89,37 @@ export default function Home() {
   }
 
   useEffect(fetchLogs, [user])
+
+  const fetchRecovery = () => {
+    if (!user) return
+    supabase
+      .from('health_logs')
+      .select('log_date')
+      .eq('user_id', user.id)
+      .eq('is_recovery', true)
+      .gte('log_date', toDateStr(addDays(today, -400)))
+      .then(({ data, error }) => {
+        if (error) { setRecoveryError(true); return }
+        setRecoveryError(false)
+        setRecoveryDates(new Set((data ?? []).map(r => r.log_date)))
+      })
+  }
+
+  useEffect(fetchRecovery, [user])
+
+  const toggleRecovery = async () => {
+    const isOn = recoveryDates.has(todayStr)
+    // Optimiste
+    setRecoveryDates(prev => {
+      const next = new Set(prev)
+      isOn ? next.delete(todayStr) : next.add(todayStr)
+      return next
+    })
+    const { error } = await supabase.from('health_logs').upsert({
+      user_id: user.id, log_date: todayStr, is_recovery: !isOn, updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id,log_date' })
+    if (error) { setRecoveryError(true); fetchRecovery() }
+  }
 
   useEffect(() => {
     if (!user) return
@@ -114,7 +147,7 @@ export default function Home() {
           {/* ── Encart du haut : shader animé + bonjour ── */}
           <section className="relative h-[210px] rounded-[28px] overflow-hidden border border-line">
             <LiquidShader />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
             <div className="relative h-full flex flex-col justify-end p-5">
               <p className="text-[12px] font-medium text-white/70 first-letter:uppercase">{dateLabel}</p>
               <h2 className="text-[34px] leading-[1.05] font-semibold tracking-tight text-white">
@@ -136,7 +169,18 @@ export default function Home() {
           )}
 
           {/* ── Sport ── */}
-          <SportCard sessionDates={sessionDates} today={today} onGo={() => navigate('/sport')} />
+          <SportCard
+            sessionDates={sessionDates}
+            recoveryDates={recoveryDates}
+            today={today}
+            onGo={() => navigate('/sport')}
+            onToggleRecovery={toggleRecovery}
+          />
+          {recoveryError && !healthError && (
+            <p className="text-[11px] text-muted px-1">
+              Pour les jours de récup, lance <code className="text-dark">supabase/health_logs_add_recovery.sql</code> dans Supabase.
+            </p>
+          )}
         </div>
       </main>
 
@@ -284,63 +328,76 @@ function WeightCard({ logs, today, onEdit }) {
 }
 
 /**
- * Streak = nombre de semaines d'affilée (lundi → dimanche) avec au moins une
- * séance. La semaine en cours compte dès qu'il y a une séance, sinon on part
- * de la semaine dernière (la série n'est pas cassée tant que la semaine n'est pas finie).
+ * Streak en jours : nombre de jours depuis le début de la série en cours.
+ * Un jour « actif » = séance de sport (≥ 1 exercice) ou jour de récup déclaré.
+ * La série se casse dès qu'il y a 3 jours d'affilée sans jour actif
+ * (aujourd'hui compris : 3 jours vides jusqu'à aujourd'hui → 0).
  */
-function computeWeekStreak(sessionDates, today) {
-  if (!sessionDates) return 0
-  const hasSessionInWeek = (monday) =>
-    Array.from({ length: 7 }, (_, i) => toDateStr(addDays(monday, i))).some(ds => sessionDates.has(ds))
-  let monday = mondayOf(today)
-  let streak = 0
-  if (hasSessionInWeek(monday)) streak = 1
-  monday = addDays(monday, -7)
-  while (streak < 60 && hasSessionInWeek(monday)) {
-    streak++
-    monday = addDays(monday, -7)
+const STREAK_BREAK_DAYS = 3
+
+function computeDayStreak(isActive, today) {
+  let gap = 0
+  let firstActive = null
+  for (let i = 0; i < 400; i++) {
+    const ds = toDateStr(addDays(today, -i))
+    if (isActive(ds)) { firstActive = i; gap = 0 }
+    else if (++gap >= STREAK_BREAK_DAYS) break
   }
-  return streak
+  return firstActive == null ? 0 : firstActive + 1
 }
 
-function SportCard({ sessionDates, today, onGo }) {
+function CheckIcon({ size = 12 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  )
+}
+
+function MoonIcon({ size = 12, color = 'currentColor' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+    </svg>
+  )
+}
+
+function SportCard({ sessionDates, recoveryDates, today, onGo, onToggleRecovery }) {
   const todayStr = toDateStr(today)
-  const doneToday = sessionDates?.has(todayStr) ?? false
-  const streak = computeWeekStreak(sessionDates, today)
+  const done = (ds) => sessionDates?.has(ds) ?? false
+  const recovery = (ds) => recoveryDates?.has(ds) ?? false
+  const doneToday = done(todayStr)
+  const recoveryToday = !doneToday && recovery(todayStr)
+  const streak = computeDayStreak(ds => done(ds) || recovery(ds), today)
+
   const monday = mondayOf(today)
   const week = Array.from({ length: 7 }, (_, i) => {
     const ds = toDateStr(addDays(monday, i))
-    return { ds, done: sessionDates?.has(ds) ?? false, isToday: ds === todayStr, future: ds > todayStr }
+    return { ds, done: done(ds), rest: !done(ds) && recovery(ds), isToday: ds === todayStr, future: ds > todayStr }
   })
   const weekCount = week.filter(d => d.done).length
 
+  const status = doneToday
+    ? { label: 'Fait aujourd\'hui', cls: 'bg-primary text-on-primary', dot: 'bg-aurora', icon: <CheckIcon size={11} /> }
+    : recoveryToday
+      ? { label: 'Jour de récup', cls: 'bg-soft text-dark', dot: 'bg-line-strong', icon: <MoonIcon size={10} color="rgb(var(--color-dark))" /> }
+      : { label: 'Pas encore aujourd\'hui', cls: 'bg-soft text-muted', dot: 'border border-line-strong', icon: null }
+
   return (
     <section className={`relative rounded-[24px] p-4 flex flex-col gap-4 overflow-hidden ${doneToday ? 'border-aurora' : 'bg-surface border border-line'}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[12px] text-muted">Sport</p>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className={`text-[40px] leading-none font-semibold tracking-tight ${streak > 0 ? 'text-aurora' : 'text-accent'}`}>{streak}</span>
-            <span className="text-[13px] text-dark font-medium leading-tight">
-              semaine{streak > 1 ? 's' : ''}<br />d'affilée
-            </span>
-          </div>
-        </div>
-
-        {/* Visuel du jour */}
-        <div className={`shrink-0 flex items-center gap-2 h-9 pl-2 pr-3 rounded-full text-[12px] font-medium ${
-          doneToday ? 'bg-primary text-on-primary' : 'bg-soft text-muted'
-        }`}>
-          <span className={`w-5 h-5 rounded-full flex items-center justify-center ${doneToday ? 'bg-aurora' : 'border border-line-strong'}`}>
-            {doneToday && (
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12.5l4.5 4.5L19 7.5" />
-              </svg>
-            )}
-          </span>
-          {doneToday ? 'Fait aujourd\'hui' : 'Pas encore aujourd\'hui'}
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[12px] text-muted">Sport</p>
+        <div className={`shrink-0 flex items-center gap-2 h-8 pl-1.5 pr-3 rounded-full text-[12px] font-medium ${status.cls}`}>
+          <span className={`w-5 h-5 rounded-full flex items-center justify-center ${status.dot}`}>{status.icon}</span>
+          {status.label}
         </div>
       </div>
+
+      {/* Streak, sur une seule ligne */}
+      <p className="flex items-baseline gap-2 whitespace-nowrap -mt-1">
+        <span className={`text-[40px] leading-none font-semibold tracking-tight ${streak > 0 ? 'text-aurora' : 'text-accent'}`}>{streak}</span>
+        <span className="text-[16px] text-dark font-medium tracking-tight">jour{streak > 1 ? 's' : ''} d'affilée</span>
+      </p>
 
       {/* Semaine en cours */}
       <div>
@@ -349,34 +406,46 @@ function SportCard({ sessionDates, today, onGo }) {
             <div key={d.ds} className="flex flex-col items-center gap-1.5 flex-1">
               <span className={`text-[10px] font-medium ${d.isToday ? 'text-dark' : 'text-accent'}`}>{DAY_LETTERS[i]}</span>
               <span className={`w-7 h-7 rounded-full flex items-center justify-center ${
-                d.done ? 'bg-aurora' : d.isToday ? 'border border-dashed border-line-strong' : d.future ? 'bg-soft/40' : 'bg-soft'
+                d.done ? 'bg-aurora'
+                  : d.rest ? 'bg-soft border border-line-strong'
+                  : d.isToday ? 'border border-dashed border-line-strong'
+                  : d.future ? 'bg-soft/40' : 'bg-soft'
               }`}>
-                {d.done && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                )}
+                {d.done && <CheckIcon />}
+                {d.rest && <MoonIcon size={11} color="rgb(var(--color-muted))" />}
               </span>
             </div>
           ))}
         </div>
         <p className="text-[11px] text-muted mt-2">
           {weekCount === 0 ? 'Aucune séance cette semaine' : `${weekCount} séance${weekCount > 1 ? 's' : ''} cette semaine`}
+          {' · '}remise à 0 après {STREAK_BREAK_DAYS} jours sans sport
         </p>
       </div>
 
       {!doneToday && (
-        <button
-          onClick={onGo}
-          className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold flex items-center justify-between pl-5 pr-1.5"
-        >
-          J'y vais
-          <span className="w-9 h-9 rounded-full bg-on-primary flex items-center justify-center">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-primary))" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M7 17L17 7M9 7h8v8" />
-            </svg>
-          </span>
-        </button>
+        <div className="flex gap-2">
+          {!recoveryToday && (
+            <button
+              onClick={onGo}
+              className="flex-1 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold flex items-center justify-between pl-5 pr-1.5"
+            >
+              J'y vais
+              <span className="w-9 h-9 rounded-full bg-on-primary flex items-center justify-center">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-primary))" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M7 17L17 7M9 7h8v8" />
+                </svg>
+              </span>
+            </button>
+          )}
+          <button
+            onClick={onToggleRecovery}
+            className={`h-12 rounded-full border border-line bg-soft text-dark text-[14px] font-medium flex items-center justify-center gap-2 px-4 ${recoveryToday ? 'flex-1' : ''}`}
+          >
+            <MoonIcon size={14} color="rgb(var(--color-muted))" />
+            {recoveryToday ? 'Annuler la récup' : 'Récup'}
+          </button>
+        </div>
       )}
     </section>
   )

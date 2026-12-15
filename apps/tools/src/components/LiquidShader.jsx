@@ -13,27 +13,22 @@ void main() { gl_Position = vec4(p, 0.0, 1.0); }
 `
 
 const FRAG = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
+#else
+precision mediump float;
+#endif
 uniform vec2 uRes;
 uniform float uTime;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), u.x),
-             mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), u.x), u.y);
-}
-float fbm(vec2 p) {
-  float v = 0.0, a = 0.5;
-  for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 7.1; a *= 0.5; }
-  return v;
-}
-// Hauteur de la surface liquide (plis lents + déformation de domaine)
-float height(vec2 p, float t) {
-  vec2 q = vec2(fbm(p + vec2(0.0, t * 0.10)), fbm(p + vec2(5.2, 1.3) - t * 0.08));
-  vec2 w = p + 1.6 * q;
-  return sin(w.x * 2.2 + w.y * 1.3 + t * 0.35) * 0.5 + fbm(w * 1.4 - t * 0.05) * 0.9;
+// Surface liquide : grands plis sinusoïdaux avec déformation de domaine (animés)
+float height(vec2 q, float t) {
+  float u = q.x, v = q.y;
+  float wx = u + 0.55 * sin(1.7 * v + 0.9 * u + t * 0.35) + 0.25 * sin(3.1 * u - 1.3 * v - t * 0.25);
+  float wy = v + 0.35 * sin(2.3 * u + 0.5 + t * 0.2);
+  return (0.9 * sin(2.6 * wx + 1.8 * wy + t * 0.15)
+        + 0.45 * sin(4.7 * wx - 2.2 * wy + 1.0 - t * 0.3)
+        + 0.25 * sin(7.9 * wx + 3.1 * wy + t * 0.45)) * 0.22;
 }
 vec3 aurora(float x) {
   vec3 c1 = vec3(0.498, 0.831, 0.941); // #7FD4F0
@@ -47,33 +42,32 @@ vec3 aurora(float x) {
 }
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
-  vec2 p = (gl_FragCoord.xy / uRes.y) * 1.6;
+  vec2 q = vec2(gl_FragCoord.x / uRes.y, 1.0 - uv.y) * 1.3;
   float t = uTime;
 
-  float e = 0.004;
-  float h = height(p, t);
-  float hx = height(p + vec2(e, 0.0), t) - h;
-  float hy = height(p + vec2(0.0, e), t) - h;
-  vec3 n = normalize(vec3(-hx / e * 0.09, -hy / e * 0.09, 1.0));
+  float e = 0.002;
+  float h = height(q, t);
+  float dx = (height(q + vec2(e, 0.0), t) - h) / e;
+  float dy = (height(q + vec2(0.0, e), t) - h) / e;
+  vec3 n = normalize(vec3(-1.6 * dx, -1.6 * dy, 1.0));
+  vec3 r = 2.0 * n.z * n - vec3(0.0, 0.0, 1.0);
 
-  vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
-  // Environnement : noir avec deux bandes lumineuses douces
-  float band = exp(-pow((r.y - 0.30) / 0.13, 2.0)) + 0.6 * exp(-pow((r.x + 0.40) / 0.11, 2.0));
-  float env = 0.015 + band * pow(1.0 - abs(r.z), 1.2);
+  // Environnement : noir avec deux bandes de lumière douces
+  float band = exp(-pow((r.y + 0.35) / 0.16, 2.0)) + 0.8 * exp(-pow((r.x - 0.45) / 0.13, 2.0));
+  float env = 0.05 + band * pow(max(1.0 - r.z, 0.0), 1.2);
 
-  // Irisation façon film mince + teinte aurore qui suit la largeur
-  float facing = 1.0 - n.z;
-  vec3 film = 0.5 + 0.5 * cos(6.2831 * (facing * 7.0 + h * 1.5 + vec3(0.0, 0.33, 0.67)));
-  vec3 tint = aurora(uv.x * 0.9 + 0.05 + 0.1 * sin(t * 0.2));
-  vec3 irid = mix(film, tint, 0.5);
+  // Irisation façon film mince + teinte aurore de gauche à droite
+  float f = 1.0 - n.z;
+  vec3 film = 0.5 + 0.5 * cos(6.2831 * (f * 9.0 + h * 6.0 + vec3(0.0, 0.33, 0.67)));
+  vec3 irid = 0.55 * film + 0.45 * aurora(uv.x);
 
-  vec3 col = env * (0.12 + 0.88 * irid) * 1.2 + pow(env, 4.0) * 0.35;
-  col += pow(facing, 2.0) * 0.35 * irid * clamp(env * 3.0, 0.0, 1.0);
+  vec3 col = env * (0.15 + 0.85 * irid) * 1.35 + pow(env, 4.0) * 0.4;
+  col += f * f * 0.5 * irid * clamp(env * 3.0, 0.0, 1.0);
+  col += 0.03 * aurora(uv.x); // léger voile coloré pour ne jamais être noir pur
 
-  // Assombrit à gauche et en bas pour garder le texte lisible
-  col *= mix(0.35, 1.0, smoothstep(0.0, 0.75, uv.x));
-  col *= mix(0.55, 1.0, smoothstep(0.0, 0.6, uv.y));
-  gl_FragColor = vec4(col, 1.0);
+  float vig = clamp(1.25 - (pow(uv.x - 0.6, 2.0) * 1.4 + pow(uv.y - 0.55, 2.0) * 1.0), 0.0, 1.0);
+  col *= vig;
+  gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(0.85)), 1.0);
 }
 `
 
@@ -163,7 +157,10 @@ export default function LiquidShader({ className = '' }) {
       ro.disconnect()
       io.disconnect()
       document.removeEventListener('visibilitychange', onVis)
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
+      // Pas de loseContext() ici : en StrictMode (dev) le même canvas est remonté
+      // juste après et récupérerait un contexte perdu.
+      gl.deleteProgram(prog)
+      gl.deleteBuffer(buf)
     }
   }, [])
 

@@ -317,6 +317,8 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
     setOthersLoaded(true)
     setKind('FR')
   }
+  // Aucune carte japonaise pour ce Pokémon : on montre directement les cartes françaises
+  useEffect(() => { if (!listed.length) showOthers() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [card, setCard] = useState(slot.card ?? null)
   const [owned, setOwned] = useState(!!slot.owned)
   const name = data.names[dex] ?? dexLabel(dex)
@@ -327,12 +329,14 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
         <p className="text-[12px] text-muted">{dexLabel(dex)}</p>
         <p className="text-[20px] font-semibold tracking-tight text-dark">{name}</p>
       </div>
-      {all.length === 0 ? (
+      {all.length === 0 && !othersLoaded ? (
+        <p className="text-[13px] text-muted text-center py-6">Recherche des cartes françaises…</p>
+      ) : all.length === 0 ? (
         <EmptyState size="sm" kicker="Pas encore de carte" title="Aucune AR, SAR ou V full art" subtitle="Aucune de ces cartes japonaises n’existe encore pour ce Pokémon. Tu peux choisir une carte française ci-dessous." />
       ) : (
         <>
           <p className="text-[12px] text-muted -mb-1">Choisis la carte à mettre dans le classeur</p>
-          {kinds.length > 1 && (
+          {(kinds.length > 1 || !othersLoaded) && (
             <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-1 px-1">
               {['all', ...['SAR', 'AR', 'CHR', 'V', 'FR'].filter(k => kinds.includes(k))].map(k => (
                 <button key={k} onClick={() => setKind(k)} style={NOMIN}
@@ -340,6 +344,12 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
                   {k === 'all' ? `Toutes · ${all.length}` : `${RARITY_LABEL[k]} · ${all.filter(c => c.r === k).length}`}
                 </button>
               ))}
+              {!othersLoaded && (
+                <button onClick={showOthers} disabled={loadingOthers} style={NOMIN}
+                  className="h-8 px-3.5 shrink-0 rounded-full text-[12px] font-semibold whitespace-nowrap border border-dashed border-line-strong text-dark">
+                  {loadingOthers ? '…' : '+ Cartes FR'}
+                </button>
+              )}
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">

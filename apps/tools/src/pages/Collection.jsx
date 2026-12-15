@@ -1007,10 +1007,12 @@ export default function Collection() {
     }
   }
 
+  // Ordre alphabétique (sans tenir compte des accents ni des majuscules, « Tome 2 » avant « Tome 10 »)
   const filtered = useMemo(() =>
-    search.trim()
+    (search.trim()
       ? mangas.filter(m => m.title.toLowerCase().includes(search.toLowerCase()))
-      : mangas
+      : [...mangas]
+    ).sort((a, b) => a.title.localeCompare(b.title, 'fr', { sensitivity: 'base', numeric: true }))
   , [mangas, search])
 
   const categoryLabel = category === 'Mangas' ? 'manga' : category.toLowerCase()

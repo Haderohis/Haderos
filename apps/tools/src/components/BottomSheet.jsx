@@ -18,7 +18,7 @@ export default function BottomSheet({ onClose, children, innerClassName }) {
       }}
     >
       <div
-        className={`w-full bg-elevated backdrop-blur-md border-t border-x border-line rounded-t-[28px] p-6 flex flex-col gap-4 max-h-[85dvh] ${innerClassName ?? 'overflow-y-auto'}`}
+        className={`w-full bg-elevated backdrop-blur-md border-t border-x border-line rounded-t-[28px] p-6 flex flex-col gap-4 max-h-[85dvh] [&>*]:shrink-0 ${innerClassName ?? 'overflow-y-auto'}`}
       >
         {children}
       </div>

@@ -56,7 +56,8 @@ export default function Home() {
 
   const [logs, setLogs] = useState([])            // health_logs des 28 derniers jours
   const [healthError, setHealthError] = useState(false)
-  const [sessionDates, setSessionDates] = useState(null) // Set des jours avec au moins 1 exercice
+  const [sessionDates, setSessionDates] = useState(null) // Set des jours où la séance est finie (tous les exercices ont une série)
+  const [todayProgress, setTodayProgress] = useState(null) // { done, total } si la séance du jour est commencée mais pas finie
   const [sheet, setSheet] = useState(null)        // 'sleep' | 'weight' | 'morning' | null
   const [logsLoaded, setLogsLoaded] = useState(false)
   const [todayEvents, setTodayEvents] = useState(null) // événements du calendrier aujourd'hui (les miens + partagés)
@@ -159,12 +160,15 @@ export default function Home() {
     if (!user) return
     supabase
       .from('sport_sessions')
-      .select('session_date, sport_exercises(id)')
+      .select('session_date, sport_exercises(id, sport_sets(id))')
       .eq('user_id', user.id)
       .gte('session_date', toDateStr(addDays(today, -7 * 53)))
       .then(({ data }) => {
-        const days = new Set((data ?? []).filter(s => (s.sport_exercises ?? []).length > 0).map(s => s.session_date))
-        setSessionDates(days)
+        // Séance faite = au moins un exercice et une série validée pour CHAQUE exercice
+        const isComplete = s => (s.sport_exercises ?? []).length > 0 && s.sport_exercises.every(e => (e.sport_sets ?? []).length > 0)
+        setSessionDates(new Set((data ?? []).filter(isComplete).map(s => s.session_date)))
+        const t = (data ?? []).find(s => s.session_date === toDateStr(today) && (s.sport_exercises ?? []).length > 0 && !isComplete(s))
+        setTodayProgress(t ? { done: t.sport_exercises.filter(e => (e.sport_sets ?? []).length > 0).length, total: t.sport_exercises.length } : null)
       })
   }, [user])
 
@@ -206,6 +210,7 @@ export default function Home() {
           {/* ── Sport ── */}
           <SportCard
             sessionDates={sessionDates}
+            todayProgress={todayProgress}
             recoveryDates={recoveryDates}
             today={today}
             onGo={() => navigate('/sport')}
@@ -520,7 +525,7 @@ function MoonIcon({ size = 12, color = 'currentColor' }) {
   )
 }
 
-function SportCard({ sessionDates, recoveryDates, today, onGo, onToggleRecovery }) {
+function SportCard({ sessionDates, todayProgress, recoveryDates, today, onGo, onToggleRecovery }) {
   const todayStr = toDateStr(today)
   const done = (ds) => sessionDates?.has(ds) ?? false
   const recovery = (ds) => recoveryDates?.has(ds) ?? false
@@ -539,6 +544,8 @@ function SportCard({ sessionDates, recoveryDates, today, onGo, onToggleRecovery 
     ? { label: 'Fait aujourd\'hui', cls: 'bg-primary text-on-primary', dot: 'bg-aurora', icon: <CheckIcon size={11} /> }
     : recoveryToday
       ? { label: 'Jour de récup', cls: 'bg-soft text-dark', dot: 'bg-line-strong', icon: <MoonIcon size={10} color="rgb(var(--color-dark))" /> }
+      : todayProgress
+        ? { label: `En cours · ${todayProgress.done}/${todayProgress.total} exercices`, cls: 'bg-soft text-dark', dot: 'border border-dashed border-line-strong', icon: null }
       : { label: 'Pas encore aujourd\'hui', cls: 'bg-soft text-muted', dot: 'border border-line-strong', icon: null }
 
   return (
@@ -588,7 +595,7 @@ function SportCard({ sessionDates, recoveryDates, today, onGo, onToggleRecovery 
               onClick={onGo}
               className="flex-1 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold flex items-center justify-between pl-5 pr-1.5"
             >
-              J'y vais
+              {todayProgress ? 'Continuer' : "J'y vais"}
               <span className="w-9 h-9 rounded-full bg-on-primary flex items-center justify-center">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-primary))" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M7 17L17 7M9 7h8v8" />

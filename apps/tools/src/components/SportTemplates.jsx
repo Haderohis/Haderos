@@ -211,19 +211,9 @@ export function TemplatesSheet({ templates, error, dayLabel, canSaveDay, applyin
       )}
 
       {!error && (
-        <div className="flex flex-col gap-2">
-          <button onClick={onNew} className="h-11 rounded-full border border-dashed border-line-strong text-[13px] font-medium text-dark">
-            + Nouvelle séance type
-          </button>
-          <button onClick={onImport} disabled={importing} className="h-11 rounded-full bg-soft text-[13px] font-medium text-dark disabled:opacity-50">
-            {importing ? 'Analyse de tes séances…' : 'Créer depuis mes séances passées'}
-          </button>
-          {canSaveDay && (
-            <button onClick={onSaveDay} className="h-11 rounded-full bg-soft text-[13px] font-medium text-dark">
-              Enregistrer la séance du jour comme type
-            </button>
-          )}
-        </div>
+        <button onClick={onNew} className="h-12 w-full shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold">
+          Nouvelle séance type
+        </button>
       )}
     </BottomSheet>
   )

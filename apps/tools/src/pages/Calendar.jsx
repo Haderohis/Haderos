@@ -387,12 +387,13 @@ export default function Calendar() {
     const sessionIds = sessions.map(s => s.id)
     const { data: exercises } = await supabase
       .from('sport_exercises')
-      .select('session_id, type')
+      .select('session_id, type, sport_sets(id)')
       .in('session_id', sessionIds)
     const byDate = {}
     for (const s of sessions) {
       const exos = (exercises ?? []).filter(e => e.session_id === s.id)
-      if (exos.length === 0) continue
+      // Icône seulement si la séance est finie : chaque exercice a au moins une série
+      if (exos.length === 0 || exos.some(e => !(e.sport_sets ?? []).length)) continue
       const hasCardio = exos.some(e => e.type === 'cardio')
       byDate[s.session_date] = hasCardio ? 'cardio' : 'strength'
     }

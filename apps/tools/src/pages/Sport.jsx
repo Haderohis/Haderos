@@ -980,7 +980,7 @@ export default function Sport() {
 
       {/* BottomSheet — Nouvel exercice */}
       {showAddExercise && (
-        <BottomSheet onClose={() => { setShowAddExercise(false); setNewExerciseName(''); setNewExerciseType('strength'); setNewExerciseMuscle(null); setFilterMuscle(null) }} innerClassName="overflow-visible">
+        <BottomSheet onClose={() => { setShowAddExercise(false); setNewExerciseName(''); setNewExerciseType('strength'); setNewExerciseMuscle(null); setFilterMuscle(null) }}>
           <h2 className="text-[17px] tracking-tight font-semibold text-dark">Nouvel exercice</h2>
 
           <input
@@ -992,7 +992,7 @@ export default function Sport() {
           />
 
           {/* Filtre muscle */}
-          <div className={`flex gap-2 overflow-x-auto pb-1 ${newExerciseType === 'cardio' ? 'hidden' : ''}`}>
+          <div className="flex gap-2 overflow-x-auto pb-1">
             {MUSCLES.map(m => {
               const active = filterMuscle === m.key
               return (

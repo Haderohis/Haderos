@@ -22,7 +22,7 @@ export default function ExerciseSuggestions({ items, query = '', selected = null
       {list.length === 0 ? (
         <p className="text-[12px] text-muted py-2">{q ? 'Aucun exercice déjà fait ne correspond : il sera créé.' : 'Tous tes exercices sont déjà dans la liste.'}</p>
       ) : (
-        <div className="max-h-[292px] overflow-y-auto -mx-1 px-1 flex flex-col gap-2">
+        <div className="max-h-[38dvh] overflow-y-auto overscroll-contain -mx-1 px-1 flex flex-col gap-2">
           {list.map(e => {
             const on = sel === e.name.toLowerCase()
             return (

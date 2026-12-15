@@ -7,14 +7,14 @@ const CORAL = '#FF5A5F'
 const NOMIN = { minWidth: 0, minHeight: 0 }
 
 // Pastille de place : 1 = aurore, 2-4 = clair, 5-6 = neutre, 7-8 = corail
-export function PlacementBadge({ placement, size = 40 }) {
+export function PlacementBadge({ placement, size = 40, fluid = false }) {
   const top1 = placement === 1
   const top4 = placement <= 4
   const bad = placement >= 7
   return (
     <div
       className={`shrink-0 rounded-full flex items-center justify-center font-semibold tracking-tight ${top1 ? 'bg-aurora text-black' : top4 ? 'bg-primary text-on-primary' : 'bg-soft text-dark border border-line'}`}
-      style={{ width: size, height: size, fontSize: size * 0.42, ...(bad ? { color: CORAL, borderColor: CORAL + '66' } : null) }}
+      style={{ ...(fluid ? { width: '100%', aspectRatio: '1', fontSize: 12 } : { width: size, height: size, fontSize: size * 0.42 }), ...(bad ? { color: CORAL, borderColor: CORAL + '66' } : null) }}
     >
       {placement}
     </div>

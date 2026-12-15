@@ -467,6 +467,8 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 - Bip sonore à la fin via Web Audio API (2 bips courts + 1 long)
 - Se ferme automatiquement 1,2s après le bip
 
+- Séries non validées (`addingSet`) sauvegardées dans localStorage `sport_pending_<date>` (par id d'exercice) et restaurées au chargement du jour : on les retrouve après avoir quitté l'app.
+
 ## Page Calendrier (`/calendar`)
 
 ### Vue mensuelle

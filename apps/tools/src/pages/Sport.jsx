@@ -205,6 +205,9 @@ export default function Sport() {
   const [importing, setImporting] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const plans = useRef(new Map()) // nom (minuscule) → { sets, reps } de la séance type copiée
+  // Séries saisies mais pas encore validées : gardées dans localStorage par jour, pour les retrouver
+  // si on quitte l'app (clé sport_pending_<date>). pendingReady = jour dont le brouillon est déjà restauré.
+  const pendingReady = useRef(null)
 
   const weekStartStr = toDateStr(weekStart)
   const isCurrentWeek = weekStartStr === CURRENT_WEEK_START
@@ -227,6 +230,7 @@ export default function Sport() {
   useEffect(() => {
     if (!user) return
     setLoading(true)
+    pendingReady.current = null
     setDayExercises([])
     setDaySessionId(null)
     setLastPerfs({})
@@ -292,9 +296,25 @@ export default function Sport() {
           open[e.id] = plannedRows(e.type, perfs[e.name], plans.current.get(key))
           plans.current.delete(key)
         }
-        setAddingSet(prev => ({ ...open, ...prev }))
+        let saved = {}
+        try { saved = JSON.parse(localStorage.getItem(`sport_pending_${selectedDate}`) ?? '{}') } catch { /* brouillon illisible */ }
+        const restored = {}
+        for (const e of list) if (Array.isArray(saved[e.id]) && saved[e.id].length) restored[e.id] = saved[e.id]
+        pendingReady.current = selectedDate
+        setAddingSet(prev => ({ ...open, ...restored, ...prev }))
       })
   }, [user, selectedDate, reloadKey])
+
+  // Sauvegarde du brouillon de séries à chaque modification
+  useEffect(() => {
+    if (pendingReady.current !== selectedDate) return
+    const key = `sport_pending_${selectedDate}`
+    const kept = Object.fromEntries(Object.entries(addingSet).filter(([, rows]) => rows?.length))
+    try {
+      if (Object.keys(kept).length) localStorage.setItem(key, JSON.stringify(kept))
+      else localStorage.removeItem(key)
+    } catch { /* quota */ }
+  }, [addingSet, selectedDate])
 
   // ── Séances types (sport_templates) ──
   const fetchTemplates = async () => {

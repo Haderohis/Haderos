@@ -17,7 +17,7 @@ export const RARITIES = [
   { r: 'V', label: 'V full art', rarity: 'Ultra Rare', keep: c => /^S\d/.test(c.id) && /V$/.test(c.name) },
   { r: 'V', label: 'V full art', rarity: 'Character Super Rare', keep: c => /V$/.test(c.name) },
 ]
-export const RARITY_LABEL = { AR: 'AR', SAR: 'SAR', CHR: 'CHR', V: 'V full art' }
+export const RARITY_LABEL = { AR: 'AR', SAR: 'SAR', CHR: 'CHR', V: 'V full art', FR: 'FR' }
 
 const readCache = (k) => { try { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); return v && Date.now() - v.at < DAY ? v.data : null } catch { return null } }
 const writeCache = (k, data) => { try { localStorage.setItem(k, JSON.stringify({ at: Date.now(), data })) } catch { /* quota */ } }
@@ -70,11 +70,30 @@ const LIMITLESS = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc'
 export const cardImage = (card, quality = 'low') => {
   if (!card) return null
   if (card.img) return `${card.img}/${quality}.webp`
-  if (!card.set || !card.num) return null
+  if (!card.set || !card.num || card.lang) return null
   const num = String(card.num).replace(/^0+(?=\d)/, '')
   return `${LIMITLESS}/${card.set}/${card.set}_${num}_R_JP_${quality === 'high' ? 'LG' : 'SM'}.png`
 }
 export const dexLabel = (dex) => `#${String(dex).padStart(3, '0')}`
+
+// ── Cartes hors liste (autres langues) ──
+// Une carte qui n'est pas dans la liste japonaise (ex. promo française) peut être choisie dans la feuille
+// d'une case : son id est préfixé par la langue (« fr:svp-207 ») et l'objet carte est copié dans
+// slot.custom (il n'est pas dans pokemon-ar-ja.json).
+export const splitId = (id) => { const m = /^([a-z]{2}):(.+)$/.exec(id ?? ''); return m ? { lang: m[1], raw: m[2] } : { lang: 'ja', raw: id } }
+export const slotCard = (slot, data) => (slot?.card ? (slot.custom?.id === slot.card ? slot.custom : data.byId[slot.card]) ?? null : null)
+
+const otherMem = {}
+export async function fetchOtherCards(dex, lang = 'fr') {
+  const key = `${lang}:${dex}`
+  if (otherMem[key]) return otherMem[key]
+  const list = await fetch(`https://api.tcgdex.net/v2/${lang}/cards?dexId=eq:${dex}`).then(r => r.json()).catch(() => [])
+  const cards = (Array.isArray(list) ? list : [])
+    .filter(c => c.image)
+    .map(c => ({ id: `${lang}:${c.id}`, r: 'FR', lang, dex, ja: c.name, set: c.id.replace(/-[^-]+$/, ''), setName: c.id.replace(/-[^-]+$/, '').toUpperCase(), num: c.localId, img: c.image }))
+    .reverse() // les plus récentes d'abord
+  return (otherMem[key] = cards)
+}
 
 // ── Prix Cardmarket (via TCGdex) ──
 const priceMem = {}
@@ -83,7 +102,8 @@ export async function fetchPrice(id) {
   const cached = readCache(`pkm_price_${id}`)
   if (cached !== null) return (priceMem[id] = cached)
   try {
-    const d = await fetch(`${API}/cards/${encodeURIComponent(id)}`).then(r => r.json())
+    const { lang, raw } = splitId(id)
+    const d = await fetch(`https://api.tcgdex.net/v2/${lang}/cards/${encodeURIComponent(raw)}`).then(r => r.json())
     const cm = d?.pricing?.cardmarket
     const p = cm ? { trend: cm.trend || cm.avg || null, avg30: cm.avg30 ?? null, low: cm.low ?? null } : { trend: null }
     writeCache(`pkm_price_${id}`, p)

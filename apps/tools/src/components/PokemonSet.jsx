@@ -5,7 +5,7 @@ import BottomSheet from './BottomSheet'
 import EmptyState from './EmptyState'
 import AnimatedNumber from './AnimatedNumber'
 import {
-  DEFAULT_JPY_EUR, MAX_DEX, RARITY_LABEL, cardImage, dexLabel, fmtEur, fmtYen, useJpyRate, usePokemonData, usePrices,
+  DEFAULT_JPY_EUR, MAX_DEX, RARITY_LABEL, cardImage, fetchOtherCards, slotCard, dexLabel, fmtEur, fmtYen, useJpyRate, usePokemonData, usePrices,
 } from '../lib/pokemon'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
@@ -263,7 +263,7 @@ function RarityBadge({ r, className = '' }) {
 }
 
 function Slot({ dex, data, slot, onOpen }) {
-  const card = slot?.card ? data.byDex[dex]?.find(c => c.id === slot.card) : null
+  const card = slotCard(slot, data)
   const hasAr = !!data.byDex[dex]
   const name = data.names[dex] ?? dexLabel(dex)
   return (
@@ -291,11 +291,24 @@ function Slot({ dex, data, slot, onOpen }) {
 // ── Feuille d'une case : choix de la carte, possédée, prix payé ─────────────
 
 function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
-  const all = data.byDex[dex] ?? []
+  const listed = data.byDex[dex] ?? []
+  // Autres cartes (françaises) : chargées à la demande, pour une carte absente de la liste japonaise
+  const [others, setOthers] = useState(slot.custom ? [slot.custom] : [])
+  const [loadingOthers, setLoadingOthers] = useState(false)
+  const [othersLoaded, setOthersLoaded] = useState(false)
+  const [kind, setKind] = useState(slot.custom ? 'FR' : 'all')
+  const all = [...listed, ...others]
   const kinds = [...new Set(all.map(c => c.r))]
-  const [kind, setKind] = useState('all')
   const options = kind === 'all' ? all : all.filter(c => c.r === kind)
-  const prices = usePrices(slot.owned ? [] : all.map(c => c.id))
+  const prices = usePrices(slot.owned ? [] : options.slice(0, 40).map(c => c.id))
+  const showOthers = async () => {
+    setLoadingOthers(true)
+    const list = await fetchOtherCards(dex)
+    setOthers(prev => [...prev, ...list.filter(c => !prev.some(p => p.id === c.id))])
+    setLoadingOthers(false)
+    setOthersLoaded(true)
+    setKind('FR')
+  }
   const [card, setCard] = useState(slot.card ?? null)
   const [owned, setOwned] = useState(!!slot.owned)
   const name = data.names[dex] ?? dexLabel(dex)
@@ -307,13 +320,13 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
         <p className="text-[20px] font-semibold tracking-tight text-dark">{name}</p>
       </div>
       {all.length === 0 ? (
-        <EmptyState size="sm" kicker="Pas encore de carte" title="Aucune AR, SAR ou V full art" subtitle="Aucune de ces cartes japonaises n’existe encore pour ce Pokémon. La case reste vide pour l’instant." />
+        <EmptyState size="sm" kicker="Pas encore de carte" title="Aucune AR, SAR ou V full art" subtitle="Aucune de ces cartes japonaises n’existe encore pour ce Pokémon. Tu peux choisir une carte française ci-dessous." />
       ) : (
         <>
           <p className="text-[12px] text-muted -mb-1">Choisis la carte à mettre dans le classeur</p>
           {kinds.length > 1 && (
             <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-1 px-1">
-              {['all', ...['SAR', 'AR', 'CHR', 'V'].filter(k => kinds.includes(k))].map(k => (
+              {['all', ...['SAR', 'AR', 'CHR', 'V', 'FR'].filter(k => kinds.includes(k))].map(k => (
                 <button key={k} onClick={() => setKind(k)} style={NOMIN}
                   className={`h-8 px-3.5 shrink-0 rounded-full text-[12px] font-semibold whitespace-nowrap ${kind === k ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}>
                   {k === 'all' ? `Toutes · ${all.length}` : `${RARITY_LABEL[k]} · ${all.filter(c => c.r === k).length}`}
@@ -348,6 +361,16 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
         </>
       )}
 
+      {!othersLoaded && (
+        <button onClick={showOthers} disabled={loadingOthers} style={NOMIN}
+          className="h-11 rounded-full border border-dashed border-line-strong text-[13px] font-semibold text-dark disabled:opacity-50">
+          {loadingOthers ? 'Chargement…' : 'Ta carte n’y est pas ? Voir les cartes françaises'}
+        </button>
+      )}
+      {othersLoaded && kind === 'FR' && others.length === 0 && (
+        <p className="text-[12px] text-muted text-center">Aucune carte française trouvée pour ce Pokémon.</p>
+      )}
+
       {/* Barre du bas toujours visible : « Je l'ai » + Enregistrer sur la même ligne */}
       <div className="sticky -bottom-6 -mx-6 -mb-6 px-6 pt-3 pb-6 bg-elevated border-t border-line flex items-center gap-2 z-10">
         {all.length > 0 && (
@@ -360,7 +383,7 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
           </button>
         )}
         <button
-          onClick={() => onSave({ card, owned: owned && !!card, price: null, offer: owned && card ? null : slot.offer ?? null })}
+          onClick={() => onSave({ card, custom: all.find(c => c.id === card && c.lang) ?? null, owned: owned && !!card, price: null, offer: owned && card ? null : slot.offer ?? null })}
           disabled={all.length > 0 && owned && !card}
           className="flex-1 min-w-0 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40 truncate px-3"
         >
@@ -414,7 +437,7 @@ function Guide({ data, slots, rate, live, manualRate, onRate, onSlot, onOpen }) 
   const [sort, setSort] = useState('dex')
   const wanted = Object.entries(slots)
     .filter(([, s]) => s.card && !s.owned)
-    .map(([dex, s]) => ({ dex: Number(dex), slot: s, card: data.byId[s.card] }))
+    .map(([dex, s]) => ({ dex: Number(dex), slot: s, card: slotCard(s, data) }))
     .filter(x => x.card)
   const prices = usePrices(wanted.map(w => w.card.id))
   const todo = Array.from({ length: MAX_DEX }, (_, i) => i + 1).filter(d => data.byDex[d] && !slots[d]?.card).length

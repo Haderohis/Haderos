@@ -80,6 +80,7 @@ export default function Home() {
   const [sessionDates, setSessionDates] = useState(null) // Set des jours avec au moins 1 exercice
   const [sheet, setSheet] = useState(null)        // 'sleep' | 'weight' | 'morning' | null
   const [logsLoaded, setLogsLoaded] = useState(false)
+  const [todayEvents, setTodayEvents] = useState(null) // événements du calendrier aujourd'hui (les miens + partagés)
   const [recoveryDates, setRecoveryDates] = useState(new Set()) // jours de récup déclarés
   const [recoveryError, setRecoveryError] = useState(false)
 
@@ -132,6 +133,17 @@ export default function Home() {
     }, { onConflict: 'user_id,log_date' })
     if (error) { setHealthError(true); fetchLogs() }
   }
+
+  useEffect(() => {
+    if (!user) return
+    supabase
+      .from('calendar_events')
+      .select('id, title, event_date, end_date, start_time')
+      .lte('event_date', todayStr)
+      .or(`end_date.gte.${todayStr},and(end_date.is.null,event_date.eq.${todayStr})`)
+      .order('start_time', { ascending: true, nullsFirst: true })
+      .then(({ data }) => setTodayEvents(data ?? []))
+  }, [user])
 
   const fetchRecovery = () => {
     if (!user) return
@@ -191,6 +203,7 @@ export default function Home() {
           <section className="relative h-[210px] rounded-[28px] overflow-hidden border border-line">
             <LiquidShader />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+            {todayEvents && <TodayEventBadge events={todayEvents} onClick={() => navigate('/calendar')} />}
             <div className="relative h-full flex flex-col justify-end p-5">
               <p className="text-[12px] font-medium text-white/70 first-letter:uppercase">{dateLabel}</p>
               <h2 className="text-[34px] leading-[1.05] font-semibold tracking-tight text-white">
@@ -256,6 +269,37 @@ export default function Home() {
           onClose={() => setSheet(null)}
           onSaved={() => { setSheet(null); fetchLogs() }}
         />
+      )}
+    </div>
+  )
+}
+
+// ─── Événement du jour (verre dépoli, en haut à droite de l'encart) ───────────
+
+function TodayEventBadge({ events, onClick }) {
+  const first = events[0]
+  const more = events.length - 1
+  return (
+    <div
+      onClick={onClick}
+      role="button"
+      aria-label="Voir le calendrier"
+      className="absolute top-3 right-3 z-10 max-w-[62%] min-h-0 min-w-0 cursor-pointer rounded-[16px] px-3 py-2
+                 bg-white/10 backdrop-blur-xl border border-white/20 shadow-[0_8px_24px_rgba(0,0,0,0.25)]
+                 text-white"
+    >
+      <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.1em] text-white/70">
+        <span className={`w-1.5 h-1.5 rounded-full ${first ? 'bg-aurora' : 'bg-white/40'}`} />
+        Aujourd'hui
+      </p>
+      {first ? (
+        <p className="text-[13px] font-semibold leading-tight truncate mt-0.5">
+          {first.start_time && <span className="text-white/70 font-medium">{fmtTime(first.start_time)} · </span>}
+          {first.title}
+          {more > 0 && <span className="text-white/70 font-medium"> +{more}</span>}
+        </p>
+      ) : (
+        <p className="text-[13px] font-medium leading-tight mt-0.5 text-white/90">Aucun événement</p>
       )}
     </div>
   )

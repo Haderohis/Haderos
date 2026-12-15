@@ -45,6 +45,9 @@ function wakeDateForBedNow() {
   return toDateStr(d.getHours() >= 12 ? addDays(d, 1) : d)
 }
 
+/** Heure plausible de coucher (18 h – 6 h) ; une heure en journée = bouton touché par erreur. */
+const isNightTime = (t) => { if (!t) return false; const h = Number(String(t).slice(0, 2)); return h >= 18 || h < 6 }
+
 const MORNING_KEY = 'home_morning_prompt'
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -417,8 +420,9 @@ function SleepCard({ logs, today, onEdit, onBed }) {
       <p className="text-[10px] text-accent text-right mb-2">7 dernières nuits</p>
 
       {(() => {
-        // Coucher déjà noté pour la nuit qui vient (ou en cours) ?
-        const pending = logs.find(l => l.log_date === wakeDateForBedNow() && l.bed_time && l.sleep_minutes == null)
+        // Coucher déjà noté pour la nuit qui vient (ou en cours) ? Seulement une vraie heure de coucher
+        // (18 h – 6 h) : une heure notée en pleine journée ne bloque plus le bouton « Je me couche ».
+        const pending = logs.find(l => l.log_date === wakeDateForBedNow() && l.sleep_minutes == null && isNightTime(l.bed_time))
         return pending ? (
           <div className="mt-auto h-9 rounded-full bg-soft flex items-center justify-center gap-1.5 text-[12px] text-muted">
             <MoonIcon size={12} color="rgb(var(--color-muted))" />
@@ -664,7 +668,7 @@ function SaveButton({ disabled, saving, onClick }) {
 }
 
 export function SleepSheet({ user, todayStr, current, onClose, onSaved, embedded = false }) {
-  const [bed, setBed] = useState(current?.bed_time?.slice(0, 5) ?? '23:30')
+  const [bed, setBed] = useState(isNightTime(current?.bed_time) ? current.bed_time.slice(0, 5) : '23:30')
   const [wake, setWake] = useState(current?.wake_time?.slice(0, 5) ?? '07:30')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -706,7 +710,8 @@ export function SleepSheet({ user, todayStr, current, onClose, onSaved, embedded
 }
 
 function MorningSheet({ user, todayStr, firstName, current, logs, onClose, onSaved }) {
-  const [bed, setBed] = useState(current?.bed_time?.slice(0, 5) ?? '')
+  // Heure de coucher en pleine journée (bouton touché par erreur) : ignorée
+  const [bed, setBed] = useState(isNightTime(current?.bed_time) ? current.bed_time.slice(0, 5) : '')
   const [wake, setWake] = useState(nowHHMM())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -773,7 +778,7 @@ function MorningSheet({ user, todayStr, firstName, current, logs, onClose, onSav
           <input type="time" value={wake} onChange={e => setWake(e.target.value)} className={inputCls + ' field-picker'} />
         </label>
       </div>
-      {!current?.bed_time && (
+      {!isNightTime(current?.bed_time) && (
         <p className="text-[11px] text-accent -mt-2">Pense au bouton « Je me couche » ce soir : l'heure sera notée toute seule.</p>
       )}
       {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}

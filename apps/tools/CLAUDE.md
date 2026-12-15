@@ -8,7 +8,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 - **Routing** : React Router DOM v6 — `basename={import.meta.env.BASE_URL}`
 - **Styling** : Tailwind CSS + PostCSS
 - **Backend/BDD** : Supabase (PostgreSQL + Auth + Storage)
-- **Mobile** : Capacitor (Android/iOS)
+- **Mobile** : PWA installable (voir plus bas) · Capacitor (Android/iOS) configuré mais pas utilisé
 - **Drag & drop** : @dnd-kit
 - **Design** : thème **Kaizen** par défaut (fond noir, cartes `#0E0E10`, bordures `#1C1C1F`, accent dégradé « aurore », police Inter Tight, boutons pilule). Thèmes Violet et Cottagecore (glassmorphism clair) toujours sélectionnables dans Paramètres.
 - **Couleurs = tokens de thème** (`src/styles/index.css`, `[data-theme]`) : `bg-base`, `bg-surface` (cartes), `bg-elevated` (menus, modales), `border-line`, `border-line-strong`, `bg-soft` (champs), `text-dark` / `text-muted` / `text-accent`, `bg-primary` + `text-on-primary`, `bg-scrim`, `bg-aurora` / `text-aurora`. Ne pas écrire de couleurs en dur (`bg-white`, `#6c63ff`…) : elles cassent le thème sombre.
@@ -558,3 +558,10 @@ Exporte 4 SVG inline réutilisables : `LeafSmall` · `LeafBig` · `Flower` · `M
 - Ajouter `cc-border` sur toutes les cards/items et sur les boutons d'action principaux
 - Boutons d'action : ajouter aussi `border-2` pour que `cc-border` s'applique (la classe ne définit que la couleur+épaisseur)
 - Thème violet : garder les borders fins d'origine (`border-white/85` etc.), ne pas modifier
+
+## PWA (application installable)
+
+- `public/manifest.webmanifest` (nom HadeTools, `start_url`/`scope` = `./` → `/tools/` en prod), icônes dans `public/icons/` (générées depuis `public/favicon.svg` : fond noir + mallette en dégradé aurore ; `maskable-512.png` pour Android).
+- `public/sw.js` : service worker écrit à la main. Navigations réseau d'abord avec repli sur `index.html` en cache (hors ligne) ; `assets/` et `icons/` en cache d'abord ; rien d'autre (Supabase passe direct). Gère déjà `push` (payload JSON `{ title, body, url, tag }`) et `notificationclick`. Changer `CACHE` pour forcer une purge.
+- `src/lib/pwa.js` : `registerPWA()` (appelé dans `main.jsx`, service worker **uniquement en build prod**) + `useInstallPrompt()` → bouton « Installer l'app » dans le Drawer quand Chrome/Edge propose l'installation. Sur iPhone : Safari → Partager → « Sur l'écran d'accueil ».
+- `.htaccess` : `no-cache` sur `sw.js`, `manifest.webmanifest`, `index.html` pour que les mises à jour arrivent au prochain lancement.

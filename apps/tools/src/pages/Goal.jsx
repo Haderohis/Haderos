@@ -6,7 +6,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices } from '../components/ChartKit'
-import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TierEmblem, ChampionIcon } from '../components/TftParts'
+import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TierEmblem, ChampionIcon, RankProgressBar } from '../components/TftParts'
 import { useChampions, champName } from '../lib/tftChampions'
 import { TftIcon } from '../components/GoalsCard'
 import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, championStats, ladder, pastSets, rankLabel, tacticsUrl, tftStats, tierAt } from '../lib/tft'
@@ -163,7 +163,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
               ? `≈ ${s.eta} partie${s.eta > 1 ? 's' : ''} au rythme des ${Math.min(20, n)} dernières (${s.perGame > 0 ? '+' : ''}${Math.round(s.perGame)} LP par partie)`
               : n ? 'Pas d’estimation : les dernières parties ne font pas monter les LP.' : 'L’estimation apparaîtra après tes premières parties.'}
           </p>
-          <ProgressBar value={s.currentValue} start={goal.config?.start} />
+          <RankProgressBar value={s.currentValue} start={goal.config?.start} />
           <div className="flex items-center gap-2 mt-3">
             <button
               onClick={() => runSync(false)}
@@ -286,53 +286,6 @@ function Stat({ label, value, accent, critical }) {
     <div className="rounded-[20px] bg-surface border border-line px-3 py-3 min-w-0">
       <p className={`text-[20px] font-semibold tracking-tight leading-none truncate ${accent ? 'text-aurora w-fit' : 'text-dark'}`} style={critical ? { color: CORAL } : undefined}>{value}</p>
       <p className="text-[11px] text-muted mt-1.5 truncate">{label}</p>
-    </div>
-  )
-}
-
-// Barre de progression découpée par rang, du tier de départ jusqu'à Master :
-// un segment par tier (couleur du tier), traits pour les divisions, point = rang actuel.
-function ProgressBar({ value, start }) {
-  if (value == null) return null
-  const base = ladder(start) ?? value
-  const first = Math.max(0, Math.min(6, Math.floor(Math.min(base, value) / 400)))
-  const tiers = TIERS.slice(first, 7)
-  const showDivisions = tiers.length <= 3
-  return (
-    <div className="mt-4">
-      <div className="flex items-center gap-2">
-        <div className="flex-1 flex gap-[3px]">
-          {tiers.map((t, i) => {
-            const from = (first + i) * 400
-            const fill = Math.max(0, Math.min(1, (value - from) / 400))
-            const [light, dark] = TIER_COLORS[t.key]
-            const here = value >= from && value < from + 400
-            return (
-              <div key={t.key} className="relative flex-1 h-2.5 rounded-full overflow-visible" style={{ background: dark + '40' }}>
-                <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${fill * 100}%`, background: `linear-gradient(90deg, ${dark}, ${light})` }} />
-                {[25, 50, 75].map(p => <span key={p} className="absolute top-0 bottom-0 w-px bg-black/50" style={{ left: `${p}%` }} />)}
-                {here && <span className="absolute top-1/2 w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full bg-white border-2" style={{ left: `${fill * 100}%`, borderColor: light }} />}
-              </div>
-            )
-          })}
-        </div>
-        <TierEmblem tier="MASTER" size={22} />
-      </div>
-      <div className="flex gap-2 mt-1.5">
-        <div className="flex-1 flex gap-[3px]">
-          {tiers.map(t => (
-            <div key={t.key} className="flex-1 min-w-0 flex flex-col items-center">
-              <span className="text-[10px] font-medium truncate max-w-full" style={{ color: TIER_COLORS[t.key][0] }}>{t.label}</span>
-              {showDivisions && (
-                <div className="w-full flex text-[9px] text-muted">
-                  {DIVISIONS.map(d => <span key={d} className="flex-1 text-center">{d}</span>)}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-        <span className="w-[22px] text-[10px] font-semibold text-dark flex justify-center"><span className="-mx-3">Master</span></span>
-      </div>
     </div>
   )
 }

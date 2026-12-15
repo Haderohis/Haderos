@@ -4,8 +4,8 @@ import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BottomSheet from './BottomSheet'
 import EmptyState from './EmptyState'
-import { RankPicker, TierEmblem } from './TftParts'
-import { MASTER_VALUE, REGIONS, ladder, rankLabel, tftStats } from '../lib/tft'
+import { RankPicker, RankProgressBar, TierEmblem } from './TftParts'
+import { REGIONS, rankLabel, tftStats } from '../lib/tft'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 // Objectifs : carrousel de l'accueil, cartes visuelles réutilisées par la page /goals, création.
@@ -136,9 +136,6 @@ export function GoalTile({ goal, games, onOpen }) {
   const { theme } = useTheme()
   const s = tftStats(goal, games)
   const kaizen = theme === 'kaizen'
-  const base = ladder(goal.config?.start) ?? s.currentValue ?? 0
-  const lo = Math.min(Math.floor(base / 400) * 400, s.currentValue ?? base)
-  const pct = s.currentValue != null && MASTER_VALUE > lo ? Math.max(2, Math.min(100, ((s.currentValue - lo) / (MASTER_VALUE - lo)) * 100)) : 0
   return (
     <button
       onClick={onOpen}
@@ -164,9 +161,7 @@ export function GoalTile({ goal, games, onOpen }) {
             <p className="text-[12px] font-semibold text-dark">{s.current ? rankLabel(s.current) : 'Non classé'}</p>
           </div>
         </div>
-        <div className="mt-4 h-1.5 rounded-full bg-white/10 overflow-hidden">
-          <div className="h-full rounded-full bg-aurora" style={{ width: `${pct}%` }} />
-        </div>
+        <RankProgressBar value={s.currentValue} start={goal.config?.start} />
       </div>
     </button>
   )

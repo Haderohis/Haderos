@@ -7,6 +7,7 @@ import AppHeader from '../components/AppHeader'
 import { TextField } from '../components/FormFields'
 import { useTheme, THEMES } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
+import { REQUIRED_TABS, OPTIONAL_TABS, useHiddenTabs } from '../lib/tabs'
 
 export default function Settings() {
   const { user, loading } = useAuth()
@@ -102,6 +103,9 @@ export default function Settings() {
           </div>
         </div>
 
+        {/* Section Onglets : afficher / masquer (Accueil et Calendrier obligatoires) */}
+        <TabsSection />
+
         {/* Section Thème */}
         <div className={`bg-surface border backdrop-blur-md rounded-[24px] p-5 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
           {isCottagecore && <>
@@ -164,6 +168,38 @@ export default function Settings() {
           </div>
         </div>
       </main>
+    </div>
+  )
+}
+
+function TabsSection() {
+  const { isHidden, toggle } = useHiddenTabs()
+  const row = 'flex items-center justify-between gap-3 h-12'
+  return (
+    <div className="bg-surface border border-line rounded-[24px] p-5">
+      <p className="text-[11px] font-medium text-muted uppercase tracking-[0.12em]">Onglets</p>
+      <p className="text-[12px] text-muted mt-1 mb-2">Choisis les onglets du menu. Masquer Sport ou Objectifs retire aussi leur carte de l’accueil.</p>
+      <div className="flex flex-col divide-y divide-line">
+        {REQUIRED_TABS.map(t => (
+          <div key={t.path} className={row}>
+            <span className="text-[14px] font-medium text-dark">{t.label}</span>
+            <span className="text-[12px] text-muted">Toujours affiché</span>
+          </div>
+        ))}
+        {OPTIONAL_TABS.map(t => {
+          const on = !isHidden(t.path)
+          return (
+            <button key={t.path} onClick={() => toggle(t.path)} className={`${row} w-full text-left`} role="switch" aria-checked={on} style={{ minHeight: 0 }}>
+              <span className="min-w-0">
+                <span className={`block text-[14px] font-medium ${on ? 'text-dark' : 'text-muted'}`}>{t.label}</span>
+              </span>
+              <span className={`w-12 h-7 shrink-0 rounded-full p-0.5 flex transition-colors ${on ? 'bg-aurora justify-end' : 'bg-elevated border border-line-strong justify-start'}`}>
+                <span className="w-6 h-6 rounded-full bg-white" />
+              </span>
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

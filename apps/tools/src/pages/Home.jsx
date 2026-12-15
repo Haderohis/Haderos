@@ -7,6 +7,7 @@ import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { computeDayStreak, STREAK_BREAK_DAYS } from '../lib/streak'
+import { useHiddenTabs } from '../lib/tabs'
 import { addDays, fmtDuration, fmtTime, fmtKg, sleepTone, avg } from '../lib/health'
 import HealthRecap from '../components/HealthRecap'
 import AppHeader from '../components/AppHeader'
@@ -52,6 +53,7 @@ export default function Home() {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
   const profile = useProfile(user)
+  const { isHidden } = useHiddenTabs()
 
   const today = useMemo(() => new Date(), [])
   const todayStr = toDateStr(today)
@@ -209,23 +211,23 @@ export default function Home() {
             </p>
           )}
 
-          {/* ── Sport ── */}
-          <SportCard
+          {/* ── Sport (masquable dans Réglages → Onglets) ── */}
+          {!isHidden('/sport') && <SportCard
             sessionDates={sessionDates}
             todayProgress={todayProgress}
             recoveryDates={recoveryDates}
             today={today}
             onGo={() => navigate('/sport')}
             onToggleRecovery={toggleRecovery}
-          />
-          {recoveryError && !healthError && (
+          />}
+          {recoveryError && !healthError && !isHidden('/sport') && (
             <p className="text-[11px] text-muted px-1">
               Pour les jours de récup, lance <code className="text-dark">supabase/health_logs_add_columns.sql</code> dans Supabase.
             </p>
           )}
 
-          {/* ── Objectifs (contenu à venir) ── */}
-          <GoalsCard user={user} />
+          {/* ── Objectifs (masquable dans Réglages → Onglets) ── */}
+          {!isHidden('/goals') && <GoalsCard user={user} />}
         </div>
       </main>
 

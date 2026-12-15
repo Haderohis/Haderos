@@ -3,6 +3,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { useState } from 'react'
 import { useInstallPrompt, isStandalone, installPlatform } from '../lib/pwa'
+import { useHiddenTabs } from '../lib/tabs'
 import BottomSheet from './BottomSheet'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
@@ -91,6 +92,7 @@ export default function Drawer({ open, onClose }) {
   const profile = useProfile(user)
   const { canInstall, install } = useInstallPrompt()
   const [installHelp, setInstallHelp] = useState(false)
+  const { isHidden } = useHiddenTabs() // onglets masqués dans Réglages
   // Bouton visible partout sauf dans l'app installée : installation directe si le navigateur la propose, sinon mode d'emploi
   const showInstall = canInstall || !isStandalone()
 
@@ -152,7 +154,7 @@ export default function Drawer({ open, onClose }) {
 
           {/* Navigation — scrollable */}
           <div className="flex-1 overflow-y-auto px-3 pt-4 flex flex-col gap-1 min-h-0">
-            {NAV_ITEMS.filter(({ path }) => VISIBLE_PATHS.includes(path)).map(({ path, label, icon }) => {
+            {NAV_ITEMS.filter(({ path }) => VISIBLE_PATHS.includes(path) && !isHidden(path)).map(({ path, label, icon }) => {
               const active = location.pathname === path
               return (
                 <button

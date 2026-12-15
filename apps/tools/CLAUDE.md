@@ -184,6 +184,11 @@ Toutes les tables ont RLS activé.
 - **Upsert** : utiliser `onConflict` pour les tables avec contrainte unique
 - **Images locales** : resize canvas → base64 JPEG (max 200×280, qualité 0.82) stocké dans `cover_url`
 
+## Onglets masquables (Réglages → Onglets)
+
+- `lib/tabs.js` : `REQUIRED_TABS` (Accueil, Calendrier, toujours affichés) et `OPTIONAL_TABS` (Collection, Sport, Cuisine, Objectifs). `useHiddenTabs()` lit/écrit localStorage `tools_hidden_tabs` (par appareil).
+- Drawer filtre aussi par `isHidden` (en plus de `VISIBLE_PATHS`). Accueil : Sport masqué → pas de `SportCard` ; Objectifs masqué → pas de `GoalsCard`. Un nouvel onglet optionnel s'ajoute dans `OPTIONAL_TABS`.
+
 ## États vides (règle permanente)
 
 **Tous** les états vides, actuels et futurs, utilisent `<EmptyState kicker title subtitle size?>` (`src/components/EmptyState.jsx`) : en Kaizen, carte avec le fond chrome liquide (`assets/chrome-liquide.jpg`) comme « Aucun événement » du calendrier ; en Violet/Cottagecore, carte simple centrée. `size="sm"` dans les feuilles et petits panneaux. Ne pas écrire d'état vide en texte gris ou en carte maison. (Demande de l'utilisateur, 2026-12-15.)

@@ -64,11 +64,28 @@ Deno.serve(async (req) => {
     const live = e ? { tier: e.tier, division: apex ? null : e.rank, lp: e.leaguePoints, at: new Date().toISOString() } : null
 
     // 3. Parties depuis la création de l'objectif
-    const since = Math.floor(new Date(goal.created_at).getTime() / 1000) - 3 * 86400
+    // Depuis « Repartir de maintenant » (config.history_from) sinon depuis la création de l'objectif (− 3 jours)
+    const since = cfg.history_from
+      ? Math.floor(new Date(cfg.history_from).getTime() / 1000)
+      : Math.floor(new Date(goal.created_at).getTime() / 1000) - 3 * 86400
     const ids: string[] = await riot(route.regional, `/tft/match/v1/matches/by-puuid/${puuid}/ids?count=20&startTime=${since}`)
     const { data: existing } = await supabase.from('tft_games').select('match_id').eq('goal_id', goal.id).not('match_id', 'is', null)
     const known = new Set((existing ?? []).map((g: any) => g.match_id))
     const fresh = ids.filter(id => !known.has(id))
+
+    // Parties déjà importées sans champions (importées avant la migration) : on les complète (10 max par synchro)
+    const { data: noUnits, error: noUnitsErr } = await supabase.from('tft_games').select('id, match_id').eq('goal_id', goal.id).not('match_id', 'is', null).is('units', null).limit(10)
+    if (!noUnitsErr) {
+      for (const g of noUnits ?? []) {
+        const m = await riot(route.regional, `/tft/match/v1/matches/${g.match_id}`)
+        const me = m?.info?.participants?.find((p: any) => p.puuid === puuid)
+        if (!me) continue
+        await supabase.from('tft_games').update({
+          units: (me.units ?? []).map((u: any) => ({ id: u.character_id, tier: u.tier, rarity: u.rarity, items: u.itemNames ?? [] })),
+          set_number: m.info.tft_set_number ?? null,
+        }).eq('id', g.id)
+      }
+    }
 
     const rows: any[] = []
     for (const id of fresh) {

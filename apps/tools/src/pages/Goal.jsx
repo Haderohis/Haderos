@@ -276,7 +276,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         />
       )}
       {sheet?.kind === 'settings' && (
-        <GoalSettings goal={goal} current={s.current} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
+        <GoalSettings goal={goal} current={s.current} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange(); load() }} onDeleted={onDeleted} />
       )}
     </>
   )
@@ -354,6 +354,19 @@ function GoalSettings({ goal, current, onClose, onSaved, onDeleted }) {
   const [start, setStart] = useState(goal.config?.start ?? { tier: 'GOLD', division: 'IV', lp: 0 })
   const [confirmDel, setConfirmDel] = useState(false)
   const [confirmSet, setConfirmSet] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
+
+  // Repartir de maintenant : efface toutes les parties, le rang de départ devient le rang actuel,
+  // et la synchro Riot n'importe plus que les parties jouées à partir de maintenant (config.history_from)
+  const resetHistory = async () => {
+    const now = new Date().toISOString()
+    const c = goal.config ?? {}
+    await supabase.from('tft_games').delete().eq('goal_id', goal.id)
+    await supabase.from('goals').update({
+      config: { ...c, history_from: now, set_start: now, past_sets: [], start: current ? { tier: current.tier, division: current.division ?? null, lp: current.lp ?? 0 } : (c.start ?? null) },
+    }).eq('id', goal.id)
+    onSaved()
+  }
 
   // Nouveau set : le classement repart de zéro, les parties d'avant passent dans « Sets précédents »
   const newSet = async () => {
@@ -419,6 +432,18 @@ function GoalSettings({ goal, current, onClose, onSaved, onDeleted }) {
           </div>
         ) : (
           <button onClick={() => setConfirmSet(true)} className="h-10 rounded-full bg-surface border border-line-strong text-dark text-[13px] font-semibold">Commencer un nouveau set</button>
+        )}
+      </div>
+      <div className="rounded-[18px] bg-soft/60 border border-line p-3.5 flex flex-col gap-2">
+        <p className="text-[14px] font-semibold text-dark">Repartir de maintenant</p>
+        <p className="text-[12px] text-muted leading-snug">Efface toutes les parties enregistrées. Ton rang actuel ({current ? rankLabel(current) : 'inconnu'}) devient le point de départ, et la synchro Riot n’importera que les parties jouées à partir de maintenant.</p>
+        {confirmReset ? (
+          <div className="flex gap-2">
+            <button onClick={() => setConfirmReset(false)} className="flex-1 h-10 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Annuler</button>
+            <button onClick={resetHistory} className="flex-1 h-10 rounded-full text-[13px] font-semibold text-white" style={{ background: CORAL }}>Tout effacer</button>
+          </div>
+        ) : (
+          <button onClick={() => setConfirmReset(true)} className="h-10 rounded-full bg-surface border border-line-strong text-dark text-[13px] font-semibold">Effacer l’historique</button>
         )}
       </div>
       {confirmDel ? (

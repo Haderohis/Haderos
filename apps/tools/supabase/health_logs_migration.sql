@@ -23,3 +23,7 @@ CREATE INDEX IF NOT EXISTS health_logs_user_date ON health_logs (user_id, log_da
 
 -- Jour de récupération déclaré depuis l'accueil (ne casse pas le streak sport)
 ALTER TABLE health_logs ADD COLUMN IF NOT EXISTS is_recovery boolean NOT NULL DEFAULT false;
+
+-- Composition corporelle saisie avec la pesée
+ALTER TABLE health_logs ADD COLUMN IF NOT EXISTS muscle_kg numeric(5,2) NULL CHECK (muscle_kg > 0);
+ALTER TABLE health_logs ADD COLUMN IF NOT EXISTS fat_pct   numeric(4,1) NULL CHECK (fat_pct >= 0 AND fat_pct <= 100);

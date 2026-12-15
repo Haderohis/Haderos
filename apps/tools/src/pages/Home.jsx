@@ -99,7 +99,7 @@ export default function Home() {
     if (!user) return
     supabase
       .from('health_logs')
-      .select('log_date, bed_time, wake_time, sleep_minutes, weight_kg')
+      .select('*') // * : reste valide même si une colonne récente n'est pas encore migrée
       .eq('user_id', user.id)
       .gte('log_date', toDateStr(addDays(today, -27)))
       .order('log_date', { ascending: true })
@@ -241,7 +241,7 @@ export default function Home() {
           />
           {recoveryError && !healthError && (
             <p className="text-[11px] text-muted px-1">
-              Pour les jours de récup, lance <code className="text-dark">supabase/health_logs_add_recovery.sql</code> dans Supabase.
+              Pour les jours de récup, lance <code className="text-dark">supabase/health_logs_add_columns.sql</code> dans Supabase.
             </p>
           )}
         </div>
@@ -366,20 +366,20 @@ function SleepCard({ logs, today, onEdit, onBed }) {
           )
         })}
       </div>
-      <p className="text-[10px] text-accent text-right">7 dernières nuits</p>
+      <p className="text-[10px] text-accent text-right mb-2">7 dernières nuits</p>
 
       {(() => {
         // Coucher déjà noté pour la nuit qui vient (ou en cours) ?
         const pending = logs.find(l => l.log_date === wakeDateForBedNow() && l.bed_time && l.sleep_minutes == null)
         return pending ? (
-          <div className="mt-2 h-9 rounded-full bg-soft flex items-center justify-center gap-1.5 text-[12px] text-muted">
+          <div className="mt-auto h-9 rounded-full bg-soft flex items-center justify-center gap-1.5 text-[12px] text-muted">
             <MoonIcon size={12} color="rgb(var(--color-muted))" />
             Couché à {fmtTime(pending.bed_time)}
           </div>
         ) : (
           <button
             onClick={e => { e.stopPropagation(); onBed() }}
-            className="mt-2 h-9 min-h-0 rounded-full bg-primary text-on-primary text-[12px] font-semibold flex items-center justify-center gap-1.5"
+            className="mt-auto h-9 min-h-0 rounded-full bg-primary text-on-primary text-[12px] font-semibold flex items-center justify-center gap-1.5"
           >
             <MoonIcon size={12} color="rgb(var(--color-on-primary))" />
             Je me couche
@@ -391,6 +391,10 @@ function SleepCard({ logs, today, onEdit, onBed }) {
 }
 
 function WeightCard({ logs, today, onEdit }) {
+  const todayStr = toDateStr(today)
+  const weighedToday = logs.some(l => l.log_date === todayStr && l.weight_kg != null)
+  const lastMuscle = [...logs].reverse().find(l => l.muscle_kg != null)?.muscle_kg
+  const lastFat = [...logs].reverse().find(l => l.fat_pct != null)?.fat_pct
   const weights = logs.filter(l => l.weight_kg != null).map(l => ({ date: l.log_date, kg: Number(l.weight_kg) }))
   const since = (n) => toDateStr(addDays(today, -n))
   const last7 = weights.filter(w => w.date > since(7)).map(w => w.kg)
@@ -426,6 +430,18 @@ function WeightCard({ logs, today, onEdit }) {
           : mean != null ? 'Continue de te peser' : 'Ajoute une pesée'}
       </p>
 
+      {/* Composition corporelle (dernière mesure) */}
+      <div className="flex flex-col gap-0.5 mt-1.5 text-[11px]">
+        <p className="flex justify-between gap-2">
+          <span className="text-muted">Muscle</span>
+          <span className="text-dark font-medium">{lastMuscle != null ? `${fmtKg(Number(lastMuscle))} kg` : '–'}</span>
+        </p>
+        <p className="flex justify-between gap-2">
+          <span className="text-muted">Graisse</span>
+          <span className="text-dark font-medium">{lastFat != null ? `${fmtKg(Number(lastFat))} %` : '–'}</span>
+        </p>
+      </div>
+
       <div className="h-[38px] mt-2">
         {path ? (
           <svg viewBox="0 0 100 34" preserveAspectRatio="none" className="w-full h-full overflow-visible">
@@ -446,7 +462,22 @@ function WeightCard({ logs, today, onEdit }) {
           </div>
         )}
       </div>
-      <p className="text-[10px] text-accent text-right">14 derniers jours</p>
+      <p className="text-[10px] text-accent text-right mb-2">14 derniers jours</p>
+
+      {weighedToday ? (
+        <div className="mt-auto h-9 rounded-full bg-soft flex items-center justify-center gap-1.5 text-[12px] text-muted">
+          <ScaleIcon color="rgb(var(--color-muted))" />
+          Pesé aujourd'hui
+        </div>
+      ) : (
+        <button
+          onClick={e => { e.stopPropagation(); onEdit() }}
+          className="mt-auto h-9 min-h-0 rounded-full bg-primary text-on-primary text-[12px] font-semibold flex items-center justify-center gap-1.5"
+        >
+          <ScaleIcon color="rgb(var(--color-on-primary))" />
+          Me peser
+        </button>
+      )}
     </CardShell>
   )
 }
@@ -480,6 +511,15 @@ function CheckIcon({ size = 12 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  )
+}
+
+function ScaleIcon({ size = 12, color = 'currentColor' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <path d="M8.5 9a5 5 0 0 1 7 0M12 9l1.2-1.6" />
     </svg>
   )
 }
@@ -739,22 +779,34 @@ function WeightSheet({ user, todayStr, current, last, onClose, onSaved }) {
   const [kg, setKg] = useState(initial === '' ? '' : String(initial).replace('.', ','))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const value = parseFloat(String(kg).replace(',', '.'))
+  const toStr = (v) => (v == null ? '' : String(v).replace('.', ','))
+  const [muscle, setMuscle] = useState(toStr(current?.muscle_kg))
+  const [fat, setFat] = useState(toStr(current?.fat_pct))
+  const num = (v) => parseFloat(String(v).replace(',', '.'))
+  const value = num(kg)
   const valid = Number.isFinite(value) && value > 20 && value < 400
+  const muscleVal = num(muscle), fatVal = num(fat)
+  const muscleOk = muscle === '' || (Number.isFinite(muscleVal) && muscleVal > 0 && muscleVal < 200)
+  const fatOk = fat === '' || (Number.isFinite(fatVal) && fatVal >= 0 && fatVal <= 100)
 
   const save = async () => {
     setSaving(true); setError('')
-    const { error } = await supabase.from('health_logs').upsert({
-      user_id: user.id, log_date: todayStr, weight_kg: Math.round(value * 100) / 100, updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id,log_date' })
+    const row = { user_id: user.id, log_date: todayStr, weight_kg: Math.round(value * 100) / 100, updated_at: new Date().toISOString() }
+    // Envoyées seulement si remplies (et null si on efface une valeur déjà saisie)
+    if (muscle !== '') row.muscle_kg = Math.round(muscleVal * 100) / 100
+    else if (current?.muscle_kg != null) row.muscle_kg = null
+    if (fat !== '') row.fat_pct = Math.round(fatVal * 10) / 10
+    else if (current?.fat_pct != null) row.fat_pct = null
+    const { error } = await supabase.from('health_logs').upsert(row, { onConflict: 'user_id,log_date' })
     setSaving(false)
-    if (error) { setError('Impossible d\'enregistrer (la table health_logs existe-t-elle ?).'); return }
+    if (error) { setError(/muscle_kg|fat_pct/.test(error.message ?? '') ? 'Lance health_logs_add_columns.sql dans Supabase pour enregistrer muscle et graisse.' : 'Impossible d\'enregistrer (la table health_logs existe-t-elle ?).'); return }
     onSaved()
   }
 
   return (
     <BottomSheet onClose={onClose}>
       <SheetHeader title="Pesée du jour" subtitle="La moyenne sur 7 jours lisse les variations" />
+      <span className="text-[12px] text-muted -mb-2">Poids</span>
       <div className="relative">
         <input
           autoFocus
@@ -767,8 +819,25 @@ function WeightSheet({ user, todayStr, current, last, onClose, onSaved }) {
         />
         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] text-muted">kg</span>
       </div>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1 min-w-0">
+          <span className="text-[12px] text-muted">Masse musculaire</span>
+          <div className="relative">
+            <input inputMode="decimal" placeholder="32,1" value={muscle} onChange={e => setMuscle(e.target.value)} className={`${inputCls} pr-10`} />
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-muted">kg</span>
+          </div>
+        </label>
+        <label className="flex flex-col gap-1 min-w-0">
+          <span className="text-[12px] text-muted">Masse grasse</span>
+          <div className="relative">
+            <input inputMode="decimal" placeholder="18,4" value={fat} onChange={e => setFat(e.target.value)} className={`${inputCls} pr-10`} />
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-muted">%</span>
+          </div>
+        </label>
+      </div>
+      <p className="text-[11px] text-accent -mt-2">Optionnel, si ta balance les donne.</p>
       {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
-      <SaveButton disabled={!valid} saving={saving} onClick={save} />
+      <SaveButton disabled={!valid || !muscleOk || !fatOk} saving={saving} onClick={save} />
     </BottomSheet>
   )
 }

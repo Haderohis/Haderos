@@ -143,8 +143,8 @@ RLS : `owner_all` (CRUD par `user_id`) + `shared_read` (SELECT si partage accept
 - Tous les events sont visibles par le partenaire qui a un partage accepté
 
 ### `health_logs`
-`id` · `user_id` · `log_date` (date, jour du réveil) · `bed_time` (time) · `wake_time` (time) · `sleep_minutes` (int) · `weight_kg` (numeric) · `is_recovery` (bool) · `created_at` · `updated_at`
-Contrainte unique : `(user_id, log_date)` · RLS : CRUD par `user_id` · Migration : `supabase/health_logs_migration.sql`
+`id` · `user_id` · `log_date` (date, jour du réveil) · `bed_time` (time) · `wake_time` (time) · `sleep_minutes` (int) · `weight_kg` (numeric) · `muscle_kg` (numeric) · `fat_pct` (numeric, %) · `is_recovery` (bool) · `created_at` · `updated_at`
+Contrainte unique : `(user_id, log_date)` · RLS : CRUD par `user_id` · Migrations : `supabase/health_logs_migration.sql` (complète) · `health_logs_add_columns.sql` (colonnes ajoutées après coup). Le front lit avec `select('*')` pour rester valide si une colonne n'est pas encore migrée.
 
 ### `presentiel_days`
 `id` · `user_id` · `day_date` (date) · `created_at`

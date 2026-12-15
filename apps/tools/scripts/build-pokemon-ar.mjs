@@ -32,7 +32,7 @@ const cards = (await pool(list, 8, async (c) => {
   return { id: d.id, r: c.r, dex: d.dexId[0], ja: d.name, set: d.set?.id, setName: d.set?.name ?? d.set?.id, num: d.localId, img: d.image ?? null }
 })).filter(Boolean)
 
-// Sets japonais Écarlate et Violet / Méga où TCGdex n'a pas renseigné la rareté des cartes secrètes (SV3, SV7…) :
+// Sets japonais Épée et Bouclier / Écarlate et Violet / Méga où TCGdex n'a pas renseigné la rareté des cartes secrètes (SV3, SV7…) :
 // on la déduit de l'ordre des numéros, toujours AR (Pokémon non-ex) → SR (ex puis dresseurs) → SAR (idem) → UR.
 // Vérifié sur les sets où la rareté est connue (100 % de correspondance). SV8a (Festival Terastal) n'a pas d'AR : ses ex 200-226 sont des SAR.
 const PHASES = ['AR', 'SR', 'SAR', 'UR']
@@ -49,19 +49,22 @@ function guessRarities(secret) {
 }
 const known = new Set(cards.map(c => c.id))
 const jaDex = {}
-for (const c of cards) jaDex[c.ja.replace(/ex$/, '')] ??= c.dex
-const sets = ((await get(`${API}/ja/sets`)) ?? []).filter(s => /^(SV\d|M\d)/.test(s.id) && s.cardCount.total > s.cardCount.official)
+for (const c of cards) jaDex[c.ja.replace(/(ex|V)$/, '')] ??= c.dex
+const sets = ((await get(`${API}/ja/sets`)) ?? []).filter(s => /^(SV\d|M\d|S\d)/.test(s.id) && s.cardCount.total > s.cardCount.official)
 const guessed = []
 for (const s of sets) {
   const d = await get(`${API}/ja/sets/${s.id}`)
   const secret = (d?.cards ?? []).filter(c => +c.localId > s.cardCount.official).sort((a, b) => +a.localId - +b.localId)
   const det = (await pool(secret, 8, c => get(`${API}/ja/cards/${encodeURIComponent(c.id)}`))).map(x => x ?? { name: '' })
   if (det.every(x => x.rarity && x.rarity !== 'None')) continue
-  for (const x of det) if (x.dexId?.length) jaDex[x.name.replace(/ex$/, '')] ??= x.dexId[0]
-  const g = guessRarities(det)
+  for (const x of det) if (x.dexId?.length) jaDex[x.name.replace(/(ex|V)$/, '')] ??= x.dexId[0]
+  // Épée et Bouclier (S…) : les cartes secrètes dont le nom finit par V sont des V full art (SR ou alternatives)
+  const sword = /^S\d/.test(s.id)
+  const g = sword ? det.map(x => (/V$/.test(x.name) ? 'V' : null)) : guessRarities(det)
   det.forEach((x, i) => {
     if (!x.id || known.has(x.id) || (x.rarity && x.rarity !== 'None')) return
     let r = g[i]
+    if (r === 'V') { guessed.push({ x, r }); return }
     if (s.id === 'SV8a' && +x.localId >= 200 && +x.localId <= 226) r = 'SAR'
     if (r !== 'AR' && r !== 'SAR') return
     if (!x.dexId?.length && !/ex$/.test(x.name)) return // dresseurs, objets
@@ -69,7 +72,7 @@ for (const s of sets) {
   })
 }
 for (const { x, r } of guessed) {
-  const base = x.name.replace(/ex$/, '')
+  const base = x.name.replace(/(ex|V)$/, '')
   let dex = x.dexId?.[0] ?? jaDex[base] ?? base.split(/\s+/).map(t => jaDex[t]).find(Boolean)
   // Pas encore connu : on cherche une autre carte de ce Pokémon sur TCGdex (nom exact, puis chaque mot)
   for (const q of dex ? [] : [base, ...base.split(/\s+/)]) {

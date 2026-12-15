@@ -354,6 +354,8 @@ Liste de souhaits sans notion de tomes ni de partage.
 
 ## Page Sport
 
+Refonte 2026-12 (style de l'accueil) : encart résumé du jour sélectionné en haut (exercices, séries, kg soulevés = Σ poids × reps, minutes de cardio ; fond chrome liquide en Kaizen), semaine dans une carte arrondie (n'est plus sticky), cartes exercice `rounded-[24px]` avec boutons ronds, champs de séries plus grands (h-9, sans flèches), « Ajouter une série » en pilule pointillée.
+
 ### Calendrier semaine
 - Sous-header `sticky top-[76px]` (dans `pt-[76px]` wrapper, même pattern que Collection)
 - Navigation semaine passée/courante uniquement (pas de futur)

@@ -5,7 +5,7 @@ import { useInstallPrompt } from '../lib/pwa'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
-const VISIBLE_PATHS = ['/', '/calendar', '/collection']
+const VISIBLE_PATHS = ['/', '/calendar', '/collection', '/sport']
 
 const NAV_ITEMS = [
   {

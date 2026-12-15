@@ -288,7 +288,7 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
             <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-1 px-1">
               {['all', ...['SAR', 'AR', 'CHR', 'V'].filter(k => kinds.includes(k))].map(k => (
                 <button key={k} onClick={() => setKind(k)} style={NOMIN}
-                  className={`h-8 px-3.5 rounded-full text-[12px] font-semibold whitespace-nowrap ${kind === k ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}>
+                  className={`h-8 px-3.5 shrink-0 rounded-full text-[12px] font-semibold whitespace-nowrap ${kind === k ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}>
                   {k === 'all' ? `Toutes · ${all.length}` : `${RARITY_LABEL[k]} · ${all.filter(c => c.r === k).length}`}
                 </button>
               ))}
@@ -321,24 +321,25 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
         </>
       )}
 
-      {all.length > 0 && (
-        <div className="rounded-[16px] bg-soft/60 border border-line p-3 flex flex-col gap-3">
-          <button onClick={() => setOwned(o => !o)} className="flex items-center justify-between" style={NOMIN}>
-            <span className="text-[14px] font-semibold text-dark">Je l’ai dans le classeur</span>
-            <span className={`w-12 h-7 rounded-full p-0.5 flex ${owned ? 'bg-aurora justify-end' : 'bg-elevated border border-line-strong justify-start'}`}>
-              <span className="w-6 h-6 rounded-full bg-white" />
+      {/* Barre du bas toujours visible : « Je l'ai » + Enregistrer sur la même ligne */}
+      <div className="sticky -bottom-6 -mx-6 -mb-6 px-6 pt-3 pb-6 bg-elevated border-t border-line flex items-center gap-2 z-10">
+        {all.length > 0 && (
+          <button onClick={() => setOwned(o => !o)} role="switch" aria-checked={owned} style={NOMIN}
+            className={`h-12 shrink-0 rounded-full pl-2 pr-4 flex items-center gap-2 border ${owned ? 'bg-soft border-line-strong' : 'bg-surface border-line'}`}>
+            <span className={`w-8 h-8 rounded-full flex items-center justify-center ${owned ? 'bg-aurora' : 'border border-line-strong'}`}>
+              {owned && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
             </span>
+            <span className="text-[14px] font-semibold text-dark whitespace-nowrap">Je l’ai</span>
           </button>
-        </div>
-      )}
-
-      <button
-        onClick={() => onSave({ card, owned: owned && !!card, price: null, offer: owned && card ? null : slot.offer ?? null })}
-        disabled={all.length > 0 && owned && !card}
-        className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40"
-      >
-        {all.length === 0 ? 'Fermer' : owned && !card ? 'Choisis d’abord la carte' : 'Enregistrer'}
-      </button>
+        )}
+        <button
+          onClick={() => onSave({ card, owned: owned && !!card, price: null, offer: owned && card ? null : slot.offer ?? null })}
+          disabled={all.length > 0 && owned && !card}
+          className="flex-1 min-w-0 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40 truncate px-3"
+        >
+          {all.length === 0 ? 'Fermer' : owned && !card ? 'Choisis la carte' : 'Enregistrer'}
+        </button>
+      </div>
     </BottomSheet>
   )
 }

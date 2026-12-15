@@ -4,12 +4,12 @@ import { useProfile } from '../hooks/useProfile'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
-const VISIBLE_PATHS = ['/calendar']
+const VISIBLE_PATHS = ['/', '/calendar']
 
 const NAV_ITEMS = [
   {
     path: '/',
-    label: 'Home',
+    label: 'Accueil',
     icon: (active) => (
       <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'}>
         <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />

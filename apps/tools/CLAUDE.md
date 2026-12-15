@@ -142,6 +142,10 @@ RLS : `owner_all` (CRUD par `user_id`) + `shared_read` (SELECT si partage accept
 - `is_shared = true` signifie "le partenaire participe" (affichage différencié), pas "le partenaire peut voir"
 - Tous les events sont visibles par le partenaire qui a un partage accepté
 
+### `health_logs`
+`id` · `user_id` · `log_date` (date, jour du réveil) · `bed_time` (time) · `wake_time` (time) · `sleep_minutes` (int) · `weight_kg` (numeric) · `created_at` · `updated_at`
+Contrainte unique : `(user_id, log_date)` · RLS : CRUD par `user_id` · Migration : `supabase/health_logs_migration.sql`
+
 ### `presentiel_days`
 `id` · `user_id` · `day_date` (date) · `created_at`
 Contrainte unique : `(user_id, day_date)`
@@ -226,20 +230,11 @@ signUp(email, password, { pseudo, firstName, lastName })
 
 ## Page Home (`/`)
 
-### Layout
-- Deux cards glassmorphism empilées : **Bonne journée** (texte d'accueil) + **Plat du jour** (en dessous)
-- Container `absolute top-[92px] left-4 right-4 bottom-4 flex flex-col gap-3`
-
-### Plat du jour
-- Sélection déterministe par `dayOfYear % MEALS.length` (30 plats en rotation)
-- Bases : riz · pâtes · quinoa · poulet · viande hachée · poisson blanc + plats occasionnels (pizza, wraps, bobun)
-- **Régénérer (↺)** : tire aléatoirement un autre plat, persisté dans `localStorage('home_meal_override')` avec la date du jour — reset automatique le lendemain
-- **Liker (❤️)** : toggle, persisté dans `localStorage('home_liked_meals')`
-- **Favoris (☑)** : icône visible seulement si `liked.length > 0` — ouvre un BottomSheet listant les plats likés avec bouton dé-liker
-
-### Couleurs thème
-- Label "Plat du jour" et accent : `#6c63ff` violet · `#a36252` cottagecore
-- Fond items favoris BottomSheet : `#f2edfa` violet · `#f5ede6` cottagecore
+Refonte 2026-12 (pendant la refonte, seuls Accueil et Calendrier sont dans le menu : `VISIBLE_PATHS` dans `Drawer.jsx`).
+- **Encart du haut** : `<LiquidShader>` (WebGL, chrome liquide irisé, pause hors écran / onglet caché, image fixe `assets/chrome-liquide.jpg` si pas de WebGL ou si animations réduites) + date du jour + « Bonjour Prénom » (`profiles.first_name`).
+- **Sommeil** et **Poids** côte à côte, table `health_logs` (une ligne par jour) : clic → BottomSheet de saisie (coucher/lever ou pesée), upsert `onConflict: 'user_id,log_date'`. Poids affiché = moyenne 7 jours + écart avec les 7 jours d'avant + courbe 14 jours.
+- **Sport** : streak = semaines d'affilée avec au moins une séance (séance = `sport_sessions` avec ≥ 1 exercice), pastilles de la semaine, état « fait aujourd'hui », bouton « J'y vais » → `/sport` si pas de séance aujourd'hui.
+- L'ancien « Plat du jour » a été retiré (voir l'historique git).
 
 ## Page Checklist (`/checklist`)
 

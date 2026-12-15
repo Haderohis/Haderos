@@ -1,324 +1,489 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { useProfile } from '../hooks/useProfile'
+import { supabase } from '../lib/supabase'
+import { toDateStr } from '../lib/date'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
-import { useTheme } from '../contexts/ThemeContext'
-import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
+import LiquidShader from '../components/LiquidShader'
 
-const MEALS = [
-  { id: 1,  emoji: '🍚', name: 'Riz poulet sauce curry coco',        desc: 'Riz basmati · poulet · lait de coco · curry doux · coriandre' },
-  { id: 2,  emoji: '🍝', name: 'Pâtes bolognaise',                   desc: 'Spaghetti · viande hachée · tomates · oignon · herbes' },
-  { id: 3,  emoji: '🍚', name: 'Riz sauté légumes & œuf',            desc: 'Riz · carottes · petits pois · sauce soja · ail' },
-  { id: 4,  emoji: '🍝', name: 'Pâtes au pesto poulet',              desc: 'Fusilli · poulet grillé · pesto basilic · parmesan' },
-  { id: 5,  emoji: '🥗', name: 'Bowl quinoa poulet rôti',            desc: 'Quinoa · poulet · concombre · avocat · sauce tahini-citron' },
-  { id: 6,  emoji: '🐟', name: 'Poisson blanc citron-câpres',        desc: 'Cabillaud · beurre · câpres · citron · persil · riz blanc' },
-  { id: 7,  emoji: '🌯', name: 'Wraps poulet avocat',                desc: 'Tortilla · poulet grillé · avocat · laitue · sauce yaourt-menthe' },
-  { id: 8,  emoji: '🍝', name: 'Pâtes viande hachée crème',         desc: 'Penne · viande hachée · crème fraîche · champignons · ail' },
-  { id: 9,  emoji: '🍕', name: 'Pizza maison jambon-mozzarella',    desc: 'Pâte fine · sauce tomate · mozzarella · jambon · origan' },
-  { id: 10, emoji: '🍚', name: 'Riz poisson blanc sauce vierge',     desc: 'Riz · lieu noir · tomates · oignon · olives · huile d\'olive' },
-  { id: 11, emoji: '🥗', name: 'Quinoa viande hachée poivrons',      desc: 'Quinoa · viande hachée · poivron rouge · cumin · coriandre' },
-  { id: 12, emoji: '🍝', name: 'Pâtes poulet sauce tomate basilic', desc: 'Rigatoni · poulet · coulis de tomates · basilic frais' },
-  { id: 13, emoji: '🍜', name: 'Bobun poulet',                       desc: 'Vermicelles · poulet mariné nuoc-mâm · concombre · cacahuètes · menthe' },
-  { id: 14, emoji: '🍚', name: 'Riz viande hachée sauce soja',      desc: 'Riz · viande hachée · sauce soja · gingembre · oignons verts' },
-  { id: 15, emoji: '🐟', name: 'Poisson blanc en papillote',        desc: 'Filet de merlu · tomates · courgette · herbes · riz complet' },
-  { id: 16, emoji: '🥗', name: 'Salade quinoa poisson fumé',        desc: 'Quinoa · truite fumée · avocat · fenouil · citron' },
-  { id: 17, emoji: '🍝', name: 'Pâtes carbonara',                   desc: 'Spaghetti · lardons · jaunes d\'œuf · parmesan · poivre' },
-  { id: 18, emoji: '🍚', name: 'Riz poulet sauce teriyaki',         desc: 'Riz · cuisse de poulet · sauce teriyaki · sésame · brocoli' },
-  { id: 19, emoji: '🌯', name: 'Wraps viande hachée tex-mex',       desc: 'Tortilla · viande hachée · haricots rouges · maïs · crème fraîche' },
-  { id: 20, emoji: '🍕', name: 'Pizza poisson & crème',             desc: 'Pâte fine · crème fraîche · thon · câpres · mozzarella' },
-  { id: 21, emoji: '🍚', name: 'Riz cantonnais maison',             desc: 'Riz · jambon · œuf · petits pois · sauce soja' },
-  { id: 22, emoji: '🥗', name: 'Bowl quinoa bœuf épicé',            desc: 'Quinoa · viande hachée · paprika · oignon rouge · yaourt' },
-  { id: 23, emoji: '🍝', name: 'Pâtes au saumon crème aneth',       desc: 'Tagliatelles · saumon · crème · aneth · citron' },
-  { id: 24, emoji: '🐟', name: 'Poisson blanc panure maison',       desc: 'Merlan pané · chapelure · purée maison · sauce tartare' },
-  { id: 25, emoji: '🍜', name: 'Bobun bœuf',                        desc: 'Vermicelles · viande hachée · carottes râpées · nuoc-mâm · cacahuètes' },
-  { id: 26, emoji: '🍚', name: 'Riz poulet lait coco citron vert', desc: 'Riz jasmin · poulet · coco · citron vert · citronnelle' },
-  { id: 27, emoji: '🍝', name: 'Pâtes aux champignons & thym',     desc: 'Tagliatelles · champignons de Paris · crème · thym · ail' },
-  { id: 28, emoji: '🌯', name: 'Wraps poisson & chou',              desc: 'Tortilla · poisson blanc · chou rouge · mayo-citron · coriandre' },
-  { id: 29, emoji: '🥗', name: 'Quinoa poulet grillé salade',       desc: 'Quinoa · poulet · tomates cerises · feta · vinaigrette miel-moutarde' },
-  { id: 30, emoji: '🍕', name: 'Pizza viande hachée oignons',       desc: 'Pâte fine · viande hachée · oignon · champignons · fromage' },
-]
+// ─── Utilitaires ──────────────────────────────────────────────────────────────
 
-function getDayMeal() {
-  const now = new Date()
-  const start = new Date(now.getFullYear(), 0, 0)
-  const diff = now - start
-  const dayOfYear = Math.floor(diff / 86400000)
-  return MEALS[dayOfYear % MEALS.length]
+const DAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
+
+function addDays(d, n) {
+  const x = new Date(d)
+  x.setDate(x.getDate() + n)
+  return x
 }
 
-const MEAL_KEY = 'home_meal_override'
-const LIKED_KEY = 'home_liked_meals'
-
-function getTodayKey() {
-  const d = new Date()
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+/** Lundi de la semaine de `d` (00:00 local). */
+function mondayOf(d) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  const dow = (x.getDay() + 6) % 7 // 0 = lundi
+  return addDays(x, -dow)
 }
 
-function getLiked() {
-  try { return JSON.parse(localStorage.getItem(LIKED_KEY) || '[]') } catch { return [] }
-}
-function saveLiked(list) {
-  localStorage.setItem(LIKED_KEY, JSON.stringify(list))
+function fmtDuration(min) {
+  if (min == null) return null
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return { h, m: String(m).padStart(2, '0') }
 }
 
-function getSavedOverride() {
-  try {
-    const raw = localStorage.getItem(MEAL_KEY)
-    if (!raw) return null
-    const { key, mealId } = JSON.parse(raw)
-    if (key !== getTodayKey()) return null
-    return mealId
-  } catch { return null }
+function fmtTime(t) {
+  if (!t) return '–'
+  const [h, m] = t.split(':')
+  return `${Number(h)}:${m}`
 }
-function saveOverride(mealId) {
-  localStorage.setItem(MEAL_KEY, JSON.stringify({ key: getTodayKey(), mealId }))
+
+function fmtKg(n, digits = 1) {
+  return n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
+
+function minutesBetween(bed, wake) {
+  const [bh, bm] = bed.split(':').map(Number)
+  const [wh, wm] = wake.split(':').map(Number)
+  let diff = (wh * 60 + wm) - (bh * 60 + bm)
+  if (diff <= 0) diff += 24 * 60
+  return diff
+}
+
+const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null)
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function Home() {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
-  const { theme } = useTheme()
-  const isCottagecore = theme === 'cottagecore'
+  const profile = useProfile(user)
 
-  const baseMeal = useMemo(() => getDayMeal(), [])
-  const [overrideMealId, setOverrideMealId] = useState(() => getSavedOverride())
-  const [liked, setLiked] = useState(getLiked)
-  const [showLiked, setShowLiked] = useState(false)
-  const [showAdd, setShowAdd] = useState(false)
-  const [addForm, setAddForm] = useState({ name: '', desc: '' })
-  const [showMenu, setShowMenu] = useState(false)
+  const today = useMemo(() => new Date(), [])
+  const todayStr = toDateStr(today)
 
-  const todayMeal = MEALS.find(m => m.id === overrideMealId) ?? baseMeal
-  const isLiked = liked.some(m => m.id === todayMeal.id)
+  const [logs, setLogs] = useState([])            // health_logs des 28 derniers jours
+  const [healthError, setHealthError] = useState(false)
+  const [sessionDates, setSessionDates] = useState(null) // Set des jours avec au moins 1 exercice
+  const [sheet, setSheet] = useState(null)        // 'sleep' | 'weight' | null
 
   useEffect(() => {
     if (!loading && !user) navigate('/login')
   }, [user, loading])
 
-  function regenerate() {
-    const excluded = new Set([todayMeal.id])
-    const pool = MEALS.filter(m => !excluded.has(m.id))
-    const pick = pool[Math.floor(Math.random() * pool.length)]
-    saveOverride(pick.id)
-    setOverrideMealId(pick.id)
+  const fetchLogs = () => {
+    if (!user) return
+    supabase
+      .from('health_logs')
+      .select('log_date, bed_time, wake_time, sleep_minutes, weight_kg')
+      .eq('user_id', user.id)
+      .gte('log_date', toDateStr(addDays(today, -27)))
+      .order('log_date', { ascending: true })
+      .then(({ data, error }) => {
+        if (error) { setHealthError(true); return }
+        setHealthError(false)
+        setLogs(data ?? [])
+      })
   }
 
-  function toggleLike() {
-    setLiked(prev => {
-      let next
-      if (prev.some(m => m.id === todayMeal.id)) {
-        next = prev.filter(m => m.id !== todayMeal.id)
-      } else {
-        next = [{ ...todayMeal, likedAt: new Date().toISOString() }, ...prev]
-      }
-      saveLiked(next)
-      return next
-    })
-  }
+  useEffect(fetchLogs, [user])
 
-  function unlike(id) {
-    setLiked(prev => {
-      const next = prev.filter(m => m.id !== id)
-      saveLiked(next)
-      return next
-    })
-  }
+  useEffect(() => {
+    if (!user) return
+    supabase
+      .from('sport_sessions')
+      .select('session_date, sport_exercises(id)')
+      .eq('user_id', user.id)
+      .gte('session_date', toDateStr(addDays(today, -7 * 53)))
+      .then(({ data }) => {
+        const days = new Set((data ?? []).filter(s => (s.sport_exercises ?? []).length > 0).map(s => s.session_date))
+        setSessionDates(days)
+      })
+  }, [user])
 
-  function addCustomMeal() {
-    if (!addForm.name.trim()) return
-    const custom = {
-      id: `custom_${Date.now()}`,
-      emoji: '🍽️',
-      name: addForm.name.trim(),
-      desc: addForm.desc.trim(),
-      likedAt: new Date().toISOString(),
-    }
-    setLiked(prev => {
-      const next = [custom, ...prev]
-      saveLiked(next)
-      return next
-    })
-    setAddForm({ name: '', desc: '' })
-    setShowAdd(false)
-  }
+  const firstName = profile?.first_name || profile?.display_name || ''
+  const dateLabel = today.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
     <div className="relative w-full h-dvh overflow-hidden bg-base">
-
-      {/* Blobs décoratifs */}
-      <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl blob pointer-events-none" />
-      <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-25 blur-3xl blob pointer-events-none" />
-      <div className="absolute -left-8 top-52 w-60 h-60 rounded-full bg-[#bbf7d0] opacity-20 blur-3xl blob pointer-events-none" />
-      <div className="absolute left-40 top-[460px] w-64 h-64 rounded-full bg-[#fed7aa] opacity-25 blur-3xl blob pointer-events-none" />
-
       <AppHeader title="Toolbox" />
 
+      <main className="absolute top-[76px] inset-x-0 bottom-0 overflow-y-auto">
+        <div className="px-4 pt-4 pb-10 flex flex-col gap-3 max-w-[720px] mx-auto">
 
-      <div className="absolute top-[92px] left-4 right-4 bottom-4 flex flex-col gap-3">
-
-        {/* Bloc bonne journée */}
-        <div className={`hero-glow bg-surface border backdrop-blur-md rounded-[24px] flex flex-col items-center justify-center gap-2 py-8 px-6 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
-          {isCottagecore && <>
-            <LeafBig   width={28} rotate={-25} style={{ position:'absolute', left:-10,  top:-10,   zIndex:10, pointerEvents:'none' }} />
-            <Flower    width={18} rotate={20}  style={{ position:'absolute', left:'38%',top:-10,   zIndex:10, pointerEvents:'none' }} />
-            <LeafSmall width={14} rotate={-40} style={{ position:'absolute', right:-8,  top:-8,    zIndex:10, pointerEvents:'none' }} />
-            <Mushroom  width={20} rotate={-12} style={{ position:'absolute', left:-9,   bottom:-9, zIndex:10, pointerEvents:'none' }} />
-            <LeafSmall width={13} rotate={60}  style={{ position:'absolute', left:'45%',bottom:-7, zIndex:10, pointerEvents:'none' }} />
-            <Flower    width={16} rotate={30}  style={{ position:'absolute', right:-8,  bottom:-8, zIndex:10, pointerEvents:'none' }} />
-          </>}
-          <p className="text-[30px] tracking-tight font-semibold text-dark leading-none">Bonne journée</p>
-          <p className="text-[13px] text-muted text-center leading-snug">
-            Ouvre le menu pour accéder<br />à tes outils
-          </p>
-        </div>
-
-        {/* Bloc plat du jour */}
-        <div className={`bg-surface border backdrop-blur-md rounded-[24px] px-5 py-5 flex flex-col gap-2 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
-          {isCottagecore && <>
-            <Mushroom  width={24} rotate={15}  style={{ position:'absolute', left:-10,  top:-9,    zIndex:10, pointerEvents:'none' }} />
-            <LeafBig   width={22} rotate={-15} style={{ position:'absolute', left:'40%',top:-9,    zIndex:10, pointerEvents:'none' }} />
-            <Flower    width={16} rotate={-30} style={{ position:'absolute', right:-8,  top:-8,    zIndex:10, pointerEvents:'none' }} />
-            <LeafSmall width={14} rotate={55}  style={{ position:'absolute', left:-7,   bottom:-7, zIndex:10, pointerEvents:'none' }} />
-            <Flower    width={15} rotate={20}  style={{ position:'absolute', left:'42%',bottom:-8, zIndex:10, pointerEvents:'none' }} />
-            <LeafBig   width={22} rotate={10}  style={{ position:'absolute', right:-9,  bottom:-9, zIndex:10, pointerEvents:'none' }} />
-          </>}
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-              <span className={`text-[10px] font-semibold uppercase tracking-wide ${isCottagecore ? 'text-[#a36252]' : 'text-aurora'}`}>Plat du jour</span>
-              <span className="text-[15px] font-semibold text-dark leading-tight">
-                {todayMeal.emoji} {todayMeal.name}
-              </span>
-              <span className="text-[12px] text-muted leading-snug mt-0.5">{todayMeal.desc}</span>
+          {/* ── Encart du haut : shader animé + bonjour ── */}
+          <section className="relative h-[210px] rounded-[28px] overflow-hidden border border-line">
+            <LiquidShader />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+            <div className="relative h-full flex flex-col justify-end p-5">
+              <p className="text-[12px] font-medium text-white/70 first-letter:uppercase">{dateLabel}</p>
+              <h2 className="text-[34px] leading-[1.05] font-semibold tracking-tight text-white">
+                Bonjour{firstName ? ` ${firstName}` : ''}
+              </h2>
             </div>
-            <div className="flex items-center gap-0.5 shrink-0 mt-0.5">
-              {/* Cœur — hors dropdown */}
-              <button onClick={toggleLike} style={{ minWidth: 0, minHeight: 0 }} className="p-1">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill={isLiked ? '#e11d48' : 'none'} stroke={isLiked ? '#e11d48' : "rgb(var(--color-muted))"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                </svg>
-              </button>
+          </section>
 
-              {/* Bouton ⋮ + dropdown */}
-              <div className="relative">
-                <button onClick={() => setShowMenu(m => !m)} style={{ minWidth: 0, minHeight: 0 }} className="p-1">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
-                    <circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>
-                  </svg>
-                </button>
-                {showMenu && (
-                  <>
-                    {/* overlay transparent pour fermer */}
-                    <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-                    <div className="absolute right-0 top-8 z-50 bg-elevated rounded-[12px] shadow-lg border border-line py-1 w-48 flex flex-col">
-                      <button
-                        onClick={() => { regenerate(); setShowMenu(false) }}
-                        style={{ minWidth: 0, minHeight: 0 }}
-                        className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-dark hover:bg-soft text-left"
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M23 4v6h-6" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                        </svg>
-                        Autre suggestion
-                      </button>
-                      <button
-                        onClick={() => { setShowAdd(true); setShowMenu(false) }}
-                        style={{ minWidth: 0, minHeight: 0 }}
-                        className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-dark hover:bg-soft text-left"
-                      >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>
-                        </svg>
-                        Ajouter un plat
-                      </button>
-                      {liked.length > 0 && (
-                        <button
-                          onClick={() => { setShowLiked(true); setShowMenu(false) }}
-                          style={{ minWidth: 0, minHeight: 0 }}
-                          className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-dark hover:bg-soft text-left"
-                        >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
-                          </svg>
-                          Mes favoris ({liked.length})
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
+          {/* ── Sommeil + Poids ── */}
+          <div className="grid grid-cols-2 gap-3">
+            <SleepCard logs={logs} today={today} onEdit={() => setSheet('sleep')} />
+            <WeightCard logs={logs} today={today} onEdit={() => setSheet('weight')} />
           </div>
+
+          {healthError && (
+            <p className="text-[11px] text-muted px-1">
+              Le suivi sommeil / poids n'est pas encore activé : lance <code className="text-dark">supabase/health_logs_migration.sql</code> dans Supabase.
+            </p>
+          )}
+
+          {/* ── Sport ── */}
+          <SportCard sessionDates={sessionDates} today={today} onGo={() => navigate('/sport')} />
         </div>
+      </main>
 
-      </div>
-
-      {/* BottomSheet ajout plat custom */}
-      {showAdd && (
-        <BottomSheet onClose={() => { setShowAdd(false); setAddForm({ name: '', desc: '' }) }}>
-          <h2 className="text-[17px] tracking-tight font-semibold text-dark">Ajouter un plat</h2>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <label className="text-[12px] font-semibold text-muted">Nom du plat *</label>
-              <input
-                autoFocus
-                value={addForm.name}
-                onChange={e => setAddForm(f => ({ ...f, name: e.target.value }))}
-                onKeyDown={e => e.key === 'Enter' && addCustomMeal()}
-                placeholder="Ex : Gratin dauphinois"
-                className="h-12 rounded-[12px] bg-soft px-3 text-[14px] text-dark outline-none"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-[12px] font-semibold text-muted">Description (optionnelle)</label>
-              <input
-                value={addForm.desc}
-                onChange={e => setAddForm(f => ({ ...f, desc: e.target.value }))}
-                onKeyDown={e => e.key === 'Enter' && addCustomMeal()}
-                placeholder="Ingrédients, sauce…"
-                className="h-12 rounded-[12px] bg-soft px-3 text-[14px] text-dark outline-none"
-              />
-            </div>
-            <button
-              onClick={addCustomMeal}
-              disabled={!addForm.name.trim()}
-              className="h-12 rounded-full bg-primary text-on-primary font-semibold text-[15px] disabled:opacity-40"
-            >
-              Ajouter aux favoris
-            </button>
-          </div>
-        </BottomSheet>
+      {sheet === 'sleep' && (
+        <SleepSheet
+          user={user}
+          todayStr={todayStr}
+          current={logs.find(l => l.log_date === todayStr)}
+          onClose={() => setSheet(null)}
+          onSaved={() => { setSheet(null); fetchLogs() }}
+        />
       )}
-
-      {/* BottomSheet plats likés */}
-      {showLiked && (
-        <BottomSheet onClose={() => setShowLiked(false)}>
-          <div className="flex items-center justify-between">
-            <h2 className="text-[17px] tracking-tight font-semibold text-dark">Mes plats favoris</h2>
-            <button onClick={() => setShowLiked(false)} style={{ minWidth: 0, minHeight: 0 }} className="text-muted p-1">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-              </svg>
-            </button>
-          </div>
-          <div className="flex flex-col gap-2">
-            {liked.map(meal => (
-              <div key={meal.id} className={`flex items-start gap-3 rounded-[12px] px-3 py-2.5 ${isCottagecore ? 'bg-[#f5ede6]' : 'bg-soft'}`}>
-                <span className="text-[22px] tracking-tight leading-none mt-0.5">{meal.emoji}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[14px] font-semibold text-dark leading-tight">{meal.name}</p>
-                  <p className="text-[11px] text-muted leading-snug mt-0.5">{meal.desc}</p>
-                </div>
-                <button onClick={() => unlike(meal.id)} style={{ minWidth: 0, minHeight: 0 }} className="shrink-0 p-1 mt-0.5">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="#e11d48" stroke="none">
-                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-                  </svg>
-                </button>
-              </div>
-            ))}
-          </div>
-        </BottomSheet>
+      {sheet === 'weight' && (
+        <WeightSheet
+          user={user}
+          todayStr={todayStr}
+          current={logs.find(l => l.log_date === todayStr)}
+          last={[...logs].reverse().find(l => l.weight_kg != null)}
+          onClose={() => setSheet(null)}
+          onSaved={() => { setSheet(null); fetchLogs() }}
+        />
       )}
     </div>
+  )
+}
+
+// ─── Cartes ───────────────────────────────────────────────────────────────────
+
+function CardShell({ children, onClick, label }) {
+  return (
+    <div
+      onClick={onClick}
+      role="button"
+      aria-label={label}
+      className="bg-surface border border-line rounded-[24px] p-4 flex flex-col gap-1 min-w-0 cursor-pointer transition-colors hover:border-line-strong active:scale-[0.99]"
+    >
+      {children}
+    </div>
+  )
+}
+
+function SleepCard({ logs, today, onEdit }) {
+  const byDate = Object.fromEntries(logs.map(l => [l.log_date, l]))
+  const nights = Array.from({ length: 7 }, (_, i) => {
+    const ds = toDateStr(addDays(today, i - 6))
+    return byDate[ds]?.sleep_minutes ?? null
+  })
+  const last = [...logs].reverse().find(l => l.sleep_minutes != null)
+  const isToday = last?.log_date === toDateStr(today)
+  const d = fmtDuration(last?.sleep_minutes)
+
+  return (
+    <CardShell onClick={onEdit} label="Modifier le sommeil">
+      <p className="text-[12px] text-muted">Sommeil</p>
+      {d ? (
+        <p className="text-[26px] leading-none font-semibold tracking-tight text-dark mt-1">
+          {d.h}<span className="text-[15px] text-muted font-medium mx-0.5">h</span>{d.m}
+        </p>
+      ) : (
+        <p className="text-[26px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
+      )}
+      <p className="text-[11px] text-muted truncate">
+        {last
+          ? (isToday ? `Couché ${fmtTime(last.bed_time)} · levé ${fmtTime(last.wake_time)}` : 'Nuit dernière à ajouter')
+          : 'Ajoute ta nuit'}
+      </p>
+
+      <div className="flex items-end gap-[5px] h-[38px] mt-2">
+        {nights.map((m, i) => {
+          const h = m == null ? 4 : Math.max(6, Math.min(38, (m / 600) * 38))
+          const isLast = i === 6
+          return (
+            <div
+              key={i}
+              className={`flex-1 rounded-[3px] ${m == null ? 'bg-soft' : isLast ? 'bg-primary' : 'bg-accent/50'}`}
+              style={{ height: h }}
+            />
+          )
+        })}
+      </div>
+      <p className="text-[10px] text-accent text-right">7 dernières nuits</p>
+    </CardShell>
+  )
+}
+
+function WeightCard({ logs, today, onEdit }) {
+  const weights = logs.filter(l => l.weight_kg != null).map(l => ({ date: l.log_date, kg: Number(l.weight_kg) }))
+  const since = (n) => toDateStr(addDays(today, -n))
+  const last7 = weights.filter(w => w.date > since(7)).map(w => w.kg)
+  const prev7 = weights.filter(w => w.date > since(14) && w.date <= since(7)).map(w => w.kg)
+  const mean = avg(last7) ?? weights.at(-1)?.kg ?? null
+  const delta = avg(last7) != null && avg(prev7) != null ? avg(last7) - avg(prev7) : null
+
+  // Courbe : 14 derniers jours avec une pesée
+  const pts = weights.filter(w => w.date > since(14))
+  let path = null, end = null
+  if (pts.length >= 2) {
+    const min = Math.min(...pts.map(p => p.kg)), max = Math.max(...pts.map(p => p.kg))
+    const span = Math.max(max - min, 0.6)
+    const W = 100, H = 34
+    const xy = pts.map((p, i) => [ (i / (pts.length - 1)) * W, H - 3 - ((p.kg - min) / span) * (H - 6) ])
+    path = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+    end = xy.at(-1)
+  }
+
+  return (
+    <CardShell onClick={onEdit} label="Ajouter une pesée">
+      <p className="text-[12px] text-muted truncate">Poids · moy. 7 j</p>
+      {mean != null ? (
+        <p className="text-[26px] leading-none font-semibold tracking-tight text-dark mt-1">
+          {fmtKg(mean)}<span className="text-[13px] text-muted font-medium ml-0.5">kg</span>
+        </p>
+      ) : (
+        <p className="text-[26px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
+      )}
+      <p className={`text-[11px] truncate ${delta != null ? 'text-aurora font-medium' : 'text-muted'}`}>
+        {delta != null
+          ? `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmtKg(Math.abs(delta))} kg cette semaine`
+          : mean != null ? 'Continue de te peser' : 'Ajoute une pesée'}
+      </p>
+
+      <div className="h-[38px] mt-2">
+        {path ? (
+          <svg viewBox="0 0 100 34" preserveAspectRatio="none" className="w-full h-full overflow-visible">
+            <defs>
+              <linearGradient id="weight-aurora" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#7FD4F0" />
+                <stop offset="40%" stopColor="#B7A9F7" />
+                <stop offset="70%" stopColor="#F3A6C8" />
+                <stop offset="100%" stopColor="#FF8A4C" />
+              </linearGradient>
+            </defs>
+            <path d={path} fill="none" stroke="url(#weight-aurora)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            <circle cx={end[0]} cy={end[1]} r="2.6" fill="rgb(var(--color-dark))" vectorEffect="non-scaling-stroke" />
+          </svg>
+        ) : (
+          <div className="h-full flex items-center">
+            <div className="h-px w-full bg-line" />
+          </div>
+        )}
+      </div>
+      <p className="text-[10px] text-accent text-right">14 derniers jours</p>
+    </CardShell>
+  )
+}
+
+/**
+ * Streak = nombre de semaines d'affilée (lundi → dimanche) avec au moins une
+ * séance. La semaine en cours compte dès qu'il y a une séance, sinon on part
+ * de la semaine dernière (la série n'est pas cassée tant que la semaine n'est pas finie).
+ */
+function computeWeekStreak(sessionDates, today) {
+  if (!sessionDates) return 0
+  const hasSessionInWeek = (monday) =>
+    Array.from({ length: 7 }, (_, i) => toDateStr(addDays(monday, i))).some(ds => sessionDates.has(ds))
+  let monday = mondayOf(today)
+  let streak = 0
+  if (hasSessionInWeek(monday)) streak = 1
+  monday = addDays(monday, -7)
+  while (streak < 60 && hasSessionInWeek(monday)) {
+    streak++
+    monday = addDays(monday, -7)
+  }
+  return streak
+}
+
+function SportCard({ sessionDates, today, onGo }) {
+  const todayStr = toDateStr(today)
+  const doneToday = sessionDates?.has(todayStr) ?? false
+  const streak = computeWeekStreak(sessionDates, today)
+  const monday = mondayOf(today)
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const ds = toDateStr(addDays(monday, i))
+    return { ds, done: sessionDates?.has(ds) ?? false, isToday: ds === todayStr, future: ds > todayStr }
+  })
+  const weekCount = week.filter(d => d.done).length
+
+  return (
+    <section className={`relative rounded-[24px] p-4 flex flex-col gap-4 overflow-hidden ${doneToday ? 'border-aurora' : 'bg-surface border border-line'}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[12px] text-muted">Sport</p>
+          <div className="flex items-baseline gap-2 mt-1">
+            <span className={`text-[40px] leading-none font-semibold tracking-tight ${streak > 0 ? 'text-aurora' : 'text-accent'}`}>{streak}</span>
+            <span className="text-[13px] text-dark font-medium leading-tight">
+              semaine{streak > 1 ? 's' : ''}<br />d'affilée
+            </span>
+          </div>
+        </div>
+
+        {/* Visuel du jour */}
+        <div className={`shrink-0 flex items-center gap-2 h-9 pl-2 pr-3 rounded-full text-[12px] font-medium ${
+          doneToday ? 'bg-primary text-on-primary' : 'bg-soft text-muted'
+        }`}>
+          <span className={`w-5 h-5 rounded-full flex items-center justify-center ${doneToday ? 'bg-aurora' : 'border border-line-strong'}`}>
+            {doneToday && (
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            )}
+          </span>
+          {doneToday ? 'Fait aujourd\'hui' : 'Pas encore aujourd\'hui'}
+        </div>
+      </div>
+
+      {/* Semaine en cours */}
+      <div>
+        <div className="flex justify-between">
+          {week.map((d, i) => (
+            <div key={d.ds} className="flex flex-col items-center gap-1.5 flex-1">
+              <span className={`text-[10px] font-medium ${d.isToday ? 'text-dark' : 'text-accent'}`}>{DAY_LETTERS[i]}</span>
+              <span className={`w-7 h-7 rounded-full flex items-center justify-center ${
+                d.done ? 'bg-aurora' : d.isToday ? 'border border-dashed border-line-strong' : d.future ? 'bg-soft/40' : 'bg-soft'
+              }`}>
+                {d.done && (
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-muted mt-2">
+          {weekCount === 0 ? 'Aucune séance cette semaine' : `${weekCount} séance${weekCount > 1 ? 's' : ''} cette semaine`}
+        </p>
+      </div>
+
+      {!doneToday && (
+        <button
+          onClick={onGo}
+          className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold flex items-center justify-between pl-5 pr-1.5"
+        >
+          J'y vais
+          <span className="w-9 h-9 rounded-full bg-on-primary flex items-center justify-center">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-primary))" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M7 17L17 7M9 7h8v8" />
+            </svg>
+          </span>
+        </button>
+      )}
+    </section>
+  )
+}
+
+// ─── Saisie ───────────────────────────────────────────────────────────────────
+
+const inputCls = 'w-full min-w-0 h-12 rounded-[12px] bg-soft border border-transparent focus:border-line-strong px-4 text-[16px] text-dark outline-none'
+
+function SheetHeader({ title, subtitle }) {
+  return (
+    <div>
+      <h2 className="text-[20px] font-semibold tracking-tight text-dark">{title}</h2>
+      {subtitle && <p className="text-[12px] text-muted mt-0.5">{subtitle}</p>}
+    </div>
+  )
+}
+
+function SaveButton({ disabled, saving, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled || saving}
+      className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40"
+    >
+      {saving ? 'Enregistrement…' : 'Enregistrer'}
+    </button>
+  )
+}
+
+function SleepSheet({ user, todayStr, current, onClose, onSaved }) {
+  const [bed, setBed] = useState(current?.bed_time?.slice(0, 5) ?? '23:30')
+  const [wake, setWake] = useState(current?.wake_time?.slice(0, 5) ?? '07:30')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const minutes = bed && wake ? minutesBetween(bed, wake) : null
+  const d = fmtDuration(minutes)
+
+  const save = async () => {
+    setSaving(true); setError('')
+    const { error } = await supabase.from('health_logs').upsert({
+      user_id: user.id, log_date: todayStr, bed_time: bed, wake_time: wake, sleep_minutes: minutes, updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id,log_date' })
+    setSaving(false)
+    if (error) { setError('Impossible d\'enregistrer (la table health_logs existe-t-elle ?).'); return }
+    onSaved()
+  }
+
+  return (
+    <BottomSheet onClose={onClose}>
+      <SheetHeader title="Nuit dernière" subtitle="Heure de coucher et de lever" />
+      <div className="grid grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1 min-w-0">
+          <span className="text-[12px] text-muted">Couché à</span>
+          <input type="time" value={bed} onChange={e => setBed(e.target.value)} className={inputCls} />
+        </label>
+        <label className="flex flex-col gap-1 min-w-0">
+          <span className="text-[12px] text-muted">Levé à</span>
+          <input type="time" value={wake} onChange={e => setWake(e.target.value)} className={inputCls} />
+        </label>
+      </div>
+      {d && (
+        <p className="text-[13px] text-muted">
+          Soit <span className="text-dark font-semibold">{d.h} h {d.m}</span> de sommeil
+        </p>
+      )}
+      {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
+      <SaveButton disabled={!minutes} saving={saving} onClick={save} />
+    </BottomSheet>
+  )
+}
+
+function WeightSheet({ user, todayStr, current, last, onClose, onSaved }) {
+  const initial = current?.weight_kg ?? last?.weight_kg ?? ''
+  const [kg, setKg] = useState(initial === '' ? '' : String(initial).replace('.', ','))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const value = parseFloat(String(kg).replace(',', '.'))
+  const valid = Number.isFinite(value) && value > 20 && value < 400
+
+  const save = async () => {
+    setSaving(true); setError('')
+    const { error } = await supabase.from('health_logs').upsert({
+      user_id: user.id, log_date: todayStr, weight_kg: Math.round(value * 100) / 100, updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id,log_date' })
+    setSaving(false)
+    if (error) { setError('Impossible d\'enregistrer (la table health_logs existe-t-elle ?).'); return }
+    onSaved()
+  }
+
+  return (
+    <BottomSheet onClose={onClose}>
+      <SheetHeader title="Pesée du jour" subtitle="La moyenne sur 7 jours lisse les variations" />
+      <div className="relative">
+        <input
+          autoFocus
+          inputMode="decimal"
+          placeholder="72,4"
+          value={kg}
+          onChange={e => setKg(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && valid && save()}
+          className={`${inputCls} pr-12 text-[22px] font-semibold tracking-tight h-14`}
+        />
+        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] text-muted">kg</span>
+      </div>
+      {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
+      <SaveButton disabled={!valid} saving={saving} onClick={save} />
+    </BottomSheet>
   )
 }

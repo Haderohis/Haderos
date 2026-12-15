@@ -548,7 +548,7 @@ But : une carte **japonaise** par Pokémon, au choix AR (« Illustration rare »
 - Composant : `components/PokemonSet.jsx` (onglets Classeur / Guide d'achat), branché dans `pages/Goal.jsx`. Tuile accueil : `PokemonTile` dans `GoalsCard.jsx`.
 - Pas de table dédiée : tout est dans `goals.config` → `{ slots: { [dex]: { card, owned, price, currency: 'EUR'|'JPY', offer: {price, currency}|null } }, jpy_rate }` (écriture debouncée 500 ms).
 - Données : `src/data/pokemon-ar-ja.json` (noms FR 1..1025 + cartes JP avec `r` = AR|SAR|V, + `skip` = cartes sans Pokémon à ignorer), chargé en lazy. Régénérer quand un set sort : `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=$HOME/.ccr/ca-bundle.crt node apps/tools/scripts/build-pokemon-ar.mjs`. `usePokemonData()` ajoute aussi à la volée les nouvelles cartes de TCGdex (cache `pkm_cards_extra` 1 j).
-- Source : API TCGdex `https://api.tcgdex.net/v2/ja` (`rarity=eq:Illustration rare`). Beaucoup de cartes JP récentes n'ont pas d'image → placeholder nom JP + set/numéro.
+- Source : API TCGdex `https://api.tcgdex.net/v2/ja` (`rarity=eq:Illustration rare`). Beaucoup de cartes JP récentes n'ont pas d'image sur TCGdex → `cardImage()` prend alors l'image Limitless TCG (`limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/<SET>/<SET>_<num sans zéros>_R_JP_SM|LG.png`, vérifié : couvre les 456 manquantes au 2026-12-15) ; placeholder nom JP + set/numéro si l'image échoue.
 - Prix de base = Cardmarket `trend` en € (champ `pricing.cardmarket` de TCGdex), cache localStorage `pkm_price_<id>` 1 j.
 - Taux ¥→€ : frankfurter.app (BCE), cache `pkm_jpy_eur`, modifiable dans le guide (`config.jpy_rate`), défaut 0,0058.
 - Comparaison prix trouvé vs base : vert #3FD68A si moins cher, corail si plus cher.

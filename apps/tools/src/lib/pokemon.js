@@ -63,7 +63,16 @@ export function usePokemonData() {
   return data
 }
 
-export const cardImage = (card, quality = 'low') => (card?.img ? `${card.img}/${quality}.webp` : null)
+// Image : TCGdex quand il l'a, sinon Limitless TCG (couvre les sets japonais récents absents de TCGdex ;
+// format tpc/<SET>/<SET>_<numéro sans zéros>_R_JP_<SM|LG>.png)
+const LIMITLESS = 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc'
+export const cardImage = (card, quality = 'low') => {
+  if (!card) return null
+  if (card.img) return `${card.img}/${quality}.webp`
+  if (!card.set || !card.num) return null
+  const num = String(card.num).replace(/^0+(?=\d)/, '')
+  return `${LIMITLESS}/${card.set}/${card.set}_${num}_R_JP_${quality === 'high' ? 'LG' : 'SM'}.png`
+}
 export const dexLabel = (dex) => `#${String(dex).padStart(3, '0')}`
 
 // ── Prix Cardmarket (via TCGdex) ──

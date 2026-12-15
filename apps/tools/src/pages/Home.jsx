@@ -50,6 +50,19 @@ function minutesBetween(bed, wake) {
   return diff
 }
 
+function nowHHMM() {
+  const d = new Date()
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/** Jour du réveil pour un coucher maintenant : demain si après midi, sinon aujourd'hui. */
+function wakeDateForBedNow() {
+  const d = new Date()
+  return toDateStr(d.getHours() >= 12 ? addDays(d, 1) : d)
+}
+
+const MORNING_KEY = 'home_morning_prompt'
+
 const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null)
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -65,7 +78,8 @@ export default function Home() {
   const [logs, setLogs] = useState([])            // health_logs des 28 derniers jours
   const [healthError, setHealthError] = useState(false)
   const [sessionDates, setSessionDates] = useState(null) // Set des jours avec au moins 1 exercice
-  const [sheet, setSheet] = useState(null)        // 'sleep' | 'weight' | null
+  const [sheet, setSheet] = useState(null)        // 'sleep' | 'weight' | 'morning' | null
+  const [logsLoaded, setLogsLoaded] = useState(false)
   const [recoveryDates, setRecoveryDates] = useState(new Set()) // jours de récup déclarés
   const [recoveryError, setRecoveryError] = useState(false)
 
@@ -85,10 +99,39 @@ export default function Home() {
         if (error) { setHealthError(true); return }
         setHealthError(false)
         setLogs(data ?? [])
+        setLogsLoaded(true)
       })
   }
 
   useEffect(fetchLogs, [user])
+
+  // Modale du matin : à la première ouverture de la journée (entre 4 h et 14 h),
+  // tant que la nuit n'est pas renseignée.
+  useEffect(() => {
+    if (!logsLoaded || healthError) return
+    const hour = new Date().getHours()
+    if (hour < 4 || hour >= 14) return
+    if (localStorage.getItem(MORNING_KEY) === todayStr) return
+    const tonight = logs.find(l => l.log_date === todayStr)
+    if (tonight?.sleep_minutes != null) return
+    localStorage.setItem(MORNING_KEY, todayStr)
+    setSheet('morning')
+  }, [logsLoaded])
+
+  const goToBed = async () => {
+    const date = wakeDateForBedNow()
+    const bed = nowHHMM()
+    setLogs(prev => {
+      const others = prev.filter(l => l.log_date !== date)
+      const cur = prev.find(l => l.log_date === date) ?? { log_date: date, weight_kg: null }
+      return [...others, { ...cur, bed_time: bed + ':00', wake_time: null, sleep_minutes: null }]
+        .sort((a, b) => a.log_date.localeCompare(b.log_date))
+    })
+    const { error } = await supabase.from('health_logs').upsert({
+      user_id: user.id, log_date: date, bed_time: bed, wake_time: null, sleep_minutes: null, updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id,log_date' })
+    if (error) { setHealthError(true); fetchLogs() }
+  }
 
   const fetchRecovery = () => {
     if (!user) return
@@ -158,7 +201,7 @@ export default function Home() {
 
           {/* ── Sommeil + Poids ── */}
           <div className="grid grid-cols-2 gap-3">
-            <SleepCard logs={logs} today={today} onEdit={() => setSheet('sleep')} />
+            <SleepCard logs={logs} today={today} onEdit={() => setSheet('sleep')} onBed={goToBed} />
             <WeightCard logs={logs} today={today} onEdit={() => setSheet('weight')} />
           </div>
 
@@ -193,6 +236,17 @@ export default function Home() {
           onSaved={() => { setSheet(null); fetchLogs() }}
         />
       )}
+      {sheet === 'morning' && (
+        <MorningSheet
+          user={user}
+          todayStr={todayStr}
+          firstName={firstName}
+          current={logs.find(l => l.log_date === todayStr)}
+          logs={logs}
+          onClose={() => setSheet(null)}
+          onSaved={() => { setSheet(null); fetchLogs() }}
+        />
+      )}
       {sheet === 'weight' && (
         <WeightSheet
           user={user}
@@ -222,7 +276,7 @@ function CardShell({ children, onClick, label }) {
   )
 }
 
-function SleepCard({ logs, today, onEdit }) {
+function SleepCard({ logs, today, onEdit, onBed }) {
   const byDate = Object.fromEntries(logs.map(l => [l.log_date, l]))
   const nights = Array.from({ length: 7 }, (_, i) => {
     const ds = toDateStr(addDays(today, i - 6))
@@ -262,6 +316,25 @@ function SleepCard({ logs, today, onEdit }) {
         })}
       </div>
       <p className="text-[10px] text-accent text-right">7 dernières nuits</p>
+
+      {(() => {
+        // Coucher déjà noté pour la nuit qui vient (ou en cours) ?
+        const pending = logs.find(l => l.log_date === wakeDateForBedNow() && l.bed_time && l.sleep_minutes == null)
+        return pending ? (
+          <div className="mt-2 h-9 rounded-full bg-soft flex items-center justify-center gap-1.5 text-[12px] text-muted">
+            <MoonIcon size={12} color="rgb(var(--color-muted))" />
+            Couché à {fmtTime(pending.bed_time)}
+          </div>
+        ) : (
+          <button
+            onClick={e => { e.stopPropagation(); onBed() }}
+            className="mt-2 h-9 min-h-0 rounded-full bg-primary text-on-primary text-[12px] font-semibold flex items-center justify-center gap-1.5"
+          >
+            <MoonIcon size={12} color="rgb(var(--color-on-primary))" />
+            Je me couche
+          </button>
+        )
+      })()}
     </CardShell>
   )
 }
@@ -328,7 +401,7 @@ function WeightCard({ logs, today, onEdit }) {
 }
 
 /**
- * Streak en jours : nombre de jours depuis le début de la série en cours.
+ * Streak en jours : du premier au dernier jour actif de la série en cours.
  * Un jour « actif » = séance de sport (≥ 1 exercice) ou jour de récup déclaré.
  * La série se casse dès qu'il y a 3 jours d'affilée sans jour actif
  * (aujourd'hui compris : 3 jours vides jusqu'à aujourd'hui → 0).
@@ -337,13 +410,19 @@ const STREAK_BREAK_DAYS = 3
 
 function computeDayStreak(isActive, today) {
   let gap = 0
-  let firstActive = null
+  let firstActive = null // jour actif le plus ancien de la série (en jours avant aujourd'hui)
+  let lastActive = null  // jour actif le plus récent
   for (let i = 0; i < 400; i++) {
     const ds = toDateStr(addDays(today, -i))
-    if (isActive(ds)) { firstActive = i; gap = 0 }
-    else if (++gap >= STREAK_BREAK_DAYS) break
+    if (isActive(ds)) {
+      if (lastActive == null) lastActive = i
+      firstActive = i
+      gap = 0
+    } else if (++gap >= STREAK_BREAK_DAYS) break
   }
-  return firstActive == null ? 0 : firstActive + 1
+  // On compte du premier au dernier jour actif : aujourd'hui ne compte
+  // qu'une fois la séance (ou la récup) faite.
+  return firstActive == null ? 0 : firstActive - lastActive + 1
 }
 
 function CheckIcon({ size = 12 }) {
@@ -514,6 +593,92 @@ function SleepSheet({ user, todayStr, current, onClose, onSaved }) {
       )}
       {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
       <SaveButton disabled={!minutes} saving={saving} onClick={save} />
+    </BottomSheet>
+  )
+}
+
+function MorningSheet({ user, todayStr, firstName, current, logs, onClose, onSaved }) {
+  const [bed, setBed] = useState(current?.bed_time?.slice(0, 5) ?? '')
+  const [wake, setWake] = useState(nowHHMM())
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const minutes = bed && wake ? minutesBetween(bed, wake) : null
+  const d = fmtDuration(minutes)
+
+  // Moyenne des 7 nuits précédentes pour situer la nuit
+  const prev = logs.filter(l => l.log_date < todayStr && l.sleep_minutes != null).slice(-7).map(l => l.sleep_minutes)
+  const mean = avg(prev)
+  const diff = minutes != null && mean != null ? Math.round(minutes - mean) : null
+  const fmtDiff = (m) => {
+    const a = Math.abs(m)
+    const txt = a >= 60 ? `${Math.floor(a / 60)} h ${String(a % 60).padStart(2, '0')}` : `${a} min`
+    return `${m >= 0 ? '+' : '−'}${txt}`
+  }
+  const verdict = minutes == null ? null
+    : minutes >= 7 * 60 ? 'Belle nuit, tu as fait le plein.'
+    : minutes >= 6 * 60 ? 'Nuit correcte, un peu juste.'
+    : 'Nuit courte, ménage-toi aujourd\'hui.'
+
+  const save = async () => {
+    setSaving(true); setError('')
+    const { error } = await supabase.from('health_logs').upsert({
+      user_id: user.id, log_date: todayStr, bed_time: bed, wake_time: wake, sleep_minutes: minutes, updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id,log_date' })
+    setSaving(false)
+    if (error) { setError('Impossible d\'enregistrer (la table health_logs existe-t-elle ?).'); return }
+    onSaved()
+  }
+
+  return (
+    <BottomSheet onClose={onClose}>
+      <SheetHeader title={`Bonjour${firstName ? ` ${firstName}` : ''} ☀️`} subtitle="Ta nuit en un coup d'œil" />
+
+      {/* Récap */}
+      <div className="rounded-[20px] bg-surface border border-line p-4 flex flex-col gap-3">
+        <div className="flex items-baseline gap-2">
+          {d ? (
+            <span className="text-[40px] leading-none font-semibold tracking-tight text-aurora">
+              {d.h}<span className="text-[20px]"> h </span>{d.m}
+            </span>
+          ) : (
+            <span className="text-[40px] leading-none font-semibold tracking-tight text-accent">–</span>
+          )}
+          <span className="text-[13px] text-muted">de sommeil</span>
+        </div>
+        <div className="flex gap-2 text-[12px]">
+          <span className="px-2.5 py-1 rounded-full bg-soft text-dark">Couché {bed ? fmtTime(bed) : '?'}</span>
+          <span className="px-2.5 py-1 rounded-full bg-soft text-dark">Levé {fmtTime(wake)}</span>
+          {diff != null && (
+            <span className="px-2.5 py-1 rounded-full bg-soft text-muted">{fmtDiff(diff)} vs moy.</span>
+          )}
+        </div>
+        {verdict && <p className="text-[13px] text-muted">{verdict}</p>}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1 min-w-0">
+          <span className="text-[12px] text-muted">Couché à</span>
+          <input type="time" value={bed} onChange={e => setBed(e.target.value)} className={inputCls} />
+        </label>
+        <label className="flex flex-col gap-1 min-w-0">
+          <span className="text-[12px] text-muted">Réveillé à</span>
+          <input type="time" value={wake} onChange={e => setWake(e.target.value)} className={inputCls} />
+        </label>
+      </div>
+      {!current?.bed_time && (
+        <p className="text-[11px] text-accent -mt-2">Pense au bouton « Je me couche » ce soir : l'heure sera notée toute seule.</p>
+      )}
+      {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
+      <div className="flex gap-2">
+        <button onClick={onClose} className="h-12 px-5 rounded-full bg-soft text-muted text-[14px] font-medium">Plus tard</button>
+        <button
+          onClick={save}
+          disabled={!minutes || saving}
+          className="flex-1 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40"
+        >
+          {saving ? 'Enregistrement…' : 'Valider ma nuit'}
+        </button>
+      </div>
     </BottomSheet>
   )
 }

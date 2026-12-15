@@ -233,7 +233,8 @@ signUp(email, password, { pseudo, firstName, lastName })
 Refonte 2026-12 (pendant la refonte, seuls Accueil et Calendrier sont dans le menu : `VISIBLE_PATHS` dans `Drawer.jsx`).
 - **Encart du haut** : `<LiquidShader>` (WebGL, chrome liquide irisé, pause hors écran / onglet caché, image fixe `assets/chrome-liquide.jpg` si pas de WebGL ou si animations réduites) + date du jour + « Bonjour Prénom » (`profiles.first_name`).
 - **Sommeil** et **Poids** côte à côte, table `health_logs` (une ligne par jour) : clic → BottomSheet de saisie (coucher/lever ou pesée), upsert `onConflict: 'user_id,log_date'`. Poids affiché = moyenne 7 jours + écart avec les 7 jours d'avant + courbe 14 jours.
-- **Sport** : streak en **jours d'affilée** depuis le début de la série ; jour actif = séance (`sport_sessions` avec ≥ 1 exercice) ou jour de récup (`health_logs.is_recovery`). 3 jours d'affilée sans jour actif → 0. Pastilles de la semaine, état du jour, boutons « J'y vais » (→ `/sport`) et « Récup » si pas de séance aujourd'hui.
+- **Sommeil** : bouton « Je me couche » (note `bed_time` = maintenant sur le jour du réveil : demain si après midi). Modale du matin (`MorningSheet`) à la première ouverture entre 4 h et 14 h si la nuit n'est pas renseignée (une fois par jour, `localStorage('home_morning_prompt')`) : heure de réveil = maintenant, récap durée + écart à la moyenne des 7 nuits.
+- **Sport** : streak en **jours d'affilée** du premier au dernier jour actif de la série (aujourd'hui ne compte qu'une fois fait) ; jour actif = séance (`sport_sessions` avec ≥ 1 exercice) ou jour de récup (`health_logs.is_recovery`). 3 jours d'affilée sans jour actif → 0. Pastilles de la semaine, état du jour, boutons « J'y vais » (→ `/sport`) et « Récup » si pas de séance aujourd'hui.
 - L'ancien « Plat du jour » a été retiré (voir l'historique git).
 
 ## Page Checklist (`/checklist`)

@@ -1,0 +1,161 @@
+import { useEffect, useRef, useState } from 'react'
+import BottomSheet from './BottomSheet'
+import { TIERS, DIVISIONS, isApex, rankLabel } from '../lib/tft'
+
+const CORAL = '#FF5A5F'
+const NOMIN = { minWidth: 0, minHeight: 0 }
+
+// Pastille de place : 1 = aurore, 2-4 = clair, 5-6 = neutre, 7-8 = corail
+export function PlacementBadge({ placement, size = 40 }) {
+  const top1 = placement === 1
+  const top4 = placement <= 4
+  const bad = placement >= 7
+  return (
+    <div
+      className={`shrink-0 rounded-full flex items-center justify-center font-semibold tracking-tight ${top1 ? 'bg-aurora text-black' : top4 ? 'bg-primary text-on-primary' : 'bg-soft text-dark border border-line'}`}
+      style={{ width: size, height: size, fontSize: size * 0.42, ...(bad ? { color: CORAL, borderColor: CORAL + '66' } : null) }}
+    >
+      {placement}
+    </div>
+  )
+}
+
+export function DeltaLp({ delta, className = '' }) {
+  if (delta == null) return <span className={`text-muted ${className}`}>–</span>
+  const tone = delta > 0 ? 'text-aurora' : delta < 0 ? '' : 'text-muted'
+  return (
+    <span className={`font-semibold ${tone} ${className}`} style={delta < 0 ? { color: CORAL } : undefined}>
+      {delta > 0 ? '+' : delta < 0 ? '−' : '±'}{Math.abs(delta)} LP
+    </span>
+  )
+}
+
+const chip = (on) => `h-8 px-3 shrink-0 rounded-full text-[12px] font-semibold border ${on ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-muted border-line'}`
+
+export function RankPicker({ value, onChange }) {
+  const v = value ?? { tier: 'GOLD', division: 'IV', lp: 0 }
+  const set = (patch) => onChange({ ...v, ...patch })
+  const visibleTiers = TIERS.slice(0, 9)
+  const rowRef = useRef(null)
+  useEffect(() => {
+    // Montre le tier choisi (la ligne défile horizontalement)
+    const el = rowRef.current?.querySelector('[data-on="1"]')
+    if (el && rowRef.current) rowRef.current.scrollLeft = el.offsetLeft - rowRef.current.clientWidth / 2 + el.clientWidth / 2
+  }, [])
+  return (
+    <div className="flex flex-col gap-2">
+      <div ref={rowRef} className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
+        {visibleTiers.map(t => (
+          <button key={t.key} data-on={v.tier === t.key ? '1' : '0'} type="button" onClick={() => set({ tier: t.key, division: isApex(t.key) ? null : (v.division ?? 'IV') })} className={chip(v.tier === t.key)} style={NOMIN}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
+        {!isApex(v.tier) && (
+          <div className="flex gap-1.5">
+            {DIVISIONS.map(d => (
+              <button key={d} type="button" onClick={() => set({ division: d })} className={chip(v.division === d) + ' w-10 px-0'} style={NOMIN}>{d}</button>
+            ))}
+          </div>
+        )}
+        <div className="flex items-center gap-1.5 ml-auto">
+          <input
+            inputMode="numeric"
+            value={v.lp ?? ''}
+            onChange={e => set({ lp: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0) })}
+            className="w-16 h-9 rounded-[10px] bg-soft border border-line text-center text-[15px] font-semibold text-dark outline-none"
+            aria-label="LP"
+          />
+          <span className="text-[12px] text-muted">LP</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Ajout / modification d'une partie. La review est obligatoire.
+export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
+  const isNew = !game?.id
+  const [placement, setPlacement] = useState(game?.placement ?? null)
+  const [rank, setRank] = useState(game ? { tier: game.tier, division: game.division, lp: game.lp } : (lastRank ?? { tier: 'GOLD', division: 'IV', lp: 0 }))
+  const [comp, setComp] = useState(game?.comp ?? '')
+  const [comment, setComment] = useState(game?.comment ?? '')
+  const [saving, setSaving] = useState(false)
+  const [confirmDel, setConfirmDel] = useState(false)
+  const ok = placement && comment.trim().length > 0 && rank?.tier
+
+  const submit = async () => {
+    if (!ok) return
+    setSaving(true)
+    await onSave({
+      placement,
+      tier: rank.tier,
+      division: isApex(rank.tier) ? null : (rank.division ?? 'IV'),
+      lp: Number(rank.lp) || 0,
+      comp: comp.trim() || null,
+      comment: comment.trim(),
+    })
+    setSaving(false)
+  }
+
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[20px] font-semibold tracking-tight text-dark">{isNew ? 'Nouvelle partie' : 'Modifier la partie'}</p>
+          <p className="text-[12px] text-muted mt-0.5">{isNew && lastRank ? `Avant la partie : ${rankLabel(lastRank)}` : 'Place, rang après la partie et review'}</p>
+        </div>
+        <button onClick={onClose} className="w-9 h-9 rounded-full bg-soft flex items-center justify-center text-muted" style={NOMIN} aria-label="Fermer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[12px] font-medium text-muted">Place</span>
+        <div className="grid grid-cols-8 gap-1.5">
+          {[1, 2, 3, 4, 5, 6, 7, 8].map(p => (
+            <button key={p} type="button" onClick={() => setPlacement(p)} className={`h-11 rounded-[12px] text-[16px] font-semibold border ${placement === p ? (p === 1 ? 'bg-aurora text-black border-transparent' : 'bg-primary text-on-primary border-transparent') : 'bg-soft text-dark border-line'}`} style={NOMIN}>
+              {p}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[12px] font-medium text-muted">Rang après la partie</span>
+        <RankPicker value={rank} onChange={setRank} />
+      </div>
+
+      <label className="flex flex-col gap-1.5">
+        <span className="text-[12px] font-medium text-muted">Compo jouée (facultatif)</span>
+        <input value={comp} onChange={e => setComp(e.target.value)} placeholder="Ex. Reroll Jinx, Fast 9…" className="h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark placeholder:text-muted/60 outline-none" />
+      </label>
+
+      <label className="flex flex-col gap-1.5">
+        <span className="text-[12px] font-medium text-muted">Review de la partie <span className="text-aurora">· obligatoire</span></span>
+        <textarea
+          value={comment}
+          onChange={e => setComment(e.target.value)}
+          rows={4}
+          placeholder="Ce qui a marché, les erreurs (eco, positionnement, items, pivot)…"
+          className="w-full rounded-[14px] bg-soft border border-line px-3 py-2.5 text-[15px] text-dark placeholder:text-muted/60 outline-none resize-none"
+        />
+      </label>
+
+      <button onClick={submit} disabled={!ok || saving} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
+        {saving ? 'Enregistrement…' : !placement ? 'Choisis ta place' : !comment.trim() ? 'Écris ta review pour valider' : isNew ? 'Ajouter la partie' : 'Enregistrer'}
+      </button>
+      {!isNew && (
+        confirmDel ? (
+          <div className="flex gap-2">
+            <button onClick={() => setConfirmDel(false)} className="flex-1 h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Annuler</button>
+            <button onClick={onDelete} className="flex-1 h-11 rounded-full text-[13px] font-semibold text-white" style={{ background: CORAL }}>Supprimer</button>
+          </div>
+        ) : (
+          <button onClick={() => setConfirmDel(true)} className="h-11 rounded-full border text-[13px] font-semibold" style={{ color: CORAL, borderColor: CORAL + '55' }}>Supprimer la partie</button>
+        )
+      )}
+    </BottomSheet>
+  )
+}

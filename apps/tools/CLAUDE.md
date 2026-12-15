@@ -27,6 +27,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 | `/sport` | Sport | Oui |
 | `/calendar` | Calendrier | Oui |
 | `/kitchen` | Cuisine (frigo, courses, repas) | Oui |
+| `/goals/:id` | Objectif (écran selon le type, ex. Master TFT) | Oui |
 
 ## Structure des fichiers
 
@@ -76,6 +77,7 @@ supabase/
 ├── sport_add_muscle.sql                # ALTER sport_exercises ADD COLUMN muscle text
 ├── sport_templates_migration.sql       # Table sport_templates (séances types) + RLS
 ├── kitchen_migration.sql               # Tables pantry_items, shopping_items, meals + RLS
+├── goals_migration.sql                 # Tables goals + tft_games (objectifs, reviews TFT) + RLS
 ├── checklist_items_migration.sql       # Table checklist_items (mode Checklist de /checklist)
 ├── checklist_items_share.sql           # ALTER: ajoute is_shared + RLS shared_select/update
 ├── checklist_separate_checks.sql       # ALTER: ajoute done_shared boolean DEFAULT false
@@ -247,7 +249,9 @@ Refonte 2026-12 (pendant la refonte, seuls Accueil et Calendrier sont dans le me
 - **Sommeil** et **Poids** côte à côte, table `health_logs` (une ligne par jour), upsert `onConflict: 'user_id,log_date'`. Clic sur une carte → écran récap plein écran `components/HealthRecap.jsx` : périodes 7 j / 1 m (par jour) et 6 m / 1 an (moyenne par semaine), graphique (barres colorées `sleepTone` ou courbe aurore), chiffres clés, puis le formulaire du jour (`SleepSheet` / `WeightSheet` avec `embedded`) pour corriger la saisie. « Me peser » et « Je me couche » restent des raccourcis directs. Utilitaires communs dans `lib/health.js`. Carte Poids = moyenne 7 jours + écart avec les 7 jours d'avant + courbe 14 jours (muscle et graisse seulement dans le récap).
 - **Sommeil** : couleur de la nuit (`sleepTone`) : ≥ 8 h dégradé aurore, 6–8 h blanc, < 6 h corail critique `#FF5A5F`. Bouton « Je me couche » (note `bed_time` = maintenant sur le jour du réveil : demain si après midi). Modale du matin (`MorningSheet`) à la première ouverture entre 4 h et 14 h si la nuit n'est pas renseignée (une fois par jour, `localStorage('home_morning_prompt')`) : heure de réveil = maintenant, récap durée + écart à la moyenne des 7 nuits.
 - **Sport** : streak en **jours d'affilée** du premier au dernier jour actif de la série (aujourd'hui ne compte qu'une fois fait) ; jour actif = séance (`sport_sessions` avec ≥ 1 exercice) ou jour de récup (`health_logs.is_recovery`). 3 jours d'affilée sans jour actif → 0. Pastilles de la semaine, état du jour, boutons « J'y vais » (→ `/sport`) et « Récup » si pas de séance aujourd'hui.
-- **Objectifs** (`GoalsCard`, sous Sport) : encart vide « Bientôt » en attente des indications de l'utilisateur.
+- **Objectifs** (`components/GoalsCard.jsx`, sous Sport) : liste des objectifs (`goals`) + « Nouvel objectif » (choix du type, seul `tft_master` est prêt). Chaque type a son affichage dans l'encart et son écran `/goals/:id` (`pages/Goal.jsx`).
+  - **Master TFT** (`kind = 'tft_master'`, `config = { riot_name, region, target: 'MASTER', start: { tier, division, lp } }`) : écran inspiré de dpm.lol/rush-master. Encart « N LP avant Maître » + rang actuel + estimation du nombre de parties (moyenne des LP sur les 20 dernières) + barre de progression, 6 chiffres (parties, top 4 %, place moyenne, top 1, LP gagnés, série top 4/bot 4), 10 dernières places, courbe du rang (lignes de tier, toucher = date/place/rang), puis la liste des parties avec leur review. Table `tft_games` (place 1–8, rang APRÈS la partie, compo facultative, `comment` **obligatoire**, `match_id` réservé à un futur import). Les écarts de LP sont recalculés à partir des rangs (`lib/tft.js` : échelle 400 LP par tier, Maître = 2800).
+  - Données saisies à la main (choix de l'utilisateur, 2026-12-15) : tactics.tools n'a pas d'API publique et l'API Riot exige une clé (dev = 24 h, perso = longue attente). Lien « Voir sur tactics.tools » sur l'écran.
 - L'ancien « Plat du jour » a été retiré (voir l'historique git).
 
 ## Page Cuisine (`/kitchen`)

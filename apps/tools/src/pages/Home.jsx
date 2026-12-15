@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import GoalsCard from '../components/GoalsCard'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
@@ -217,7 +218,7 @@ export default function Home() {
           )}
 
           {/* ── Objectifs (contenu à venir) ── */}
-          <GoalsCard />
+          <GoalsCard user={user} />
         </div>
       </main>
 
@@ -315,28 +316,6 @@ function TodayEventBadge({ events, onClick }) {
 // ─── Cartes ───────────────────────────────────────────────────────────────────
 
 // Objectifs : encart en attente de contenu (sera alimenté plus tard)
-function GoalsCard() {
-  return (
-    <section className="bg-surface border border-line rounded-[24px] p-5" aria-label="Objectifs">
-      <div className="flex items-center justify-between">
-        <h2 className="text-[12px] text-muted">Objectifs</h2>
-        <span className="h-6 px-2.5 rounded-full border border-line text-[11px] text-muted inline-flex items-center">Bientôt</span>
-      </div>
-      <div className="flex items-center gap-3 mt-3">
-        <div className="w-11 h-11 shrink-0 rounded-full bg-soft flex items-center justify-center">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="text-muted">
-            <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.2" fill="currentColor" />
-          </svg>
-        </div>
-        <div className="min-w-0">
-          <p className="text-[15px] font-semibold tracking-tight text-dark">Aucun objectif pour l'instant</p>
-          <p className="text-[12px] text-muted">Tes objectifs apparaîtront ici.</p>
-        </div>
-      </div>
-    </section>
-  )
-}
-
 function CardShell({ children, onClick, label }) {
   return (
     <div

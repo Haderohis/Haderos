@@ -14,6 +14,8 @@ export const MUSCLE_FIGURES = {
   dos:       { view: "back",  parts: ["upper_back", "lower_back", "trapezius"], box: "12 16 76 76" },
   epaules:   { view: "front", parts: ["front_deltoids"], box: "12 14 76 76" },
   abdos:     { view: "front", parts: ["abs", "obliques"], box: "16 36 68 68" },
+  // Cardio : corps atténué + cœur en dégradé sur la poitrine
+  cardio:    { view: "front", parts: [], box: "14 14 72 72", heart: true },
   jambes:    { view: "front", parts: ["quadriceps", "abductors", "calves"], box: "10 100 80 96" },
 }
 
@@ -43,6 +45,15 @@ export default function MuscleFigure({ muscle, size = 24, full = false, classNam
           />
         ))
       })}
+      {fig.heart && (
+        <path
+          d="M50 64 C38 56 34 47 41 43.5 C45 41.5 48.5 43.5 50 46.5 C51.5 43.5 55 41.5 59 43.5 C66 47 62 56 50 64 Z"
+          fill={`url(#${gid})`}
+          stroke="rgb(var(--color-base))"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+      )}
     </svg>
   )
 }

@@ -119,7 +119,7 @@ function CardioIcon({ color = 'white', size = 18 }) {
 }
 
 function MuscleIcon({ muscleKey, type, size = 18, color = 'white' }) {
-  if (type === 'cardio') return <CardioIcon color={color} />
+  if (type === 'cardio') return <MuscleFigure muscle="cardio" size={Math.round(size * 1.6)} />
   const m = MUSCLES.find(m => m.key === muscleKey)
   if (!m) return <DumbbellIcon size={size} color={color} />
   return <MuscleFigure muscle={m.key} size={Math.round(size * 1.6)} />

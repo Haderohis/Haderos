@@ -322,7 +322,7 @@ function PantrySheet({ item, onClose, onSave, onDelete, onToList, onList }) {
         </Field>
         <UnitChips value={unit} onChange={setUnit} />
         <Field label="Date de péremption (facultatif)">
-          <input type="date" className={inputCls} value={exp} onChange={e => setExp(e.target.value)} />
+          <input type="date" className={inputCls + ' field-picker'} value={exp} onChange={e => setExp(e.target.value)} />
         </Field>
         <button type="submit" disabled={saving || !name.trim()} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
           {saving ? 'Enregistrement…' : isNew ? 'Ajouter' : 'Enregistrer'}
@@ -478,7 +478,7 @@ function ValidateSheet({ items, pantry, onClose, onConfirm }) {
               <select
                 value={r.unit}
                 onChange={e => set(i, { unit: e.target.value })}
-                className="h-10 w-[72px] shrink-0 rounded-[12px] bg-soft border border-line px-2 text-[14px] text-dark outline-none"
+                className="h-10 w-[84px] shrink-0 rounded-[12px] bg-soft border border-line pl-3 text-[14px] text-dark outline-none field-picker field-picker-sm"
                 aria-label={`Unité de ${r.name}`}
               >
                 {UNITS.map(u => <option key={u} value={u}>{u}</option>)}
@@ -487,7 +487,7 @@ function ValidateSheet({ items, pantry, onClose, onConfirm }) {
                 type="date"
                 value={r.exp}
                 onChange={e => set(i, { exp: e.target.value })}
-                className="h-10 flex-1 min-w-0 rounded-[12px] bg-soft border border-line px-2 text-[14px] text-dark outline-none"
+                className="h-10 flex-1 min-w-0 rounded-[12px] bg-soft border border-line pl-3 text-[14px] text-dark outline-none field-picker field-picker-sm"
                 aria-label={`Péremption de ${r.name}`}
               />
             </div>
@@ -594,7 +594,7 @@ function MealSheet({ pantry, onClose, onSave }) {
         <input className={inputCls} value={name} onChange={e => setName(e.target.value)} placeholder="Ex. Pâtes carbo, Salade…" />
       </Field>
       <div className="flex gap-2">
-        <input type="date" className={inputCls + ' flex-1 min-w-0'} value={date} onChange={e => setDate(e.target.value)} aria-label="Date du repas" />
+        <input type="date" className={inputCls + ' flex-1 min-w-0 field-picker'} value={date} onChange={e => setDate(e.target.value)} aria-label="Date du repas" />
       </div>
       <Segmented value={type} onChange={setType} options={MEAL_TYPES} small />
 

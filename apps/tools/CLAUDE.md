@@ -525,6 +525,7 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 ## Conventions de style
 
 - Hauteur des champs : `h-12` (44px)
+- Champs date / heure / `<select>` écrits à la main (hors `DateField` / `SelectField`) : ajouter la classe `field-picker` (`field-picker-sm` en plus pour les petits champs) → chevron maison avec 16 px d'air à droite, toute la zone ouvre le sélecteur. Le chevron natif est collé au bord.
 - Bordures : `rounded-[10px]` pour les inputs, `rounded-[12px]` pour les cards/sheets
 - Fond des champs : `bg-[#f2edfa]`
 - Bouton primaire : `bg-[#6c63ff] text-white font-semibold rounded-[12px]`

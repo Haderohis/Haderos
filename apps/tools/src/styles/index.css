@@ -157,6 +157,37 @@
     color: rgb(var(--color-dark));
   }
 
+  /* Champs date / heure / liste « nus » : chevron maison avec de l'air à droite
+     (le chevron natif d'iOS / Android est collé au bord). Toute la zone ouvre le sélecteur. */
+  .field-picker {
+    position: relative;
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 44px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238A8A93' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    background-size: 16px 16px;
+    text-align: left;
+  }
+  .field-picker::-webkit-calendar-picker-indicator {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .field-picker-sm {
+    padding-right: 32px !important;
+    background-position: right 10px center;
+    background-size: 14px 14px;
+  }
+  .field-picker::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
   /* Touch targets minimum 44px (WCAG 2.5.5) */
   button,
   a,

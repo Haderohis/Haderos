@@ -685,11 +685,11 @@ export function SleepSheet({ user, todayStr, current, onClose, onSaved, embedded
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 min-w-0">
           <span className="text-[12px] text-muted">Couché à</span>
-          <input type="time" value={bed} onChange={e => setBed(e.target.value)} className={inputCls} />
+          <input type="time" value={bed} onChange={e => setBed(e.target.value)} className={inputCls + ' field-picker'} />
         </label>
         <label className="flex flex-col gap-1 min-w-0">
           <span className="text-[12px] text-muted">Levé à</span>
-          <input type="time" value={wake} onChange={e => setWake(e.target.value)} className={inputCls} />
+          <input type="time" value={wake} onChange={e => setWake(e.target.value)} className={inputCls + ' field-picker'} />
         </label>
       </div>
       {d && (
@@ -764,11 +764,11 @@ function MorningSheet({ user, todayStr, firstName, current, logs, onClose, onSav
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 min-w-0">
           <span className="text-[12px] text-muted">Couché à</span>
-          <input type="time" value={bed} onChange={e => setBed(e.target.value)} className={inputCls} />
+          <input type="time" value={bed} onChange={e => setBed(e.target.value)} className={inputCls + ' field-picker'} />
         </label>
         <label className="flex flex-col gap-1 min-w-0">
           <span className="text-[12px] text-muted">Réveillé à</span>
-          <input type="time" value={wake} onChange={e => setWake(e.target.value)} className={inputCls} />
+          <input type="time" value={wake} onChange={e => setWake(e.target.value)} className={inputCls + ' field-picker'} />
         </label>
       </div>
       {!current?.bed_time && (

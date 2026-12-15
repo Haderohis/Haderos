@@ -1008,19 +1008,25 @@ export default function Sport() {
             })}
           </div>
 
-          {/* Exercices déjà faits : un toucher = ajouté */}
+          {/* Exercices déjà faits : un toucher = sélectionné, puis « Ajouter » */}
           <ExerciseSuggestions
             items={allExercises}
             query={newExerciseName}
             muscle={filterMuscle}
             exclude={dayExercises.map(e => e.name)}
-            onPick={e => { if (!saving) handleAddExercise(e) }}
+            selected={allExercises.some(e => e.name === newExerciseName) ? newExerciseName : null}
+            onPick={e => {
+              if (newExerciseName === e.name) { setNewExerciseName(''); return }
+              setNewExerciseName(e.name)
+              setNewExerciseType(e.type ?? 'strength')
+              setNewExerciseMuscle(e.type === 'cardio' ? null : e.muscle ?? null)
+            }}
             renderIcon={(muscle, type) => <span className="text-primary"><MuscleFigure muscle={type === 'cardio' ? 'cardio' : (muscle ?? 'biceps')} size={22} /></span>}
             muscleLabel={key => MUSCLES.find(m => m.key === key)?.label}
           />
 
-          {/* Toggle muscu / cardio */}
-          <div className="flex p-1 rounded-full bg-soft border border-line gap-1">
+          {/* Toggle muscu / cardio (seulement pour un nouvel exercice) */}
+          <div className={`flex p-1 rounded-full bg-soft border border-line gap-1 ${allExercises.some(e => e.name === newExerciseName) ? 'hidden' : ''}`}>
             {[
               ['strength', 'Musculation', 'biceps'],
               ['cardio', 'Cardio', 'cardio'],

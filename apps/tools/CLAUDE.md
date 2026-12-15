@@ -390,7 +390,7 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 
 ### Séances types (`components/SportTemplates.jsx`, table `sport_templates`)
 - Chaque exercice d'une séance type a `sets` / `reps` (stepper dans l'éditeur, 3 × 10 par défaut, cardio 1 série). Copier la séance ouvre directement ces séries (`plannedRows` dans Sport.jsx) avec le poids de la dernière fois. Un exercice sans série (ajout seul ou rechargement du jour) ouvre aussi ses séries : nombre et valeurs de la dernière fois.
-- Choix d'exercice (éditeur et ajout seul) : `components/ExerciseSuggestions.jsx`, liste **visible** des exercices déjà faits filtrée en tapant (pas de `<datalist>` ni de menu flottant : invisibles sur iPhone). Dans l'ajout seul, toucher un exercice l'ajoute directement.
+- Choix d'exercice (éditeur et ajout seul) : `components/ExerciseSuggestions.jsx`, liste **visible** des exercices déjà faits filtrée en tapant (pas de `<datalist>` ni de menu flottant : invisibles sur iPhone). Lignes hautes (≥ 60 px, nom + muscle). Un toucher **sélectionne** l'exercice (bordure + coche aurore, champ rempli, re-toucher = désélectionner), puis on valide avec « Ajouter » (demande de l'utilisateur).
 - Noms d'exercice affichés en entier (pas de `truncate`).
 - « Séance validée » (carte aurore en haut) quand chaque exercice a ≥ 1 série et plus aucune ligne en attente ; « Terminé · N séries » sous le nom. × sur les lignes en attente pour retirer une série prévue.
 - En bas : grand bouton « Ajouter une séance » (→ `TemplatesSheet`) + bouton rond haltère avec pastille « + » aurore (ajout d'un seul exercice, ancien flux).

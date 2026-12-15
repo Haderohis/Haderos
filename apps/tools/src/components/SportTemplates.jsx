@@ -249,10 +249,8 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
     setExoName('')
   }
 
-  const pick = (e) => {
-    pushExo({ name: e.name, type: e.type ?? 'strength', muscle: e.type === 'cardio' ? null : (e.muscle ?? null) })
-    setExoName('')
-  }
+  // Un toucher sélectionne (remplit le champ), « Ajouter » ajoute
+  const pick = (e) => setExoName(prev => (prev === e.name ? '' : e.name))
 
   const setPlan = (i, key, delta) => setExercises(prev => prev.map((e, j) => {
     if (j !== i) return e
@@ -324,6 +322,7 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
         <ExerciseSuggestions
           items={suggestions}
           query={exoName}
+          selected={suggestions.some(s => s.name === exoName) ? exoName : null}
           exclude={exercises.map(e => e.name)}
           onPick={pick}
           renderIcon={renderIcon}

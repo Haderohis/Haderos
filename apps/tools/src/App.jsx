@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import ScrollToTop from './components/ScrollToTop'
+import RestTimerHost from './components/RestTimer'
 
 const Home = lazy(() => import('./pages/Home'))
 const Login = lazy(() => import('./pages/Login'))
@@ -23,6 +24,7 @@ export default function App() {
     <ThemeProvider>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <ScrollToTop />
+      <RestTimerHost />
       <Suspense fallback={null}>
         <PageFade>
         <Routes>

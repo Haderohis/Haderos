@@ -2,7 +2,7 @@
 import EmptyState from '../components/EmptyState'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
-import RestTimer from '../components/RestTimer'
+import { startRest } from '../components/RestTimer'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
@@ -193,7 +193,6 @@ export default function Sport() {
   const [lastPerfs, setLastPerfs] = useState({})
   const [addingSet, setAddingSet] = useState({}) // { [exoId]: Array<{weight, reps, duration}> }
   const [editingSet, setEditingSet] = useState({}) // { [setId]: {weight, reps, duration} }
-  const [restTimer, setRestTimer] = useState(false)
   const [allExercises, setAllExercises] = useState([]) // { name, muscle, type }
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -548,7 +547,7 @@ export default function Sport() {
         next.splice(pendingIndex, 1)
         return { ...prev, [exo.id]: next }
       })
-      if (exo.type === 'strength') setRestTimer(true)
+      if (exo.type === 'strength') startRest()
     }
   }
 
@@ -1107,7 +1106,6 @@ export default function Sport() {
         </BottomSheet>
       )}
 
-      {restTimer && <RestTimer onClose={() => setRestTimer(false)} />}
     </div>
   )
 }

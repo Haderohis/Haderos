@@ -469,7 +469,7 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 
 - Séries non validées (`addingSet`) sauvegardées dans localStorage `sport_pending_<date>` (par id d'exercice) et restaurées au chargement du jour : on les retrouve après avoir quitté l'app.
 - Progression (`SportProgress embedded`) affichée seulement dans la carte « Séance validée » (`SessionDoneCard` children), plus en carte séparée (demande utilisateur).
-- `RestTimer` calcule le temps restant depuis une heure de fin (juste même si l'app a été mise en pause).
+- Minuteur de récup global : `RestTimerHost` monté dans App.jsx, lancé par `startRest()` (components/RestTimer.jsx). Heure de fin dans localStorage `rest_timer_end` → suit les changements d'onglet et les rechargements. Affiché sous l'en-tête (top 84px, z-[29]) pour ne pas bloquer le menu.
 
 ## Page Calendrier (`/calendar`)
 

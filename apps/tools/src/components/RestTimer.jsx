@@ -1,9 +1,36 @@
-﻿import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
+// Minuteur de récupération GLOBAL : monté une fois dans App.jsx (hors des pages), il reste affiché
+// quand on change d'onglet. L'heure de fin est dans localStorage (rest_timer_end), donc il survit aussi
+// à un rechargement. Lancer : startRest() ; il se ferme tout seul à la fin ou avec « Passer ».
 const DEFAULT_SECONDS = 90
+const KEY = 'rest_timer_end'
+const EVENT = 'rest-timer-change'
 
-export default function RestTimer({ onClose }) {
-  const [remaining, setRemaining] = useState(DEFAULT_SECONDS)
+export function startRest(seconds = DEFAULT_SECONDS) {
+  try { localStorage.setItem(KEY, String(Date.now() + seconds * 1000)) } catch { /* quota */ }
+  window.dispatchEvent(new Event(EVENT))
+}
+function stopRest() {
+  try { localStorage.removeItem(KEY) } catch { /* rien */ }
+  window.dispatchEvent(new Event(EVENT))
+}
+const readEnd = () => { const v = Number(localStorage.getItem(KEY)); return v > Date.now() - 1500 ? v : null }
+
+export default function RestTimerHost() {
+  const [endAt, setEndAt] = useState(readEnd)
+  useEffect(() => {
+    const sync = () => setEndAt(readEnd())
+    window.addEventListener(EVENT, sync)
+    window.addEventListener('storage', sync)
+    return () => { window.removeEventListener(EVENT, sync); window.removeEventListener('storage', sync) }
+  }, [])
+  if (!endAt) return null
+  return <RestTimer key={endAt} endAt={endAt} onClose={stopRest} />
+}
+
+function RestTimer({ endAt: end, onClose }) {
+  const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil((end - Date.now()) / 1000)))
   const intervalRef = useRef(null)
 
   const playBeep = () => {
@@ -28,7 +55,7 @@ export default function RestTimer({ onClose }) {
   }
 
   // Basé sur l'heure de fin (et pas un décompte) : reste juste si le téléphone met l'app en pause
-  const endAt = useRef(Date.now() + DEFAULT_SECONDS * 1000)
+  const endAt = useRef(end)
   useEffect(() => {
     let done = false
     const tick = () => {
@@ -54,7 +81,7 @@ export default function RestTimer({ onClose }) {
   const strokeDashoffset = circumference * (1 - remaining / DEFAULT_SECONDS)
 
   return (
-    <div className="fixed top-6 left-4 right-4 z-50">
+    <div className="fixed top-[84px] left-4 right-4 z-[29] max-w-[560px] mx-auto">
       <div className="bg-[#0E0E10]/95 border border-[#1C1C1F] backdrop-blur-md rounded-[24px] px-5 py-4 flex items-center gap-4 shadow-xl">
         <div className="relative w-[68px] h-[68px] shrink-0">
           <svg width="68" height="68" viewBox="0 0 68 68">

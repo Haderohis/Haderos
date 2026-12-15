@@ -318,7 +318,7 @@ Affichage des `manga_collection` avec volumes, partage, etc.
 `Mangas` (Jikan API) · `Comics` (Open Library API). Stockées dans `manga_collection.category`.
 
 #### Vignettes et écran détail (refonte 2026-12)
-- Liste = vignettes (`MangaCard`) : pochette (ou initiale), titre, « tomes possédés / total » (union de mes tomes et de ceux de la personne qui partage), pastilles propriétaires « Moi » / prénom (amber). Clic → écran plein écran de la série.
+- Liste = vignettes (`MangaCard`) : pochette (ou initiale), titre, « tomes possédés / total » + barre de progression aurore (union de mes tomes et de ceux de la personne qui partage), pastilles propriétaires « Moi » / prénom (amber). Clic → écran plein écran de la série.
 - Écran détail (dans `MangaCard`, état `open`) : résumé (pochette, N / total, barre aurore, propriétaires), grille de tous les tomes (6 colonnes, clic = cocher/décocher, `+` si en cours), légende des couleurs, actions : Modifier le titre · Marquer terminée / en cours · Retirer le dernier tome · Supprimer la série (seules celles autorisées s'affichent pour une série du partenaire).
 
 #### Confirmation de suppression (`ConfirmSheet`, dans `Collection.jsx`)

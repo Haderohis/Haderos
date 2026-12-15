@@ -138,7 +138,10 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
             <span className="text-dark font-medium">{ownedCount}</span> / {displayMax} tome{displayMax > 1 ? 's' : ''}
             {!ongoing && ' · terminée'}
           </p>
-          <div className="flex items-center gap-1.5 mt-1.5">{owners}</div>
+          <div className="h-1.5 rounded-full bg-soft overflow-hidden mt-2">
+            <div className="h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
+          </div>
+          <div className="flex items-center gap-1.5 mt-2">{owners}</div>
         </div>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M9 18l6-6-6-6" /></svg>
       </div>

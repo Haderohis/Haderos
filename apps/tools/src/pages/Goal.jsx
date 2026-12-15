@@ -12,6 +12,15 @@ import { MASTER_VALUE, REGIONS, ladder, rankLabel, tacticsUrl, tftStats, tierAt 
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 const CORAL = '#FF5A5F'
+
+const SYNC_ERRORS = {
+  no_key: 'Clé Riot absente : ajoute le secret RIOT_API_KEY dans Supabase (Edge Functions → Secrets).',
+  key_invalid: 'Clé Riot expirée : régénère-la sur developer.riotgames.com puis remplace le secret RIOT_API_KEY dans Supabase.',
+  account_not_found: 'Compte Riot introuvable : vérifie le pseudo et le tag dans les réglages.',
+  missing_riot_id: 'Ajoute ton tag Riot (la partie après le #) dans les réglages de l\u2019objectif.',
+  rate_limited: 'Trop de requêtes vers Riot : réessaie dans 2 minutes.',
+  not_signed_in: 'Session expirée : reconnecte-toi.',
+}
 const NOMIN = { minWidth: 0, minHeight: 0 }
 
 const shortDate = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '')
@@ -75,6 +84,27 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
   useEffect(() => { load() }, [load])
 
   const s = useMemo(() => tftStats(goal, games ?? []), [goal, games])
+  const [sync, setSync] = useState(null) // { running } | { ok, text } | { error, text }
+
+  const runSync = useCallback(async (silent = false) => {
+    setSync({ running: true })
+    const { data, error } = await supabase.functions.invoke('tft-sync', { body: { goal_id: goal.id } })
+    if (error || !data) {
+      setSync(silent ? null : { error: true, text: 'Synchro impossible : la fonction tft-sync n\u2019est pas encore déployée sur Supabase.' })
+      return
+    }
+    if (data.error) {
+      const text = SYNC_ERRORS[data.error] ?? `Synchro impossible (${data.error}${data.status ? ' ' + data.status : ''}).`
+      setSync(silent && data.error === 'missing_riot_id' ? null : { error: true, text })
+      return
+    }
+    setSync({ ok: true, text: data.imported ? `${data.imported} nouvelle${data.imported > 1 ? 's' : ''} partie${data.imported > 1 ? 's' : ''} importée${data.imported > 1 ? 's' : ''}` : 'À jour : aucune nouvelle partie classée' })
+    onGoalChange()
+    load()
+  }, [goal.id, load, onGoalChange])
+
+  // Synchro automatique à l'ouverture (une fois), si le Riot ID est complet
+  useEffect(() => { if (goal.config?.riot_tag) runSync(true) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveGame = async (values) => {
     const g = sheet?.game
@@ -126,8 +156,36 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
               : n ? 'Pas d’estimation : les dernières parties ne font pas monter les LP.' : 'L’estimation apparaîtra après tes premières parties.'}
           </p>
           <ProgressBar value={s.currentValue} start={goal.config?.start} />
+          <div className="flex items-center gap-2 mt-3">
+            <button
+              onClick={() => runSync(false)}
+              disabled={sync?.running}
+              className="h-9 px-3.5 rounded-full bg-black/30 border border-line-strong text-[12px] font-semibold text-dark flex items-center gap-2 disabled:opacity-60"
+              style={NOMIN}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={sync?.running ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.6-6.4" /><path d="M21 3v6h-6" /></svg>
+              {sync?.running ? 'Synchro…' : 'Synchroniser avec Riot'}
+            </button>
+            {goal.config?.last_sync && !sync?.running && (
+              <span className="text-[11px] text-muted truncate">maj {new Date(goal.config.last_sync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+            )}
+          </div>
         </div>
       </section>
+
+      {sync?.text && (
+        <div className="rounded-[16px] border px-4 py-3 text-[13px] flex items-start gap-3" style={sync.error ? { color: CORAL, borderColor: CORAL + '55' } : undefined}>
+          <span className={`flex-1 ${sync.error ? '' : 'text-dark'}`}>{sync.text}</span>
+          <button onClick={() => setSync(null)} className="text-muted" style={NOMIN} aria-label="Fermer">×</button>
+        </div>
+      )}
+
+      {s.toReview > 0 && (
+        <div className="rounded-[16px] bg-surface border border-line px-4 py-3 text-[13px] text-dark flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-aurora shrink-0" />
+          {s.toReview} partie{s.toReview > 1 ? 's' : ''} à reviewer : touche-{s.toReview > 1 ? 'les' : 'la'} dans la liste.
+        </div>
+      )}
 
       {/* Bilan */}
       <section className="grid grid-cols-3 gap-2">
@@ -148,7 +206,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         </section>
       )}
 
-      {n > 0 && <LadderChart list={s.list} start={goal.config?.start} />}
+      {s.list.some(g => g.value != null) && <LadderChart list={s.list.filter(g => g.value != null)} start={goal.config?.start} />}
 
       {/* Historique + reviews */}
       <div className="flex items-center justify-between px-1 -mb-2">
@@ -165,11 +223,15 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
                 <PlacementBadge placement={g.placement} />
                 <div className="flex-1 min-w-0">
                   <p className="text-[15px] font-semibold text-dark truncate">{g.comp || `${g.placement}${g.placement === 1 ? 're' : 'e'} place`}</p>
-                  <p className="text-[12px] text-muted truncate">{shortDate(g.played_at)} · {rankLabel(g)}</p>
+                  <p className="text-[12px] text-muted truncate">{shortDate(g.played_at)} · {g.tier ? rankLabel(g) : 'importée de Riot'}</p>
                 </div>
-                <DeltaLp delta={g.delta} className="text-[14px] shrink-0" />
+                {g.delta != null || g.tier ? <DeltaLp delta={g.delta} className="text-[14px] shrink-0" /> : null}
               </div>
-              <p className="text-[13px] text-dark/85 leading-snug whitespace-pre-line line-clamp-4 rounded-[14px] bg-soft/60 border border-line px-3 py-2.5">{g.comment}</p>
+              {g.comment?.trim() ? (
+                <p className="text-[13px] text-dark/85 leading-snug whitespace-pre-line line-clamp-4 rounded-[14px] bg-soft/60 border border-line px-3 py-2.5">{g.comment}</p>
+              ) : (
+                <p className="text-[13px] font-semibold rounded-[14px] border border-dashed px-3 py-2.5" style={{ color: CORAL, borderColor: CORAL + '66' }}>Review à écrire</p>
+              )}
             </button>
           ))}
         </div>
@@ -283,6 +345,7 @@ function LadderChart({ list, start }) {
 function GoalSettings({ goal, onClose, onSaved, onDeleted }) {
   const [title, setTitle] = useState(goal.title)
   const [riotName, setRiotName] = useState(goal.config?.riot_name ?? '')
+  const [riotTag, setRiotTag] = useState(goal.config?.riot_tag ?? '')
   const [region, setRegion] = useState(goal.config?.region ?? 'euw')
   const [start, setStart] = useState(goal.config?.start ?? { tier: 'GOLD', division: 'IV', lp: 0 })
   const [confirmDel, setConfirmDel] = useState(false)
@@ -290,7 +353,7 @@ function GoalSettings({ goal, onClose, onSaved, onDeleted }) {
   const save = async () => {
     await supabase.from('goals').update({
       title: title.trim() || goal.title,
-      config: { ...goal.config, riot_name: riotName.trim(), region, start: { ...start, lp: Number(start.lp) || 0 } },
+      config: { ...goal.config, riot_name: riotName.trim(), riot_tag: riotTag.trim().replace(/^#/, ''), region, start: { ...start, lp: Number(start.lp) || 0 } },
     }).eq('id', goal.id)
     onSaved()
   }
@@ -314,7 +377,11 @@ function GoalSettings({ goal, onClose, onSaved, onDeleted }) {
           <span className="text-[12px] font-medium text-muted">Pseudo Riot</span>
           <input value={riotName} onChange={e => setRiotName(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark outline-none" />
         </label>
-        <label className="flex flex-col gap-1.5 w-[104px] shrink-0">
+        <label className="flex flex-col gap-1.5 w-[84px] shrink-0">
+          <span className="text-[12px] font-medium text-muted">Tag</span>
+          <div className="h-11 w-full rounded-[14px] bg-soft border border-line flex items-center pl-3 text-[15px] text-muted">#<input value={riotTag} onChange={e => setRiotTag(e.target.value)} placeholder="EUW" className="flex-1 min-w-0 bg-transparent pl-0.5 pr-2 text-dark placeholder:text-muted/50 outline-none" /></div>
+        </label>
+        <label className="flex flex-col gap-1.5 w-[96px] shrink-0">
           <span className="text-[12px] font-medium text-muted">Serveur</span>
           <select value={region} onChange={e => setRegion(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line pl-3 text-[15px] text-dark outline-none field-picker">
             {REGIONS.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}

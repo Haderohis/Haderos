@@ -47,33 +47,55 @@ export function tierAt(value) {
   return TIERS[Math.floor(value / 400)]?.label ?? ''
 }
 
-// Parties triées + écart de LP calculé depuis la partie précédente (ou le rang de départ)
+// Parties triées + écart de LP depuis le dernier rang connu.
+// Une partie importée de Riot peut ne pas avoir de rang (value = null) : l'écart est alors inconnu,
+// et la partie suivante dont le rang est connu porte l'écart cumulé (gap = nombre de parties couvertes).
 export function withDeltas(games, start) {
   const sorted = [...games].sort((a, b) => a.played_at.localeCompare(b.played_at))
   let prev = ladder(start)
+  let gap = 0
   return sorted.map(g => {
-    const v = ladder(g)
-    const delta = prev != null && v != null ? v - prev : null
-    prev = v
-    return { ...g, value: v, delta }
+    const v = g.tier ? ladder(g) : null
+    gap++
+    let delta = null
+    if (v != null) {
+      if (prev != null) delta = v - prev
+      prev = v
+      const out = { ...g, value: v, delta, gap }
+      gap = 0
+      return out
+    }
+    return { ...g, value: null, delta: null, gap: 0 }
   })
 }
 
 export function tftStats(goal, games) {
   const start = goal.config?.start ?? null
+  const live = goal.config?.live ?? null
   const list = withDeltas(games, start)
-  const last = list.at(-1)
-  const current = last ? { tier: last.tier, division: last.division, lp: last.lp } : start
+  const lastKnown = [...list].reverse().find(g => g.value != null)
+  let current = lastKnown ? { tier: lastKnown.tier, division: lastKnown.division, lp: lastKnown.lp } : start
+  if (live?.tier && (!lastKnown || live.at >= lastKnown.played_at)) current = live
   const currentValue = ladder(current)
   const remaining = currentValue != null ? Math.max(0, MASTER_VALUE - currentValue) : null
-  const recent = list.slice(-20).filter(g => g.delta != null)
-  const perGame = recent.length ? recent.reduce((n, g) => n + g.delta, 0) / recent.length : null
+
+  // LP par partie sur les 20 dernières : écart entre le premier et le dernier rang connus de la fenêtre
+  const win = list.slice(-20)
+  const offset = list.length - win.length
+  const known = win.map((g, i) => ({ i: offset + i, v: g.value })).filter(x => x.v != null)
+  if (offset === 0 && ladder(start) != null) known.unshift({ i: -1, v: ladder(start) })
+  let perGame = null
+  if (known.length >= 2) {
+    const f = known[0], l = known[known.length - 1]
+    perGame = (l.v - f.v) / (l.i - f.i)
+  }
   const eta = remaining > 0 && perGame > 0 ? Math.ceil(remaining / perGame) : null
   const top4 = list.filter(g => g.placement <= 4).length
   const wins = list.filter(g => g.placement === 1).length
   const avgPlace = list.length ? list.reduce((n, g) => n + g.placement, 0) / list.length : null
   const startValue = ladder(start)
   const gained = currentValue != null && startValue != null ? currentValue - startValue : null
+  const toReview = list.filter(g => !g.comment?.trim()).length
   // Série en cours : top 4 d'affilée (positif) ou bot 4 d'affilée (négatif)
   let streak = 0
   for (let i = list.length - 1; i >= 0; i--) {
@@ -82,7 +104,7 @@ export function tftStats(goal, games) {
     else if (top === streak > 0) streak += top ? 1 : -1
     else break
   }
-  return { list, current, currentValue, remaining, perGame, eta, top4, wins, avgPlace, gained, streak, reached: currentValue != null && currentValue >= MASTER_VALUE }
+  return { list, current, currentValue, remaining, perGame, eta, top4, wins, avgPlace, gained, streak, toReview, reached: currentValue != null && currentValue >= MASTER_VALUE }
 }
 
 export function tacticsUrl(config) {

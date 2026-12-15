@@ -126,6 +126,7 @@ function NewGoalSheet({ user, onClose, onCreated }) {
   const [kind, setKind] = useState('tft_master')
   const [title, setTitle] = useState('Master TFT')
   const [riotName, setRiotName] = useState('Haderos')
+  const [riotTag, setRiotTag] = useState('')
   const [region, setRegion] = useState('euw')
   const [start, setStart] = useState({ tier: 'GOLD', division: 'IV', lp: 0 })
   const [saving, setSaving] = useState(false)
@@ -137,7 +138,7 @@ function NewGoalSheet({ user, onClose, onCreated }) {
       user_id: user.id,
       kind,
       title: title.trim() || 'Master TFT',
-      config: { riot_name: riotName.trim(), region, target: 'MASTER', start: { ...start, lp: Number(start.lp) || 0 } },
+      config: { riot_name: riotName.trim(), riot_tag: riotTag.trim().replace(/^#/, ''), region, target: 'MASTER', start: { ...start, lp: Number(start.lp) || 0 } },
     }).select('id').single()
     setSaving(false)
     if (error) { setError(error.message); return }
@@ -176,7 +177,11 @@ function NewGoalSheet({ user, onClose, onCreated }) {
           <span className="text-[12px] font-medium text-muted">Pseudo Riot</span>
           <input value={riotName} onChange={e => setRiotName(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark outline-none" />
         </label>
-        <label className="flex flex-col gap-1.5 w-[104px] shrink-0">
+        <label className="flex flex-col gap-1.5 w-[84px] shrink-0">
+          <span className="text-[12px] font-medium text-muted">Tag</span>
+          <div className="h-11 w-full rounded-[14px] bg-soft border border-line flex items-center pl-3 text-[15px] text-muted">#<input value={riotTag} onChange={e => setRiotTag(e.target.value)} placeholder="EUW" className="flex-1 min-w-0 bg-transparent pl-0.5 pr-2 text-dark placeholder:text-muted/50 outline-none" /></div>
+        </label>
+        <label className="flex flex-col gap-1.5 w-[96px] shrink-0">
           <span className="text-[12px] font-medium text-muted">Serveur</span>
           <select value={region} onChange={e => setRegion(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line pl-3 text-[15px] text-dark outline-none field-picker">
             {REGIONS.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}

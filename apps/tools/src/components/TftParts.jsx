@@ -77,18 +77,19 @@ export function RankPicker({ value, onChange }) {
 // Ajout / modification d'une partie. La review est obligatoire.
 export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
   const isNew = !game?.id
+  const imported = !!game?.match_id
   const [placement, setPlacement] = useState(game?.placement ?? null)
   const [rank, setRank] = useState(game ? { tier: game.tier, division: game.division, lp: game.lp } : (lastRank ?? { tier: 'GOLD', division: 'IV', lp: 0 }))
   const [comp, setComp] = useState(game?.comp ?? '')
   const [comment, setComment] = useState(game?.comment ?? '')
   const [saving, setSaving] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
-  const ok = placement && comment.trim().length > 0 && rank?.tier
+  const ok = placement && comment.trim().length > 0 && (imported || rank?.tier)
 
   const submit = async () => {
     if (!ok) return
     setSaving(true)
-    await onSave({
+    await onSave(imported ? { comp: comp.trim() || null, comment: comment.trim() } : {
       placement,
       tier: rank.tier,
       division: isApex(rank.tier) ? null : (rank.division ?? 'IV'),
@@ -103,15 +104,15 @@ export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
     <BottomSheet onClose={onClose}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[20px] font-semibold tracking-tight text-dark">{isNew ? 'Nouvelle partie' : 'Modifier la partie'}</p>
-          <p className="text-[12px] text-muted mt-0.5">{isNew && lastRank ? `Avant la partie : ${rankLabel(lastRank)}` : 'Place, rang après la partie et review'}</p>
+          <p className="text-[20px] font-semibold tracking-tight text-dark">{isNew ? 'Nouvelle partie' : imported ? `${game.placement}${game.placement === 1 ? 're' : 'e'} place` : 'Modifier la partie'}</p>
+          <p className="text-[12px] text-muted mt-0.5">{imported ? `Importée de Riot${game.tier ? ' · ' + rankLabel(game) : ''}` : isNew && lastRank ? `Avant la partie : ${rankLabel(lastRank)}` : 'Place, rang après la partie et review'}</p>
         </div>
         <button onClick={onClose} className="w-9 h-9 rounded-full bg-soft flex items-center justify-center text-muted" style={NOMIN} aria-label="Fermer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      {!imported && <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Place</span>
         <div className="grid grid-cols-8 gap-1.5">
           {[1, 2, 3, 4, 5, 6, 7, 8].map(p => (
@@ -120,12 +121,12 @@ export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
-      <div className="flex flex-col gap-1.5">
+      {!imported && <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang après la partie</span>
         <RankPicker value={rank} onChange={setRank} />
-      </div>
+      </div>}
 
       <label className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Compo jouée (facultatif)</span>

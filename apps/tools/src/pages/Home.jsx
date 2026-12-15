@@ -394,7 +394,7 @@ function WeightCard({ logs, today, onEdit }) {
   const todayStr = toDateStr(today)
   const weighedToday = logs.some(l => l.log_date === todayStr && l.weight_kg != null)
   const lastMuscle = [...logs].reverse().find(l => l.muscle_kg != null)?.muscle_kg
-  const lastFat = [...logs].reverse().find(l => l.fat_pct != null)?.fat_pct
+  const lastFat = [...logs].reverse().find(l => l.fat_kg != null)?.fat_kg
   const weights = logs.filter(l => l.weight_kg != null).map(l => ({ date: l.log_date, kg: Number(l.weight_kg) }))
   const since = (n) => toDateStr(addDays(today, -n))
   const last7 = weights.filter(w => w.date > since(7)).map(w => w.kg)
@@ -438,7 +438,7 @@ function WeightCard({ logs, today, onEdit }) {
         </p>
         <p className="flex justify-between gap-2">
           <span className="text-muted">Graisse</span>
-          <span className="text-dark font-medium">{lastFat != null ? `${fmtKg(Number(lastFat))} %` : '–'}</span>
+          <span className="text-dark font-medium">{lastFat != null ? `${fmtKg(Number(lastFat))} kg` : '–'}</span>
         </p>
       </div>
 
@@ -781,13 +781,13 @@ function WeightSheet({ user, todayStr, current, last, onClose, onSaved }) {
   const [error, setError] = useState('')
   const toStr = (v) => (v == null ? '' : String(v).replace('.', ','))
   const [muscle, setMuscle] = useState(toStr(current?.muscle_kg))
-  const [fat, setFat] = useState(toStr(current?.fat_pct))
+  const [fat, setFat] = useState(toStr(current?.fat_kg))
   const num = (v) => parseFloat(String(v).replace(',', '.'))
   const value = num(kg)
   const valid = Number.isFinite(value) && value > 20 && value < 400
   const muscleVal = num(muscle), fatVal = num(fat)
   const muscleOk = muscle === '' || (Number.isFinite(muscleVal) && muscleVal > 0 && muscleVal < 200)
-  const fatOk = fat === '' || (Number.isFinite(fatVal) && fatVal >= 0 && fatVal <= 100)
+  const fatOk = fat === '' || (Number.isFinite(fatVal) && fatVal >= 0 && fatVal < 200)
 
   const save = async () => {
     setSaving(true); setError('')
@@ -795,11 +795,11 @@ function WeightSheet({ user, todayStr, current, last, onClose, onSaved }) {
     // Envoyées seulement si remplies (et null si on efface une valeur déjà saisie)
     if (muscle !== '') row.muscle_kg = Math.round(muscleVal * 100) / 100
     else if (current?.muscle_kg != null) row.muscle_kg = null
-    if (fat !== '') row.fat_pct = Math.round(fatVal * 10) / 10
-    else if (current?.fat_pct != null) row.fat_pct = null
+    if (fat !== '') row.fat_kg = Math.round(fatVal * 100) / 100
+    else if (current?.fat_kg != null) row.fat_kg = null
     const { error } = await supabase.from('health_logs').upsert(row, { onConflict: 'user_id,log_date' })
     setSaving(false)
-    if (error) { setError(/muscle_kg|fat_pct/.test(error.message ?? '') ? 'Lance health_logs_add_columns.sql dans Supabase pour enregistrer muscle et graisse.' : 'Impossible d\'enregistrer (la table health_logs existe-t-elle ?).'); return }
+    if (error) { setError(/muscle_kg|fat_kg/.test(error.message ?? '') ? 'Lance health_logs_add_columns.sql dans Supabase pour enregistrer muscle et graisse.' : 'Impossible d\'enregistrer (la table health_logs existe-t-elle ?).'); return }
     onSaved()
   }
 
@@ -830,8 +830,8 @@ function WeightSheet({ user, todayStr, current, last, onClose, onSaved }) {
         <label className="flex flex-col gap-1 min-w-0">
           <span className="text-[12px] text-muted">Masse grasse</span>
           <div className="relative">
-            <input inputMode="decimal" placeholder="18,4" value={fat} onChange={e => setFat(e.target.value)} className={`${inputCls} pr-10`} />
-            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-muted">%</span>
+            <input inputMode="decimal" placeholder="13,5" value={fat} onChange={e => setFat(e.target.value)} className={`${inputCls} pr-10`} />
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-muted">kg</span>
           </div>
         </label>
       </div>

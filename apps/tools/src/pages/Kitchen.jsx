@@ -5,6 +5,7 @@ import BottomSheet from '../components/BottomSheet'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
+import { scrollToTop } from '../lib/scroll'
 
 // ─── Constantes & helpers ────────────────────────────────────────────────────
 
@@ -702,7 +703,7 @@ export default function Kitchen() {
   const [error, setError] = useState(null)
   const [sheet, setSheet] = useState(null) // { kind: 'pantry'|'validate'|'meal'|'meal-detail', data }
 
-  useEffect(() => { localStorage.setItem('kitchen_tab', tab) }, [tab])
+  useEffect(() => { localStorage.setItem('kitchen_tab', tab); scrollToTop() }, [tab])
 
   const load = useCallback(async () => {
     if (!user) return

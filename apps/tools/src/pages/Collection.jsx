@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+import { scrollToTop } from '../lib/scroll'
 import EmptyState from '../components/EmptyState'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
@@ -1049,7 +1050,7 @@ export default function Collection() {
                 key={mode}
                 role="tab"
                 aria-selected={viewMode === mode}
-                onClick={() => setViewMode(mode)}
+                onClick={() => { setViewMode(mode); scrollToTop() }}
                 className={`flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${viewMode === mode ? 'bg-primary text-on-primary' : 'text-muted'}`}
               >
                 {mode === 'collection' ? 'Collection' : 'Envies'}

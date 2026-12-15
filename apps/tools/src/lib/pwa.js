@@ -25,7 +25,23 @@ export function registerPWA() {
   }
 }
 
-// true si le navigateur propose l'installation (Chrome/Edge Android et ordinateur).
+// App déjà lancée depuis l'écran d'accueil ?
+export const isStandalone = () =>
+  typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true)
+
+// Plateforme, pour les instructions d'installation manuelles (iPhone/iPad, Samsung Internet et Firefox
+// n'envoient jamais beforeinstallprompt : il faut passer par le menu du navigateur).
+export function installPlatform() {
+  const ua = navigator.userAgent
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  if (ios) return /CriOS|FxiOS|EdgiOS/.test(ua) ? 'ios-other' : 'ios-safari'
+  if (/SamsungBrowser/.test(ua)) return 'samsung'
+  if (/Firefox/.test(ua)) return 'firefox'
+  if (/Android/.test(ua)) return 'android'
+  return 'desktop'
+}
+
+// canInstall : true si le navigateur propose l'installation directe (Chrome/Edge Android et ordinateur).
 export function useInstallPrompt() {
   const [canInstall, setCanInstall] = useState(!!deferredPrompt)
   useEffect(() => {

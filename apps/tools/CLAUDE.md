@@ -635,6 +635,8 @@ Exporte 4 SVG inline réutilisables : `LeafSmall` · `LeafBig` · `Flower` · `M
 
 ## PWA (application installable)
 
+- Bouton « Installer l'app » du Drawer visible dès que l'app n'est pas lancée en mode installé (`isStandalone()`). Si le navigateur n'envoie pas `beforeinstallprompt` (iPhone/iPad, Samsung Internet, Firefox, ou Chrome qui ne le propose pas), il ouvre `InstallHelp` : étapes selon `installPlatform()`.
+
 - Pages chargées en lazy via un `lazy()` maison dans App.jsx : si le fichier d'une page n'existe plus (app ouverte pendant une mise en prod), la page se recharge une fois (`chunk_reload_at` dans sessionStorage, garde 30 s ; aussi sur `vite:preloadError`). `PageErrorBoundary` affiche « Recharger » au lieu d'un écran noir.
 
 

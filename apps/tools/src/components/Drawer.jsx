@@ -1,7 +1,9 @@
 ﻿import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
-import { useInstallPrompt } from '../lib/pwa'
+import { useState } from 'react'
+import { useInstallPrompt, isStandalone, installPlatform } from '../lib/pwa'
+import BottomSheet from './BottomSheet'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
@@ -88,6 +90,9 @@ export default function Drawer({ open, onClose }) {
   const { user, signOut } = useAuth()
   const profile = useProfile(user)
   const { canInstall, install } = useInstallPrompt()
+  const [installHelp, setInstallHelp] = useState(false)
+  // Bouton visible partout sauf dans l'app installée : installation directe si le navigateur la propose, sinon mode d'emploi
+  const showInstall = canInstall || !isStandalone()
 
   const firstName = profile?.first_name ?? ''
   const lastName = profile?.last_name ?? ''
@@ -169,9 +174,9 @@ export default function Drawer({ open, onClose }) {
 
           {/* Déconnexion — fixe en bas */}
           <div className="px-3 pb-10 pt-3 shrink-0 border-t border-line">
-            {canInstall && (
+            {showInstall && (
               <button
-                onClick={install}
+                onClick={() => (canInstall ? install() : setInstallHelp(true))}
                 className="flex items-center justify-center gap-2 w-full h-11 mb-2 bg-aurora rounded-full"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-on-primary))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -193,6 +198,37 @@ export default function Drawer({ open, onClose }) {
           </div>
         </div>
       </nav>
+      {installHelp && <InstallHelp onClose={() => setInstallHelp(false)} />}
     </>
+  )
+}
+
+const INSTALL_STEPS = {
+  'ios-safari': ['Touche le bouton Partager (le carré avec une flèche vers le haut), en bas de Safari.', 'Fais défiler et choisis « Sur l’écran d’accueil ».', 'Touche « Ajouter » : l’app apparaît sur ton écran d’accueil.'],
+  'ios-other': ['Sur iPhone, l’installation passe par Safari : ouvre haderos.com/tools dans Safari.', 'Touche le bouton Partager, puis « Sur l’écran d’accueil ».', 'Touche « Ajouter ».'],
+  samsung: ['Touche le menu ☰ en bas à droite de Samsung Internet.', 'Choisis « Ajouter la page à » puis « Écran d’accueil ».', 'Confirme avec « Ajouter ».'],
+  firefox: ['Touche le menu ⋮ de Firefox.', 'Choisis « Installer » ou « Ajouter à l’écran d’accueil ».', 'Confirme.'],
+  android: ['Touche le menu ⋮ en haut à droite de Chrome.', 'Choisis « Installer l’application » (ou « Ajouter à l’écran d’accueil »).', 'Confirme avec « Installer ».'],
+  desktop: ['Dans Chrome ou Edge, clique sur l’icône d’installation à droite de la barre d’adresse.', 'Ou ouvre le menu ⋮ puis « Installer HadeTools ».', 'Sur téléphone, ouvre haderos.com/tools pour l’ajouter à l’écran d’accueil.'],
+}
+
+function InstallHelp({ onClose }) {
+  const steps = INSTALL_STEPS[installPlatform()]
+  return (
+    <BottomSheet onClose={onClose}>
+      <div>
+        <p className="text-[20px] font-semibold tracking-tight text-dark">Installer l’app</p>
+        <p className="text-[13px] text-muted mt-1">Ton navigateur ne propose pas l’installation en un clic. Ça se fait en trois gestes :</p>
+      </div>
+      <ol className="flex flex-col gap-2.5">
+        {steps.map((t, i) => (
+          <li key={i} className="flex items-start gap-3 rounded-[16px] bg-soft/60 border border-line p-3">
+            <span className="w-7 h-7 shrink-0 rounded-full bg-aurora text-black text-[13px] font-bold flex items-center justify-center">{i + 1}</span>
+            <span className="text-[14px] text-dark leading-snug pt-0.5">{t}</span>
+          </li>
+        ))}
+      </ol>
+      <button onClick={onClose} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold">J’ai compris</button>
+    </BottomSheet>
   )
 }

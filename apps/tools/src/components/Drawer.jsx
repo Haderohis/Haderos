@@ -7,7 +7,7 @@ const NAV_ITEMS = [
     path: '/',
     label: 'Home',
     icon: (active) => (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'white' : 'rgb(var(--color-muted))'}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'}>
         <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
       </svg>
     ),
@@ -16,7 +16,7 @@ const NAV_ITEMS = [
     path: '/checklist',
     label: 'Checklist',
     icon: (active) => (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'white' : 'rgb(var(--color-muted))'}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'}>
         <path d="M19 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
       </svg>
     ),
@@ -25,7 +25,7 @@ const NAV_ITEMS = [
     path: '/expenses',
     label: 'Dépenses',
     icon: (active) => (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'white' : 'rgb(var(--color-muted))'}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'}>
         <path d="M15 18.5c-2.51 0-4.68-1.42-5.76-3.5H15v-2H8.58c-.05-.33-.08-.66-.08-1s.03-.67.08-1H15V9H9.24C10.32 6.92 12.5 5.5 15 5.5c1.61 0 3.09.59 4.23 1.57L21 5.3C19.41 3.87 17.3 3 15 3c-3.92 0-7.24 2.51-8.48 6H3v2h3.06c-.04.33-.06.66-.06 1s.02.67.06 1H3v2h3.52C7.76 18.49 11.08 21 15 21c2.31 0 4.41-.87 6-2.3l-1.78-1.77A6.5 6.5 0 0115 18.5z" />
       </svg>
     ),
@@ -34,7 +34,7 @@ const NAV_ITEMS = [
     path: '/collection',
     label: 'Collection',
     icon: (active) => (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'white' : 'rgb(var(--color-muted))'}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'}>
         <path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 5H10V5h8v2zm0 4H10V9h8v2zm-3 4H10v-2h5v2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z" />
       </svg>
     ),
@@ -43,7 +43,7 @@ const NAV_ITEMS = [
     path: '/calendar',
     label: 'Calendrier',
     icon: (active) => (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'white' : 'rgb(var(--color-muted))'}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'}>
         <path d="M20 3h-1V1h-2v2H7V1H5v2H4C2.9 3 2 3.9 2 5v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V8h16v13zM9 10H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm-8 4H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2z"/>
       </svg>
     ),
@@ -52,7 +52,7 @@ const NAV_ITEMS = [
     path: '/sport',
     label: 'Sport',
     icon: (active) => (
-      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'white' : 'rgb(var(--color-muted))'}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'}>
         <path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29l-1.43-1.43z" />
       </svg>
     ),
@@ -87,29 +87,29 @@ export default function Drawer({ open, onClose }) {
       {/* Overlay */}
       <div
         onClick={onClose}
-        className={`fixed inset-0 bg-dark/[0.18] z-30 transition-opacity duration-300 ${
+        className={`fixed inset-0 bg-scrim z-30 transition-opacity duration-300 ${
           open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       />
 
       {/* Drawer */}
       <nav
-        className={`fixed top-0 left-0 h-full w-[280px] z-40 bg-base transition-transform duration-300 ${
+        className={`fixed top-0 left-0 h-full w-[248px] z-40 bg-base transition-transform duration-300 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl pointer-events-none" />
-        <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-20 blur-3xl pointer-events-none" />
+        <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl blob pointer-events-none" />
+        <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-20 blur-3xl blob pointer-events-none" />
 
-        <div className="absolute inset-0 bg-white/72 border-r border-white/85 backdrop-blur-md flex flex-col">
+        <div className="absolute inset-0 bg-base/90 border-r border-line backdrop-blur-md flex flex-col">
 
           {/* Profil */}
           <div className="flex items-center gap-4 px-4 pt-16 pb-5">
-            <div className="w-[52px] h-[52px] rounded-[26px] bg-primary flex items-center justify-center shrink-0">
-              <span className="text-white text-[20px] font-bold">{initials}</span>
+            <div className="w-11 h-11 rounded-full bg-aurora flex items-center justify-center shrink-0">
+              <span className="text-on-primary text-[16px] font-semibold tracking-tight">{initials}</span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[15px] font-bold text-dark leading-tight truncate">{firstName} {lastName}</p>
+              <p className="text-[15px] font-semibold tracking-tight text-dark leading-tight truncate">{firstName} {lastName}</p>
               <p className="text-[12px] text-muted leading-tight truncate">{displayName}</p>
             </div>
             <button onClick={() => { onClose(); navigate('/settings') }} className="shrink-0 w-6 h-6 flex items-center justify-center opacity-50">
@@ -119,42 +119,42 @@ export default function Drawer({ open, onClose }) {
             </button>
           </div>
 
-          <div className="mx-6 h-px bg-[rgba(153,153,166,0.25)]" />
+          <div className="mx-4 h-px bg-line" />
 
           {/* Navigation — scrollable */}
-          <div className="flex-1 overflow-y-auto px-4 pt-4 flex flex-col gap-2 min-h-0">
+          <div className="flex-1 overflow-y-auto px-3 pt-4 flex flex-col gap-1 min-h-0">
             {NAV_ITEMS.map(({ path, label, icon }) => {
               const active = location.pathname === path
               return (
                 <button
                   key={path}
                   onClick={() => handleNav(path)}
-                  className={`flex items-center gap-3 w-full h-[52px] px-3 rounded-[12px] shrink-0 ${active ? 'bg-soft' : ''}`}
+                  className={`flex items-center gap-2.5 w-full h-11 px-2.5 rounded-full shrink-0 transition-colors ${active ? 'bg-soft' : 'hover:bg-soft/50'}`}
                 >
-                  <div className={`w-7 h-7 rounded-[8px] flex items-center justify-center shrink-0 overflow-hidden ${active ? 'bg-primary' : 'bg-soft'}`}>
+                  <div className="w-7 h-7 flex items-center justify-center shrink-0 overflow-hidden [&>svg]:w-[18px] [&>svg]:h-[18px]">
                     {icon(active)}
                   </div>
-                  <span className={`text-[14px] flex-1 text-left ${active ? 'font-semibold text-primary' : 'font-normal text-muted/85'}`}>
+                  <span className={`text-[14px] flex-1 text-left ${active ? 'font-medium text-dark' : 'font-normal text-muted'}`}>
                     {label}
                   </span>
-                  {active && <span className="w-2 h-2 rounded-full bg-primary" />}
+                  {active && <span className="w-1.5 h-1.5 rounded-full bg-aurora" />}
                 </button>
               )
             })}
           </div>
 
           {/* Déconnexion — fixe en bas */}
-          <div className="px-4 pb-10 pt-3 shrink-0 border-t border-[rgba(153,153,166,0.15)]">
+          <div className="px-3 pb-10 pt-3 shrink-0 border-t border-line">
             <button
               onClick={handleSignOut}
-              className="flex items-center justify-center gap-2 w-full h-[46px] border border-muted rounded-[8px]"
+              className="flex items-center justify-center gap-2 w-full h-11 border border-line bg-surface rounded-full hover:border-line-strong transition-colors"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
                 <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5-5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z" />
               </svg>
-              <span className="text-[12px] font-semibold text-muted">Se déconnecter</span>
+              <span className="text-[13px] font-medium text-muted">Se déconnecter</span>
             </button>
-            <p className="text-center text-[11px] text-[rgba(115,102,148,0.35)] mt-3">HadeTools v0.1</p>
+            <p className="text-center text-[11px] text-accent mt-3">HadeTools v0.1</p>
           </div>
         </div>
       </nav>

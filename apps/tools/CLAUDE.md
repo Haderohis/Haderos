@@ -10,7 +10,8 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 - **Backend/BDD** : Supabase (PostgreSQL + Auth + Storage)
 - **Mobile** : Capacitor (Android/iOS)
 - **Drag & drop** : @dnd-kit
-- **Design** : Glassmorphism (`backdrop-blur`, fonds semi-transparents)
+- **Design** : thème **Kaizen** par défaut (fond noir, cartes `#0E0E10`, bordures `#1C1C1F`, accent dégradé « aurore », police Inter Tight, boutons pilule). Thèmes Violet et Cottagecore (glassmorphism clair) toujours sélectionnables dans Paramètres.
+- **Couleurs = tokens de thème** (`src/styles/index.css`, `[data-theme]`) : `bg-base`, `bg-surface` (cartes), `bg-elevated` (menus, modales), `border-line`, `border-line-strong`, `bg-soft` (champs), `text-dark` / `text-muted` / `text-accent`, `bg-primary` + `text-on-primary`, `bg-scrim`, `bg-aurora` / `text-aurora`. Ne pas écrire de couleurs en dur (`bg-white`, `#6c63ff`…) : elles cassent le thème sombre.
 
 ## Routes
 

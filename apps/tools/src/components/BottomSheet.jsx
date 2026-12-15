@@ -9,7 +9,7 @@ export default function BottomSheet({ onClose, children, innerClassName }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-dark/30"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-scrim"
       onPointerDown={e => { pressedOnBackdrop.current = e.target === e.currentTarget }}
       onClick={e => {
         const shouldClose = pressedOnBackdrop.current && e.target === e.currentTarget
@@ -18,7 +18,7 @@ export default function BottomSheet({ onClose, children, innerClassName }) {
       }}
     >
       <div
-        className={`w-full bg-white/95 backdrop-blur-md rounded-t-[20px] p-6 flex flex-col gap-4 max-h-[85dvh] ${innerClassName ?? 'overflow-y-auto'}`}
+        className={`w-full bg-elevated backdrop-blur-md border-t border-x border-line rounded-t-[28px] p-6 flex flex-col gap-4 max-h-[85dvh] ${innerClassName ?? 'overflow-y-auto'}`}
       >
         {children}
       </div>

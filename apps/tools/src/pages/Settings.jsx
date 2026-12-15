@@ -50,17 +50,17 @@ export default function Settings() {
   return (
     <div className="relative min-h-dvh bg-base overflow-hidden">
 
-      <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl pointer-events-none" />
-      <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-25 blur-3xl pointer-events-none" />
-      <div className="absolute -left-8 top-52 w-60 h-60 rounded-full bg-[#bbf7d0] opacity-20 blur-3xl pointer-events-none" />
-      <div className="absolute left-40 top-[460px] w-64 h-64 rounded-full bg-[#fed7aa] opacity-25 blur-3xl pointer-events-none" />
+      <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl blob pointer-events-none" />
+      <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-25 blur-3xl blob pointer-events-none" />
+      <div className="absolute -left-8 top-52 w-60 h-60 rounded-full bg-[#bbf7d0] opacity-20 blur-3xl blob pointer-events-none" />
+      <div className="absolute left-40 top-[460px] w-64 h-64 rounded-full bg-[#fed7aa] opacity-25 blur-3xl blob pointer-events-none" />
 
       <AppHeader title="Paramètres" />
 
       <main className="pt-[92px] px-4 pb-8 flex flex-col gap-4">
 
         {/* Section Profil */}
-        <div className={`bg-white/55 border backdrop-blur-md rounded-[20px] p-5 relative ${isCottagecore ? 'cc-border' : 'border-white/85'}`}>
+        <div className={`bg-surface border backdrop-blur-md rounded-[24px] p-5 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
           {isCottagecore && <>
             <LeafBig   width={26} rotate={-40} style={{ position:'absolute', left:0,    top:0,     zIndex:10, pointerEvents:'none', transform:'translate(-50%, -50%)' }} />
             <Flower    width={16} rotate={15}  style={{ position:'absolute', left:'50%',top:0,     zIndex:10, pointerEvents:'none', transform:'translateY(-50%)' }} />
@@ -70,7 +70,7 @@ export default function Settings() {
             <Flower    width={16} rotate={-20} style={{ position:'absolute', left:'30%',bottom:0,  zIndex:10, pointerEvents:'none', transform:'translateY(50%)' }} />
             <LeafBig   width={22} rotate={25}  style={{ position:'absolute', right:0,   bottom:0,  zIndex:10, pointerEvents:'none', transform:'translate(50%, 50%)' }} />
           </>}
-          <p className="text-[13px] font-semibold text-muted uppercase tracking-wider mb-4">Profil</p>
+          <p className="text-[11px] font-medium text-muted uppercase tracking-[0.12em] mb-4">Profil</p>
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-3">
               <TextField
@@ -95,7 +95,7 @@ export default function Settings() {
             <button
               onClick={handleSaveProfile}
               disabled={saving}
-              className="mt-1 h-12 bg-primary text-white font-semibold rounded-[12px] text-[14px] disabled:opacity-60 transition-opacity"
+              className="mt-1 h-12 bg-primary text-on-primary font-semibold rounded-full text-[14px] disabled:opacity-60 transition-opacity"
             >
               {saved ? 'Enregistré ✓' : saving ? 'Enregistrement…' : 'Enregistrer'}
             </button>
@@ -103,7 +103,7 @@ export default function Settings() {
         </div>
 
         {/* Section Thème */}
-        <div className={`bg-white/55 border backdrop-blur-md rounded-[20px] p-5 relative ${isCottagecore ? 'cc-border' : 'border-white/85'}`}>
+        <div className={`bg-surface border backdrop-blur-md rounded-[24px] p-5 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
           {isCottagecore && <>
             <LeafBig   width={28} rotate={-30} style={{ position:'absolute', left:0,    top:0,      zIndex:10, pointerEvents:'none', transform:'translate(-50%, -50%)' }} />
             <Flower    width={18} rotate={20}  style={{ position:'absolute', left:'40%',top:0,      zIndex:10, pointerEvents:'none', transform:'translateY(-50%)' }} />
@@ -115,7 +115,7 @@ export default function Settings() {
             <LeafBig   width={20} rotate={30}  style={{ position:'absolute', right:0,   top:'60%',  zIndex:10, pointerEvents:'none', transform:'translateX(50%)' }} />
             <Mushroom  width={18} rotate={-10} style={{ position:'absolute', right:0,   bottom:0,   zIndex:10, pointerEvents:'none', transform:'translate(50%, 50%)' }} />
           </>}
-          <p className="text-[13px] font-semibold text-muted uppercase tracking-wider mb-4">Thème</p>
+          <p className="text-[11px] font-medium text-muted uppercase tracking-[0.12em] mb-4">Thème</p>
 
           <div className="flex gap-3 overflow-x-auto pb-1 -mx-1 px-1">
             {THEMES.map(t => {
@@ -131,7 +131,7 @@ export default function Settings() {
                   {/* Preview */}
                   <div
                     className="h-[68px] flex flex-col justify-between p-2.5"
-                    style={{ backgroundColor: `rgb(${t.preview} / 0.1)` }}
+                    style={{ backgroundColor: t.dark ? '#0E0E10' : `rgb(${t.preview} / 0.1)` }}
                   >
                     <div className="flex items-center gap-1">
                       <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: `rgb(${t.preview})` }} />
@@ -141,20 +141,20 @@ export default function Settings() {
                       <div className="h-1.5 rounded-full w-3/4" style={{ backgroundColor: `rgb(${t.preview} / 0.25)` }} />
                       <div className="h-1.5 rounded-full w-1/2" style={{ backgroundColor: `rgb(${t.preview} / 0.15)` }} />
                     </div>
-                    <div className="h-4 rounded-[5px] flex items-center justify-center" style={{ backgroundColor: `rgb(${t.preview})` }}>
+                    <div className="h-4 rounded-full flex items-center justify-center" style={t.dark ? { backgroundImage: 'linear-gradient(90deg, #7FD4F0, #B7A9F7, #F3A6C8, #FF8A4C)' } : { backgroundColor: `rgb(${t.preview})` }}>
                       <div className="w-6 h-1 rounded-full bg-white/60" />
                     </div>
                   </div>
 
                   {/* Label */}
-                  <div className="px-2.5 py-1.5 flex items-center justify-between bg-white">
+                  <div className="px-2.5 py-1.5 flex items-center justify-between bg-elevated">
                     <span className="text-[12px] font-semibold" style={{ color: `rgb(${t.preview})` }}>
                       {t.label}
                     </span>
                     {active && (
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
                         <circle cx="12" cy="12" r="10" fill={`rgb(${t.preview})`} />
-                        <path d="M8 12l3 3 5-5" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        <path d="M8 12l3 3 5-5" stroke={t.dark ? "#000" : "white"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     )}
                   </div>

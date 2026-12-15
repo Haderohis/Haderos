@@ -2,7 +2,7 @@
 
 export function FieldLabel({ children, required }) {
   return (
-    <label className="text-[12px] font-medium text-muted">
+    <label className="text-[12px] font-medium text-muted tracking-tight">
       {children}{required && <span className="text-primary ml-0.5">*</span>}
     </label>
   )
@@ -13,7 +13,7 @@ export function TextField({ label, required, error, ...props }) {
     <div className="flex flex-col gap-1">
       {label && <FieldLabel required={required}>{label}</FieldLabel>}
       <input
-        className={`bg-soft rounded-[10px] h-12 px-4 text-[14px] text-dark outline-none placeholder:text-accent ${error ? 'ring-2 ring-red-400' : ''}`}
+        className={`bg-soft border border-transparent focus:border-line-strong rounded-[12px] h-12 px-4 text-[14px] text-dark outline-none placeholder:text-accent transition-colors ${error ? 'ring-2 ring-red-400' : ''}`}
         {...props}
       />
       {error && <p className="text-[12px] text-red-500">{error}</p>}
@@ -26,13 +26,13 @@ export function DateField({ label, value, onChange }) {
   return (
     <div className="flex flex-col gap-1">
       {label && <FieldLabel>{label}</FieldLabel>}
-      <div className="relative bg-soft rounded-[10px] h-12 flex items-center px-4">
+      <div className="relative bg-soft rounded-[12px] h-12 flex items-center px-4">
         <input
           ref={ref}
           type="date"
           value={value}
           onChange={onChange}
-          className="flex-1 bg-transparent text-[14px] text-dark outline-none cursor-pointer [color-scheme:light]"
+          className="flex-1 bg-transparent text-[14px] text-dark outline-none cursor-pointer"
         />
         <svg
           width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -51,7 +51,7 @@ export function SelectField({ label, required, value, onChange, children }) {
   return (
     <div className="flex flex-col gap-1">
       {label && <FieldLabel required={required}>{label}</FieldLabel>}
-      <div className="relative bg-soft rounded-[10px] h-12 flex items-center px-4">
+      <div className="relative bg-soft rounded-[12px] h-12 flex items-center px-4">
         <select
           value={value}
           onChange={onChange}
@@ -71,13 +71,13 @@ export function SegmentedControl({ label, options, value, onChange }) {
   return (
     <div className="flex flex-col gap-1">
       {label && <FieldLabel>{label}</FieldLabel>}
-      <div className="flex bg-soft rounded-[10px] h-12 p-1 gap-1">
+      <div className="flex bg-soft rounded-full h-12 p-1 gap-1">
         {options.map(opt => (
           <button
             key={opt.value}
             onClick={() => onChange(opt.value)}
-            className={`flex-1 rounded-[8px] text-[13px] font-semibold transition-colors ${
-              value === opt.value ? 'bg-primary text-white' : 'text-muted'
+            className={`flex-1 rounded-full text-[13px] font-semibold transition-colors ${
+              value === opt.value ? 'bg-primary text-on-primary' : 'text-muted'
             }`}
           >
             {opt.label}
@@ -93,7 +93,7 @@ export function SubmitButton({ children, disabled, onClick }) {
     <button
       onClick={onClick}
       disabled={disabled}
-      className="bg-primary rounded-[12px] h-12 text-[14px] font-semibold text-white disabled:opacity-40 transition-opacity"
+      className="bg-primary rounded-full h-12 text-[14px] font-semibold text-on-primary disabled:opacity-40 transition-opacity"
     >
       {children}
     </button>

@@ -51,14 +51,21 @@ export default function RestTimer({ onClose }) {
 
   return (
     <div className="fixed top-6 left-4 right-4 z-50">
-      <div className="bg-dark/90 backdrop-blur-md rounded-[16px] px-5 py-4 flex items-center gap-4 shadow-xl">
+      <div className="bg-[#0E0E10]/95 border border-[#1C1C1F] backdrop-blur-md rounded-[24px] px-5 py-4 flex items-center gap-4 shadow-xl">
         <div className="relative w-[68px] h-[68px] shrink-0">
           <svg width="68" height="68" viewBox="0 0 68 68">
+            <defs>
+              <linearGradient id="rest-aurora" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#7FD4F0" />
+                <stop offset="50%" stopColor="#B7A9F7" />
+                <stop offset="100%" stopColor="#FF8A4C" />
+              </linearGradient>
+            </defs>
             <circle cx="34" cy="34" r={radius} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="4" />
             <circle
               cx="34" cy="34" r={radius}
               fill="none"
-              stroke="rgb(var(--color-primary))"
+              stroke="url(#rest-aurora)"
               strokeWidth="4"
               strokeLinecap="round"
               strokeDasharray={circumference}
@@ -68,7 +75,7 @@ export default function RestTimer({ onClose }) {
             />
           </svg>
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-white text-[17px] font-bold tabular-nums">{mins}:{secs}</span>
+            <span className="text-white text-[17px] font-semibold tracking-tight tabular-nums">{mins}:{secs}</span>
           </div>
         </div>
 
@@ -79,7 +86,7 @@ export default function RestTimer({ onClose }) {
 
         <button
           onClick={onClose}
-          className="px-4 h-9 bg-white/15 rounded-[8px] text-white text-[13px] font-semibold shrink-0"
+          className="px-4 h-9 bg-white rounded-full text-black text-[13px] font-semibold shrink-0"
         >
           Passer
         </button>

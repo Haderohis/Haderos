@@ -11,18 +11,18 @@ export default function AppHeader({ title, titleExtra }) {
 
   return (
     <>
-      <header className="absolute top-0 left-0 right-0 h-[76px] bg-white/55 border-b border-white/80 backdrop-blur-md z-30 flex items-center px-4">
+      <header className="absolute top-0 left-0 right-0 h-[76px] bg-base/80 border-b border-line backdrop-blur-md z-30 flex items-center px-4">
         <button
           onClick={() => setMenuOpen(true)}
           className="flex flex-col gap-[5px] p-2 min-w-[44px] min-h-[44px] justify-center"
           aria-label="Ouvrir le menu"
         >
-          <span className="block w-[22px] h-[2.5px] rounded-sm bg-[rgba(33,23,56,0.75)]" />
-          <span className="block w-[22px] h-[2.5px] rounded-sm bg-[rgba(33,23,56,0.75)]" />
-          <span className="block w-[22px] h-[2.5px] rounded-sm bg-[rgba(33,23,56,0.75)]" />
+          <span className="block w-[20px] h-[2px] rounded-full bg-dark/90" />
+          <span className="block w-[14px] h-[2px] rounded-full bg-dark/90" />
+          <span className="block w-[20px] h-[2px] rounded-full bg-dark/90" />
         </button>
         <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2">
-          <h1 className="text-[17px] font-semibold text-dark whitespace-nowrap">{title}</h1>
+          <h1 className="text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap">{title}</h1>
           {titleExtra}
         </div>
         <div className="ml-auto">

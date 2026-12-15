@@ -1,30 +1,32 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useTheme } from '../contexts/ThemeContext'
 import BottomSheet from './BottomSheet'
 import EmptyState from './EmptyState'
-import { PlacementBadge, RankPicker } from './TftParts'
-import { REGIONS, rankLabel, tftStats } from '../lib/tft'
+import { RankPicker, TierEmblem } from './TftParts'
+import { MASTER_VALUE, REGIONS, ladder, rankLabel, tftStats } from '../lib/tft'
+import chromeLiquide from '../assets/chrome-liquide.jpg'
 
-// Encart « Objectifs » de l'accueil : liste des objectifs + création.
-// Chaque type d'objectif a son propre affichage (ici : tft_master).
+// Objectifs : carrousel de l'accueil, cartes visuelles réutilisées par la page /goals, création.
+// Chaque type d'objectif a son propre affichage (ici : tft_master). Un type ne peut exister qu'une fois.
 
 export const GOAL_TYPES = [
-  { kind: 'tft_master', label: 'Master TFT', text: 'Monter jusqu’à Maître sur Teamfight Tactics, avec une review de chaque partie.', ready: true },
+  { kind: 'tft_master', label: 'Master TFT', text: 'Monter jusqu’à Master sur Teamfight Tactics, avec une review de chaque partie.', ready: true },
   { kind: 'soon', label: 'D’autres objectifs', text: 'Bientôt.', ready: false },
 ]
+
+// Types encore possibles (prêts et pas déjà créés)
+export const availableTypes = (goals) => GOAL_TYPES.filter(t => t.ready && !(goals ?? []).some(g => g.kind === t.kind))
 
 function isMissingTable(error) {
   return !!error && (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message ?? ''))
 }
 
-export default function GoalsCard({ user }) {
-  const navigate = useNavigate()
+export function useGoals(user) {
   const [goals, setGoals] = useState(null)
   const [games, setGames] = useState([])
   const [missing, setMissing] = useState(false)
-  const [creating, setCreating] = useState(false)
-
   const load = useCallback(async () => {
     if (!user) return
     const g = await supabase.from('goals').select('*').eq('user_id', user.id).eq('archived', false).order('position').order('created_at')
@@ -36,44 +38,80 @@ export default function GoalsCard({ user }) {
       setGames(t.data ?? [])
     } else setGames([])
   }, [user])
-
   useEffect(() => { load() }, [load])
+  return { goals, games, missing, reload: load }
+}
+
+export default function GoalsCard({ user }) {
+  const navigate = useNavigate()
+  const { goals, games, missing } = useGoals(user)
+  const [creating, setCreating] = useState(false)
+  const [page, setPage] = useState(0)
+  const track = useRef(null)
 
   if (!user) return null
+  const canAdd = !missing && availableTypes(goals).length > 0
+  const slides = (goals ?? []).filter(g => g.kind === 'tft_master')
+  const count = slides.length + (canAdd && slides.length ? 1 : 0)
+
+  const onScroll = () => {
+    const el = track.current
+    if (!el || !el.firstElementChild) return
+    const w = el.firstElementChild.getBoundingClientRect().width + 12
+    setPage(Math.round(el.scrollLeft / w))
+  }
 
   return (
-    <section className="bg-surface border border-line rounded-[24px] p-5" aria-label="Objectifs">
-      <div className="flex items-center justify-between">
+    <section aria-label="Objectifs" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between px-1">
         <h2 className="text-[12px] text-muted">Objectifs</h2>
-        {!missing && (
-          <button
-            onClick={() => setCreating(true)}
-            className="h-8 px-3 rounded-full bg-soft border border-line text-[12px] font-semibold text-dark flex items-center gap-1.5"
-            style={{ minWidth: 0, minHeight: 0 }}
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-            Nouvel objectif
+        {!missing && (goals?.length ?? 0) > 0 && (
+          <button onClick={() => navigate('/goals')} className="h-8 px-3 rounded-full bg-soft border border-line text-[12px] font-semibold text-dark" style={{ minWidth: 0, minHeight: 0 }}>
+            Tout voir
           </button>
         )}
       </div>
 
-      <div className="flex flex-col gap-2 mt-3">
-        {goals == null ? (
-          <div className="h-[72px] rounded-[18px] bg-soft/50 animate-pulse" />
-        ) : missing ? (
-          <EmptyState size="sm" kicker="Configuration" title="Tables à créer" subtitle="Lance supabase/goals_migration.sql dans Supabase." />
-        ) : goals.length === 0 ? (
-          <EmptyState size="sm" kicker="Objectifs" title="Aucun objectif" subtitle="Crée ton premier objectif avec le bouton au-dessus." />
-        ) : (
-          goals.map(g => g.kind === 'tft_master'
-            ? <TftGoalRow key={g.id} goal={g} games={games.filter(x => x.goal_id === g.id)} onOpen={() => navigate(`/goals/${g.id}`)} />
-            : null)
-        )}
-      </div>
+      {goals == null ? (
+        <div className="h-[184px] rounded-[24px] bg-surface border border-line animate-pulse" />
+      ) : missing ? (
+        <EmptyState kicker="Configuration" title="Tables à créer" subtitle="Lance supabase/goals_migration.sql dans Supabase." />
+      ) : slides.length === 0 ? (
+        <button onClick={() => setCreating(true)} className="text-left w-full" style={{ minHeight: 0 }}>
+          <EmptyState kicker="Objectifs" title="Aucun objectif" subtitle="Touche ici pour créer ton premier objectif." />
+        </button>
+      ) : (
+        <>
+          <div
+            ref={track}
+            onScroll={onScroll}
+            className="-mx-4 px-4 flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {slides.map(g => (
+              <div key={g.id} className={`${count > 1 ? 'w-[86%]' : 'w-full'} shrink-0 snap-start`}>
+                <GoalTile goal={g} games={games.filter(x => x.goal_id === g.id)} onOpen={() => navigate(`/goals/${g.id}`)} />
+              </div>
+            ))}
+            {canAdd && (
+              <div className="w-[86%] shrink-0 snap-start">
+                <AddGoalTile onClick={() => setCreating(true)} />
+              </div>
+            )}
+          </div>
+          {count > 1 && (
+            <div className="flex justify-center gap-1.5">
+              {Array.from({ length: count }, (_, i) => (
+                <span key={i} className={`h-1.5 rounded-full transition-all ${i === page ? 'w-4 bg-dark' : 'w-1.5 bg-line-strong'}`} />
+              ))}
+            </div>
+          )}
+        </>
+      )}
 
       {creating && (
         <NewGoalSheet
           user={user}
+          goals={goals}
           onClose={() => setCreating(false)}
           onCreated={(id) => { setCreating(false); navigate(`/goals/${id}`) }}
         />
@@ -82,25 +120,54 @@ export default function GoalsCard({ user }) {
   )
 }
 
-function TftGoalRow({ goal, games, onOpen }) {
-  const s = tftStats(goal, games)
-  const last5 = s.list.slice(-3)
+export function AddGoalTile({ onClick }) {
   return (
-    <button onClick={onOpen} className="w-full text-left rounded-[18px] bg-soft/60 border border-line p-3.5 flex items-center gap-3" style={{ minHeight: 0 }}>
-      <TftIcon />
-      <div className="flex-1 min-w-0">
-        <p className="text-[15px] font-semibold tracking-tight text-dark truncate">{goal.title}</p>
-        <p className="text-[12px] text-muted truncate">
-          {s.reached ? 'Objectif atteint' : s.remaining != null ? <><span className="text-aurora font-semibold">{s.remaining} LP</span> avant Maître</> : 'Ajoute ta première partie'}
-          {s.current && <> · {rankLabel(s.current, { lp: false })}</>}
-        </p>
-      </div>
-      {last5.length > 0 && (
-        <div className="flex -space-x-1.5 shrink-0">
-          {last5.map(g => <PlacementBadge key={g.id} placement={g.placement} size={22} />)}
+    <button onClick={onClick} className="w-full h-full min-h-[184px] rounded-[24px] border border-dashed border-line-strong flex flex-col items-center justify-center gap-2 text-dark" style={{ minHeight: 184 }}>
+      <span className="w-11 h-11 rounded-full bg-soft flex items-center justify-center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+      </span>
+      <span className="text-[14px] font-semibold">Nouvel objectif</span>
+    </button>
+  )
+}
+
+// Carte visuelle d'un objectif : LP restants + rang actuel, rien d'autre
+export function GoalTile({ goal, games, onOpen }) {
+  const { theme } = useTheme()
+  const s = tftStats(goal, games)
+  const kaizen = theme === 'kaizen'
+  const base = ladder(goal.config?.start) ?? s.currentValue ?? 0
+  const lo = Math.min(Math.floor(base / 400) * 400, s.currentValue ?? base)
+  const pct = s.currentValue != null && MASTER_VALUE > lo ? Math.max(2, Math.min(100, ((s.currentValue - lo) / (MASTER_VALUE - lo)) * 100)) : 0
+  return (
+    <button
+      onClick={onOpen}
+      className={`relative w-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`}
+      style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}) }}
+    >
+      {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
+      <div className="relative p-5 flex flex-col h-full">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{goal.title}</p>
+        <div className="flex items-center gap-3 mt-2">
+          <div className="flex-1 min-w-0">
+            {s.reached ? (
+              <p className="text-[30px] leading-tight font-semibold tracking-tight text-dark">Master atteint</p>
+            ) : (
+              <>
+                <p className="text-[44px] leading-none font-semibold tracking-tight text-dark">{s.remaining ?? '–'}<span className="text-[16px] text-muted font-medium ml-1">LP</span></p>
+                <p className="text-[13px] text-muted mt-1">avant Master</p>
+              </>
+            )}
+          </div>
+          <div className="flex flex-col items-center gap-1 shrink-0">
+            <TierEmblem tier={s.current?.tier} division={s.current?.division} size={72} />
+            <p className="text-[12px] font-semibold text-dark">{s.current ? rankLabel(s.current) : 'Non classé'}</p>
+          </div>
         </div>
-      )}
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-muted shrink-0"><path d="M9 6l6 6-6 6" /></svg>
+        <div className="mt-4 h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <div className="h-full rounded-full bg-aurora" style={{ width: `${pct}%` }} />
+        </div>
+      </div>
     </button>
   )
 }
@@ -122,8 +189,9 @@ export function TftIcon({ size = 44 }) {
   )
 }
 
-function NewGoalSheet({ user, onClose, onCreated }) {
-  const [kind, setKind] = useState('tft_master')
+export function NewGoalSheet({ user, goals, onClose, onCreated }) {
+  const taken = new Set((goals ?? []).map(g => g.kind))
+  const [kind, setKind] = useState(() => availableTypes(goals)[0]?.kind ?? null)
   const [title, setTitle] = useState('Master TFT')
   const [riotName, setRiotName] = useState('Haderos')
   const [riotTag, setRiotTag] = useState('')
@@ -133,6 +201,7 @@ function NewGoalSheet({ user, onClose, onCreated }) {
   const [error, setError] = useState(null)
 
   const submit = async () => {
+    if (!kind || taken.has(kind)) { setError('Cet objectif existe déjà.'); return }
     setSaving(true)
     const { data, error } = await supabase.from('goals').insert({
       user_id: user.id,
@@ -156,14 +225,14 @@ function NewGoalSheet({ user, onClose, onCreated }) {
           <button
             key={t.kind}
             type="button"
-            disabled={!t.ready}
+            disabled={!t.ready || taken.has(t.kind)}
             onClick={() => setKind(t.kind)}
             className={`text-left rounded-[18px] border p-3 flex flex-col gap-1 disabled:opacity-40 ${kind === t.kind ? 'bg-surface border-line-strong' : 'bg-soft border-line'}`}
             style={{ minHeight: 0 }}
           >
             {t.ready ? <TftIcon size={34} /> : <div className="w-[34px] h-[34px] rounded-full bg-surface border border-line" />}
             <span className="text-[14px] font-semibold text-dark mt-1">{t.label}</span>
-            <span className="text-[11px] text-muted leading-snug">{t.text}</span>
+            <span className="text-[11px] text-muted leading-snug">{taken.has(t.kind) ? 'Déjà créé : un seul par type.' : t.text}</span>
           </button>
         ))}
       </div>
@@ -193,7 +262,7 @@ function NewGoalSheet({ user, onClose, onCreated }) {
         <RankPicker value={start} onChange={setStart} />
       </div>
       {error && <p className="text-[12px]" style={{ color: '#FF5A5F' }}>{error}</p>}
-      <button onClick={submit} disabled={saving} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
+      <button onClick={submit} disabled={saving || !kind} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
         {saving ? 'Création…' : 'Créer l’objectif'}
       </button>
     </BottomSheet>

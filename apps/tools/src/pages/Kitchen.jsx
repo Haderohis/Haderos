@@ -504,9 +504,54 @@ function ValidateSheet({ items, pantry, onClose, onConfirm }) {
 
 // ─── Repas ──────────────────────────────────────────────────────────────────
 
+// Repères de portions par repas (anciennement le « i » de la page Sport)
+const PORTIONS = [
+  { label: 'Riz (cru)', qty: '80–90 g', kind: 'Féculents' },
+  { label: 'Pâtes (crues)', qty: '80–90 g', kind: 'Féculents' },
+  { label: 'Quinoa (cru)', qty: '70–80 g', kind: 'Féculents' },
+  { label: 'Poulet', qty: '150–180 g', kind: 'Protéines' },
+  { label: 'Viande hachée', qty: '150–170 g', kind: 'Protéines' },
+  { label: 'Poisson blanc', qty: '150–180 g', kind: 'Protéines' },
+]
+
+function PortionsCard() {
+  const [open, setOpen] = useState(() => localStorage.getItem('kitchen_portions_open') === '1')
+  const toggle = () => setOpen(o => { localStorage.setItem('kitchen_portions_open', o ? '0' : '1'); return !o })
+  return (
+    <div className="rounded-[24px] bg-surface border border-line overflow-hidden">
+      <button onClick={toggle} className="w-full flex items-center gap-3 p-4 text-left">
+        <span className="w-10 h-10 shrink-0 rounded-full bg-soft flex items-center justify-center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-dark))" strokeWidth="1.8" strokeLinecap="round"><path d="M4 11h16a8 8 0 01-16 0zM12 4v3M8 5.5l1 2M16 5.5l-1 2" /></svg>
+        </span>
+        <span className="flex-1 min-w-0">
+          <span className="block text-[15px] font-semibold tracking-tight text-dark">Portions par repas</span>
+          <span className="block text-[12px] text-muted">Repères féculents et protéines</span>
+        </span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="rgb(var(--color-muted))" className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>
+      </button>
+      {open && (
+        <div className="grid grid-cols-2 gap-2 px-4 pb-4">
+          {PORTIONS.map(p => (
+            <div key={p.label} className="rounded-[16px] bg-soft px-3 py-2.5">
+              <p className="text-[11px] text-muted">{p.kind}</p>
+              <p className="text-[13px] font-medium text-dark leading-tight">{p.label}</p>
+              <p className="text-[15px] font-semibold text-aurora">{p.qty}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function MealsTab({ meals, onOpen }) {
   if (meals.length === 0) {
-    return <EmptyState kicker="Repas" title="Aucun repas" subtitle="Compose un repas avec ce qu'il y a dans le frigo : les quantités utilisées sont retirées du stock." />
+    return (
+      <div className="flex flex-col gap-3">
+        <PortionsCard />
+        <EmptyState kicker="Repas" title="Aucun repas" subtitle="Compose un repas avec ce qu'il y a dans le frigo : les quantités utilisées sont retirées du stock." />
+      </div>
+    )
   }
   const groups = []
   meals.forEach(m => {
@@ -517,6 +562,7 @@ function MealsTab({ meals, onOpen }) {
   const typeOrder = Object.fromEntries(MEAL_TYPES.map((t, i) => [t.key, i]))
   return (
     <div className="flex flex-col gap-3">
+      <PortionsCard />
       {groups.map(g => (
         <div key={g.date} className="flex flex-col gap-2">
           <SectionTitle>{dayTitle(g.date)}</SectionTitle>

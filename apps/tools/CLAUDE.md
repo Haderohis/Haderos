@@ -27,6 +27,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 | `/sport` | Sport | Oui |
 | `/calendar` | Calendrier | Oui |
 | `/kitchen` | Cuisine (frigo, courses, repas) | Oui |
+| `/goals` | Liste des objectifs (entrée « Objectifs » du menu) | Oui |
 | `/goals/:id` | Objectif (écran selon le type, ex. Master TFT) | Oui |
 
 ## Structure des fichiers
@@ -79,6 +80,7 @@ supabase/
 ├── kitchen_migration.sql               # Tables pantry_items, shopping_items, meals + RLS
 ├── goals_migration.sql                 # Tables goals + tft_games (objectifs, reviews TFT) + RLS
 ├── goals_riot_sync.sql                 # tft_games : parties importées de Riot (review/rang facultatifs)
+├── goals_sets_champions.sql            # tft_games.set_number + units (champions), un objectif par type
 ├── functions/tft-sync/index.ts         # Edge Function : import des parties TFT (secret RIOT_API_KEY)
 ├── checklist_items_migration.sql       # Table checklist_items (mode Checklist de /checklist)
 ├── checklist_items_share.sql           # ALTER: ajoute is_shared + RLS shared_select/update
@@ -251,7 +253,11 @@ Refonte 2026-12 (pendant la refonte, seuls Accueil et Calendrier sont dans le me
 - **Sommeil** et **Poids** côte à côte, table `health_logs` (une ligne par jour), upsert `onConflict: 'user_id,log_date'`. Clic sur une carte → écran récap plein écran `components/HealthRecap.jsx` : périodes 7 j / 1 m (par jour) et 6 m / 1 an (moyenne par semaine), graphique (barres colorées `sleepTone` ou courbe aurore), chiffres clés, puis le formulaire du jour (`SleepSheet` / `WeightSheet` avec `embedded`) pour corriger la saisie. « Me peser » et « Je me couche » restent des raccourcis directs. Utilitaires communs dans `lib/health.js`. Carte Poids = moyenne 7 jours + écart avec les 7 jours d'avant + courbe 14 jours (muscle et graisse seulement dans le récap).
 - **Sommeil** : couleur de la nuit (`sleepTone`) : ≥ 8 h dégradé aurore, 6–8 h blanc, < 6 h corail critique `#FF5A5F`. Bouton « Je me couche » (note `bed_time` = maintenant sur le jour du réveil : demain si après midi). Modale du matin (`MorningSheet`) à la première ouverture entre 4 h et 14 h si la nuit n'est pas renseignée (une fois par jour, `localStorage('home_morning_prompt')`) : heure de réveil = maintenant, récap durée + écart à la moyenne des 7 nuits.
 - **Sport** : streak en **jours d'affilée** du premier au dernier jour actif de la série (aujourd'hui ne compte qu'une fois fait) ; jour actif = séance (`sport_sessions` avec ≥ 1 exercice) ou jour de récup (`health_logs.is_recovery`). 3 jours d'affilée sans jour actif → 0. Pastilles de la semaine, état du jour, boutons « J'y vais » (→ `/sport`) et « Récup » si pas de séance aujourd'hui.
-- **Objectifs** (`components/GoalsCard.jsx`, sous Sport) : liste des objectifs (`goals`) + « Nouvel objectif » (choix du type, seul `tft_master` est prêt). Chaque type a son affichage dans l'encart et son écran `/goals/:id` (`pages/Goal.jsx`).
+- **Objectifs** (`components/GoalsCard.jsx`, sous Sport) : carrousel horizontal (scroll-snap, points de pagination) de cartes visuelles `GoalTile` (Master TFT : LP restants + emblème et rang actuel + barre, rien d'autre) + carte « Nouvel objectif » ; « Tout voir » → `/goals` (`pages/Goals.jsx`, aussi dans le menu). **Un seul objectif par type** (`availableTypes`, tuiles déjà créées désactivées ; index unique dans `goals_sets_champions.sql`). Chaque type a son écran `/goals/:id` (`pages/Goal.jsx`).
+  - **Ne jamais traduire « Master »** (ni Grandmaster) : demande de l'utilisateur. Les autres tiers restent en français.
+  - **Reset à chaque set** : `config.set_start` / `set_number` / `past_sets [{number, from, to, final}]`. Stats, courbe et LP ne comptent que les parties du set en cours (`currentSetGames`) ; rang de départ d'un nouveau set = Fer IV. Réglages → « Commencer un nouveau set », et `tft-sync` le fait tout seul quand une partie a un `tft_set_number` plus grand. Carte repliable « Sets précédents ».
+  - **Champions** : `tft-sync` enregistre `units` ([{id, tier, rarity, items}]) ; icônes via Data Dragon (`lib/tftChampions.js`, `tft-champion.json` mis en cache 1 jour, initiales si absent). Carte « Champions les plus joués » + icônes sur chaque partie importée.
+  - Statistique « Série » : « N de suite · dans le top 4 / hors du top 4 ».
   - **Master TFT** (`kind = 'tft_master'`, `config = { riot_name, region, target: 'MASTER', start: { tier, division, lp } }`) : écran inspiré de dpm.lol/rush-master. Encart « N LP avant Maître » + rang actuel + estimation du nombre de parties (moyenne des LP sur les 20 dernières) + barre de progression, 6 chiffres (parties, top 4 %, place moyenne, top 1, LP gagnés, série top 4/bot 4), 10 dernières places, courbe du rang (lignes de tier, toucher = date/place/rang), puis la liste des parties avec leur review. Table `tft_games` (place 1–8, rang APRÈS la partie, compo facultative, `comment` **obligatoire**, `match_id` réservé à un futur import). Les écarts de LP sont recalculés à partir des rangs (`lib/tft.js` : échelle 400 LP par tier, Maître = 2800).
   - Saisie manuelle toujours possible (review obligatoire). Import automatique via l'API Riot : Edge Function `supabase/functions/tft-sync/index.ts` (secret Supabase `RIOT_API_KEY`, clé de développeur à renouveler toutes les 24 h ; jamais de clé dans le code). Appel `supabase.functions.invoke('tft-sync', { body: { goal_id } })` au chargement de la page et via « Synchroniser avec Riot ». Riot ID = `config.riot_name` + `config.riot_tag`. Importe les parties classées (queue 1100) depuis la création de l'objectif ; seul le rang ACTUEL est connu (`config.live`), donc seule la partie importée la plus récente reçoit un rang ; les autres ont `tier` null et sont ignorées par la courbe. Parties importées sans review (« Review à écrire ») : migration `supabase/goals_riot_sync.sql` (comment/tier/lp nullables, review obligatoire si `match_id` null). Réponses de la fonction toujours en 200 avec `{ error }` (`no_key`, `key_invalid`, `account_not_found`, `missing_riot_id`, `rate_limited`). tactics.tools n'a pas d'API publique (simple lien).
 - L'ancien « Plat du jour » a été retiré (voir l'historique git).
@@ -261,6 +267,7 @@ Refonte 2026-12 (pendant la refonte, seuls Accueil et Calendrier sont dans le me
 Ajoutée 2026-12. Tables `pantry_items` (stock du frigo : `name`, `quantity` numeric, `unit` pcs|g|kg|ml|L, `expires_on`), `shopping_items` (`name`, `quantity` nullable, `unit`, `checked`, `pantry_item_id` → pantry, `on delete set null`), `meals` (`name`, `meal_date`, `meal_type` petit_dej|dejeuner|diner|collation, `ingredients` jsonb `[{pantry_item_id,name,quantity,unit}]`). Migration `supabase/kitchen_migration.sql` ; si les tables manquent, la page affiche une carte « Tables à créer ». Onglet mémorisé dans `localStorage('kitchen_tab')`.
 - **Frigo** : 3 chiffres (en stock, à consommer, épuisés), sections « À consommer vite » (périme dans ≤ 3 j ou périmé, corail `#FF5A5F` si périmé), « Dans le frigo », « Épuisés » (quantité 0, gardés pour pouvoir les racheter). Caddie par ligne = ajout à la liste de courses (coche si déjà dedans). Clic = feuille d'édition (quantité ±, unité, péremption, supprimer). Ajouter un produit au même nom + unité additionne au stock existant.
 - **Courses** : ajout rapide (suggestions depuis le frigo), coches = « dans le panier ». « Valider les courses (N) » → feuille quantité / unité / péremption par produit coché → ajouté au stock du même produit (pantry_item_id ou même nom + unité ; on garde la péremption la plus proche) sinon nouveau produit, puis les lignes validées sont supprimées et on bascule sur Frigo.
+- **Portions par repas** (carte repliable en haut de Repas, `PORTIONS`) : repères féculents / protéines, déplacés depuis Sport (le « i » du header Sport a été retiré).
 - **Repas** : groupés par jour (30 derniers jours). Feuille « Nouveau repas » : nom, date, type, ingrédients du frigo (pas selon l'unité, plafonnés au stock, triés par péremption). Enregistrer retire les quantités du stock ; un produit qui tombe à 0 est ajouté automatiquement à la liste de courses. Supprimer un repas : « remettre au frigo » (restaure les quantités) ou non.
 
 ## Page Checklist (`/checklist`)
@@ -382,6 +389,10 @@ Liste de souhaits sans notion de tomes ni de partage.
 Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est plus sticky ; boutons jours `min-w-0` sinon la semaine déborde sur petits écrans), cartes exercice `rounded-[24px]` avec boutons ronds, champs de séries plus grands (h-9, sans flèches), « Ajouter une série » en pilule pointillée. L'encart résumé du haut a été retiré (jugé inutile).
 
 ### Séances types (`components/SportTemplates.jsx`, table `sport_templates`)
+- Chaque exercice d'une séance type a `sets` / `reps` (stepper dans l'éditeur, 3 × 10 par défaut, cardio 1 série). Copier la séance ouvre directement ces séries (`plannedRows` dans Sport.jsx) avec le poids de la dernière fois. Un exercice sans série (ajout seul ou rechargement du jour) ouvre aussi ses séries : nombre et valeurs de la dernière fois.
+- Choix d'exercice (éditeur et ajout seul) : `components/ExerciseSuggestions.jsx`, liste **visible** des exercices déjà faits filtrée en tapant (pas de `<datalist>` ni de menu flottant : invisibles sur iPhone). Dans l'ajout seul, toucher un exercice l'ajoute directement.
+- Noms d'exercice affichés en entier (pas de `truncate`).
+- « Séance validée » (carte aurore en haut) quand chaque exercice a ≥ 1 série et plus aucune ligne en attente ; « Terminé · N séries » sous le nom. × sur les lignes en attente pour retirer une série prévue.
 - En bas : grand bouton « Ajouter une séance » (→ `TemplatesSheet`) + bouton rond haltère avec pastille « + » aurore (ajout d'un seul exercice, ancien flux).
 - Glisser une séance type vers la gauche (`SwipeRow`, pointer events, `touch-action: pan-y`) révèle « Supprimer » (une seule ligne ouverte à la fois).
 - `TemplatesSheet` : liste des séances types, clic = copie leurs exercices dans le jour sélectionné (`ensureSession`, saute les exercices déjà présents par nom, puis `reloadKey` relance le chargement du jour). Crayon → `TemplateEditor` (nom, liste d'exercices, ajout nom + muscu/cardio + muscle, suppression). « Nouvelle séance type » et « Enregistrer la séance du jour comme type ».
@@ -410,7 +421,7 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 - PREC = données de la session précédente pour ce numéro de série exact
 - Toutes les séries validées : `bg-[rgba(108,99,255,0.08)]`
 - ✓ rempli cliquable → remet la série en édition inline (UPDATE en DB à la revalidation)
-- ✓ outline sur lignes en attente (disabled si champs vides) · pas de croix sur les lignes en attente
+- ✓ outline sur lignes en attente (disabled si champs vides) · × pour retirer une ligne en attente
 - Saisir le poids sur la première ligne le propage à toutes les lignes en attente
 - Valeurs min="0" sur tous les champs numériques
 

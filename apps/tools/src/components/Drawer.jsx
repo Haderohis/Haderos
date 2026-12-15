@@ -5,7 +5,7 @@ import { useInstallPrompt } from '../lib/pwa'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
-const VISIBLE_PATHS = ['/', '/calendar', '/collection', '/sport', '/kitchen']
+const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/collection', '/sport', '/kitchen']
 
 const NAV_ITEMS = [
   {
@@ -68,6 +68,15 @@ const NAV_ITEMS = [
     icon: (active) => (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <rect x="5" y="2.5" width="14" height="19" rx="2.5" /><path d="M5 9.5h14" /><path d="M8.5 5.5v1.5M8.5 12.5v3" />
+      </svg>
+    ),
+  },
+  {
+    path: '/goals',
+    label: 'Objectifs',
+    icon: (active) => (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round">
+        <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.2" fill="currentColor" />
       </svg>
     ),
   },

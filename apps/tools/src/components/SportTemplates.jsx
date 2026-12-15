@@ -1,8 +1,11 @@
 import { useRef, useState } from 'react'
 import BottomSheet from './BottomSheet'
+import ExerciseSuggestions from './ExerciseSuggestions'
 
 // Séances types (table sport_templates) : liste à copier dans la journée + éditeur.
-// exercises = [{ name, type: 'strength' | 'cardio', muscle }]
+// exercises = [{ name, type: 'strength' | 'cardio', muscle, sets?, reps? }]
+// sets / reps = séries et répétitions prévues : ouvertes automatiquement quand la séance est copiée.
+export const defaultPlan = type => (type === 'cardio' ? { sets: 1, reps: null } : { sets: 3, reps: 10 })
 
 export const DEFAULT_TEMPLATES = [
   { name: 'Bras', exercises: [
@@ -188,7 +191,7 @@ export function TemplatesSheet({ templates, error, dayLabel, canSaveDay, applyin
                 <TemplateIcons exercises={t.exercises} renderIcon={renderIcon} />
                 <div className="min-w-0">
                   <p className="text-[15px] font-semibold tracking-tight text-dark">{t.name}</p>
-                  <p className="text-[12px] text-muted truncate">
+                  <p className="text-[12px] text-muted line-clamp-2">
                     {t.exercises.length} exercice{t.exercises.length > 1 ? 's' : ''} · {t.exercises.map(e => e.name).join(', ')}
                   </p>
                 </div>
@@ -228,20 +231,35 @@ export function TemplatesSheet({ templates, error, dayLabel, canSaveDay, applyin
 
 export function TemplateEditor({ template, muscles, suggestions, onSave, onDelete, onClose, renderIcon }) {
   const [name, setName] = useState(template?.name ?? '')
-  const [exercises, setExercises] = useState(template?.exercises ?? [])
+  const [exercises, setExercises] = useState(() => (template?.exercises ?? []).map(e => ({ ...defaultPlan(e.type), ...e })))
   const [exoName, setExoName] = useState('')
   const [exoType, setExoType] = useState('strength')
   const [exoMuscle, setExoMuscle] = useState(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
+  const pushExo = (e) => setExercises(prev => [...prev, { ...defaultPlan(e.type), ...e }])
+
   const addExo = () => {
     const n = exoName.trim()
     if (!n) return
     const known = suggestions.find(s => s.name.toLowerCase() === n.toLowerCase())
-    setExercises(prev => [...prev, { name: n, type: exoType, muscle: exoType === 'cardio' ? null : (exoMuscle ?? known?.muscle ?? null) }])
+    const type = known?.type ?? exoType
+    pushExo({ name: known?.name ?? n, type, muscle: type === 'cardio' ? null : (known?.muscle ?? exoMuscle ?? null) })
     setExoName('')
   }
+
+  const pick = (e) => {
+    pushExo({ name: e.name, type: e.type ?? 'strength', muscle: e.type === 'cardio' ? null : (e.muscle ?? null) })
+    setExoName('')
+  }
+
+  const setPlan = (i, key, delta) => setExercises(prev => prev.map((e, j) => {
+    if (j !== i) return e
+    const min = key === 'sets' ? 1 : 1
+    const v = Math.max(min, Math.min(key === 'sets' ? 10 : 50, (e[key] ?? (key === 'sets' ? 3 : 10)) + delta))
+    return { ...e, [key]: v }
+  }))
 
   const save = async () => {
     if (!name.trim() || !exercises.length) return
@@ -251,6 +269,7 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
   }
 
   const inputCls = 'h-12 w-full px-4 bg-soft rounded-[12px] text-[14px] text-dark placeholder-accent outline-none'
+  const muscleLabel = key => muscles.find(m => m.key === key)?.label
 
   return (
     <BottomSheet onClose={onClose}>
@@ -261,59 +280,79 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
       <div className="flex flex-col gap-2">
         {exercises.length === 0 && <p className="text-[12px] text-muted">Ajoute au moins un exercice.</p>}
         {exercises.map((e, i) => (
-          <div key={i} className="flex items-center gap-3 bg-surface border border-line rounded-[16px] p-2 pl-2.5">
-            <div className="w-8 h-8 rounded-full bg-soft flex items-center justify-center shrink-0">{renderIcon(e.muscle, e.type)}</div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[14px] font-medium text-dark truncate">{e.name}</p>
-              <p className="text-[11px] text-muted">{e.type === 'cardio' ? 'Cardio' : (muscles.find(m => m.key === e.muscle)?.label ?? 'Musculation')}</p>
+          <div key={i} className="flex flex-col gap-2 bg-surface border border-line rounded-[16px] p-2 pl-2.5">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-soft flex items-center justify-center shrink-0">{renderIcon(e.muscle, e.type)}</div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[14px] font-medium text-dark leading-snug">{e.name}</p>
+                <p className="text-[11px] text-muted">{e.type === 'cardio' ? 'Cardio' : (muscleLabel(e.muscle) ?? 'Musculation')}</p>
+              </div>
+              <button
+                onClick={() => setExercises(prev => prev.filter((_, j) => j !== i))}
+                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                style={{ minWidth: 0, minHeight: 0 }}
+                aria-label={`Retirer ${e.name}`}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-muted))"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+              </button>
             </div>
-            <button
-              onClick={() => setExercises(prev => prev.filter((_, j) => j !== i))}
-              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
-              style={{ minWidth: 0, minHeight: 0 }}
-              aria-label={`Retirer ${e.name}`}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-muted))"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-            </button>
+            <div className="flex items-center gap-2 pl-11">
+              <PlanStepper label="séries" value={e.sets ?? 1} onMinus={() => setPlan(i, 'sets', -1)} onPlus={() => setPlan(i, 'sets', 1)} />
+              {e.type !== 'cardio' && (
+                <>
+                  <span className="text-[12px] text-muted">×</span>
+                  <PlanStepper label="reps" value={e.reps ?? 10} onMinus={() => setPlan(i, 'reps', -1)} onPlus={() => setPlan(i, 'reps', 1)} />
+                </>
+              )}
+            </div>
           </div>
         ))}
       </div>
 
-      {/* Ajout d'un exercice */}
-      <div className="flex flex-col gap-2 rounded-[16px] border border-dashed border-line-strong p-3">
+      {/* Ajout d'un exercice : liste visible des exercices déjà faits (filtrée en tapant) */}
+      <div className="flex flex-col gap-3 rounded-[16px] border border-dashed border-line-strong p-3">
         <div className="flex gap-2">
           <input
             value={exoName}
             onChange={e => setExoName(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') addExo() }}
-            placeholder="Exercice à ajouter"
-            list="sport-template-suggestions"
+            placeholder="Chercher ou créer un exercice"
             className={`${inputCls} flex-1 min-w-0`}
           />
           <button onClick={addExo} disabled={!exoName.trim()} className="h-12 px-4 rounded-full bg-primary text-on-primary text-[13px] font-semibold disabled:opacity-40">Ajouter</button>
         </div>
-        <datalist id="sport-template-suggestions">
-          {suggestions.map(s => <option key={s.name} value={s.name} />)}
-        </datalist>
-        <div className="flex bg-soft rounded-full p-[3px] h-9">
-          {[['strength', 'Muscu'], ['cardio', 'Cardio']].map(([k, l]) => (
-            <button key={k} onClick={() => setExoType(k)} style={{ minWidth: 0, minHeight: 0 }}
-              className={`flex-1 rounded-full text-[12px] font-semibold ${exoType === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{l}</button>
-          ))}
-        </div>
-        {exoType === 'strength' && (
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {muscles.map(m => (
-              <button
-                key={m.key}
-                onClick={() => setExoMuscle(exoMuscle === m.key ? null : m.key)}
-                className={`shrink-0 px-3 h-8 rounded-full text-[12px] font-semibold ${exoMuscle === m.key ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}
-                style={{ minWidth: 0, minHeight: 0 }}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
+        <ExerciseSuggestions
+          items={suggestions}
+          query={exoName}
+          exclude={exercises.map(e => e.name)}
+          onPick={pick}
+          renderIcon={renderIcon}
+          muscleLabel={muscleLabel}
+        />
+        {exoName.trim() && !suggestions.some(s => s.name.toLowerCase() === exoName.trim().toLowerCase()) && (
+          <>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Nouvel exercice</p>
+            <div className="flex bg-soft rounded-full p-[3px] h-9">
+              {[['strength', 'Muscu'], ['cardio', 'Cardio']].map(([k, l]) => (
+                <button key={k} onClick={() => setExoType(k)} style={{ minWidth: 0, minHeight: 0 }}
+                  className={`flex-1 rounded-full text-[12px] font-semibold ${exoType === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{l}</button>
+              ))}
+            </div>
+            {exoType === 'strength' && (
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {muscles.map(m => (
+                  <button
+                    key={m.key}
+                    onClick={() => setExoMuscle(exoMuscle === m.key ? null : m.key)}
+                    className={`shrink-0 px-3 h-8 rounded-full text-[12px] font-semibold ${exoMuscle === m.key ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}
+                    style={{ minWidth: 0, minHeight: 0 }}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -335,5 +374,16 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
         )
       )}
     </BottomSheet>
+  )
+}
+
+function PlanStepper({ label, value, onMinus, onPlus }) {
+  const btn = 'w-7 h-7 rounded-full bg-soft flex items-center justify-center text-[15px] font-semibold text-dark'
+  return (
+    <div className="flex items-center gap-1.5">
+      <button onClick={onMinus} className={btn} style={{ minWidth: 0, minHeight: 0 }} aria-label={`Moins de ${label}`}>−</button>
+      <span className="min-w-[44px] text-center text-[13px] text-dark"><b className="font-semibold">{value}</b> <span className="text-muted">{label}</span></span>
+      <button onClick={onPlus} className={btn} style={{ minWidth: 0, minHeight: 0 }} aria-label={`Plus de ${label}`}>+</button>
+    </div>
   )
 }

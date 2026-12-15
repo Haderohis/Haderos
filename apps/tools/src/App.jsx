@@ -15,6 +15,7 @@ const Sport = lazy(() => import('./pages/Sport'))
 const Calendar = lazy(() => import('./pages/Calendar'))
 const Kitchen = lazy(() => import('./pages/Kitchen'))
 const Goal = lazy(() => import('./pages/Goal'))
+const Goals = lazy(() => import('./pages/Goals'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 
 export default function App() {
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/sport" element={<ProtectedRoute><Sport /></ProtectedRoute>} />
           <Route path="/calendar" element={<ProtectedRoute><Calendar /></ProtectedRoute>} />
           <Route path="/kitchen" element={<ProtectedRoute><Kitchen /></ProtectedRoute>} />
+          <Route path="/goals" element={<ProtectedRoute><Goals /></ProtectedRoute>} />
           <Route path="/goals/:id" element={<ProtectedRoute><Goal /></ProtectedRoute>} />
           <Route
             path="/dashboard"

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import BottomSheet from './BottomSheet'
-import { TIERS, DIVISIONS, isApex, rankLabel } from '../lib/tft'
+import { TIERS, DIVISIONS, TIER_COLORS, isApex, rankLabel } from '../lib/tft'
+import { champName } from '../lib/tftChampions'
 
 const CORAL = '#FF5A5F'
 const NOMIN = { minWidth: 0, minHeight: 0 }
@@ -158,5 +159,55 @@ export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
         )
       )}
     </BottomSheet>
+  )
+}
+
+// Emblème de rang dessiné (bouclier hexagonal aux couleurs du tier, couronne pour Master et plus)
+export function TierEmblem({ tier, division, size = 64 }) {
+  const [light, dark] = TIER_COLORS[tier] ?? ['#3A3A40', '#1C1C1F']
+  const gid = `tier-${tier ?? 'none'}`
+  const apex = isApex(tier)
+  const pips = apex || !tier ? 0 : 4 - Math.max(0, DIVISIONS.indexOf(division ?? 'IV'))
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="shrink-0">
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0.6" y2="1">
+          <stop offset="0" stopColor={light} /><stop offset="1" stopColor={dark} />
+        </linearGradient>
+      </defs>
+      <path d="M32 3l24 13.5v27L32 61 8 43.5v-27z" fill={`url(#${gid})`} opacity={tier ? 1 : 0.4} />
+      <path d="M32 10l18 10.2v20.6L32 54 14 40.8V20.2z" fill="#0B0B0D" opacity="0.55" />
+      <path d="M32 10l18 10.2v20.6L32 54 14 40.8V20.2z" fill="none" stroke={light} strokeOpacity="0.7" strokeWidth="1.2" />
+      {apex ? (
+        <path d="M21 39l2.5-13 6 6L32 22l2.5 10 6-6L43 39z" fill={`url(#${gid})`} />
+      ) : (
+        <path d="M32 19l9 13-9 13-9-13z" fill={`url(#${gid})`} />
+      )}
+      {Array.from({ length: pips }, (_, i) => (
+        <circle key={i} cx={32 + (i - (pips - 1) / 2) * 6} cy="49" r="1.8" fill={light} />
+      ))}
+    </svg>
+  )
+}
+
+// Icône de champion (Data Dragon) avec étoiles ; initiales si l'image manque
+export function ChampionIcon({ unit, champions, size = 34 }) {
+  const [broken, setBroken] = useState(false)
+  const hit = champions?.[String(unit.id).toLowerCase()]
+  const name = champName(unit.id, champions)
+  const rarityRing = ['#8A8A93', '#3FB97A', '#3F8CE0', '#B04FE0', '#E3A83A', '#E3A83A', '#FF8A4C'][unit.rarity ?? 0] ?? '#8A8A93'
+  return (
+    <div className="relative shrink-0" style={{ width: size }} title={name}>
+      <div className="rounded-[10px] overflow-hidden bg-soft flex items-center justify-center" style={{ width: size, height: size, boxShadow: `inset 0 0 0 1.5px ${rarityRing}` }}>
+        {hit?.url && !broken
+          ? <img src={hit.url} alt={name} loading="lazy" onError={() => setBroken(true)} className="w-full h-full object-cover" />
+          : <span className="text-[10px] font-semibold text-dark">{name.slice(0, 3)}</span>}
+      </div>
+      {unit.tier > 1 && (
+        <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 text-[8px] leading-none px-1 py-[1px] rounded-full bg-base border border-line" style={{ color: unit.tier >= 3 ? '#F6DC8A' : '#C7D2DA' }}>
+          {'★'.repeat(Math.min(unit.tier, 4))}
+        </span>
+      )}
+    </div>
   )
 }

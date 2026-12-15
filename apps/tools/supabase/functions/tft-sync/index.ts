@@ -84,6 +84,8 @@ Deno.serve(async (req) => {
         placement: me.placement,
         played_at: new Date(m.info.game_datetime).toISOString(),
         comp: mainComp(me.traits),
+        set_number: m.info.tft_set_number ?? null,
+        units: (me.units ?? []).map((u: any) => ({ id: u.character_id, tier: u.tier, rarity: u.rarity, items: u.itemNames ?? [] })),
         comment: null,
         tier: null,
         division: null,
@@ -96,12 +98,31 @@ Deno.serve(async (req) => {
       Object.assign(rows[rows.length - 1], { tier: live.tier, division: live.division, lp: live.lp })
     }
     if (rows.length) {
-      const { error } = await supabase.from('tft_games').insert(rows)
+      let { error } = await supabase.from('tft_games').insert(rows)
+      // Migration goals_sets_champions.sql pas encore lancée : on importe sans set ni champions
+      if (error && /set_number|units/.test(error.message)) {
+        ({ error } = await supabase.from('tft_games').insert(rows.map(({ set_number, units, ...r }) => r)))
+      }
       if (error) return json({ error: 'db', message: error.message })
     }
 
-    await supabase.from('goals').update({ config: { ...cfg, puuid, puuid_for: riotId, live, last_sync: new Date().toISOString() } }).eq('id', goal.id)
-    return json({ imported: rows.length, live })
+    // Nouveau set détecté → le classement repart de zéro (Fer IV), l'ancien set passe dans past_sets
+    const next: Record<string, unknown> = { ...cfg, puuid, puuid_for: riotId, live, last_sync: new Date().toISOString() }
+    const maxSet = Math.max(0, ...rows.map(r => r.set_number ?? 0))
+    let newSet = false
+    if (maxSet) {
+      if (!cfg.set_number) next.set_number = maxSet
+      else if (maxSet > cfg.set_number) {
+        const first = rows.find(r => r.set_number === maxSet)
+        next.past_sets = [...(cfg.past_sets ?? []), { number: cfg.set_number, from: cfg.set_start ?? goal.created_at, to: first.played_at, final: cfg.live ?? null }]
+        next.set_start = first.played_at
+        next.set_number = maxSet
+        next.start = { tier: 'IRON', division: 'IV', lp: 0 }
+        newSet = true
+      }
+    }
+    await supabase.from('goals').update({ config: next }).eq('id', goal.id)
+    return json({ imported: rows.length, live, new_set: newSet ? maxSet : null })
   } catch (err) {
     if (err instanceof RiotError) {
       if (err.status === 401 || err.status === 403) return json({ error: 'key_invalid' })

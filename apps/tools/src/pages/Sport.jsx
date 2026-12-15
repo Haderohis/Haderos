@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react'
+﻿import { useState, useEffect, useRef } from 'react'
 import EmptyState from '../components/EmptyState'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
@@ -9,7 +9,8 @@ import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import MuscleFigure from '../components/MuscleFigure'
-import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES, templatesFromHistory } from '../components/SportTemplates'
+import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES, templatesFromHistory, defaultPlan } from '../components/SportTemplates'
+import ExerciseSuggestions from '../components/ExerciseSuggestions'
 import SportProgress from '../components/SportProgress'
 
 function getWeekStart(date) {
@@ -48,6 +49,21 @@ function getPrecText(lastPerf, setNumber, type) {
   return type === 'strength'
     ? `${prev.weight_kg ?? '?'}×${prev.reps ?? '?'}`
     : formatDuration(prev.duration_seconds)
+}
+
+// Lignes de séries ouvertes automatiquement : nombre de séries et reps de la séance type,
+// sinon ceux de la dernière fois ; poids / durée repris de la dernière fois.
+function plannedRows(type, perf, plan) {
+  const last = perf?.sets ?? []
+  const fallback = defaultPlan(type)
+  const count = plan?.sets ?? (last.length || fallback.sets)
+  return Array.from({ length: count }, (_, i) => {
+    const prev = last[i] ?? last[last.length - 1]
+    if (type === 'strength') {
+      return { weight: prev?.weight_kg != null ? String(prev.weight_kg) : '', reps: String(plan?.reps ?? prev?.reps ?? fallback.reps ?? ''), duration: '' }
+    }
+    return { weight: '', reps: '', duration: prev?.duration_seconds != null ? formatDuration(prev.duration_seconds) : '', kcal: prev?.kcal != null ? String(prev.kcal) : '' }
+  })
 }
 
 const TODAY = toDateStr(new Date())
@@ -179,10 +195,8 @@ export default function Sport() {
   const [editingSet, setEditingSet] = useState({}) // { [setId]: {weight, reps, duration} }
   const [restTimer, setRestTimer] = useState(false)
   const [allExercises, setAllExercises] = useState([]) // { name, muscle, type }
-  const [showSuggestions, setShowSuggestions] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [showNutrition, setShowNutrition] = useState(false)
   const [showTemplates, setShowTemplates] = useState(false)
   const [templates, setTemplates] = useState(null)
   const [templatesError, setTemplatesError] = useState(false)
@@ -190,6 +204,7 @@ export default function Sport() {
   const [applying, setApplying] = useState(false)
   const [importing, setImporting] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+  const plans = useRef(new Map()) // nom (minuscule) → { sets, reps } de la séance type copiée
 
   const weekStartStr = toDateStr(weekStart)
   const isCurrentWeek = weekStartStr === CURRENT_WEEK_START
@@ -269,6 +284,15 @@ export default function Sport() {
           }
         }
         setLastPerfs(perfs)
+        // Exercices sans série : on ouvre directement les séries prévues
+        const open = {}
+        for (const e of list) {
+          if (e.sport_sets.length) continue
+          const key = e.name.toLowerCase()
+          open[e.id] = plannedRows(e.type, perfs[e.name], plans.current.get(key))
+          plans.current.delete(key)
+        }
+        setAddingSet(prev => ({ ...open, ...prev }))
       })
   }, [user, selectedDate, reloadKey])
 
@@ -334,6 +358,7 @@ export default function Sport() {
     const sid = await ensureSession()
     if (!sid) { setApplying(false); return }
     const existing = new Set(dayExercises.map(e => e.name.toLowerCase()))
+    tpl.exercises.forEach(e => plans.current.set(e.name.toLowerCase(), { sets: e.sets, reps: e.reps }))
     const rows = tpl.exercises
       .filter(e => !existing.has(e.name.toLowerCase()))
       .map((e, i) => ({ session_id: sid, name: e.name, type: e.type ?? 'strength', muscle: e.muscle ?? null, position: dayExercises.length + i }))
@@ -390,14 +415,17 @@ export default function Sport() {
     return null
   }
 
-  const handleAddExercise = async () => {
-    if (!newExerciseName.trim()) return
+  const handleAddExercise = async (picked) => {
+    const name = (picked?.name ?? newExerciseName).trim()
+    if (!name) return
+    const type = picked ? (picked.type ?? 'strength') : newExerciseType
+    const muscle = picked ? (type === 'cardio' ? null : picked.muscle ?? null) : newExerciseMuscle
     setSaving(true)
     const sid = await ensureSession()
     if (!sid) { setSaving(false); return }
     const { data: exo } = await supabase
       .from('sport_exercises')
-      .insert({ session_id: sid, name: newExerciseName.trim(), type: newExerciseType, muscle: newExerciseMuscle, position: dayExercises.length })
+      .insert({ session_id: sid, name, type, muscle, position: dayExercises.length })
       .select().single()
     setSaving(false)
     if (exo) {
@@ -407,8 +435,9 @@ export default function Sport() {
       setNewExerciseName('')
       setNewExerciseType('strength')
       setNewExerciseMuscle(null)
-      // Auto-open first set row
-      setAddingSet(prev => ({ ...prev, [exo.id]: [{ weight: '', reps: '', duration: '' }] }))
+      setFilterMuscle(null)
+      // Ouvre tout de suite les séries (affinées dès que la dernière perf. est connue)
+      setAddingSet(prev => ({ ...prev, [exo.id]: plannedRows(exo.type, null, null) }))
       supabase
         .from('sport_sessions')
         .select(`id, session_date, sport_exercises!inner(name, type, sport_sets(set_number, reps, weight_kg, duration_seconds, kcal))`)
@@ -417,12 +446,17 @@ export default function Sport() {
         .neq('id', sid)
         .order('session_date', { ascending: false })
         .limit(1)
-        .then(({ data }) => setLastPerfs(prev => ({
-          ...prev,
-          [exo.name]: data?.length
-            ? { date: data[0].session_date, sets: data[0].sport_exercises[0].sport_sets, type: exo.type }
-            : null,
-        })))
+        .then(({ data }) => {
+          const perf = data?.length
+            ? { date: data[0].session_date, sets: [...(data[0].sport_exercises[0].sport_sets ?? [])].sort((a, b) => a.set_number - b.set_number), type: exo.type }
+            : null
+          setLastPerfs(prev => ({ ...prev, [exo.name]: perf }))
+          if (perf) setAddingSet(prev => {
+            const rows = prev[exo.id] ?? []
+            const untouched = rows.every(r => !r.touched)
+            return untouched ? { ...prev, [exo.id]: plannedRows(exo.type, perf, null) } : prev
+          })
+        })
     }
   }
 
@@ -507,6 +541,8 @@ export default function Sport() {
     ? 'Cette semaine'
     : `${weekStart.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – ${addDays(weekStart, 6).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`
 
+  const sessionDone = dayExercises.length > 0 && dayExercises.every(e => e.sport_sets.length > 0 && !(addingSet[e.id]?.length))
+
   return (
     <div className="relative min-h-dvh bg-base overflow-hidden">
       {/* Blobs décoratifs */}
@@ -515,38 +551,7 @@ export default function Sport() {
       <div className="absolute top-[460px] left-[40px] w-[240px] h-[240px] rounded-full bg-[#fde68a] opacity-15 blur-3xl blob pointer-events-none" />
 
 
-      <AppHeader title="Sport" titleExtra={
-        <div className="relative" style={{ marginLeft: -4 }}>
-          {showNutrition && <div className="fixed inset-0 z-40" onClick={() => setShowNutrition(false)} />}
-          <button
-            onClick={() => setShowNutrition(p => !p)}
-            className="w-6 h-6 flex items-center justify-center"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="rgb(var(--color-primary))"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-          </button>
-          {showNutrition && (
-            <div
-              className="absolute top-8 left-1/2 -translate-x-1/2 w-[220px] bg-elevated rounded-[12px] shadow-xl border border-soft p-3 z-50"
-              onClick={e => e.stopPropagation()}
-            >
-              <p className="text-[11px] font-semibold text-dark mb-2">Portions / repas</p>
-              {[
-                { label: 'Riz (cru)', qty: '80–90 g' },
-                { label: 'Pâtes (crues)', qty: '80–90 g' },
-                { label: 'Quinoa (cru)', qty: '70–80 g' },
-                { label: 'Poulet', qty: '150–180 g' },
-                { label: 'Viande hachée', qty: '150–170 g' },
-                { label: 'Poisson blanc', qty: '150–180 g' },
-              ].map(({ label, qty }) => (
-                <div key={label} className="flex justify-between items-center py-[5px] border-b border-soft last:border-0">
-                  <span className="text-[12px] text-muted">{label}</span>
-                  <span className="text-[12px] font-semibold text-primary">{qty}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      } />
+      <AppHeader title="Sport" />
 
       <main className="relative pt-[92px] pb-28 px-4">
       <div className="max-w-xl mx-auto flex flex-col gap-4">
@@ -625,10 +630,13 @@ export default function Sport() {
           <EmptyState kicker="Jour de repos" title="Aucun exercice" />
         )}
 
+        {!loading && sessionDone && <SessionDoneCard exercises={dayExercises} />}
+
         {!loading && dayExercises.map((exo, exoIdx) => {
           const perf = lastPerfs[exo.name]
           const pendingRows = addingSet[exo.id] ?? []
           const hasSets = exo.sport_sets.length > 0
+          const isDone = hasSets && pendingRows.length === 0
           const showHeaders = hasSets || pendingRows.length > 0
           const col2Label = exo.type === 'strength' ? 'KG' : 'Kcal'
           const col3Label = exo.type === 'strength' ? 'REPS' : 'Durée'
@@ -692,8 +700,11 @@ export default function Sport() {
                     </div>
                   </div>
                   <div className="flex flex-col gap-[3px] min-w-0">
-                    <p className="text-[16px] font-semibold tracking-tight text-dark leading-tight truncate">{exo.name}</p>
-                    <p className="text-[12px] text-muted">{exo.muscle ? MUSCLES.find(m => m.key === exo.muscle)?.label : (exo.type === 'strength' ? 'Musculation' : 'Cardio')}</p>
+                    <p className="text-[16px] font-semibold tracking-tight text-dark leading-tight break-words">{exo.name}</p>
+                    <p className="text-[12px] text-muted">
+                      {exo.muscle ? MUSCLES.find(m => m.key === exo.muscle)?.label : (exo.type === 'strength' ? 'Musculation' : 'Cardio')}
+                      {isDone && <> · <span className="font-semibold text-aurora">Terminé · {exo.sport_sets.length} série{exo.sport_sets.length > 1 ? 's' : ''}</span></>}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -718,6 +729,7 @@ export default function Sport() {
                   <span className="flex-1 text-center text-[11px] text-muted font-medium tracking-wide">{col2Label}</span>
                   <span className="flex-1 text-center text-[11px] text-muted font-medium tracking-wide">{col3Label}</span>
                   <span className="w-[22px] shrink-0" />
+                  <span className="w-6 shrink-0" />
                 </div>
               )}
 
@@ -789,6 +801,7 @@ export default function Sport() {
                         : <CheckCircleFilled onClick={() => handleUncheckSet(exo, set)} />
                       }
                     </div>
+                    <span className="w-6 shrink-0" />
                   </div>
                 )
               })}
@@ -815,9 +828,9 @@ export default function Sport() {
                             onChange={e => setAddingSet(prev => {
                               const rows = [...(prev[exo.id] ?? [])]
                               if (pi === 0) {
-                                return { ...prev, [exo.id]: rows.map(r => ({ ...r, weight: e.target.value })) }
+                                return { ...prev, [exo.id]: rows.map(r => ({ ...r, touched: true, weight: e.target.value })) }
                               }
-                              rows[pi] = { ...rows[pi], weight: e.target.value }
+                              rows[pi] = { ...rows[pi], touched: true, weight: e.target.value }
                               return { ...prev, [exo.id]: rows }
                             })}
                             className="w-[60px] bg-surface border border-line-strong cc-border rounded-[10px] text-[13px] text-dark text-center outline-none h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -829,7 +842,7 @@ export default function Sport() {
                             value={pending.reps ?? ''}
                             onChange={e => setAddingSet(prev => {
                               const rows = [...(prev[exo.id] ?? [])]
-                              rows[pi] = { ...rows[pi], reps: e.target.value }
+                              rows[pi] = { ...rows[pi], touched: true, reps: e.target.value }
                               return { ...prev, [exo.id]: rows }
                             })}
                             className="w-[60px] bg-surface border border-line-strong cc-border rounded-[10px] text-[13px] text-dark text-center outline-none h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -844,7 +857,7 @@ export default function Sport() {
                             value={pending.kcal ?? ''}
                             onChange={e => setAddingSet(prev => {
                               const rows = [...(prev[exo.id] ?? [])]
-                              rows[pi] = { ...rows[pi], kcal: e.target.value }
+                              rows[pi] = { ...rows[pi], touched: true, kcal: e.target.value }
                               return { ...prev, [exo.id]: rows }
                             })}
                             className="w-[60px] bg-surface border border-line-strong cc-border rounded-[10px] text-[13px] text-dark text-center outline-none h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -856,7 +869,7 @@ export default function Sport() {
                             value={pending.duration ?? ''}
                             onChange={e => setAddingSet(prev => {
                               const rows = [...(prev[exo.id] ?? [])]
-                              rows[pi] = { ...rows[pi], duration: e.target.value }
+                              rows[pi] = { ...rows[pi], touched: true, duration: e.target.value }
                               return { ...prev, [exo.id]: rows }
                             })}
                             className="w-[60px] bg-surface border border-line-strong cc-border rounded-[10px] text-[13px] text-dark text-center outline-none h-9 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
@@ -872,6 +885,14 @@ export default function Sport() {
                           : !pending.duration}
                       />
                     </div>
+                    <button
+                      onClick={() => setAddingSet(prev => ({ ...prev, [exo.id]: (prev[exo.id] ?? []).filter((_, j) => j !== pi) }))}
+                      className="w-6 h-9 shrink-0 flex items-center justify-center"
+                      style={{ minWidth: 0, minHeight: 0 }}
+                      aria-label={`Retirer la série ${displayNum}`}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="rgb(var(--color-muted))"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
+                    </button>
                   </div>
                 )
               })}
@@ -940,7 +961,7 @@ export default function Sport() {
           onApply={applyTemplate}
           onEdit={tpl => setEditingTemplate(tpl)}
           onNew={() => setEditingTemplate({ name: '', exercises: [] })}
-          onSaveDay={() => setEditingTemplate({ name: '', exercises: dayExercises.map(e => ({ name: e.name, type: e.type, muscle: e.muscle ?? null })) })}
+          onSaveDay={() => setEditingTemplate({ name: '', exercises: dayExercises.map(e => ({ name: e.name, type: e.type, muscle: e.muscle ?? null, sets: e.sport_sets.length || defaultPlan(e.type).sets, reps: e.type === 'cardio' ? null : (e.sport_sets[0]?.reps ?? 10) })) })}
           onClose={() => setShowTemplates(false)}
           renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={16} color="rgb(var(--color-dark))" />}
         />
@@ -962,51 +983,13 @@ export default function Sport() {
         <BottomSheet onClose={() => { setShowAddExercise(false); setNewExerciseName(''); setNewExerciseType('strength'); setNewExerciseMuscle(null); setFilterMuscle(null) }} innerClassName="overflow-visible">
           <h2 className="text-[17px] tracking-tight font-semibold text-dark">Nouvel exercice</h2>
 
-          {/* Nom autocomplete */}
-          <div className="relative flex flex-col">
-            <input
-              type="text"
-              placeholder="Nom de l'exercice"
-              value={newExerciseName}
-              onChange={e => { setNewExerciseName(e.target.value); setShowSuggestions(true) }}
-              onFocus={() => setShowSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-              autoFocus
-              className="h-12 w-full px-4 bg-soft rounded-[12px] text-[14px] text-dark placeholder-accent outline-none"
-            />
-            {showSuggestions && (() => {
-              const suggestions = allExercises
-                .filter(e => {
-                  const matchName = e.name.toLowerCase().includes(newExerciseName.toLowerCase()) && e.name !== newExerciseName
-                  const matchMuscle = !filterMuscle || e.muscle === filterMuscle
-                  return matchName && matchMuscle
-                })
-                .slice(0, 6)
-              return suggestions.length > 0 ? (
-                <ul onClick={e => e.stopPropagation()} className="absolute left-0 right-0 bottom-full mb-1 bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
-                  {suggestions.map(({ name, muscle, type }) => (
-                    <li key={name}>
-                      <button
-                        type="button"
-                        onPointerDown={e => {
-                          e.preventDefault()
-                          setNewExerciseName(name)
-                          if (muscle) { setNewExerciseMuscle(muscle); setFilterMuscle(muscle) }
-                          if (type) setNewExerciseType(type)
-                          setShowSuggestions(false)
-                        }}
-                        className="w-full text-left px-4 py-3 text-[13px] text-dark hover:bg-soft flex items-center gap-2"
-                      >
-                        <span className="text-primary"><MuscleFigure muscle={type === 'cardio' ? 'cardio' : (muscle ?? 'biceps')} size={20} /></span>
-                        <span className="flex-1">{name}</span>
-                        {muscle && <span className="text-[11px] text-accent">{MUSCLES.find(m => m.key === muscle)?.label}</span>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null
-            })()}
-          </div>
+          <input
+            type="text"
+            placeholder="Chercher ou créer un exercice"
+            value={newExerciseName}
+            onChange={e => setNewExerciseName(e.target.value)}
+            className="h-12 w-full px-4 bg-soft rounded-[12px] text-[14px] text-dark placeholder-accent outline-none"
+          />
 
           {/* Filtre muscle */}
           <div className={`flex gap-2 overflow-x-auto pb-1 ${newExerciseType === 'cardio' ? 'hidden' : ''}`}>
@@ -1025,6 +1008,17 @@ export default function Sport() {
             })}
           </div>
 
+          {/* Exercices déjà faits : un toucher = ajouté */}
+          <ExerciseSuggestions
+            items={allExercises}
+            query={newExerciseName}
+            muscle={filterMuscle}
+            exclude={dayExercises.map(e => e.name)}
+            onPick={e => { if (!saving) handleAddExercise(e) }}
+            renderIcon={(muscle, type) => <span className="text-primary"><MuscleFigure muscle={type === 'cardio' ? 'cardio' : (muscle ?? 'biceps')} size={22} /></span>}
+            muscleLabel={key => MUSCLES.find(m => m.key === key)?.label}
+          />
+
           {/* Toggle muscu / cardio */}
           <div className="flex p-1 rounded-full bg-soft border border-line gap-1">
             {[
@@ -1040,7 +1034,7 @@ export default function Sport() {
           </div>
 
           <button
-            onClick={handleAddExercise}
+            onClick={() => handleAddExercise()}
             disabled={!newExerciseName.trim() || saving}
             className="h-12 w-full bg-primary disabled:opacity-50 text-on-primary font-semibold rounded-full">
             {saving ? 'Ajout…' : 'Ajouter'}
@@ -1085,6 +1079,29 @@ export default function Sport() {
       )}
 
       {restTimer && <RestTimer onClose={() => setRestTimer(false)} />}
+    </div>
+  )
+}
+
+// Toutes les séries de tous les exercices sont faites → séance validée
+function SessionDoneCard({ exercises }) {
+  const sets = exercises.reduce((n, e) => n + e.sport_sets.length, 0)
+  const volume = exercises.reduce((n, e) => n + e.sport_sets.reduce((m, st) => m + (st.weight_kg ?? 0) * (st.reps ?? 0), 0), 0)
+  const minutes = Math.round(exercises.reduce((n, e) => n + e.sport_sets.reduce((m, st) => m + (st.duration_seconds ?? 0), 0), 0) / 60)
+  return (
+    <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-4">
+      <div className="absolute inset-0 bg-aurora opacity-[0.12] pointer-events-none" />
+      <div className="relative w-12 h-12 shrink-0 rounded-full bg-aurora flex items-center justify-center">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+      </div>
+      <div className="relative min-w-0">
+        <p className="text-[17px] font-semibold tracking-tight text-dark">Séance validée</p>
+        <p className="text-[12px] text-muted">
+          {exercises.length} exercice{exercises.length > 1 ? 's' : ''} · {sets} série{sets > 1 ? 's' : ''}
+          {volume > 0 && <> · {Math.round(volume).toLocaleString('fr-FR')} kg soulevés</>}
+          {minutes > 0 && <> · {minutes} min de cardio</>}
+        </p>
+      </div>
     </div>
   )
 }

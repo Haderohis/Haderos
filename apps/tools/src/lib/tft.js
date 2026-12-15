@@ -1,5 +1,5 @@
 // Rangs TFT et calculs de l'objectif « Master TFT ».
-// Échelle : chaque tier de Fer à Diamant = 4 divisions × 100 LP ; Maître = 2800 sur l'échelle.
+// Échelle : chaque tier de Fer à Diamant = 4 divisions × 100 LP ; Master = 2800 sur l'échelle.
 
 export const TIERS = [
   { key: 'IRON', label: 'Fer' },
@@ -9,8 +9,8 @@ export const TIERS = [
   { key: 'PLATINUM', label: 'Platine' },
   { key: 'EMERALD', label: 'Émeraude' },
   { key: 'DIAMOND', label: 'Diamant' },
-  { key: 'MASTER', label: 'Maître' },
-  { key: 'GRANDMASTER', label: 'Grand maître' },
+  { key: 'MASTER', label: 'Master' },
+  { key: 'GRANDMASTER', label: 'Grandmaster' },
   { key: 'CHALLENGER', label: 'Challenger' },
 ]
 export const DIVISIONS = ['IV', 'III', 'II', 'I']
@@ -69,9 +69,59 @@ export function withDeltas(games, start) {
   })
 }
 
-export function tftStats(goal, games) {
+// Couleurs des emblèmes de rang (dégradé clair → foncé)
+export const TIER_COLORS = {
+  IRON: ['#B9B4AC', '#5E5A55'],
+  BRONZE: ['#E3A57A', '#7A4528'],
+  SILVER: ['#E6EEF3', '#7D8D99'],
+  GOLD: ['#F6DC8A', '#A87A22'],
+  PLATINUM: ['#8FEADB', '#1F7F74'],
+  EMERALD: ['#86F0B4', '#13814A'],
+  DIAMOND: ['#BCC6FF', '#4453C2'],
+  MASTER: ['#EBB8FF', '#8A3FC4'],
+  GRANDMASTER: ['#FFA0A0', '#B3242E'],
+  CHALLENGER: ['#9FE3F7', '#E3A83A'],
+}
+
+// Chaque set TFT remet le classement à zéro. config.set_start (ISO) = début du set en cours :
+// les parties d'avant ne comptent plus pour l'objectif (gardées dans « Sets précédents »).
+export const setStartOf = (goal) => goal.config?.set_start ?? null
+export function currentSetGames(goal, games) {
+  const from = setStartOf(goal)
+  return from ? games.filter(g => g.played_at >= from) : games
+}
+// Sets terminés : config.past_sets = [{ number, from, to, final }]
+export function pastSets(goal, games) {
+  return (goal.config?.past_sets ?? []).map(p => {
+    const list = games.filter(g => (!p.from || g.played_at >= p.from) && g.played_at < p.to)
+    const top4 = list.filter(g => g.placement <= 4).length
+    return { ...p, games: list.length, top4Rate: list.length ? Math.round((top4 / list.length) * 100) : null }
+  }).reverse()
+}
+// Rang au début d'un nouveau set : tout le monde repart de Fer IV
+export const SET_RESET_RANK = { tier: 'IRON', division: 'IV', lp: 0 }
+
+// Champions les plus joués (parties importées de Riot : tft_games.units)
+export function championStats(list) {
+  const map = new Map()
+  for (const g of list) {
+    for (const u of g.units ?? []) {
+      const k = u.id
+      if (!k) continue
+      const e = map.get(k) ?? { id: k, games: 0, placeSum: 0, top4: 0 }
+      e.games++; e.placeSum += g.placement; if (g.placement <= 4) e.top4++
+      map.set(k, e)
+    }
+  }
+  return [...map.values()].map(e => ({ ...e, avg: e.placeSum / e.games })).sort((a, b) => b.games - a.games || a.avg - b.avg)
+}
+
+export function tftStats(goal, allGames) {
+  const games = currentSetGames(goal, allGames)
   const start = goal.config?.start ?? null
-  const live = goal.config?.live ?? null
+  const setFrom = setStartOf(goal)
+  const rawLive = goal.config?.live ?? null
+  const live = rawLive && (!setFrom || !rawLive.at || rawLive.at >= setFrom) ? rawLive : null
   const list = withDeltas(games, start)
   const lastKnown = [...list].reverse().find(g => g.value != null)
   let current = lastKnown ? { tier: lastKnown.tier, division: lastKnown.division, lp: lastKnown.lp } : start

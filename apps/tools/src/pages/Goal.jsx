@@ -6,9 +6,10 @@ import { useTheme } from '../contexts/ThemeContext'
 import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices } from '../components/ChartKit'
-import { PlacementBadge, DeltaLp, GameSheet, RankPicker } from '../components/TftParts'
+import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TierEmblem, ChampionIcon } from '../components/TftParts'
+import { useChampions, champName } from '../lib/tftChampions'
 import { TftIcon } from '../components/GoalsCard'
-import { MASTER_VALUE, REGIONS, ladder, rankLabel, tacticsUrl, tftStats, tierAt } from '../lib/tft'
+import { MASTER_VALUE, REGIONS, SET_RESET_RANK, championStats, ladder, pastSets, rankLabel, tacticsUrl, tftStats, tierAt } from '../lib/tft'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 const CORAL = '#FF5A5F'
@@ -47,7 +48,7 @@ export default function Goal() {
   return (
     <div className="min-h-dvh bg-base">
       <header className="fixed top-0 inset-x-0 z-30 h-[76px] flex items-center px-4 glass-header">
-        <button onClick={() => navigate('/')} className="w-11 h-11 rounded-full bg-surface border border-line flex items-center justify-center text-dark" aria-label="Retour">
+        <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/goals'))} className="w-11 h-11 rounded-full bg-surface border border-line flex items-center justify-center text-dark" aria-label="Retour">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
         <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark max-w-[60%] truncate">{goal?.title ?? 'Objectif'}</h1>
@@ -60,7 +61,7 @@ export default function Goal() {
           ) : goal === null ? (
             <EmptyState kicker="Objectif" title="Introuvable" subtitle="Cet objectif n'existe plus." />
           ) : goal.kind === 'tft_master' ? (
-            <TftMaster goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/')} />
+            <TftMaster goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/goals')} />
           ) : (
             <EmptyState kicker="Objectif" title="Bientôt" subtitle="Ce type d'objectif n'a pas encore d'écran." />
           )}
@@ -84,6 +85,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
   useEffect(() => { load() }, [load])
 
   const s = useMemo(() => tftStats(goal, games ?? []), [goal, games])
+  const champions = useChampions((games ?? []).some(g => g.units?.length))
   const [sync, setSync] = useState(null) // { running } | { ok, text } | { error, text }
 
   const runSync = useCallback(async (silent = false) => {
@@ -98,7 +100,8 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
       setSync(silent && data.error === 'missing_riot_id' ? null : { error: true, text })
       return
     }
-    setSync({ ok: true, text: data.imported ? `${data.imported} nouvelle${data.imported > 1 ? 's' : ''} partie${data.imported > 1 ? 's' : ''} importée${data.imported > 1 ? 's' : ''}` : 'À jour : aucune nouvelle partie classée' })
+    if (data.new_set) setSync({ ok: true, text: `Set ${data.new_set} détecté : l’objectif repart de zéro (Fer IV). L’ancien set est dans « Sets précédents ».` })
+    else setSync({ ok: true, text: data.imported ? `${data.imported} nouvelle${data.imported > 1 ? 's' : ''} partie${data.imported > 1 ? 's' : ''} importée${data.imported > 1 ? 's' : ''}` : 'À jour : aucune nouvelle partie classée' })
     onGoalChange()
     load()
   }, [goal.id, load, onGoalChange])
@@ -122,6 +125,8 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
   if (games == null) return <div className="h-[200px] rounded-[24px] bg-surface border border-line animate-pulse" />
 
   const n = s.list.length
+  const champs = championStats(s.list)
+  const previous = pastSets(goal, games)
   const top4Rate = n ? Math.round((s.top4 / n) * 100) : null
   const last10 = s.list.slice(-10)
   const url = tacticsUrl(goal.config)
@@ -136,7 +141,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         {theme === 'kaizen' && <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />}
         <div className="relative p-5 flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Objectif · Maître</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Objectif · Master{goal.config?.set_number ? ` · Set ${goal.config.set_number}` : ''}</p>
             <button onClick={() => setSheet({ kind: 'settings' })} className="w-9 h-9 -mr-1 rounded-full bg-black/30 border border-line flex items-center justify-center text-dark" style={NOMIN} aria-label="Réglages de l'objectif">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
             </button>
@@ -146,10 +151,13 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
           ) : (
             <p className="leading-none mt-1">
               <span className="text-[56px] font-semibold tracking-tight text-dark">{s.remaining ?? '–'}</span>
-              <span className="text-[18px] text-muted font-medium ml-1.5">LP avant Maître</span>
+              <span className="text-[18px] text-muted font-medium ml-1.5">LP avant Master</span>
             </p>
           )}
-          <p className="text-[14px] text-dark/90 mt-2">{s.current ? rankLabel(s.current) : 'Rang inconnu'}</p>
+          <div className="flex items-center gap-2.5 mt-2">
+            <TierEmblem tier={s.current?.tier} division={s.current?.division} size={40} />
+            <p className="text-[15px] font-semibold text-dark">{s.current ? rankLabel(s.current) : 'Rang inconnu'}</p>
+          </div>
           <p className="text-[12px] text-muted">
             {s.eta != null
               ? `≈ ${s.eta} partie${s.eta > 1 ? 's' : ''} au rythme des ${Math.min(20, n)} dernières (${s.perGame > 0 ? '+' : ''}${Math.round(s.perGame)} LP par partie)`
@@ -194,7 +202,12 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         <Stat label="Place moy." value={s.avgPlace != null ? s.avgPlace.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '–'} />
         <Stat label="Top 1" value={s.wins} />
         <Stat label="LP gagnés" value={s.gained != null ? `${s.gained > 0 ? '+' : s.gained < 0 ? '−' : ''}${Math.abs(s.gained)}` : '–'} accent={s.gained > 0} critical={s.gained < 0} />
-        <Stat label="Série" value={s.streak ? `${Math.abs(s.streak)} ${s.streak > 0 ? 'top 4' : 'bot 4'}` : '–'} accent={s.streak > 1} critical={s.streak < -1} />
+        <Stat
+          label={s.streak > 0 ? 'dans le top 4' : s.streak < 0 ? 'hors du top 4' : 'Série en cours'}
+          value={s.streak ? <>{Math.abs(s.streak)}<span className="text-[12px] font-medium ml-1">de suite</span></> : '–'}
+          accent={s.streak > 1}
+          critical={s.streak < -1}
+        />
       </section>
 
       {last10.length > 0 && (
@@ -207,6 +220,10 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
       )}
 
       {s.list.some(g => g.value != null) && <LadderChart list={s.list.filter(g => g.value != null)} start={goal.config?.start} />}
+
+      {champs.length > 0 && <ChampionsCard champs={champs} champions={champions} />}
+
+      {previous.length > 0 && <PastSetsCard sets={previous} />}
 
       {/* Historique + reviews */}
       <div className="flex items-center justify-between px-1 -mb-2">
@@ -227,6 +244,11 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
                 </div>
                 {g.delta != null || g.tier ? <DeltaLp delta={g.delta} className="text-[14px] shrink-0" /> : null}
               </div>
+              {g.units?.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pb-1">
+                  {[...g.units].sort((a, b) => (b.rarity ?? 0) - (a.rarity ?? 0) || (b.tier ?? 0) - (a.tier ?? 0)).map((u, i) => <ChampionIcon key={i} unit={u} champions={champions} size={30} />)}
+                </div>
+              )}
               {g.comment?.trim() ? (
                 <p className="text-[13px] text-dark/85 leading-snug whitespace-pre-line line-clamp-4 rounded-[14px] bg-soft/60 border border-line px-3 py-2.5">{g.comment}</p>
               ) : (
@@ -253,7 +275,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         />
       )}
       {sheet?.kind === 'settings' && (
-        <GoalSettings goal={goal} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
+        <GoalSettings goal={goal} current={s.current} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
       )}
     </>
   )
@@ -268,7 +290,7 @@ function Stat({ label, value, accent, critical }) {
   )
 }
 
-// Barre de progression : du début du tier de départ jusqu'à Maître
+// Barre de progression : du début du tier de départ jusqu'à Master
 function ProgressBar({ value, start }) {
   if (value == null) return null
   const base = ladder(start) ?? value
@@ -281,7 +303,7 @@ function ProgressBar({ value, start }) {
       </div>
       <div className="flex justify-between mt-1.5 text-[10px] text-muted">
         <span>{tierAt(lo)}</span>
-        <span>Maître</span>
+        <span>Master</span>
       </div>
     </div>
   )
@@ -316,7 +338,7 @@ function LadderChart({ list, start }) {
       <div className="relative h-[150px]">
         {tierLines.map(v => (
           <div key={v} className="absolute left-0 right-0 border-t border-dashed border-line-strong/70" style={{ top: `${pctY(v)}%` }}>
-            <span className={`absolute right-0 text-[10px] text-accent ${pctY(v) < 12 ? 'top-[3px] left-0 right-auto' : '-top-[15px]'}`}>{v >= MASTER_VALUE ? 'Maître' : tierAt(v)}</span>
+            <span className={`absolute right-0 text-[10px] text-accent ${pctY(v) < 12 ? 'top-[3px] left-0 right-auto' : '-top-[15px]'}`}>{v >= MASTER_VALUE ? 'Master' : tierAt(v)}</span>
           </div>
         ))}
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full overflow-visible" aria-hidden="true">
@@ -342,13 +364,25 @@ function LadderChart({ list, start }) {
   )
 }
 
-function GoalSettings({ goal, onClose, onSaved, onDeleted }) {
+function GoalSettings({ goal, current, onClose, onSaved, onDeleted }) {
   const [title, setTitle] = useState(goal.title)
   const [riotName, setRiotName] = useState(goal.config?.riot_name ?? '')
   const [riotTag, setRiotTag] = useState(goal.config?.riot_tag ?? '')
   const [region, setRegion] = useState(goal.config?.region ?? 'euw')
   const [start, setStart] = useState(goal.config?.start ?? { tier: 'GOLD', division: 'IV', lp: 0 })
   const [confirmDel, setConfirmDel] = useState(false)
+  const [confirmSet, setConfirmSet] = useState(false)
+
+  // Nouveau set : le classement repart de zéro, les parties d'avant passent dans « Sets précédents »
+  const newSet = async () => {
+    const now = new Date().toISOString()
+    const c = goal.config ?? {}
+    const past = [...(c.past_sets ?? []), { number: c.set_number ?? null, from: c.set_start ?? goal.created_at, to: now, final: current ?? null }]
+    await supabase.from('goals').update({
+      config: { ...c, past_sets: past, set_start: now, set_number: c.set_number ? c.set_number + 1 : null, start: { ...SET_RESET_RANK }, live: null },
+    }).eq('id', goal.id)
+    onSaved()
+  }
 
   const save = async () => {
     await supabase.from('goals').update({
@@ -393,6 +427,18 @@ function GoalSettings({ goal, onClose, onSaved, onDeleted }) {
         <RankPicker value={start} onChange={setStart} />
       </div>
       <button onClick={save} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold">Enregistrer</button>
+      <div className="rounded-[18px] bg-soft/60 border border-line p-3.5 flex flex-col gap-2">
+        <p className="text-[14px] font-semibold text-dark">Nouveau set</p>
+        <p className="text-[12px] text-muted leading-snug">Le classement repart de zéro à chaque set : les parties d’avant ne comptent plus et le rang repart de Fer IV. La synchro Riot le fait toute seule quand elle voit une partie d’un nouveau set.</p>
+        {confirmSet ? (
+          <div className="flex gap-2">
+            <button onClick={() => setConfirmSet(false)} className="flex-1 h-10 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Annuler</button>
+            <button onClick={newSet} className="flex-1 h-10 rounded-full bg-primary text-on-primary text-[13px] font-semibold">Repartir de zéro</button>
+          </div>
+        ) : (
+          <button onClick={() => setConfirmSet(true)} className="h-10 rounded-full bg-surface border border-line-strong text-dark text-[13px] font-semibold">Commencer un nouveau set</button>
+        )}
+      </div>
       {confirmDel ? (
         <div className="flex gap-2">
           <button onClick={() => setConfirmDel(false)} className="flex-1 h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Annuler</button>
@@ -402,5 +448,48 @@ function GoalSettings({ goal, onClose, onSaved, onDeleted }) {
         <button onClick={() => setConfirmDel(true)} className="h-11 rounded-full border text-[13px] font-semibold" style={{ color: CORAL, borderColor: CORAL + '55' }}>Supprimer l'objectif</button>
       )}
     </BottomSheet>
+  )
+}
+
+function ChampionsCard({ champs, champions }) {
+  const top = champs.slice(0, 8)
+  return (
+    <section className="rounded-[24px] bg-surface border border-line p-4">
+      <p className="text-[12px] text-muted mb-3">Champions les plus joués</p>
+      <div className="grid grid-cols-4 gap-x-2 gap-y-3">
+        {top.map(c => (
+          <div key={c.id} className="flex flex-col items-center gap-1.5 min-w-0">
+            <ChampionIcon unit={{ id: c.id }} champions={champions} size={48} />
+            <p className="text-[11px] font-semibold text-dark truncate max-w-full">{champName(c.id, champions)}</p>
+            <p className="text-[10px] text-muted -mt-1">{c.games} p. · moy. {c.avg.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function PastSetsCard({ sets }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <section className="rounded-[24px] bg-surface border border-line overflow-hidden">
+      <button onClick={() => setOpen(o => !o)} className="w-full flex items-center justify-between p-4 text-left">
+        <span className="text-[12px] text-muted">Sets précédents ({sets.length})</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="rgb(var(--color-muted))" className={open ? 'rotate-180' : ''}><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z" /></svg>
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2 px-4 pb-4">
+          {sets.map((p, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-[16px] bg-soft/60 border border-line p-3">
+              <TierEmblem tier={p.final?.tier} division={p.final?.division} size={36} />
+              <div className="flex-1 min-w-0">
+                <p className="text-[14px] font-semibold text-dark">{p.number ? `Set ${p.number}` : 'Set précédent'} · {p.final ? rankLabel(p.final, { lp: false }) : 'rang inconnu'}</p>
+                <p className="text-[12px] text-muted">{p.games} partie{p.games > 1 ? 's' : ''}{p.top4Rate != null ? ` · ${p.top4Rate} % top 4` : ''} · jusqu’au {shortDate(p.to)}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }

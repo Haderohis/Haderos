@@ -604,10 +604,10 @@ export default function Sport() {
       </div>
 
       {/* Historique de progression des exercices du jour */}
-      {!loading && dayExercises.length > 0 && (
+      {user && (
         <SportProgress
           user={user}
-          exercises={dayExercises}
+          dayExercises={dayExercises}
           selectedDate={selectedDate}
           refreshKey={dayExercises.reduce((n, e) => n + e.sport_sets.length, 0)}
           renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={14} color="rgb(var(--color-dark))" />}

@@ -364,7 +364,7 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 - Première ouverture avec une table vide : séances types créées **d'après les séances passées** (`templatesFromHistory` : séances regroupées par ensemble de muscles travaillés, ex. « Pectoraux · Triceps », exercices les plus fréquents, 8 max), sinon `DEFAULT_TEMPLATES`. Une seule fois (`localStorage('sport_templates_seeded_<uid>')`). Bouton « Créer depuis mes séances passées » pour relancer (même nom = exercices mis à jour).
 
 ### Progression (`components/SportProgress.jsx`)
-- Sous la semaine, si le jour a des exercices : pour chacun, meilleure perf. par séance jusqu'au jour affiché (charge max en kg, sinon reps max si poids du corps, minutes totales en cardio), 8 dernières séances en mini-courbe aurore + écart premier → dernier.
+- Petite carte sous la semaine (« N en hausse sur M exercices ce mois-ci »). Clic → écran plein écran : périodes 7 j / 1 m / 6 m / 1 an, 2 chiffres clés, puis une carte par exercice (ceux de la séance du jour d'abord) avec dernière perf., record, écart sur la période et courbe aurore. Mesure par séance : charge max (kg), sinon reps max (poids du corps), minutes totales en cardio. Données : 1 requête sur 365 jours jusqu'au jour affiché.
 - État vide du jour : comme le calendrier (carte chrome liquide « Jour de repos / Aucun exercice » en Kaizen).
 - Migration : `supabase/sport_templates_migration.sql` (`id`, `user_id`, `name`, `exercises` jsonb `[{name,type,muscle}]`, `position`, `created_at`, RLS par `user_id`). Si la table manque, la feuille affiche un message.
 

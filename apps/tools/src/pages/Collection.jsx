@@ -52,7 +52,7 @@ function ConfirmSheet({ title, message, confirmLabel = 'Supprimer', onConfirm, o
 
 // ─── MangaCard ────────────────────────────────────────────────────────────────
 function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCottagecore = false }) {
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [open, setOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [confirm, setConfirm] = useState(null) // { type: 'volume', n } | { type: 'series' }
   const [editTitle, setEditTitle] = useState(item.title)
@@ -105,115 +105,139 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
     if (id) await supabase.from('manga_collection').update({ total_volumes: next }).eq('id', id)
   }
 
-  return (
-    <div className={`bg-surface border rounded-[24px] p-4 flex flex-col gap-3 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
-      {/* Pochette en fond de carte, faible opacité, fondue vers la droite */}
-      {item.cover_url && (
-        <div className="absolute inset-0 rounded-[24px] overflow-hidden pointer-events-none" aria-hidden="true">
-          <img src={item.cover_url} alt="" className="h-full w-auto max-w-none opacity-[0.22] [mask-image:linear-gradient(90deg,#000_30%,transparent)]" />
-        </div>
+  const owners = (
+    <>
+      {item.myItemId && (
+        <span className="h-6 px-2.5 inline-flex items-center rounded-full border border-line text-[11px] font-medium text-muted whitespace-nowrap">Moi</span>
       )}
+      {item.theirName && (
+        <span className="h-6 px-2.5 inline-flex items-center rounded-full bg-[#fbbf24]/15 text-[11px] font-medium text-[#fbbf24] whitespace-nowrap">{item.theirName}</span>
+      )}
+    </>
+  )
+
+  const actionCls = 'h-11 px-4 rounded-full bg-surface border border-line text-[13px] font-medium text-dark inline-flex items-center justify-center gap-2 disabled:opacity-40'
+
+  return (
+    <>
+      {/* ── Vignette : titre, tomes possédés / total, propriétaires ── */}
+      <div
+        onClick={() => setOpen(true)}
+        role="button"
+        aria-label={`Ouvrir ${item.title}`}
+        className={`bg-surface border rounded-[20px] p-3 pr-4 flex items-center gap-3 relative cursor-pointer transition-colors hover:border-line-strong active:scale-[0.99] ${isCottagecore ? 'cc-border' : 'border-line'}`}
+      >
       {isCottagecore && item._decoIdx === 0 && <><LeafBig   width={22} rotate={-25} style={{ position:'absolute', left:-9,  top:-8,  zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={20}  style={{ position:'absolute', left:'44%',top:-9,  zIndex:10, pointerEvents:'none' }} /><LeafSmall width={12} rotate={70}  style={{ position:'absolute', right:-5, bottom:-5,zIndex:10, pointerEvents:'none' }} /><Mushroom  width={16} rotate={-8}  style={{ position:'absolute', right:-7, top:'35%',zIndex:10, pointerEvents:'none' }} /></>}
       {isCottagecore && item._decoIdx === 1 && <><Mushroom  width={24} rotate={10}  style={{ position:'absolute', right:-9, top:-8,  zIndex:10, pointerEvents:'none' }} /><LeafSmall width={12} rotate={55}  style={{ position:'absolute', left:'40%',top:-7,  zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={-20} style={{ position:'absolute', left:-6,  bottom:-5,zIndex:10, pointerEvents:'none' }} /><LeafBig   width={16} rotate={30}  style={{ position:'absolute', left:-7,  top:'30%',zIndex:10, pointerEvents:'none' }} /></>}
       {isCottagecore && item._decoIdx === 2 && <><Flower    width={16} rotate={30}  style={{ position:'absolute', left:-7,  top:-7,  zIndex:10, pointerEvents:'none' }} /><LeafSmall width={12} rotate={65}  style={{ position:'absolute', left:'46%',top:-6,  zIndex:10, pointerEvents:'none' }} /><LeafBig   width={18} rotate={-10} style={{ position:'absolute', right:-8, top:-6,  zIndex:10, pointerEvents:'none' }} /><Mushroom  width={15} rotate={20}  style={{ position:'absolute', right:-6, bottom:-5,zIndex:10, pointerEvents:'none' }} /></>}
       {isCottagecore && item._decoIdx === 3 && <><LeafSmall width={13} rotate={50}  style={{ position:'absolute', left:-5,  top:-6,  zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={-30} style={{ position:'absolute', left:'42%',top:-7,  zIndex:10, pointerEvents:'none' }} /><Mushroom  width={20} rotate={-15} style={{ position:'absolute', right:-8, bottom:-7,zIndex:10, pointerEvents:'none' }} /><LeafBig   width={16} rotate={45}  style={{ position:'absolute', left:-7,  bottom:-5,zIndex:10, pointerEvents:'none' }} /></>}
-      {/* Row 1 — title + ownership chips + "En cours" */}
-      <div className="relative flex items-start gap-2 min-w-0">
+        <Cover url={item.cover_url} title={item.title} className="w-12 h-16 rounded-[10px] text-[18px]" />
         <div className="flex-1 min-w-0">
-          <p className="text-[16px] font-semibold tracking-tight text-dark leading-snug truncate">{item.title}</p>
+          <p className="text-[15px] font-semibold tracking-tight text-dark leading-snug truncate">{item.title}</p>
           <p className="text-[12px] text-muted mt-0.5">
-            {ownedCount} / {displayMax} tome{displayMax > 1 ? 's' : ''}
+            <span className="text-dark font-medium">{ownedCount}</span> / {displayMax} tome{displayMax > 1 ? 's' : ''}
             {!ongoing && ' · terminée'}
           </p>
+          <div className="flex items-center gap-1.5 mt-1.5">{owners}</div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-          {item.myItemId && (
-            <span className="h-6 px-2.5 inline-flex items-center rounded-full border border-line text-[11px] font-medium text-muted whitespace-nowrap">Moi</span>
-          )}
-          {item.theirName && (
-            <span className="h-6 px-2.5 inline-flex items-center rounded-full bg-[#fbbf24]/15 text-[11px] font-medium text-[#fbbf24] whitespace-nowrap">{item.theirName}</span>
-          )}
-        </div>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M9 18l6-6-6-6" /></svg>
       </div>
 
-      {/* Progression */}
-      <div className="relative h-1.5 rounded-full bg-soft overflow-hidden">
-        <div className="h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
-      </div>
+      {/* ── Écran détail : tous les tomes + actions ── */}
+      {open && (
+        <div className="fixed inset-0 z-50 bg-base flex flex-col" role="dialog" aria-modal="true" aria-label={item.title}>
+          <header className="h-[76px] shrink-0 flex items-center gap-3 px-4 border-b border-line bg-base/80 backdrop-blur-md">
+            <button
+              onClick={() => setOpen(false)}
+              className="w-11 h-11 shrink-0 rounded-full bg-surface border border-line flex items-center justify-center text-dark"
+              aria-label="Retour"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <h1 className="flex-1 min-w-0 text-[18px] font-semibold tracking-tight text-dark truncate">{item.title}</h1>
+          </header>
 
-      {/* Row 2 — volumes + menu */}
-      <div className="relative flex items-center gap-3">
-        {/* Volume chips — horizontal scroll, centered when few */}
-        <div className="flex-1 overflow-x-auto min-w-0 flex [mask-image:linear-gradient(90deg,#000_85%,transparent)] [scrollbar-width:none]">
-          <div className="flex items-center gap-1.5 py-0.5">
-            {Array.from({ length: displayMax }, (_, i) => i + 1).map(n => (
-              <button
-                key={n}
-                onClick={() => toggleVolume(n)}
-                className={`h-9 min-w-[30px] px-1.5 flex items-center justify-center rounded-[10px] text-[14px] font-semibold transition-colors ${chipStyle(n)}`}
-              >
-                {n}
-              </button>
-            ))}
-            {ongoing && (
-              <button
-                onClick={() => changeDisplayMax(displayMax + 1)}
-                className="h-9 w-9 flex items-center justify-center rounded-full text-[18px] tracking-tight font-semibold text-dark border border-line-strong"
-                aria-label="Ajouter un tome"
-              >
-                +
-              </button>
-            )}
+          <div className="flex-1 overflow-y-auto">
+            <div className="max-w-xl mx-auto px-4 pt-4 pb-10 flex flex-col gap-4">
+              {/* Résumé */}
+              <section className="rounded-[24px] bg-surface border border-line p-5 flex gap-4 items-center">
+                <Cover url={item.cover_url} title={item.title} className="w-[72px] h-[100px] rounded-[14px] text-[26px]" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[12px] text-muted">{ongoing ? 'En cours' : 'Terminée'}</p>
+                  <p className="text-[34px] leading-none font-semibold tracking-tight text-dark mt-1">
+                    {ownedCount}<span className="text-[16px] text-muted font-medium ml-1">/ {displayMax} tome{displayMax > 1 ? 's' : ''}</span>
+                  </p>
+                  <div className="h-1.5 rounded-full bg-soft overflow-hidden mt-3">
+                    <div className="h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-3">{owners}</div>
+                </div>
+              </section>
+
+              {/* Tomes */}
+              <section className="rounded-[24px] bg-surface border border-line p-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[12px] text-muted">Tomes</h2>
+                  <p className="text-[11px] text-accent">Touche un tome pour le cocher</p>
+                </div>
+                <div className="grid grid-cols-6 gap-2 mt-3">
+                  {Array.from({ length: displayMax }, (_, i) => i + 1).map(n => (
+                    <button
+                      key={n}
+                      onClick={() => toggleVolume(n)}
+                      aria-pressed={myOwned.includes(n)}
+                      className={`h-11 flex items-center justify-center rounded-[12px] text-[15px] font-semibold transition-colors ${chipStyle(n)}`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                  {ongoing && (
+                    <button
+                      onClick={() => changeDisplayMax(displayMax + 1)}
+                      className="h-11 flex items-center justify-center rounded-[12px] text-[20px] font-medium text-dark border border-dashed border-line-strong"
+                      aria-label="Ajouter un tome"
+                    >
+                      +
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-[11px] text-muted">
+                  <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] vol-mine" />À moi</span>
+                  {item.theirName && <>
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] bg-[#fbbf24]" />À {item.theirName}</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] vol-both" />Aux deux</span>
+                  </>}
+                  <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] bg-soft" />Manquant</span>
+                </div>
+              </section>
+
+              {/* Actions */}
+              <section className="flex flex-col gap-2">
+                <h2 className="text-[12px] text-muted px-1">Actions</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  {item.myItemId && (
+                    <button onClick={() => { setEditTitle(item.title); setEditOpen(true) }} className={actionCls}>Modifier le titre</button>
+                  )}
+                  {item.myItemId && (
+                    <button onClick={async () => { const next = !ongoing; setOngoing(next); await onEdit(item.myItemId, { title: item.title, ongoing: next }) }} className={actionCls}>
+                      {ongoing ? 'Marquer terminée' : 'Marquer en cours'}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => changeDisplayMax(Math.max(displayMax - 1, myOwned.length > 0 ? Math.max(...myOwned) : 0))}
+                    className={actionCls}
+                  >
+                    Retirer le dernier tome
+                  </button>
+                  {item.myItemId && (
+                    <button onClick={() => setConfirm({ type: 'series' })} className={`${actionCls} !text-[#FF5A5F]`}>Supprimer la série</button>
+                  )}
+                </div>
+              </section>
+            </div>
           </div>
         </div>
-
-        {/* Three-dot menu */}
-        <div className="relative shrink-0">
-          <button
-            onClick={() => setMenuOpen(o => !o)}
-            className="w-9 h-9 rounded-full bg-soft flex items-center justify-center"
-            aria-label="Options"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
-              <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
-            </svg>
-          </button>
-          {menuOpen && (
-            <div className="absolute right-0 top-full mt-2 z-20 bg-elevated rounded-[16px] shadow-lg border border-line overflow-hidden min-w-[190px]">
-              {item.myItemId && (
-                <button
-                  onClick={() => { setMenuOpen(false); setEditTitle(item.title); setEditOpen(true) }}
-                  className="w-full px-4 py-3 text-left text-[13px] text-dark font-medium hover:bg-soft border-b border-line"
-                >
-                  Modifier le titre
-                </button>
-              )}
-              {item.myItemId && (
-                <button
-                  onClick={async () => { setMenuOpen(false); const next = !ongoing; setOngoing(next); await onEdit(item.myItemId, { title: item.title, ongoing: next }) }}
-                  className="w-full px-4 py-3 text-left text-[13px] text-dark font-medium hover:bg-soft border-b border-line"
-                >
-                  {ongoing ? 'Marquer comme terminé' : 'Marquer en cours'}
-                </button>
-              )}
-              <button
-                onClick={() => { setMenuOpen(false); changeDisplayMax(Math.max(displayMax - 1, myOwned.length > 0 ? Math.max(...myOwned) : 0)) }}
-                className="w-full px-4 py-3 text-left text-[13px] text-dark font-medium hover:bg-soft border-b border-line"
-              >
-                Retirer le dernier tome
-              </button>
-              {item.myItemId && (
-                <button
-                  onClick={() => { setMenuOpen(false); setConfirm({ type: 'series' }) }}
-                  className="w-full px-4 py-3 text-left text-[13px] text-[#ef4444] font-medium hover:bg-red-500/10"
-                >
-                  Supprimer
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+      )}
 
       {confirm?.type === 'volume' && (
         <ConfirmSheet
@@ -227,7 +251,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
         <ConfirmSheet
           title={`Supprimer « ${item.title} » ?`}
           message="La série et tous tes tomes possédés seront supprimés de ta collection."
-          onConfirm={() => onDelete(item.myItemId)}
+          onConfirm={() => { setOpen(false); onDelete(item.myItemId) }}
           onClose={() => setConfirm(null)}
         />
       )}
@@ -249,6 +273,17 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
           </button>
         </BottomSheet>
       )}
+    </>
+  )
+}
+
+// Pochette, ou initiale du titre sur fond dégradé si pas d'image
+function Cover({ url, title, className = '' }) {
+  if (url) return <img src={url} alt="" className={`object-cover shrink-0 bg-soft ${className}`} />
+  return (
+    <div className={`shrink-0 bg-soft flex items-center justify-center font-semibold text-muted relative overflow-hidden ${className}`} aria-hidden="true">
+      <span className="absolute inset-x-0 bottom-0 h-1 bg-aurora" />
+      {title?.trim()?.[0]?.toUpperCase() ?? '?'}
     </div>
   )
 }

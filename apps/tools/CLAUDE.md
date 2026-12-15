@@ -388,7 +388,7 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 
 ### Muscles (`sport_exercises.muscle`)
 - 7 groupes : `pectoraux` · `biceps` · `triceps` · `dos` · `jambes` · `epaules` · `abdos`
-- Icônes SVG style stroke (fill:none, strokeWidth:1.8) dans la constante `MUSCLES` — abdos : grille 3×2 rectangles
+- Icônes = silhouettes musculaires `components/MuscleFigure.jsx` (polygones de react-body-highlighter, MIT) : vue face/dos recadrée, muscle travaillé en dégradé aurore, reste du corps atténué. Cadrage par muscle dans `MUSCLE_FIGURES`. Pastilles d'icône sur `bg-soft`. (Les anciennes icônes `MUSCLES[].icon` ne sont plus affichées.)
 - Migration : `supabase/sport_add_muscle.sql` (ALTER TABLE sport_exercises ADD COLUMN muscle text)
 - Chips sur **une seule ligne scrollable horizontalement** (`overflow-x-auto`, `shrink-0` sur chaque chip)
 - Chips masquées si type `cardio` sélectionné dans la modal

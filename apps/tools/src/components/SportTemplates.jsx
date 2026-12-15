@@ -52,7 +52,7 @@ function TemplateIcons({ exercises, renderIcon }) {
   return (
     <div className="flex -space-x-2 shrink-0">
       {keys.map(k => (
-        <div key={k} className="w-9 h-9 rounded-full bg-primary border-2 border-surface flex items-center justify-center">
+        <div key={k} className="w-9 h-9 rounded-full bg-soft border-2 border-surface flex items-center justify-center">
           {renderIcon(k === 'cardio' ? null : k, k === 'cardio' ? 'cardio' : 'strength')}
         </div>
       ))}
@@ -156,7 +156,7 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
         {exercises.length === 0 && <p className="text-[12px] text-muted">Ajoute au moins un exercice.</p>}
         {exercises.map((e, i) => (
           <div key={i} className="flex items-center gap-3 bg-surface border border-line rounded-[16px] p-2 pl-2.5">
-            <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0">{renderIcon(e.muscle, e.type)}</div>
+            <div className="w-8 h-8 rounded-full bg-soft flex items-center justify-center shrink-0">{renderIcon(e.muscle, e.type)}</div>
             <div className="flex-1 min-w-0">
               <p className="text-[14px] font-medium text-dark truncate">{e.name}</p>
               <p className="text-[11px] text-muted">{e.type === 'cardio' ? 'Cardio' : (muscles.find(m => m.key === e.muscle)?.label ?? 'Musculation')}</p>

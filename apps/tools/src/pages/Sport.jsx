@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
+import MuscleFigure from '../components/MuscleFigure'
 import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES } from '../components/SportTemplates'
 
 function getWeekStart(date) {
@@ -121,7 +122,7 @@ function MuscleIcon({ muscleKey, type, size = 18, color = 'white' }) {
   if (type === 'cardio') return <CardioIcon color={color} />
   const m = MUSCLES.find(m => m.key === muscleKey)
   if (!m) return <DumbbellIcon size={size} color={color} />
-  return <>{m.icon(color)}</>
+  return <MuscleFigure muscle={m.key} size={Math.round(size * 1.6)} />
 }
 
 function DumbbellIcon({ size = 18, color = 'white' }) {
@@ -651,9 +652,9 @@ export default function Sport() {
               <div className="flex items-center justify-between gap-3 p-4">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="relative w-11 h-11 shrink-0">
-                    <div className="absolute inset-0 bg-primary rounded-full" />
+                    <div className="absolute inset-0 bg-soft rounded-full" />
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <MuscleIcon muscleKey={exo.muscle} type={exo.type} size={18} color="rgb(var(--color-on-primary))" />
+                      <MuscleIcon muscleKey={exo.muscle} type={exo.type} size={20} color="rgb(var(--color-dark))" />
                     </div>
                   </div>
                   <div className="flex flex-col gap-[3px] min-w-0">
@@ -901,7 +902,7 @@ export default function Sport() {
           onNew={() => setEditingTemplate({ name: '', exercises: [] })}
           onSaveDay={() => setEditingTemplate({ name: '', exercises: dayExercises.map(e => ({ name: e.name, type: e.type, muscle: e.muscle ?? null })) })}
           onClose={() => setShowTemplates(false)}
-          renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={16} color="rgb(var(--color-on-primary))" />}
+          renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={16} color="rgb(var(--color-dark))" />}
         />
       )}
       {editingTemplate && (
@@ -912,7 +913,7 @@ export default function Sport() {
           onSave={saveTemplate}
           onDelete={deleteTemplate}
           onClose={() => setEditingTemplate(null)}
-          renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={16} color="rgb(var(--color-on-primary))" />}
+          renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={16} color="rgb(var(--color-dark))" />}
         />
       )}
 
@@ -955,7 +956,7 @@ export default function Sport() {
                         }}
                         className="w-full text-left px-4 py-3 text-[13px] text-dark hover:bg-soft flex items-center gap-2"
                       >
-                        <span className="text-primary">{muscle ? MUSCLES.find(m => m.key === muscle)?.icon('rgb(var(--color-primary))') : <DumbbellIcon size={14} color="rgb(var(--color-accent))" />}</span>
+                        <span className="text-primary">{muscle ? <MuscleFigure muscle={muscle} size={20} /> : <DumbbellIcon size={14} color="rgb(var(--color-accent))" />}</span>
                         <span className="flex-1">{name}</span>
                         {muscle && <span className="text-[11px] text-accent">{MUSCLES.find(m => m.key === muscle)?.label}</span>}
                       </button>
@@ -974,9 +975,9 @@ export default function Sport() {
                 <button
                   key={m.key}
                   onPointerDown={e => { e.preventDefault(); setFilterMuscle(active ? null : m.key); if (!active) setNewExerciseMuscle(m.key); else setNewExerciseMuscle(null) }}
-                  className={`shrink-0 flex items-center gap-1.5 px-3 h-9 rounded-[20px] text-[12px] font-semibold transition-colors ${active ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}
+                  className={`shrink-0 flex items-center gap-1.5 px-3 h-9 rounded-[20px] text-[12px] font-semibold transition-colors ${active ? 'bg-soft text-dark ring-1 ring-dark' : 'bg-soft text-muted'}`}
                 >
-                  <span>{m.icon(active ? 'rgb(var(--color-on-primary))' : 'rgb(var(--color-primary))')}</span>
+                  <MuscleFigure muscle={m.key} size={22} />
                   {m.label}
                 </button>
               )
@@ -1025,9 +1026,9 @@ export default function Sport() {
                 <button
                   key={m.key}
                   onPointerDown={e => { e.preventDefault(); setEditingExercise(prev => ({ ...prev, muscle: active ? null : m.key })) }}
-                  className={`shrink-0 flex items-center gap-1.5 px-3 h-9 rounded-[20px] text-[12px] font-semibold transition-colors ${active ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}
+                  className={`shrink-0 flex items-center gap-1.5 px-3 h-9 rounded-[20px] text-[12px] font-semibold transition-colors ${active ? 'bg-soft text-dark ring-1 ring-dark' : 'bg-soft text-muted'}`}
                 >
-                  <span>{m.icon(active ? 'rgb(var(--color-on-primary))' : 'rgb(var(--color-primary))')}</span>
+                  <MuscleFigure muscle={m.key} size={22} />
                   {m.label}
                 </button>
               )

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import EmptyState from './EmptyState'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
@@ -193,7 +194,7 @@ function ProgressScreen({ history, dayNames, selectedDate, renderIcon, onClose }
           </div>
 
           {rows.length === 0 && (
-            <p className="text-[13px] text-muted text-center py-8">Aucune séance sur cette période.</p>
+            <EmptyState kicker="Progression" title="Aucune séance" subtitle="sur cette période" />
           )}
 
           {today.length > 0 && <SectionTitle>Séance du jour</SectionTitle>}

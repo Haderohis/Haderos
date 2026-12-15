@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect } from 'react'
+import EmptyState from '../components/EmptyState'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import RestTimer from '../components/RestTimer'
@@ -10,7 +11,6 @@ import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor
 import MuscleFigure from '../components/MuscleFigure'
 import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES, templatesFromHistory } from '../components/SportTemplates'
 import SportProgress from '../components/SportProgress'
-import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 function getWeekStart(date) {
   const d = new Date(date)
@@ -621,24 +621,9 @@ export default function Sport() {
           <div className="h-[120px] rounded-[24px] bg-surface border border-line animate-pulse" />
         )}
 
-        {!loading && dayExercises.length === 0 && (theme === 'kaizen' ? (
-          <div
-            className="relative h-[150px] rounded-[24px] overflow-hidden border border-line bg-surface bg-cover bg-center"
-            style={{ backgroundImage: `url(${chromeLiquide})` }}
-          >
-            <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/30 to-transparent" />
-            <div className="relative h-full flex flex-col justify-end p-5">
-              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Jour de repos</p>
-              <p className="text-[26px] tracking-tight font-semibold text-dark leading-tight">Aucun exercice</p>
-              <p className="text-[12px] text-muted">pour le moment</p>
-            </div>
-          </div>
-        ) : (
-          <div className="bg-surface border border-line cc-border rounded-[12px] h-[64px] flex flex-col items-center justify-center">
-            <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">Aucun exercice</p>
-            <p className="text-[11px] text-accent">pour le moment</p>
-          </div>
-        ))}
+        {!loading && dayExercises.length === 0 && (
+          <EmptyState kicker="Jour de repos" title="Aucun exercice" />
+        )}
 
         {!loading && dayExercises.map((exo, exoIdx) => {
           const perf = lastPerfs[exo.name]

@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+import EmptyState from '../components/EmptyState'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { useMangaSearch } from '../hooks/useMangaSearch'
@@ -880,22 +881,6 @@ function HeroPill({ chrome, children }) {
   )
 }
 
-function EmptyCard({ title, subtitle, isCottagecore }) {
-  return (
-    <div className={`bg-surface border rounded-[24px] p-5 flex items-center gap-3 ${isCottagecore ? 'cc-border' : 'border-line'}`}>
-      <div className="w-11 h-11 shrink-0 rounded-full bg-soft flex items-center justify-center">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-muted">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" />
-        </svg>
-      </div>
-      <div className="min-w-0">
-        <p className="text-[15px] font-semibold tracking-tight text-dark">{title}</p>
-        <p className="text-[12px] text-muted">{subtitle}</p>
-      </div>
-    </div>
-  )
-}
-
 // ─── Collection (page) ────────────────────────────────────────────────────────
 export default function Collection() {
   const { user } = useAuth()
@@ -1092,10 +1077,10 @@ export default function Collection() {
             loading ? (
               <div className="h-[120px] rounded-[24px] bg-surface border border-line animate-pulse" />
             ) : filtered.length === 0 ? (
-              <EmptyCard
-                title={search ? 'Aucun résultat' : `Aucun ${categoryLabel} pour l'instant`}
+              <EmptyState
+                kicker={search ? 'Recherche' : categoryLabel}
+                title={search ? 'Aucun résultat' : 'Collection vide'}
                 subtitle={search ? 'Essaie un autre titre.' : 'Ajoute ta première série avec le bouton en bas.'}
-                isCottagecore={isCottagecore}
               />
             ) : (
               <div className="flex flex-col gap-3">
@@ -1108,7 +1093,7 @@ export default function Collection() {
             wishlistLoading ? (
               <div className="h-[64px] rounded-[20px] bg-surface border border-line animate-pulse" />
             ) : wishlist.length === 0 ? (
-              <EmptyCard title="Aucune envie pour l'instant" subtitle="Note ici les séries que tu veux acheter." isCottagecore={isCottagecore} />
+              <EmptyState kicker="Envies" title="Aucune envie" subtitle="Note ici les séries que tu veux acheter." />
             ) : (
               <div className="flex flex-col gap-2">
                 {wishlist.map(item => (

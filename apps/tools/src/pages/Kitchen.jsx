@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import EmptyState from '../components/EmptyState'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import { useAuth } from '../hooks/useAuth'
@@ -171,17 +172,6 @@ function CheckIcon({ size = 14 }) {
   )
 }
 
-function EmptyCard({ kicker, title, text }) {
-  return (
-    <div className="relative rounded-[24px] overflow-hidden border border-line bg-surface p-5">
-      <div className="absolute -right-10 -top-12 w-40 h-40 rounded-full bg-aurora opacity-20 blur-2xl" />
-      <p className="relative text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{kicker}</p>
-      <p className="relative text-[24px] tracking-tight font-semibold text-dark leading-tight mt-1">{title}</p>
-      <p className="relative text-[13px] text-muted mt-1">{text}</p>
-    </div>
-  )
-}
-
 function BottomButton({ children, onClick, disabled }) {
   return (
     <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
@@ -267,7 +257,7 @@ function FridgeTab({ pantry, shopping, onOpen, onToList }) {
   const empty = pantry.filter(p => Number(p.quantity) <= 0).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
 
   if (pantry.length === 0) {
-    return <EmptyCard kicker="Frigo" title="Frigo vide" text="Ajoute ce que tu as sous la main, ou valide une liste de courses pour le remplir." />
+    return <EmptyState kicker="Frigo" title="Frigo vide" subtitle="Ajoute ce que tu as sous la main, ou valide une liste de courses pour le remplir." />
   }
 
   const list = items => (
@@ -427,7 +417,7 @@ function ShoppingTab({ shopping, pantry, onAdd, onToggle, onRemove }) {
       </form>
 
       {shopping.length === 0 && (
-        <EmptyCard kicker="Courses" title="Liste vide" text="Ajoute un produit ici, ou touche le caddie d'un produit du frigo quand il en manque." />
+        <EmptyState kicker="Courses" title="Liste vide" subtitle="Ajoute un produit ici, ou touche le caddie d'un produit du frigo quand il en manque." />
       )}
 
       {todo.length > 0 && (
@@ -515,7 +505,7 @@ function ValidateSheet({ items, pantry, onClose, onConfirm }) {
 
 function MealsTab({ meals, onOpen }) {
   if (meals.length === 0) {
-    return <EmptyCard kicker="Repas" title="Aucun repas" text="Compose un repas avec ce qu'il y a dans le frigo : les quantités utilisées sont retirées du stock." />
+    return <EmptyState kicker="Repas" title="Aucun repas" subtitle="Compose un repas avec ce qu'il y a dans le frigo : les quantités utilisées sont retirées du stock." />
   }
   const groups = []
   meals.forEach(m => {
@@ -612,7 +602,7 @@ function MealSheet({ pantry, onClose, onSave }) {
         <p className="text-[12px] font-medium text-muted">Ingrédients du frigo{count ? ` · ${count}` : ''}</p>
       </div>
       {available.length === 0 ? (
-        <p className="text-[13px] text-muted rounded-[16px] bg-surface border border-line p-3">Le frigo est vide : tu peux quand même enregistrer le repas.</p>
+        <EmptyState size="sm" kicker="Frigo" title="Frigo vide" subtitle="Tu peux quand même enregistrer le repas." />
       ) : (
         <>
           {available.length > 6 && (
@@ -685,7 +675,7 @@ function MealDetailSheet({ meal, onClose, onDelete }) {
           ))}
         </div>
       ) : (
-        <p className="text-[13px] text-muted">Aucun ingrédient du frigo pour ce repas.</p>
+        <EmptyState size="sm" kicker="Ingrédients" title="Aucun ingrédient" subtitle="Ce repas n'utilise rien du frigo." />
       )}
       {hasIng && (
         <button onClick={() => run(true)} disabled={busy} className="h-12 rounded-full bg-soft border border-line text-dark text-[14px] font-semibold disabled:opacity-40">
@@ -877,10 +867,10 @@ export default function Kitchen() {
           )}
 
           {missing ? (
-            <EmptyCard
+            <EmptyState
               kicker="Configuration"
               title="Tables à créer"
-              text="Lance le script supabase/kitchen_migration.sql dans Supabase (SQL Editor) pour activer le frigo, les courses et les repas."
+              subtitle="Lance le script supabase/kitchen_migration.sql dans Supabase (SQL Editor) pour activer le frigo, les courses et les repas."
             />
           ) : loading ? (
             <div className="h-[160px] rounded-[24px] bg-surface border border-line animate-pulse" />

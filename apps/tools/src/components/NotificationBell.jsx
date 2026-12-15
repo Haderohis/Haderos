@@ -1,4 +1,5 @@
 ﻿import { useState, useRef, useEffect } from 'react'
+import EmptyState from './EmptyState'
 
 const fmtTime = (iso) => {
   const normalized = iso && !iso.endsWith('Z') && !iso.includes('+') ? iso + 'Z' : iso
@@ -96,12 +97,8 @@ export default function NotificationBell({ notifications, unreadCount, onOpen, o
             )}
           </div>
           {notifications.length === 0 ? (
-            <div className="px-4 py-6 flex flex-col items-center gap-2">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-                <path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 002 2zm6-6V11c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 00-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-                  fill="rgb(var(--color-soft))" />
-              </svg>
-              <p className="text-[13px] text-accent">Aucune notification pour le moment</p>
+            <div className="p-3">
+              <EmptyState size="sm" kicker="Notifications" title="Tout est lu" subtitle="Aucune notification pour le moment" />
             </div>
           ) : (
             <ul className="max-h-[400px] overflow-y-auto divide-y divide-line">

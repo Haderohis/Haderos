@@ -18,13 +18,13 @@ import { CSS } from '@dnd-kit/utilities'
 
 const EMPTY_FORM = { label: '', group: '', dueDate: '', tags: [], jiraUrl: '' }
 const TAG_TYPES = [
-  { value: 'personne', color: 'bg-primary text-white', icon: (
+  { value: 'personne', color: 'bg-primary/10 text-primary border border-primary/15', icon: (
     <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
       <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="2"/>
       <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
     </svg>
   )},
-  { value: 'contexte', color: 'bg-primary text-white', icon: (
+  { value: 'contexte', color: 'bg-primary/10 text-primary border border-primary/15', icon: (
     <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
       <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2"/>
       <path d="M12 7v5l3 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
@@ -433,13 +433,13 @@ export default function Checklist() {
       const hasPartnerItems = grouped[group].some(t => t.user_id !== user?.id)
       const isHideable = !isOwnGroup && hasPartnerItems
       return (
-      <div key={`g-${group}`} className={`flex flex-col gap-2 ${i > 0 ? 'pt-3 border-t border-[rgba(115,102,148,0.15)]' : 'mt-4'}`}>
+      <div key={`g-${group}`} className={`flex flex-col gap-2 ${i > 0 ? 'pt-3 border-t border-line' : 'mt-4'}`}>
         {group && (
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <p className="text-[12px] font-semibold text-primary uppercase tracking-wider truncate">{group}</p>
               {hasPartnerItems && partnerName && (
-                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#fef3c7] text-[#d97706] shrink-0">{partnerName}</span>
+                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#f59e0b]/15 text-[#d97706] shrink-0">{partnerName}</span>
               )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -512,7 +512,7 @@ export default function Checklist() {
             const theirDone = isMyItem ? item.done_shared : item.done
             const itemVisuallyDone = separateMode && !item.is_linked ? myDone : item.done
             return (
-            <li key={item.id} className={`border rounded-[8px] px-2 py-[6px] flex items-center gap-2 relative ${itemVisuallyDone ? 'bg-[#f0eef5]/80 border-[rgba(115,102,148,0.2)]' : `bg-white/70 ${isCottagecore ? 'cc-border' : 'border-white/85'}`}`}>
+            <li key={item.id} className={`border rounded-[14px] px-2.5 py-2 flex items-center gap-2 relative ${itemVisuallyDone ? 'bg-soft/60 border-line' : `bg-surface ${isCottagecore ? 'cc-border' : 'border-line'}`}`}>
               {isCottagecore && (() => {
                 const base = parseInt(String(item.id).replace(/-/g,'').slice(-3,-1), 16)
                 const d = (base + itemIdx * 3) % 8
@@ -532,8 +532,8 @@ export default function Checklist() {
                     <div className="flex flex-col items-center gap-[2px]">
                       <button onClick={() => toggleCkItemLinked(item.id, item.done, item.done_shared)}
                         style={{ minWidth: 0, minHeight: 0, width: 20, height: 20 }}
-                        className={`rounded-[3px] border-2 flex items-center justify-center ${item.done && item.done_shared ? 'border-primary bg-primary' : 'border-primary'}`}>
-                        {item.done && item.done_shared && <svg width="8" height="8" viewBox="0 0 10 10" fill="none"><path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+                        className={`rounded-full border-[1.5px] flex items-center justify-center ${item.done && item.done_shared ? 'border-primary bg-primary' : 'border-line-strong'}`}>
+                        {item.done && item.done_shared && <svg width="8" height="8" viewBox="0 0 10 10" fill="none"><path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="rgb(var(--color-on-primary))" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
                       </button>
                       <span className="text-[8px] text-primary font-semibold leading-none">Lié</span>
                     </div>
@@ -542,14 +542,14 @@ export default function Checklist() {
                       <div className="flex flex-col items-center gap-[2px]">
                         <button onClick={() => isMyItem ? toggleCkItem(item.id, item.done) : toggleCkItemShared(item.id, item.done_shared)}
                           style={{ minWidth: 0, minHeight: 0, width: 20, height: 20 }}
-                          className={`rounded-[3px] border-2 flex items-center justify-center ${myDone ? 'border-primary bg-primary' : 'border-primary'}`}>
-                          {myDone && <svg width="8" height="8" viewBox="0 0 10 10" fill="none"><path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+                          className={`rounded-full border-[1.5px] flex items-center justify-center ${myDone ? 'border-primary bg-primary' : 'border-line-strong'}`}>
+                          {myDone && <svg width="8" height="8" viewBox="0 0 10 10" fill="none"><path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="rgb(var(--color-on-primary))" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
                         </button>
                         <span className="text-[8px] text-primary font-semibold leading-none">Moi</span>
                       </div>
                       <div className="flex flex-col items-center gap-[2px]">
                         <div style={{ width: 20, height: 20 }}
-                          className={`rounded-[3px] border-2 flex items-center justify-center ${theirDone ? 'border-[#d97706] bg-[#d97706]' : 'border-[#d97706]/50'}`}>
+                          className={`rounded-full border-[1.5px] flex items-center justify-center ${theirDone ? 'border-[#d97706] bg-[#d97706]' : 'border-[#d97706]/50'}`}>
                           {theirDone && <svg width="8" height="8" viewBox="0 0 10 10" fill="none"><path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
                         </div>
                         <span className="text-[8px] text-[#d97706] font-semibold leading-none truncate max-w-[28px]">
@@ -562,8 +562,8 @@ export default function Checklist() {
               ) : (
                 <button onClick={() => isMyItem ? toggleCkItem(item.id, item.done) : toggleCkItemShared(item.id, item.done_shared)}
                   style={{ minWidth: 0, minHeight: 0, width: 24, height: 24 }}
-                  className={`rounded-[3px] border-2 flex items-center justify-center shrink-0 ${item.done ? 'border-muted bg-muted' : 'border-primary'}`}>
-                  {item.done && <svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+                  className={`rounded-full border-[1.5px] flex items-center justify-center shrink-0 ${item.done ? 'border-primary bg-primary' : 'border-line-strong'}`}>
+                  {item.done && <svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="rgb(var(--color-on-primary))" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>}
                 </button>
               )}
               {ckEditingId === item.id ? (
@@ -571,10 +571,10 @@ export default function Checklist() {
                   onChange={e => setCkEditLabel(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter') saveCkItemLabel(item.id); if (e.key === 'Escape') setCkEditingId(null) }}
                   onBlur={() => saveCkItemLabel(item.id)}
-                  className="flex-1 bg-transparent text-[12px] font-bold text-black outline-none min-w-0"/>
+                  className="flex-1 bg-transparent text-[12px] font-semibold text-dark outline-none min-w-0"/>
               ) : (
                 <span onClick={() => { if (!itemVisuallyDone) { setCkEditingId(item.id); setCkEditLabel(item.label) } }}
-                  className={`flex-1 text-[12px] font-bold leading-tight ${itemVisuallyDone ? 'line-through text-[#9992a8]' : `text-black ${isMyItem ? 'cursor-text' : ''}`}`}>
+                  className={`flex-1 text-[12px] font-semibold leading-tight ${itemVisuallyDone ? 'line-through text-accent' : `text-dark ${isMyItem ? 'cursor-text' : ''}`}`}>
                   {item.label}
                 </span>
               )}
@@ -603,7 +603,7 @@ export default function Checklist() {
 
           {/* Ajout à la volée */}
           {(ckQuickAddGroup === group ? (
-            <li className="border border-dashed border-primary/30 rounded-[8px] px-2 py-[6px] flex items-center gap-2 bg-white/40">
+            <li className="border border-dashed border-primary/30 rounded-[8px] px-2 py-[6px] flex items-center gap-2 bg-surface">
               <div style={{ width: 24, height: 24 }} className="shrink-0 rounded-[3px] border-2 border-primary/30"/>
               <input autoFocus type="text" value={ckQuickAddLabel}
                 onChange={e => setCkQuickAddLabel(e.target.value)}
@@ -613,7 +613,7 @@ export default function Checklist() {
                 }}
                 onBlur={() => { setCkQuickAddGroup(null); setCkQuickAddLabel('') }}
                 placeholder="Nouvelle tâche..."
-                className="flex-1 bg-transparent text-[12px] font-bold text-dark outline-none placeholder:text-accent"/>
+                className="flex-1 bg-transparent text-[12px] font-semibold text-dark outline-none placeholder:text-accent"/>
             </li>
           ) : (
             <li>
@@ -661,8 +661,8 @@ export default function Checklist() {
       <li
         ref={setNodeRef}
         style={sortable ? { transform: CSS.Transform.toString(transform), transition } : {}}
-        className={`border rounded-[8px] px-2 py-[6px] flex items-center gap-2 relative
-          ${task.done ? 'bg-[#f0eef5]/80 border-[rgba(115,102,148,0.2)]' : `bg-white/70 ${isCottagecore ? 'cc-border' : 'border-white/85'}`}
+        className={`border rounded-[14px] px-2.5 py-2 flex items-center gap-2 relative
+          ${task.done ? 'bg-soft/60 border-line' : `bg-surface ${isCottagecore ? 'cc-border' : 'border-line'}`}
           ${isDragging ? 'opacity-50 z-50' : ''}`}
       >
         {isCottagecore && (() => {
@@ -686,24 +686,24 @@ export default function Checklist() {
         {/* Checkbox — toujours cliquable */}
         <button onClick={() => toggleTask(task.id, task.done)}
           style={{ minWidth: 0, minHeight: 0, width: 24, height: 24 }}
-          className={`rounded-[3px] border-2 flex items-center justify-center shrink-0 ${task.done ? 'border-muted bg-muted' : 'border-primary'}`}>
+          className={`rounded-full border-[1.5px] flex items-center justify-center shrink-0 ${task.done ? 'border-primary bg-primary' : 'border-line-strong'}`}>
           {task.done && (
             <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
-              <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
+              <path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="rgb(var(--color-on-primary))" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           )}
         </button>
         {/* Texte + tags (flex-1) — désactivé si terminé */}
         <div className={`flex flex-col gap-[3px] min-w-0 flex-1 cursor-pointer`}
           onClick={() => task.done ? openFigmaModal(task) : openEdit(task)}>
-          <span className={`text-[12px] font-bold leading-tight flex items-center gap-1 ${task.done ? 'line-through text-[#9992a8]' : 'text-black'}`}>
+          <span className={`text-[12px] font-semibold leading-tight flex items-center gap-1 ${task.done ? 'line-through text-accent' : 'text-dark'}`}>
             {task.jira_url && (
               <a href={task.jira_url} target="_blank" rel="noopener noreferrer"
                 onClick={e => e.stopPropagation()}
                 className="shrink-0" style={{ minWidth: 0, minHeight: 0 }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                  <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke={task.done ? '#9992a8' : 'rgb(var(--color-primary))'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke={task.done ? '#9992a8' : 'rgb(var(--color-primary))'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke={task.done ? 'rgb(var(--color-accent))' : 'rgb(var(--color-primary))'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke={task.done ? 'rgb(var(--color-accent))' : 'rgb(var(--color-primary))'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
               </a>
             )}
@@ -712,11 +712,11 @@ export default function Checklist() {
                 onClick={e => e.stopPropagation()}
                 className="shrink-0" style={{ minWidth: 0, minHeight: 0 }}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                  <path d="M5 5.5A3.5 3.5 0 018.5 2H12v7H8.5A3.5 3.5 0 015 5.5z" stroke={task.done ? '#9992a8' : '#a259ff'} strokeWidth="1.5"/>
-                  <path d="M12 2h3.5a3.5 3.5 0 010 7H12V2z" stroke={task.done ? '#9992a8' : '#a259ff'} strokeWidth="1.5"/>
-                  <path d="M12 12.5a3.5 3.5 0 117 0 3.5 3.5 0 01-7 0z" stroke={task.done ? '#9992a8' : '#a259ff'} strokeWidth="1.5"/>
-                  <path d="M5 12.5A3.5 3.5 0 018.5 9H12v7H8.5A3.5 3.5 0 015 12.5z" stroke={task.done ? '#9992a8' : '#a259ff'} strokeWidth="1.5"/>
-                  <path d="M5 19.5A3.5 3.5 0 018.5 16H12v3.5a3.5 3.5 0 01-7 0z" stroke={task.done ? '#9992a8' : '#a259ff'} strokeWidth="1.5"/>
+                  <path d="M5 5.5A3.5 3.5 0 018.5 2H12v7H8.5A3.5 3.5 0 015 5.5z" stroke={task.done ? 'rgb(var(--color-accent))' : '#a259ff'} strokeWidth="1.5"/>
+                  <path d="M12 2h3.5a3.5 3.5 0 010 7H12V2z" stroke={task.done ? 'rgb(var(--color-accent))' : '#a259ff'} strokeWidth="1.5"/>
+                  <path d="M12 12.5a3.5 3.5 0 117 0 3.5 3.5 0 01-7 0z" stroke={task.done ? 'rgb(var(--color-accent))' : '#a259ff'} strokeWidth="1.5"/>
+                  <path d="M5 12.5A3.5 3.5 0 018.5 9H12v7H8.5A3.5 3.5 0 015 12.5z" stroke={task.done ? 'rgb(var(--color-accent))' : '#a259ff'} strokeWidth="1.5"/>
+                  <path d="M5 19.5A3.5 3.5 0 018.5 16H12v3.5a3.5 3.5 0 01-7 0z" stroke={task.done ? 'rgb(var(--color-accent))' : '#a259ff'} strokeWidth="1.5"/>
                 </svg>
               </a>
             )}
@@ -738,13 +738,13 @@ export default function Checklist() {
             {task.done && task.completed_at && search ? (
               <div className="flex items-center gap-[6px]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <rect x="3" y="4" width="18" height="18" rx="2" stroke="#9992a8" strokeWidth="2"/>
-                  <path d="M16 2v4M8 2v4M3 10h18" stroke="#9992a8" strokeWidth="2" strokeLinecap="round"/>
+                  <rect x="3" y="4" width="18" height="18" rx="2" stroke="rgb(var(--color-accent))" strokeWidth="2"/>
+                  <path d="M16 2v4M8 2v4M3 10h18" stroke="rgb(var(--color-accent))" strokeWidth="2" strokeLinecap="round"/>
                 </svg>
-                <span className="text-[12px] whitespace-nowrap text-[#9992a8]">{formatDueDate(task.completed_at)}</span>
+                <span className="text-[12px] whitespace-nowrap text-accent">{formatDueDate(task.completed_at)}</span>
               </div>
             ) : overdue && !task.done ? (
-              <div className="bg-[rgba(254,228,229,0.6)] border border-[rgba(153,153,166,0.2)] rounded-full px-2 py-1 flex items-center gap-[6px]">
+              <div className="bg-red-500/15 border border-line rounded-full px-2 py-1 flex items-center gap-[6px]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                   <rect x="3" y="4" width="18" height="18" rx="2" stroke="#b91c1c" strokeWidth="2"/>
                   <path d="M16 2v4M8 2v4M3 10h18" stroke="#b91c1c" strokeWidth="2" strokeLinecap="round"/>
@@ -754,10 +754,10 @@ export default function Checklist() {
             ) : task.due_date ? (
               <div className="flex items-center gap-[6px]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <rect x="3" y="4" width="18" height="18" rx="2" stroke={task.done ? '#9992a8' : 'rgb(var(--color-muted))'} strokeWidth="2"/>
-                  <path d="M16 2v4M8 2v4M3 10h18" stroke={task.done ? '#9992a8' : 'rgb(var(--color-muted))'} strokeWidth="2" strokeLinecap="round"/>
+                  <rect x="3" y="4" width="18" height="18" rx="2" stroke={task.done ? 'rgb(var(--color-accent))' : 'rgb(var(--color-muted))'} strokeWidth="2"/>
+                  <path d="M16 2v4M8 2v4M3 10h18" stroke={task.done ? 'rgb(var(--color-accent))' : 'rgb(var(--color-muted))'} strokeWidth="2" strokeLinecap="round"/>
                 </svg>
-                <span className={`text-[12px] whitespace-nowrap ${task.done ? 'text-[#9992a8]' : 'text-black'}`}>{formatDueDate(task.due_date)}</span>
+                <span className={`text-[12px] whitespace-nowrap ${task.done ? 'text-accent' : 'text-dark'}`}>{formatDueDate(task.due_date)}</span>
               </div>
             ) : null}
           </div>
@@ -790,7 +790,7 @@ export default function Checklist() {
     return keys.map((group, i) => {
       const isDoneGroup = grouped[group].every(t => t.done)
       return (
-      <div key={group} className={`flex flex-col gap-2 ${i > 0 ? 'border-t border-[rgba(115,102,148,0.15)]' : ''} ${isDoneGroup && i > 0 ? 'pt-6' : i > 0 ? 'pt-4' : 'mt-4'}`}>
+      <div key={group} className={`flex flex-col gap-2 ${i > 0 ? 'border-t border-line' : ''} ${isDoneGroup && i > 0 ? 'pt-6' : i > 0 ? 'pt-4' : 'mt-4'}`}>
         {group && <p className="text-[12px] font-semibold text-primary uppercase tracking-wider px-1">{group}</p>}
         <ul className="flex flex-col gap-2">
           {grouped[group].map(task => <SortableTask key={task.id} task={task} />)}
@@ -805,23 +805,23 @@ export default function Checklist() {
     <div className="relative w-full h-dvh overflow-hidden bg-base">
 
       {/* Blobs */}
-      <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl pointer-events-none"/>
-      <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-25 blur-3xl pointer-events-none"/>
-      <div className="absolute -left-8 top-52 w-60 h-60 rounded-full bg-[#bbf7d0] opacity-20 blur-3xl pointer-events-none"/>
-      <div className="absolute left-40 top-[461px] w-64 h-64 rounded-full bg-[#fed7aa] opacity-25 blur-3xl pointer-events-none"/>
+      <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl blob pointer-events-none"/>
+      <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-25 blur-3xl blob pointer-events-none"/>
+      <div className="absolute -left-8 top-52 w-60 h-60 rounded-full bg-[#bbf7d0] opacity-20 blur-3xl blob pointer-events-none"/>
+      <div className="absolute left-40 top-[461px] w-64 h-64 rounded-full bg-[#fed7aa] opacity-25 blur-3xl blob pointer-events-none"/>
 
       <AppHeader title="Checklist" />
 
       {/* Barre recherche + jour */}
-      <div className="absolute top-[76px] left-0 right-0 z-10 bg-white/55 backdrop-blur-md border-b border-white/80">
+      <div className="absolute top-[76px] left-0 right-0 z-10 bg-base/80 backdrop-blur-md border-b border-line">
 
         {/* Switch Checklist / Worklist */}
         <div className="px-4 pt-3">
-          <div className="flex bg-soft rounded-[8px] p-[3px] gap-[2px] h-8">
+          <div className="flex bg-soft rounded-full p-[3px] gap-[2px] h-9">
             {[['checklist','Checklist'],['worklist','Worklist']].map(([mode, label]) => (
               <button key={mode} onClick={() => setViewMode(mode)}
                 style={{ minWidth: 0, minHeight: 0 }}
-                className={`flex-1 text-[12px] font-semibold rounded-[6px] transition-colors ${viewMode === mode ? 'bg-white text-primary shadow-sm' : 'text-muted'}`}>
+                className={`flex-1 text-[12px] font-semibold rounded-full transition-colors ${viewMode === mode ? 'bg-primary text-on-primary shadow-sm' : 'text-muted'}`}>
                 {label}
               </button>
             ))}
@@ -831,7 +831,7 @@ export default function Checklist() {
         {/* Barre recherche + filtres */}
         <div className="px-4 pt-3 flex gap-2">
           <div className="relative flex-1">
-            <div className="bg-white/70 border border-white/85 rounded-[8px] h-[44px] flex items-center px-3 gap-2">
+            <div className="bg-surface border border-line rounded-full h-[44px] pl-4 flex items-center px-3 gap-2">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="shrink-0">
                 <circle cx="11" cy="11" r="8" stroke="rgb(var(--color-accent))" strokeWidth="2"/>
                 <path d="M21 21l-4.35-4.35" stroke="rgb(var(--color-accent))" strokeWidth="2" strokeLinecap="round"/>
@@ -849,7 +849,7 @@ export default function Checklist() {
               const taskSuggestions = [...new Set(tasks.map(t => t.label).filter(l => l.toLowerCase().includes(q) && l.toLowerCase() !== q))]
               if (!taskSuggestions.length) return null
               return (
-                <ul className="absolute left-0 right-0 top-[50px] bg-white/95 backdrop-blur-md rounded-[10px] shadow-lg z-30 overflow-hidden border border-soft">
+                <ul className="absolute left-0 right-0 top-[50px] bg-elevated backdrop-blur-md rounded-[10px] shadow-lg z-30 overflow-hidden border border-soft">
                   {taskSuggestions.slice(0, 5).map((label, i) => (
                     <li key={i}>
                       <button className="w-full text-left px-4 py-3 text-[13px] text-dark hover:bg-soft flex items-center gap-2"
@@ -871,14 +871,14 @@ export default function Checklist() {
           <div className="relative shrink-0" ref={filterRef}>
             <button onClick={() => setShowFilter(f => !f)}
               style={{ minWidth: 0, minHeight: 0, width: 44, height: 44 }}
-              className={`rounded-[8px] border border-white/85 flex items-center justify-center ${showFilter || filterTag || filterGroup ? 'bg-primary text-white' : 'bg-white/75 text-muted'}`}>
+              className={`rounded-full border border-line flex items-center justify-center ${showFilter || filterTag || filterGroup ? 'bg-primary text-on-primary' : 'bg-surface text-muted'}`}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                 <path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
               </svg>
             </button>
             {/* Dropdown filtres */}
             {showFilter && (
-              <div className="absolute right-0 top-[50px] z-30 bg-white/95 backdrop-blur-md border border-white/85 rounded-[12px] shadow-lg p-3 flex flex-col gap-3 w-[220px]">
+              <div className="absolute right-0 top-[50px] z-30 bg-elevated backdrop-blur-md border border-line rounded-[12px] shadow-lg p-3 flex flex-col gap-3 w-[220px]">
 
                 {/* Filtre groupe */}
                 <div className="flex flex-col gap-1">
@@ -899,7 +899,7 @@ export default function Checklist() {
                       )}
                     </div>
                     {!filterGroup && filterGroupInput && (
-                      <ul className="absolute left-0 right-0 top-[38px] bg-white rounded-[8px] shadow-lg z-10 overflow-hidden border border-soft">
+                      <ul className="absolute left-0 right-0 top-[38px] bg-elevated rounded-[8px] shadow-lg z-10 overflow-hidden border border-soft">
                         {allGroups.filter(g => g.toLowerCase().includes(filterGroupInput.toLowerCase())).map(g => (
                           <li key={g}>
                             <button className="w-full text-left px-3 py-2 text-[13px] text-dark hover:bg-soft"
@@ -933,7 +933,7 @@ export default function Checklist() {
                       )}
                     </div>
                     {!filterTag && filterTagInput && (
-                      <ul className="absolute left-0 right-0 top-[38px] bg-white rounded-[8px] shadow-lg z-10 overflow-hidden border border-soft">
+                      <ul className="absolute left-0 right-0 top-[38px] bg-elevated rounded-[8px] shadow-lg z-10 overflow-hidden border border-soft">
                         {allTags.filter(t => t.label.toLowerCase().includes(filterTagInput.toLowerCase())).map((tag, i) => (
                           <li key={i}>
                             <button className="w-full text-left px-3 py-2 text-[13px] hover:bg-soft flex items-center gap-2"
@@ -988,8 +988,8 @@ export default function Checklist() {
           {viewMode === 'checklist' && (
             <>
               {checklistItems.length === 0 && ckGroups.length === 0 && (
-                <div className={`bg-white/60 border rounded-[12px] h-16 flex flex-col items-center justify-center mt-4 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
-                  <p className="text-[22px] font-bold text-primary leading-tight">Aucun groupe</p>
+                <div className={`bg-surface border rounded-[12px] h-16 flex flex-col items-center justify-center mt-4 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
+                  <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">Aucun groupe</p>
                   <p className="text-[11px] text-accent">pour le moment</p>
                 </div>
               )}
@@ -997,13 +997,13 @@ export default function Checklist() {
                 return <>
                   {renderCkGrouped(checklistItems)}
                   {ckHiddenPartnerGroups.length > 0 && (
-                    <div className="mt-4 pt-3 border-t border-[rgba(115,102,148,0.15)]">
+                    <div className="mt-4 pt-3 border-t border-line">
                       <p className="text-[11px] font-semibold text-muted/60 uppercase tracking-wider px-1 mb-2">
                         Groupes masqués ({ckHiddenPartnerGroups.length})
                       </p>
                       <div className="flex flex-col gap-1">
                         {ckHiddenPartnerGroups.map(g => (
-                          <div key={g} className="flex items-center justify-between px-2 py-2 rounded-[8px] bg-white/50 border border-white/70">
+                          <div key={g} className="flex items-center justify-between px-2 py-2 rounded-[8px] bg-soft/40 border border-line">
                             <span className="text-[12px] font-semibold text-muted/70">{g}</span>
                             <button onClick={() => {
                               const next = ckHiddenPartnerGroups.filter(x => x !== g)
@@ -1027,8 +1027,8 @@ export default function Checklist() {
           {viewMode === 'worklist' && (
             <>
               {!hasTasks && (
-                <div className={`bg-white/60 border rounded-[12px] h-16 flex flex-col items-center justify-center mt-4 ${isCottagecore ? "cc-border" : "border-accent/50"}`}>
-                  <p className="text-[22px] font-bold text-primary leading-tight">Aucune tâche</p>
+                <div className={`bg-surface border rounded-[12px] h-16 flex flex-col items-center justify-center mt-4 ${isCottagecore ? "cc-border" : "border-accent/50"}`}>
+                  <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">Aucune tâche</p>
                   <p className="text-[11px] text-accent">pour le moment</p>
                 </div>
               )}
@@ -1037,17 +1037,17 @@ export default function Checklist() {
                 <>
                   {/* Stats */}
                   <div className="flex gap-2 pt-4 shrink-0">
-                    <div className={`flex-1 bg-soft/60 border rounded-[8px] flex items-center justify-center gap-2 py-2 ${isCottagecore ? "cc-border" : "border-accent"}`}>
-                      <span className="font-bold text-primary text-[22px] leading-none">{visibleTasks.length}</span>
+                    <div className={`flex-1 bg-surface border rounded-[16px] flex items-center justify-center gap-2 py-2.5 ${isCottagecore ? "cc-border" : "border-line"}`}>
+                      <span className="font-semibold text-dark text-[22px] tracking-tight leading-none">{visibleTasks.length}</span>
                       <span className="text-accent text-[11px]">Total</span>
                     </div>
-                    <div className="flex-1 bg-[rgba(220,252,231,0.6)] border border-[rgba(153,153,166,0.2)] rounded-[8px] flex items-center justify-center gap-2 py-2">
-                      <span className="font-bold text-[#16a34a] text-[22px] leading-none">{visibleTasks.filter(t => t.done).length}</span>
-                      <span className="text-[#16a34a] text-[11px]">Faites</span>
+                    <div className="flex-1 bg-surface border border-line rounded-[16px] flex items-center justify-center gap-2 py-2.5">
+                      <span className="font-semibold text-[#22c55e] text-[22px] tracking-tight leading-none">{visibleTasks.filter(t => t.done).length}</span>
+                      <span className="text-[#22c55e] text-[11px]">Faites</span>
                     </div>
-                    <div className="flex-1 bg-[rgba(254,228,229,0.6)] border border-[rgba(153,153,166,0.2)] rounded-[8px] flex items-center justify-center gap-2 py-2">
-                      <span className="font-bold text-[#b91c1c] text-[22px] leading-none">{overdueTasks.length}</span>
-                      <span className="text-[#b91c1c] text-[11px]">En retard</span>
+                    <div className="flex-1 bg-surface border border-line rounded-[16px] flex items-center justify-center gap-2 py-2.5">
+                      <span className="font-semibold text-[#ef4444] text-[22px] tracking-tight leading-none">{overdueTasks.length}</span>
+                      <span className="text-[#ef4444] text-[11px]">En retard</span>
                     </div>
                   </div>
 
@@ -1077,7 +1077,7 @@ export default function Checklist() {
 
                         {/* Rien après filtre */}
                         {filteredOverdue.length === 0 && regularTasks.length === 0 && (
-                          <div className={`bg-white/60 border rounded-[12px] h-16 flex items-center justify-center ${isCottagecore ? "cc-border" : "border-accent/50"}`}>
+                          <div className={`bg-surface border rounded-[12px] h-16 flex items-center justify-center ${isCottagecore ? "cc-border" : "border-accent/50"}`}>
                             <p className="text-[14px] text-accent">Aucun résultat</p>
                           </div>
                         )}
@@ -1095,7 +1095,7 @@ export default function Checklist() {
       {isToday && (
         <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
           <button onClick={viewMode === 'checklist' ? () => setShowCkModal(true) : openModal}
-            className={`w-full h-full bg-primary rounded-[12px] text-white text-[14px] font-semibold${isCottagecore ? ' cc-border border-2' : ''}`}>
+            className={`w-full h-full bg-primary rounded-full text-on-primary text-[14px] font-semibold${isCottagecore ? ' cc-border border-2' : ''}`}>
             Ajouter une tâche
           </button>
           {isCottagecore && <>
@@ -1112,7 +1112,7 @@ export default function Checklist() {
       {/* Modal confirmation suppression */}
       {deleteConfirm && (
         <BottomSheet onClose={() => setDeleteConfirm(null)}>
-          <p className="text-[17px] font-semibold text-dark">Supprimer la tâche ?</p>
+          <p className="text-[17px] tracking-tight font-semibold text-dark">Supprimer la tâche ?</p>
           <p className="text-[13px] text-muted -mt-2">« {deleteConfirm.label} »</p>
           <div className="flex gap-3">
             <button onClick={() => setDeleteConfirm(null)}
@@ -1120,7 +1120,7 @@ export default function Checklist() {
               Annuler
             </button>
             <button onClick={async () => { await deleteTask(deleteConfirm.id); setDeleteConfirm(null) }}
-              className="flex-1 h-12 rounded-[12px] bg-red-500 text-[14px] font-semibold text-white">
+              className="flex-1 h-12 rounded-full bg-red-500 text-[14px] font-semibold text-white">
               Supprimer
             </button>
           </div>
@@ -1138,10 +1138,10 @@ export default function Checklist() {
               <path d="M5 12.5A3.5 3.5 0 018.5 9H12v7H8.5A3.5 3.5 0 015 12.5z" stroke="#a259ff" strokeWidth="1.5"/>
               <path d="M5 19.5A3.5 3.5 0 018.5 16H12v3.5a3.5 3.5 0 01-7 0z" stroke="#a259ff" strokeWidth="1.5"/>
             </svg>
-            <p className="text-[17px] font-semibold text-dark">Lien Figma</p>
+            <p className="text-[17px] tracking-tight font-semibold text-dark">Lien Figma</p>
           </div>
           <p className="text-[13px] text-muted -mt-2">{figmaModal.label}</p>
-          <div className="relative bg-soft rounded-[10px] h-12 flex items-center px-4 gap-2">
+          <div className="relative bg-soft rounded-[12px] h-12 flex items-center px-4 gap-2">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="shrink-0">
               <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke="rgb(var(--color-accent))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
               <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke="rgb(var(--color-accent))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -1161,7 +1161,7 @@ export default function Checklist() {
       {/* Modal suppression groupe checklist */}
       {ckResetGroup !== null && (
         <BottomSheet onClose={() => setCkResetGroup(null)}>
-          <p className="text-[17px] font-semibold text-dark">Réinitialiser le groupe ?</p>
+          <p className="text-[17px] tracking-tight font-semibold text-dark">Réinitialiser le groupe ?</p>
           <p className="text-[13px] text-muted -mt-2">Toutes les tâches de « {ckResetGroup} » seront décochées.</p>
           <div className="flex gap-3">
             <button onClick={() => setCkResetGroup(null)}
@@ -1174,7 +1174,7 @@ export default function Checklist() {
                 await supabase.from('checklist_items').delete().in('id', ids)
                 setCkResetGroup(null)
               }}
-              className="flex-1 h-12 rounded-[12px] bg-[#6c63ff] text-[14px] font-semibold text-white">
+              className="flex-1 h-12 rounded-full bg-primary text-[14px] font-semibold text-on-primary">
               Réinitialiser
             </button>
           </div>
@@ -1184,7 +1184,7 @@ export default function Checklist() {
       {/* Modal masquer groupe partenaire */}
       {ckHidePartnerGroup !== null && (
         <BottomSheet onClose={() => setCkHidePartnerGroup(null)}>
-          <p className="text-[17px] font-semibold text-dark">Ne plus voir ce groupe ?</p>
+          <p className="text-[17px] tracking-tight font-semibold text-dark">Ne plus voir ce groupe ?</p>
           <p className="text-[13px] text-muted -mt-2">Le groupe « {ckHidePartnerGroup} » ne t'apparaîtra plus. Il reste intact pour {partnerName ?? 'ton partenaire'}.</p>
           <div className="flex gap-3">
             <button onClick={() => setCkHidePartnerGroup(null)}
@@ -1192,7 +1192,7 @@ export default function Checklist() {
               Annuler
             </button>
             <button onClick={() => hidePartnerGroup(ckHidePartnerGroup)}
-              className="flex-1 h-12 rounded-[12px] bg-[#6c63ff] text-[14px] font-semibold text-white">
+              className="flex-1 h-12 rounded-full bg-primary text-[14px] font-semibold text-on-primary">
               Masquer
             </button>
           </div>
@@ -1201,14 +1201,14 @@ export default function Checklist() {
 
       {/* Toast checklist */}
       <div className={`fixed top-4 right-4 z-[100] transition-all duration-200 ${ckToast ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'}`}>
-        <div className="bg-primary backdrop-blur-sm text-white text-[12px] font-medium px-3 py-2 rounded-[10px] shadow-lg">
+        <div className="bg-primary backdrop-blur-sm text-on-primary text-[12px] font-medium px-3 py-2 rounded-[10px] shadow-lg">
           {ckToast}
         </div>
       </div>
 
       {ckDeleteGroup !== null && (
         <BottomSheet onClose={() => setCkDeleteGroup(null)}>
-          <p className="text-[17px] font-semibold text-dark">Supprimer le groupe ?</p>
+          <p className="text-[17px] tracking-tight font-semibold text-dark">Supprimer le groupe ?</p>
           <p className="text-[13px] text-muted -mt-2">Toutes les tâches de « {ckDeleteGroup} » seront supprimées.</p>
           <div className="flex gap-3">
             <button onClick={() => setCkDeleteGroup(null)}
@@ -1224,7 +1224,7 @@ export default function Checklist() {
                 await supabase.from('checklist_items').delete().in('id', ids)
                 setCkDeleteGroup(null)
               }}
-              className="flex-1 h-12 rounded-[12px] bg-red-500 text-[14px] font-semibold text-white">
+              className="flex-1 h-12 rounded-full bg-red-500 text-[14px] font-semibold text-white">
               Supprimer
             </button>
           </div>
@@ -1234,7 +1234,7 @@ export default function Checklist() {
       {/* Modal Checklist */}
       {showCkModal && (
         <BottomSheet onClose={() => { setShowCkModal(false); setCkForm({ group: '', sharedWith: [] }); setCkShareSearch(''); setCkShareResults([]) }}>
-          <p className="text-[17px] font-semibold text-dark">Nouveau groupe</p>
+          <p className="text-[17px] tracking-tight font-semibold text-dark">Nouveau groupe</p>
           <TextField label="Nom du groupe" required autoFocus value={ckForm.group}
             onChange={e => setCkForm(f => ({ ...f, group: e.target.value }))}
             placeholder="Ex : Courses, Ménage..." />
@@ -1256,10 +1256,10 @@ export default function Checklist() {
               <input type="text" value={ckShareSearch}
                 onChange={e => setCkShareSearch(e.target.value)}
                 placeholder="Rechercher une personne..."
-                className="bg-soft rounded-[10px] h-12 px-4 text-[14px] text-dark outline-none placeholder:text-accent w-full"/>
+                className="bg-soft rounded-[12px] h-12 px-4 text-[14px] text-dark outline-none placeholder:text-accent w-full"/>
               {ckShareSearching && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[11px] text-muted">...</span>}
               {ckShareResults.length > 0 && (
-                <ul className="absolute left-0 right-0 top-[52px] bg-white rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
+                <ul className="absolute left-0 right-0 top-[52px] bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
                   {ckShareResults.filter(r => !ckForm.sharedWith.find(u => u.id === r.id)).map(r => {
                     const name = r.display_name || `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim()
                     return (
@@ -1291,7 +1291,7 @@ export default function Checklist() {
       {/* Modal gérer le partage d'un groupe */}
       {ckManageShareGroup !== null && (
         <BottomSheet onClose={() => { setCkManageShareGroup(null); setCkShareSearch(''); setCkShareResults([]) }}>
-          <p className="text-[17px] font-semibold text-dark">Partager « {ckManageShareGroup} »</p>
+          <p className="text-[17px] tracking-tight font-semibold text-dark">Partager « {ckManageShareGroup} »</p>
           {ckManageSelected.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {ckManageSelected.map(u => (
@@ -1308,10 +1308,10 @@ export default function Checklist() {
             <input type="text" value={ckShareSearch}
               onChange={e => setCkShareSearch(e.target.value)}
               placeholder="Rechercher une personne..."
-              className="bg-soft rounded-[10px] h-12 px-4 text-[14px] text-dark outline-none placeholder:text-accent w-full"/>
+              className="bg-soft rounded-[12px] h-12 px-4 text-[14px] text-dark outline-none placeholder:text-accent w-full"/>
             {ckShareSearching && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[11px] text-muted">...</span>}
             {ckShareResults.length > 0 && (
-              <ul className="absolute left-0 right-0 top-[52px] bg-white rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
+              <ul className="absolute left-0 right-0 top-[52px] bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
                 {ckShareResults.filter(r => !ckManageSelected.find(u => u.id === r.id)).map(r => {
                   const name = r.display_name || `${r.first_name ?? ''} ${r.last_name ?? ''}`.trim()
                   return (
@@ -1333,7 +1333,7 @@ export default function Checklist() {
                 <p className="text-[11px] text-muted mt-0.5">Chacun a ses propres coches</p>
               </div>
               <div onClick={() => toggleSeparateChecks(ckManageShareGroup)}
-                className={`relative w-11 h-6 rounded-full cursor-pointer transition-colors shrink-0 ${ckSeparateChecks[ckManageShareGroup] ? 'bg-primary' : 'bg-[#d5d3dc]'}`}>
+                className={`relative w-11 h-6 rounded-full cursor-pointer transition-colors shrink-0 ${ckSeparateChecks[ckManageShareGroup] ? 'bg-aurora' : 'bg-accent/40'}`}>
                 <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${ckSeparateChecks[ckManageShareGroup] ? 'translate-x-5' : 'translate-x-0.5'}`} />
               </div>
             </div>
@@ -1350,7 +1350,7 @@ export default function Checklist() {
       {/* Modal */}
       {showModal && (
         <BottomSheet onClose={() => setShowModal(false)}>
-          <p className="text-[17px] font-semibold text-dark">{editingId ? 'Modifier la tâche' : 'Nouvelle tâche'}</p>
+          <p className="text-[17px] tracking-tight font-semibold text-dark">{editingId ? 'Modifier la tâche' : 'Nouvelle tâche'}</p>
 
           <TextField label="Nom" required autoFocus value={form.label} error={error}
             onChange={e => { setForm(f => ({ ...f, label: e.target.value })); setError('') }}
@@ -1358,7 +1358,7 @@ export default function Checklist() {
 
           <div className="flex flex-col gap-1">
             <label className="text-[12px] font-medium text-muted">Lien Jira</label>
-            <div className="relative bg-soft rounded-[10px] h-12 flex items-center px-4 gap-2">
+            <div className="relative bg-soft rounded-[12px] h-12 flex items-center px-4 gap-2">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="shrink-0">
                 <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke="rgb(var(--color-accent))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                 <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke="rgb(var(--color-accent))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -1377,9 +1377,9 @@ export default function Checklist() {
                 onChange={e => { setGroupInput(e.target.value); setForm(f => ({ ...f, group: e.target.value })); setGroupOpen(true) }}
                 onFocus={() => setGroupOpen(true)}
                 placeholder="Sélectionne ou crée un groupe..."
-                className="bg-soft rounded-[10px] h-12 px-4 text-[14px] text-dark outline-none placeholder:text-accent w-full"/>
+                className="bg-soft rounded-[12px] h-12 px-4 text-[14px] text-dark outline-none placeholder:text-accent w-full"/>
               {groupOpen && (groupSuggestions.length > 0 || (groupInput.trim() && !allGroups.includes(groupInput.trim()))) && (
-                <ul className="absolute left-0 right-0 top-[52px] bg-white rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
+                <ul className="absolute left-0 right-0 top-[52px] bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
                   {groupSuggestions.map(g => (
                     <li key={g}>
                       <button className="w-full text-left px-4 py-3 text-[13px] text-dark hover:bg-soft"
@@ -1404,7 +1404,7 @@ export default function Checklist() {
 
           <div className="flex flex-col gap-2">
             <label className="text-[12px] font-medium text-muted">Tags</label>
-            <div className="relative bg-soft rounded-[10px] min-h-12 px-3 py-2 flex flex-wrap gap-2 items-center">
+            <div className="relative bg-soft rounded-[12px] min-h-12 px-3 py-2 flex flex-wrap gap-2 items-center">
               {form.tags.map((tag, i) => (
                 <span key={i} className={`flex items-center gap-1 text-[12px] font-medium px-2 py-1 rounded-full shrink-0 ${tagColor(tag.type)}`}>
                   {tagIcon(tag.type)}{tag.label}
@@ -1426,7 +1426,7 @@ export default function Checklist() {
                 ))}
               </div>
               {tagSuggestions.length > 0 && (
-                <ul className="absolute left-0 right-0 top-full mt-1 bg-white rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
+                <ul className="absolute left-0 right-0 top-full mt-1 bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
                   {tagSuggestions.map((s, i) => (
                     <li key={i}>
                       <button className="w-full text-left px-4 py-3 text-[13px] hover:bg-soft flex items-center gap-2"

@@ -14,6 +14,15 @@ export default {
         muted:   'rgb(var(--color-muted)   / <alpha-value>)',
         soft:    'rgb(var(--color-soft)    / <alpha-value>)',
         accent:  'rgb(var(--color-accent)  / <alpha-value>)',
+        'on-primary': 'rgb(var(--color-on-primary) / <alpha-value>)',
+        surface:       'var(--c-surface)',
+        elevated:      'var(--c-elevated)',
+        line:          'var(--c-line)',
+        'line-strong': 'var(--c-line-strong)',
+        scrim:         'var(--c-scrim)',
+      },
+      fontFamily: {
+        sans: ['var(--font-sans)'],
       },
       minHeight: {
         'touch': '44px',

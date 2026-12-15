@@ -407,9 +407,9 @@ export default function Sport() {
   return (
     <div className="relative min-h-dvh bg-base overflow-hidden">
       {/* Blobs décoratifs */}
-      <div className="absolute top-[-80px] left-[-60px] w-[320px] h-[320px] rounded-full bg-[#c4b5fd] opacity-20 blur-3xl pointer-events-none" />
-      <div className="absolute top-[200px] right-[-80px] w-[260px] h-[260px] rounded-full bg-[#a5f3fc] opacity-15 blur-3xl pointer-events-none" />
-      <div className="absolute top-[460px] left-[40px] w-[240px] h-[240px] rounded-full bg-[#fde68a] opacity-15 blur-3xl pointer-events-none" />
+      <div className="absolute top-[-80px] left-[-60px] w-[320px] h-[320px] rounded-full bg-[#c4b5fd] opacity-20 blur-3xl blob pointer-events-none" />
+      <div className="absolute top-[200px] right-[-80px] w-[260px] h-[260px] rounded-full bg-[#a5f3fc] opacity-15 blur-3xl blob pointer-events-none" />
+      <div className="absolute top-[460px] left-[40px] w-[240px] h-[240px] rounded-full bg-[#fde68a] opacity-15 blur-3xl blob pointer-events-none" />
 
 
       <AppHeader title="Sport" titleExtra={
@@ -423,10 +423,10 @@ export default function Sport() {
           </button>
           {showNutrition && (
             <div
-              className="absolute top-8 left-1/2 -translate-x-1/2 w-[220px] bg-white rounded-[12px] shadow-xl border border-soft p-3 z-50"
+              className="absolute top-8 left-1/2 -translate-x-1/2 w-[220px] bg-elevated rounded-[12px] shadow-xl border border-soft p-3 z-50"
               onClick={e => e.stopPropagation()}
             >
-              <p className="text-[11px] font-bold text-dark mb-2">Portions / repas</p>
+              <p className="text-[11px] font-semibold text-dark mb-2">Portions / repas</p>
               {[
                 { label: 'Riz (cru)', qty: '80–90 g' },
                 { label: 'Pâtes (crues)', qty: '80–90 g' },
@@ -447,7 +447,7 @@ export default function Sport() {
 
       {/* Calendar sub-header */}
       <div className="pt-[76px]">
-      <div className="sticky top-[76px] z-20 bg-[rgba(255,255,255,0.55)] border-b border-[rgba(255,255,255,0.8)] backdrop-blur-md px-[14px] pt-[14px] pb-[12px] flex flex-col gap-[12px]">
+      <div className="sticky top-[76px] z-20 bg-base/80 border-b border-line backdrop-blur-md px-[14px] pt-[14px] pb-[12px] flex flex-col gap-[12px]">
         <div className="flex items-center justify-between">
           <button onClick={() => setWeekStart(prev => addDays(prev, -7))} className="w-8 h-8 flex items-center justify-center">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="rgb(var(--color-dark))"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" /></svg>
@@ -478,17 +478,17 @@ export default function Sport() {
                 key={dateStr}
                 onClick={() => !isFuture && setSelectedDate(dateStr)}
                 disabled={isFuture}
-                className={`flex flex-1 flex-col h-[40px] items-center justify-start pt-[7px] gap-[4px] overflow-hidden px-[2px] rounded-[4px] transition-colors ${
+                className={`flex flex-1 flex-col h-[40px] items-center justify-start pt-[7px] gap-[4px] overflow-hidden px-[2px] rounded-[14px] transition-colors ${
                   isSelected ? 'bg-primary' : isToday ? 'border border-primary' : ''
                 } ${isFuture ? 'cursor-default' : ''}`}
               >
-                <span className={`text-[10px] font-semibold leading-none ${isSelected ? 'text-white' : isFuture ? 'text-accent' : 'text-[#8883aa]'}`}>
+                <span className={`text-[10px] font-semibold leading-none ${isSelected ? 'text-on-primary' : isFuture ? 'text-accent' : 'text-muted'}`}>
                   {DAY_LABELS[i]}
                 </span>
                 <div className="h-[14px] flex items-center justify-center">
                   {hasSession && (sessionType === 'cardio'
-                    ? <CardioIcon size={12} color={isSelected ? 'white' : 'rgb(var(--color-primary))'} />
-                    : <DumbbellIcon size={12} color={isSelected ? 'white' : 'rgb(var(--color-primary))'} />
+                    ? <CardioIcon size={12} color={isSelected ? 'rgb(var(--color-on-primary))' : 'rgb(var(--color-primary))'} />
+                    : <DumbbellIcon size={12} color={isSelected ? 'rgb(var(--color-on-primary))' : 'rgb(var(--color-primary))'} />
                   )}
                 </div>
               </button>
@@ -505,8 +505,8 @@ export default function Sport() {
         )}
 
         {!loading && dayExercises.length === 0 && (
-          <div className="bg-white/60 border border-accent/50 cc-border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2">
-            <p className="text-[22px] font-bold text-primary leading-tight">Aucun exercice</p>
+          <div className="bg-surface border border-line cc-border rounded-[16px] h-[64px] flex flex-col items-center justify-center mt-2">
+            <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">Aucun exercice</p>
             <p className="text-[11px] text-accent">pour le moment</p>
           </div>
         )}
@@ -566,20 +566,20 @@ export default function Sport() {
           return (
             <div key={exo.id} className="relative" style={{ zIndex: dayExercises.length - exoIdx }}>
               {isCottagecore && DECO[exoIdx % DECO.length]}
-            <div className="bg-white/60 border border-accent/50 cc-border rounded-[12px] overflow-hidden">
+            <div className="bg-surface border border-line cc-border rounded-[16px] overflow-hidden">
 
               {/* Exercise header */}
               <div className="flex items-center justify-between px-3 py-[13px]">
                 <div className="flex items-center gap-4">
                   <div className="relative w-[37px] h-[36px] shrink-0">
-                    <div className="absolute inset-0 bg-primary rounded-[4px]" />
+                    <div className="absolute inset-0 bg-primary rounded-full" />
                     <div className="absolute inset-0 flex items-center justify-center">
-                      <MuscleIcon muscleKey={exo.muscle} type={exo.type} size={18} color="white" />
+                      <MuscleIcon muscleKey={exo.muscle} type={exo.type} size={18} color="rgb(var(--color-on-primary))" />
                     </div>
                   </div>
                   <div className="flex flex-col gap-[3px]">
-                    <p className="text-[14px] font-semibold text-black leading-tight">{exo.name}</p>
-                    <p className="text-[10px] text-[#8883aa]">{exo.muscle ? MUSCLES.find(m => m.key === exo.muscle)?.label : (exo.type === 'strength' ? 'Musculation' : 'Cardio')}</p>
+                    <p className="text-[14px] font-semibold text-dark leading-tight">{exo.name}</p>
+                    <p className="text-[10px] text-muted">{exo.muscle ? MUSCLES.find(m => m.key === exo.muscle)?.label : (exo.type === 'strength' ? 'Musculation' : 'Cardio')}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -600,9 +600,9 @@ export default function Sport() {
               {showHeaders && (
                 <div className="flex items-center px-4 pb-1">
                   <span className="w-6 shrink-0" />
-                  <span className="flex-1 text-center text-[10px] text-[#8883aa] font-normal">PREC</span>
-                  <span className="flex-1 text-center text-[10px] text-[#8883aa] font-normal">{col2Label}</span>
-                  <span className="flex-1 text-center text-[10px] text-[#8883aa] font-normal">{col3Label}</span>
+                  <span className="flex-1 text-center text-[10px] text-muted font-normal">PREC</span>
+                  <span className="flex-1 text-center text-[10px] text-muted font-normal">{col2Label}</span>
+                  <span className="flex-1 text-center text-[10px] text-muted font-normal">{col3Label}</span>
                   <span className="w-[22px] shrink-0" />
                 </div>
               )}
@@ -613,10 +613,10 @@ export default function Sport() {
                 const editing = editingSet[set.id]
                 return (
                   <div key={set.id} className="flex items-center gap-1 px-4 py-[5px] bg-primary/[0.08]">
-                    <span className="w-6 text-[14px] font-semibold text-black shrink-0">{set.set_number}</span>
+                    <span className="w-6 text-[14px] font-semibold text-dark shrink-0">{set.set_number}</span>
                     <div className="flex-1 flex justify-center">
-                      <div className="bg-white/60 border border-accent cc-border rounded-[4px] px-1 py-[5px] w-[51px] flex items-center justify-center">
-                        <span className="text-[10px] text-[#8883aa]">{precText}</span>
+                      <div className="bg-surface border border-line cc-border rounded-[8px] px-1 py-[5px] w-[51px] flex items-center justify-center">
+                        <span className="text-[10px] text-muted">{precText}</span>
                       </div>
                     </div>
                     <div className="flex-1 flex justify-center">
@@ -626,19 +626,19 @@ export default function Sport() {
                             type="number" inputMode="decimal" min="0" placeholder="—"
                             value={editing.weight ?? ''}
                             onChange={e => setEditingSet(prev => ({ ...prev, [set.id]: { ...prev[set.id], weight: e.target.value } }))}
-                            className="w-[51px] bg-white/60 border border-primary cc-border rounded-[4px] text-[10px] text-black text-center outline-none py-[5px]"
+                            className="w-[51px] bg-surface border border-line-strong cc-border rounded-[8px] text-[10px] text-dark text-center outline-none py-[5px]"
                           />
                         ) : (
                           <input
                             type="number" inputMode="numeric" min="0" placeholder="—"
                             value={editing.kcal ?? ''}
                             onChange={e => setEditingSet(prev => ({ ...prev, [set.id]: { ...prev[set.id], kcal: e.target.value } }))}
-                            className="w-[51px] bg-white/60 border border-primary cc-border rounded-[4px] text-[10px] text-black text-center outline-none py-[5px]"
+                            className="w-[51px] bg-surface border border-line-strong cc-border rounded-[8px] text-[10px] text-dark text-center outline-none py-[5px]"
                           />
                         )
                       ) : (
-                        <div className="bg-white/60 border border-accent cc-border rounded-[4px] px-1 py-[5px] w-[51px] flex items-center justify-center">
-                          <span className="text-[10px] text-black">
+                        <div className="bg-surface border border-line cc-border rounded-[8px] px-1 py-[5px] w-[51px] flex items-center justify-center">
+                          <span className="text-[10px] text-dark">
                             {exo.type === 'strength' ? (set.weight_kg ?? '—') : (set.kcal ?? '—')}
                           </span>
                         </div>
@@ -651,19 +651,19 @@ export default function Sport() {
                             type="number" inputMode="numeric" min="0" placeholder="—"
                             value={editing.reps ?? ''}
                             onChange={e => setEditingSet(prev => ({ ...prev, [set.id]: { ...prev[set.id], reps: e.target.value } }))}
-                            className="w-[51px] bg-white/60 border border-primary cc-border rounded-[4px] text-[10px] text-black text-center outline-none py-[5px]"
+                            className="w-[51px] bg-surface border border-line-strong cc-border rounded-[8px] text-[10px] text-dark text-center outline-none py-[5px]"
                           />
                         ) : (
                           <input
                             type="text" placeholder="min"
                             value={editing.duration ?? ''}
                             onChange={e => setEditingSet(prev => ({ ...prev, [set.id]: { ...prev[set.id], duration: e.target.value } }))}
-                            className="w-[51px] bg-white/60 border border-primary cc-border rounded-[4px] text-[10px] text-black text-center outline-none py-[5px]"
+                            className="w-[51px] bg-surface border border-line-strong cc-border rounded-[8px] text-[10px] text-dark text-center outline-none py-[5px]"
                           />
                         )
                       ) : (
-                        <div className="bg-white/60 border border-accent cc-border rounded-[4px] px-1 py-[5px] w-[51px] flex items-center justify-center">
-                          <span className="text-[10px] text-black">
+                        <div className="bg-surface border border-line cc-border rounded-[8px] px-1 py-[5px] w-[51px] flex items-center justify-center">
+                          <span className="text-[10px] text-dark">
                             {exo.type === 'strength' ? (set.reps ?? '—') : formatDuration(set.duration_seconds)}
                           </span>
                         </div>
@@ -684,10 +684,10 @@ export default function Sport() {
                 const displayNum = exo.sport_sets.length + pi + 1
                 return (
                   <div key={pi} className="flex items-center gap-1 px-4 py-[5px]">
-                    <span className="w-6 text-[14px] font-semibold text-black shrink-0">{displayNum}</span>
+                    <span className="w-6 text-[14px] font-semibold text-dark shrink-0">{displayNum}</span>
                     <div className="flex-1 flex justify-center">
-                      <div className="bg-white/60 border border-accent cc-border rounded-[4px] px-1 py-[5px] w-[51px] flex items-center justify-center">
-                        <span className="text-[10px] text-[#8883aa]">
+                      <div className="bg-surface border border-line cc-border rounded-[8px] px-1 py-[5px] w-[51px] flex items-center justify-center">
+                        <span className="text-[10px] text-muted">
                           {getPrecText(perf, displayNum, exo.type)}
                         </span>
                       </div>
@@ -706,7 +706,7 @@ export default function Sport() {
                               rows[pi] = { ...rows[pi], weight: e.target.value }
                               return { ...prev, [exo.id]: rows }
                             })}
-                            className="w-[51px] bg-white/60 border border-primary cc-border rounded-[4px] text-[10px] text-black text-center outline-none py-[5px]"
+                            className="w-[51px] bg-surface border border-line-strong cc-border rounded-[8px] text-[10px] text-dark text-center outline-none py-[5px]"
                           />
                         </div>
                         <div className="flex-1 flex justify-center">
@@ -718,7 +718,7 @@ export default function Sport() {
                               rows[pi] = { ...rows[pi], reps: e.target.value }
                               return { ...prev, [exo.id]: rows }
                             })}
-                            className="w-[51px] bg-white/60 border border-primary cc-border rounded-[4px] text-[10px] text-black text-center outline-none py-[5px]"
+                            className="w-[51px] bg-surface border border-line-strong cc-border rounded-[8px] text-[10px] text-dark text-center outline-none py-[5px]"
                           />
                         </div>
                       </>
@@ -733,7 +733,7 @@ export default function Sport() {
                               rows[pi] = { ...rows[pi], kcal: e.target.value }
                               return { ...prev, [exo.id]: rows }
                             })}
-                            className="w-[51px] bg-white/60 border border-primary cc-border rounded-[4px] text-[10px] text-black text-center outline-none py-[5px]"
+                            className="w-[51px] bg-surface border border-line-strong cc-border rounded-[8px] text-[10px] text-dark text-center outline-none py-[5px]"
                           />
                         </div>
                         <div className="flex-1 flex justify-center">
@@ -745,7 +745,7 @@ export default function Sport() {
                               rows[pi] = { ...rows[pi], duration: e.target.value }
                               return { ...prev, [exo.id]: rows }
                             })}
-                            className="w-[51px] bg-white/60 border border-primary cc-border rounded-[4px] text-[10px] text-black text-center outline-none py-[5px]"
+                            className="w-[51px] bg-surface border border-line-strong cc-border rounded-[8px] text-[10px] text-dark text-center outline-none py-[5px]"
                           />
                         </div>
                       </>
@@ -784,7 +784,7 @@ export default function Sport() {
       <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
         <button
           onClick={() => setShowAddExercise(true)}
-          className={`w-full h-full bg-primary rounded-[12px] text-white text-[14px] font-semibold${isCottagecore ? ' border-2 cc-border' : ''}`}
+          className={`w-full h-full bg-primary rounded-full text-on-primary text-[14px] font-semibold${isCottagecore ? ' border-2 cc-border' : ''}`}
         >
           Ajouter un exercice
         </button>
@@ -802,7 +802,7 @@ export default function Sport() {
       {/* BottomSheet — Nouvel exercice */}
       {showAddExercise && (
         <BottomSheet onClose={() => { setShowAddExercise(false); setNewExerciseName(''); setNewExerciseType('strength'); setNewExerciseMuscle(null); setFilterMuscle(null) }} innerClassName="overflow-visible">
-          <h2 className="text-[17px] font-bold text-dark">Nouvel exercice</h2>
+          <h2 className="text-[17px] tracking-tight font-semibold text-dark">Nouvel exercice</h2>
 
           {/* Nom autocomplete */}
           <div className="relative flex flex-col">
@@ -814,7 +814,7 @@ export default function Sport() {
               onFocus={() => setShowSuggestions(true)}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
               autoFocus
-              className="h-12 w-full px-4 bg-soft rounded-[10px] text-[14px] text-dark placeholder-accent outline-none"
+              className="h-12 w-full px-4 bg-soft rounded-[12px] text-[14px] text-dark placeholder-accent outline-none"
             />
             {showSuggestions && (() => {
               const suggestions = allExercises
@@ -825,7 +825,7 @@ export default function Sport() {
                 })
                 .slice(0, 6)
               return suggestions.length > 0 ? (
-                <ul onClick={e => e.stopPropagation()} className="absolute left-0 right-0 bottom-full mb-1 bg-white rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
+                <ul onClick={e => e.stopPropagation()} className="absolute left-0 right-0 bottom-full mb-1 bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
                   {suggestions.map(({ name, muscle }) => (
                     <li key={name}>
                       <button
@@ -857,9 +857,9 @@ export default function Sport() {
                 <button
                   key={m.key}
                   onPointerDown={e => { e.preventDefault(); setFilterMuscle(active ? null : m.key); if (!active) setNewExerciseMuscle(m.key); else setNewExerciseMuscle(null) }}
-                  className={`shrink-0 flex items-center gap-1.5 px-3 h-9 rounded-[20px] text-[12px] font-semibold transition-colors ${active ? 'bg-primary text-white' : 'bg-soft text-muted'}`}
+                  className={`shrink-0 flex items-center gap-1.5 px-3 h-9 rounded-[20px] text-[12px] font-semibold transition-colors ${active ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}
                 >
-                  <span>{m.icon(active ? 'white' : 'rgb(var(--color-primary))')}</span>
+                  <span>{m.icon(active ? 'rgb(var(--color-on-primary))' : 'rgb(var(--color-primary))')}</span>
                   {m.label}
                 </button>
               )
@@ -873,7 +873,7 @@ export default function Sport() {
               ['cardio', 'Cardio', <CardioIcon color="currentColor" />],
             ].map(([val, label, icon]) => (
               <button key={val} onClick={() => setNewExerciseType(val)}
-                className={`flex-1 h-10 rounded-[8px] text-[13px] font-semibold transition-colors flex items-center justify-center gap-1.5 ${newExerciseType === val ? 'bg-primary text-white' : 'text-muted'}`}>
+                className={`flex-1 h-10 rounded-[8px] text-[13px] font-semibold transition-colors flex items-center justify-center gap-1.5 ${newExerciseType === val ? 'bg-primary text-on-primary' : 'text-muted'}`}>
                 {icon}
                 {label}
               </button>
@@ -883,7 +883,7 @@ export default function Sport() {
           <button
             onClick={handleAddExercise}
             disabled={!newExerciseName.trim() || saving}
-            className="h-12 w-full bg-primary disabled:opacity-50 text-white font-semibold rounded-[12px]">
+            className="h-12 w-full bg-primary disabled:opacity-50 text-on-primary font-semibold rounded-full">
             {saving ? 'Ajout…' : 'Ajouter'}
           </button>
         </BottomSheet>
@@ -892,14 +892,14 @@ export default function Sport() {
       {/* BottomSheet — Édition exercice */}
       {editingExercise && (
         <BottomSheet onClose={() => setEditingExercise(null)} innerClassName="overflow-visible">
-          <h2 className="text-[17px] font-bold text-dark">Modifier l'exercice</h2>
+          <h2 className="text-[17px] tracking-tight font-semibold text-dark">Modifier l'exercice</h2>
           <input
             type="text"
             placeholder="Nom de l'exercice"
             value={editingExercise.name}
             onChange={e => setEditingExercise(prev => ({ ...prev, name: e.target.value }))}
             autoFocus
-            className="h-12 w-full px-4 bg-soft rounded-[10px] text-[14px] text-dark placeholder-accent outline-none"
+            className="h-12 w-full px-4 bg-soft rounded-[12px] text-[14px] text-dark placeholder-accent outline-none"
           />
           <div className="flex flex-wrap gap-2">
             {MUSCLES.map(m => {
@@ -908,9 +908,9 @@ export default function Sport() {
                 <button
                   key={m.key}
                   onPointerDown={e => { e.preventDefault(); setEditingExercise(prev => ({ ...prev, muscle: active ? null : m.key })) }}
-                  className={`shrink-0 flex items-center gap-1.5 px-3 h-9 rounded-[20px] text-[12px] font-semibold transition-colors ${active ? 'bg-primary text-white' : 'bg-soft text-muted'}`}
+                  className={`shrink-0 flex items-center gap-1.5 px-3 h-9 rounded-[20px] text-[12px] font-semibold transition-colors ${active ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}
                 >
-                  <span>{m.icon(active ? 'white' : 'rgb(var(--color-primary))')}</span>
+                  <span>{m.icon(active ? 'rgb(var(--color-on-primary))' : 'rgb(var(--color-primary))')}</span>
                   {m.label}
                 </button>
               )
@@ -919,7 +919,7 @@ export default function Sport() {
           <button
             onClick={handleSaveExercise}
             disabled={!editingExercise.name.trim()}
-            className="h-12 w-full bg-primary disabled:opacity-50 text-white font-semibold rounded-[12px]">
+            className="h-12 w-full bg-primary disabled:opacity-50 text-on-primary font-semibold rounded-full">
             Enregistrer
           </button>
         </BottomSheet>

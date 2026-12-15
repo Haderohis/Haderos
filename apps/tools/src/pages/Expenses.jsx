@@ -21,8 +21,8 @@ function remainingAmount(expense) {
 
 function statusLabel(expense) {
   const rem = remainingAmount(expense)
-  if (rem === 0) return { label: 'Soldé', color: '#22c55e', bg: '#f0fdf4' }
-  if (rem < Number(expense.amount)) return { label: 'Partiel', color: '#f59e0b', bg: '#fffbeb' }
+  if (rem === 0) return { label: 'Soldé', color: '#22c55e', bg: 'rgba(34,197,94,0.14)' }
+  if (rem < Number(expense.amount)) return { label: 'Partiel', color: '#f59e0b', bg: 'rgba(245,158,11,0.14)' }
   return { label: 'En attente', color: 'rgb(var(--color-primary))', bg: 'rgb(var(--color-soft))' }
 }
 
@@ -49,7 +49,7 @@ function TagInput({ tags, onChange, input, onInputChange, suggestions = [] }) {
   return (
     <div className="flex flex-col gap-2">
       <label className="text-[12px] font-medium text-muted">Tags</label>
-      <div className="relative bg-soft rounded-[10px] min-h-12 px-3 py-2 flex flex-wrap gap-2 items-center">
+      <div className="relative bg-soft rounded-[12px] min-h-12 px-3 py-2 flex flex-wrap gap-2 items-center">
         {tags.map(t => (
           <span key={t} className="flex items-center gap-1 bg-primary/20 text-primary text-[12px] font-medium px-2 py-1 rounded-full shrink-0">
             {t}
@@ -65,7 +65,7 @@ function TagInput({ tags, onChange, input, onInputChange, suggestions = [] }) {
           className="bg-transparent text-[14px] text-dark outline-none placeholder:text-accent min-w-[80px] flex-1"
         />
         {shown.length > 0 && (
-          <ul className="absolute left-0 right-0 top-full mt-1 bg-white rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
+          <ul className="absolute left-0 right-0 top-full mt-1 bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
             {shown.map(s => (
               <li key={s}>
                 <button type="button" className="w-full text-left px-4 py-3 text-[13px] hover:bg-soft"
@@ -167,7 +167,7 @@ function NewExpenseModal({ currentUserId, onClose, onSaved, initialExpense, allT
 
   return (
     <BottomSheet onClose={onClose}>
-      <p className="text-[17px] font-semibold text-dark">{isEdit ? 'Modifier la dépense' : 'Nouvelle dépense'}</p>
+      <p className="text-[17px] tracking-tight font-semibold text-dark">{isEdit ? 'Modifier la dépense' : 'Nouvelle dépense'}</p>
       <TextField label="Description" required autoFocus value={description}
         onChange={e => setDescription(e.target.value)} placeholder="Ex : Resto, courses…" />
       <TextField label="Montant (€)" required type="number" inputMode="decimal" value={amount}
@@ -263,11 +263,11 @@ function ExpenseDetailModal({ expense, currentUserId, profiles, onClose, onSaved
       {/* En-tête dépense */}
       <div className="flex justify-between items-start gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-[17px] font-semibold text-dark leading-tight">{expense.description}</p>
+          <p className="text-[17px] tracking-tight font-semibold text-dark leading-tight">{expense.description}</p>
           <p className="text-[12px] text-muted mt-0.5">Payé par {profileName(expense.payer_id)}</p>
         </div>
         <div className="text-right shrink-0">
-          <p className="text-[17px] font-bold text-dark">{fmt(expense.amount)}</p>
+          <p className="text-[17px] tracking-tight font-semibold text-dark">{fmt(expense.amount)}</p>
           <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full"
             style={{ color: status.color, background: status.bg }}>{status.label}</span>
         </div>
@@ -279,9 +279,9 @@ function ExpenseDetailModal({ expense, currentUserId, profiles, onClose, onSaved
           <span className="text-[11px] text-muted">{isDone ? 'Remboursé intégralement' : `${fmt(paid)} remboursé`}</span>
           <span className="text-[11px] font-semibold" style={{ color: barColor }}>{pct}%</span>
         </div>
-        <div className="h-[4px] rounded-full bg-[#f0ebfa] overflow-hidden">
+        <div className="h-[4px] rounded-full bg-soft overflow-hidden">
           <div className="h-full rounded-full transition-all duration-500"
-            style={{ width: `${pct}%`, background: barColor }} />
+            style={{ width: `${pct}%`, background: isDone || pct === 0 ? barColor : 'var(--progress)' }} />
         </div>
       </div>
 
@@ -293,9 +293,9 @@ function ExpenseDetailModal({ expense, currentUserId, profiles, onClose, onSaved
             <div key={r.id} className="flex gap-3">
               {/* Colonne timeline : dot centré, lignes au-dessus et en-dessous */}
               <div className="self-stretch flex flex-col items-center w-3 shrink-0">
-                <div className="flex-1 w-px bg-[#e8e0f5]" style={{ visibility: i > 0 ? 'visible' : 'hidden' }} />
+                <div className="flex-1 w-px bg-line" style={{ visibility: i > 0 ? 'visible' : 'hidden' }} />
                 <div className="w-2 h-2 rounded-full bg-[#22c55e] shrink-0" />
-                <div className="flex-1 w-px bg-[#e8e0f5]" style={{ visibility: i < sorted.length - 1 ? 'visible' : 'hidden' }} />
+                <div className="flex-1 w-px bg-line" style={{ visibility: i < sorted.length - 1 ? 'visible' : 'hidden' }} />
               </div>
               {/* Contenu */}
               <div className="flex items-center gap-2 py-1.5 flex-1 min-w-0">
@@ -322,7 +322,7 @@ function ExpenseDetailModal({ expense, currentUserId, profiles, onClose, onSaved
       {/* Formulaire remboursement */}
       {!isDone && (
         <>
-          {sorted.length > 0 && <div className="h-px bg-[#f0ebfa] -mt-2" />}
+          {sorted.length > 0 && <div className="h-px bg-soft -mt-2" />}
           <p className="text-[14px] font-semibold text-dark">
             Ajouter un remboursement
             <span className="text-[12px] font-normal text-muted ml-2">Reste : {fmt(remaining)}</span>
@@ -358,7 +358,7 @@ function ExpenseCard({ expense, profiles, onOpen, onEdit, onDelete, isCottagecor
   }
 
   return (
-    <div className={`bg-white/70 border backdrop-blur-sm rounded-[16px] relative transition-all ${isCottagecore ? 'cc-border' : 'border-white/85'} ${isDone ? 'opacity-50 grayscale' : ''}`}>
+    <div className={`bg-surface border backdrop-blur-sm rounded-[16px] relative transition-all ${isCottagecore ? 'cc-border' : 'border-line'} ${isDone ? 'opacity-50 grayscale' : ''}`}>
       {isCottagecore && decoIdx === 0 && <><Mushroom  width={24} rotate={15}  style={{ position:'absolute', left:-10, top:-9,    zIndex:10, pointerEvents:'none' }} /><Flower    width={15} rotate={25}  style={{ position:'absolute', left:'40%',top:-9,    zIndex:10, pointerEvents:'none' }} /><LeafBig   width={20} rotate={-10} style={{ position:'absolute', right:-8,  top:-7,    zIndex:10, pointerEvents:'none' }} /><LeafSmall width={13} rotate={60}  style={{ position:'absolute', right:-6,  bottom:-6, zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={-30} style={{ position:'absolute', left:'35%',bottom:-8, zIndex:10, pointerEvents:'none' }} /></>}
       {isCottagecore && decoIdx === 1 && <><LeafBig   width={24} rotate={-20} style={{ position:'absolute', left:'32%', top:-9,   zIndex:10, pointerEvents:'none' }} /><Mushroom  width={20} rotate={-5}  style={{ position:'absolute', right:-8,  top:-8,   zIndex:10, pointerEvents:'none' }} /><Flower    width={16} rotate={30}  style={{ position:'absolute', left:-7,   top:'25%', zIndex:10, pointerEvents:'none' }} /><LeafSmall width={13} rotate={55}  style={{ position:'absolute', right:-5,  bottom:-6, zIndex:10, pointerEvents:'none' }} /><LeafSmall width={12} rotate={80}  style={{ position:'absolute', left:'48%',bottom:-6, zIndex:10, pointerEvents:'none' }} /></>}
       {isCottagecore && decoIdx === 2 && <><Flower    width={17} rotate={-35} style={{ position:'absolute', left:-8,   top:-9,    zIndex:10, pointerEvents:'none' }} /><LeafSmall width={13} rotate={70}  style={{ position:'absolute', left:'42%', top:-7,    zIndex:10, pointerEvents:'none' }} /><LeafBig   width={20} rotate={15}  style={{ position:'absolute', right:-8,  top:-7,    zIndex:10, pointerEvents:'none' }} /><Mushroom  width={22} rotate={10}  style={{ position:'absolute', right:-9,  bottom:-9, zIndex:10, pointerEvents:'none' }} /><Flower    width={13} rotate={-20} style={{ position:'absolute', left:'30%',bottom:-7, zIndex:10, pointerEvents:'none' }} /></>}
@@ -367,7 +367,7 @@ function ExpenseCard({ expense, profiles, onOpen, onEdit, onDelete, isCottagecor
       {dotMenuOpen && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setDotMenuOpen(false)} />
-          <div className="absolute top-10 right-3 z-20 bg-white rounded-[12px] shadow-lg border border-[#f0ebfa] overflow-hidden min-w-[140px]">
+          <div className="absolute top-10 right-3 z-20 bg-elevated rounded-[12px] shadow-lg border border-line overflow-hidden min-w-[140px]">
             <button
               onClick={() => { setDotMenuOpen(false); onEdit(expense) }}
               className="flex items-center px-4 py-3 text-[14px] text-dark w-full text-left active:bg-soft"
@@ -376,7 +376,7 @@ function ExpenseCard({ expense, profiles, onOpen, onEdit, onDelete, isCottagecor
             </button>
             {!isDone && (
               <>
-                <div className="h-px bg-[#f0ebfa]" />
+                <div className="h-px bg-soft" />
                 <button
                   onClick={() => { setDotMenuOpen(false); onDelete(expense) }}
                   className="flex items-center px-4 py-3 text-[14px] text-red-500 w-full text-left active:bg-red-50"
@@ -417,9 +417,9 @@ function ExpenseCard({ expense, profiles, onOpen, onEdit, onDelete, isCottagecor
           <span className="text-[11px] font-semibold" style={{ color: barColor }}>{fmt(paid)} / {fmt(expense.amount)}</span>
           <span className="text-[11px] font-semibold" style={{ color: barColor }}>{pct}%</span>
         </div>
-        <div className="h-[4px] rounded-full bg-[#f0ebfa] overflow-hidden">
+        <div className="h-[4px] rounded-full bg-soft overflow-hidden">
           <div className="h-full rounded-full transition-all duration-500"
-            style={{ width: `${pct}%`, background: barColor }} />
+            style={{ width: `${pct}%`, background: isDone || pct === 0 ? barColor : 'var(--progress)' }} />
         </div>
       </div>
     </div>
@@ -507,16 +507,16 @@ export default function Expenses() {
     <div className="relative w-full h-dvh overflow-hidden bg-base">
 
       {/* Blobs */}
-      <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl pointer-events-none" />
-      <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-25 blur-3xl pointer-events-none" />
-      <div className="absolute -left-8 top-52 w-60 h-60 rounded-full bg-[#bbf7d0] opacity-20 blur-3xl pointer-events-none" />
-      <div className="absolute left-40 top-[460px] w-64 h-64 rounded-full bg-[#fed7aa] opacity-25 blur-3xl pointer-events-none" />
+      <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl blob pointer-events-none" />
+      <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-25 blur-3xl blob pointer-events-none" />
+      <div className="absolute -left-8 top-52 w-60 h-60 rounded-full bg-[#bbf7d0] opacity-20 blur-3xl blob pointer-events-none" />
+      <div className="absolute left-40 top-[460px] w-64 h-64 rounded-full bg-[#fed7aa] opacity-25 blur-3xl blob pointer-events-none" />
 
       <AppHeader title="Dépenses" />
 
       {/* Barre recherche */}
-      <div className="absolute top-[76px] left-0 right-0 h-[66px] bg-white/55 border-b border-white/80 backdrop-blur-md z-10 flex items-center px-[14px] gap-2">
-        <div className="flex-1 flex items-center gap-2 bg-white/70 border border-white/85 rounded-[8px] h-[44px] px-3">
+      <div className="absolute top-[76px] left-0 right-0 h-[66px] bg-base/80 border-b border-line backdrop-blur-md z-10 flex items-center px-[14px] gap-2">
+        <div className="flex-1 flex items-center gap-2 bg-surface border border-line rounded-full h-[44px] pl-4 pr-3">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="rgb(var(--color-accent))">
             <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
           </svg>
@@ -531,17 +531,17 @@ export default function Expenses() {
         <div className="relative shrink-0">
           <button
             onClick={() => setFilterDropdownOpen(o => !o)}
-            className={`w-[34px] h-[34px] rounded-[8px] flex items-center justify-center border transition-all relative ${
+            className={`w-[40px] h-[40px] rounded-full flex items-center justify-center border transition-all relative ${
               filter === 'done' || tagFilters.length > 0
-                ? 'bg-primary/[0.12] border-accent'
-                : 'bg-white/75 border-white/85'
+                ? 'bg-primary/[0.08] border-line-strong'
+                : 'bg-surface border-line'
             }`}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill={filter === 'done' || tagFilters.length > 0 ? 'rgb(var(--color-primary))' : 'rgb(var(--color-muted))'}>
               <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z" />
             </svg>
             {tagFilters.length > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 bg-primary rounded-full text-white text-[9px] font-bold flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-primary rounded-full text-on-primary text-[9px] font-semibold flex items-center justify-center">
                 {tagFilters.length}
               </span>
             )}
@@ -549,13 +549,13 @@ export default function Expenses() {
           {filterDropdownOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setFilterDropdownOpen(false)} />
-              <div className="absolute top-[38px] right-0 z-20 bg-white rounded-[12px] shadow-lg border border-[#f0ebfa] min-w-[220px]">
+              <div className="absolute top-[38px] right-0 z-20 bg-elevated rounded-[12px] shadow-lg border border-line min-w-[220px]">
                 {/* Soldés */}
                 <button
                   onClick={() => { setFilter(f => f === 'done' ? null : 'done'); setFilterDropdownOpen(false) }}
                   className="flex items-center gap-3 px-4 py-3 w-full text-left active:bg-soft"
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill={filter === 'done' ? '#22c55e' : '#a0a0b0'}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill={filter === 'done' ? '#22c55e' : 'rgb(var(--color-accent))'}>
                     <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
                   </svg>
                   <span className={`text-[13px] font-medium flex-1 ${filter === 'done' ? 'text-[#22c55e]' : 'text-dark'}`}>
@@ -570,7 +570,7 @@ export default function Expenses() {
                 {/* Tags */}
                 {allTags.length > 0 && (
                   <>
-                    <div className="h-px bg-[#f0ebfa]" />
+                    <div className="h-px bg-soft" />
                     <div className="px-3 pt-2 pb-2">
                       <p className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-2">Tags</p>
                       <div className="relative">
@@ -590,7 +590,7 @@ export default function Expenses() {
                           />
                         </div>
                         {filterTagInput && (
-                          <ul className="absolute left-0 right-0 top-[38px] bg-white rounded-[8px] shadow-lg z-30 overflow-hidden border border-soft">
+                          <ul className="absolute left-0 right-0 top-[38px] bg-elevated rounded-[8px] shadow-lg z-30 overflow-hidden border border-soft">
                             {allTags
                               .filter(t => t.includes(filterTagInput.toLowerCase()) && !tagFilters.includes(t))
                               .map(tag => (
@@ -634,23 +634,23 @@ export default function Expenses() {
             onClick={() => setFilter(f => f === 'owed' ? null : 'owed')}
             className={`flex-1 flex items-center justify-between rounded-[8px] h-[43px] px-2 border transition-all ${
               filter === 'owed'
-                ? 'bg-primary/[0.12] border-accent'
-                : 'bg-soft/60 border-[rgba(164,159,254,0.2)]'
+                ? 'bg-primary/[0.08] border-line-strong'
+                : 'bg-surface border-line'
             }`}
           >
-            <span className="text-[12px] text-[#8883aa]">On me doit</span>
-            <span className="text-[14px] font-bold text-accent">{fmt(totalOwed)}</span>
+            <span className="text-[12px] text-muted">On me doit</span>
+            <span className="text-[14px] font-semibold text-accent">{fmt(totalOwed)}</span>
           </button>
           <button
             onClick={() => setFilter(f => f === 'due' ? null : 'due')}
             className={`flex-1 flex items-center justify-between rounded-[8px] h-[43px] px-2 border transition-all ${
               filter === 'due'
                 ? 'bg-[rgba(245,158,11,0.12)] border-[#f59e0b]'
-                : 'bg-soft/60 border-[rgba(245,158,11,0.2)]'
+                : 'bg-surface border-line'
             }`}
           >
-            <span className="text-[12px] text-[#8883aa]">Je dois</span>
-            <span className="text-[14px] font-bold text-[#f59e0b]">{fmt(totalDue)}</span>
+            <span className="text-[12px] text-muted">Je dois</span>
+            <span className="text-[14px] font-semibold text-[#f59e0b]">{fmt(totalDue)}</span>
           </button>
         </div>
 
@@ -660,8 +660,8 @@ export default function Expenses() {
             <p className="text-center text-[13px] text-muted mt-8">Chargement…</p>
           )}
           {!loading && filtered.length === 0 && (
-            <div className={`bg-white/60 border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? "cc-border" : "border-accent/50"}`}>
-              <p className="text-[22px] font-bold text-primary leading-tight">Aucune dépense</p>
+            <div className={`bg-surface border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? "cc-border" : "border-accent/50"}`}>
+              <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">Aucune dépense</p>
               <p className="text-[11px] text-accent">pour le moment</p>
             </div>
           )}
@@ -689,7 +689,7 @@ export default function Expenses() {
               <div key={key} className="flex flex-col gap-3">
                 <div className="flex items-center gap-2 mt-1">
                   <span className="text-[11px] font-semibold text-accent whitespace-nowrap">{fmtLabel(key)}</span>
-                  <div className="flex-1 h-px bg-[#e8e0f5]" />
+                  <div className="flex-1 h-px bg-line" />
                 </div>
                 {items.map((e) => (
                   <ExpenseCard
@@ -713,7 +713,7 @@ export default function Expenses() {
       <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
         <button
           onClick={() => setShowNew(true)}
-          className={`w-full h-full bg-primary rounded-[12px] text-white text-[14px] font-semibold${isCottagecore ? ' cc-border border-2' : ''}`}
+          className={`w-full h-full bg-primary rounded-full text-on-primary text-[14px] font-semibold${isCottagecore ? ' cc-border border-2' : ''}`}
         >
           Ajouter une dépense
         </button>
@@ -747,7 +747,7 @@ export default function Expenses() {
       )}
       {deletingExpense && (
         <BottomSheet onClose={() => setDeletingExpense(null)}>
-          <p className="text-[17px] font-semibold text-dark">Supprimer la dépense ?</p>
+          <p className="text-[17px] tracking-tight font-semibold text-dark">Supprimer la dépense ?</p>
           <p className="text-[13px] text-muted -mt-2">
             « {deletingExpense.description} » sera définitivement supprimée ainsi que tous ses remboursements.
           </p>
@@ -761,13 +761,13 @@ export default function Expenses() {
               setDeletingExpense(null)
               fetchExpenses()
             }}
-            className="h-12 bg-red-500 text-white rounded-[12px] text-[14px] font-semibold disabled:opacity-40"
+            className="h-12 bg-red-500 text-white rounded-full text-[14px] font-semibold disabled:opacity-40"
           >
             {deleting ? 'Suppression…' : 'Supprimer'}
           </button>
           <button
             onClick={() => setDeletingExpense(null)}
-            className="h-12 bg-soft text-muted rounded-[12px] text-[14px] font-semibold"
+            className="h-12 bg-soft text-muted rounded-full text-[14px] font-semibold"
           >
             Annuler
           </button>

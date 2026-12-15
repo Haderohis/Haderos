@@ -45,14 +45,14 @@ function ColorBubble({ value, onChange, isCottagecore }) {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-9 z-50 bg-white rounded-[12px] shadow-lg p-2 flex gap-1.5 flex-wrap" style={{ width: 168 }}>
+          <div className="absolute right-0 top-9 z-50 bg-elevated rounded-[12px] shadow-lg p-2 flex gap-1.5 flex-wrap" style={{ width: 168 }}>
             {EVENT_COLORS.map(c => {
               const bg = isCottagecore ? c.barCC : c.bar
               return (
                 <div key={c.key}
                   onClick={() => { onChange(c.key); setOpen(false) }}
                   className="w-8 h-8 rounded-full cursor-pointer flex items-center justify-center shrink-0"
-                  style={{ background: bg, boxShadow: value === c.key ? `0 0 0 2px white, 0 0 0 3.5px ${bg}` : 'none' }}
+                  style={{ background: bg, boxShadow: value === c.key ? `0 0 0 2px var(--c-elevated), 0 0 0 3.5px ${bg}` : 'none' }}
                 >
                   {value === c.key && <svg width="13" height="13" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>}
                 </div>
@@ -229,7 +229,7 @@ function CalendarShareSheet({ onClose, user }) {
 
   return (
     <BottomSheet onClose={onClose} innerClassName="overflow-visible overflow-y-auto">
-      <h2 className="text-[17px] font-bold text-dark">Partager le calendrier</h2>
+      <h2 className="text-[17px] tracking-tight font-semibold text-dark">Partager le calendrier</h2>
 
       {loadingShares ? (
         <p className="text-[13px] text-muted">Chargement...</p>
@@ -237,10 +237,10 @@ function CalendarShareSheet({ onClose, user }) {
         <div className="flex flex-col gap-1">
           <p className="text-[12px] font-medium text-muted">Partages en cours</p>
           {uniqueShares.map(s => (
-            <div key={s.id} className="flex items-center justify-between bg-soft rounded-[10px] px-3 h-11">
+            <div key={s.id} className="flex items-center justify-between bg-soft rounded-[12px] px-3 h-11">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-full bg-white flex items-center justify-center shrink-0">
-                  <span className="text-[11px] font-bold text-primary">
+                <div className="w-7 h-7 rounded-full bg-elevated flex items-center justify-center shrink-0">
+                  <span className="text-[11px] font-semibold text-primary">
                     {((s.profile?.first_name?.[0] ?? '') + (s.profile?.last_name?.[0] ?? '')).toUpperCase() || '?'}
                   </span>
                 </div>
@@ -252,7 +252,7 @@ function CalendarShareSheet({ onClose, user }) {
                 </span>
                 <button
                   onClick={() => handleDeleteShare(s)}
-                  className="w-6 h-6 flex items-center justify-center rounded-full bg-white text-[#ef4444]"
+                  className="w-6 h-6 flex items-center justify-center rounded-full bg-elevated text-[#ef4444]"
                 >
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                     <path d="M18 6L6 18M6 6l12 12" />
@@ -266,9 +266,9 @@ function CalendarShareSheet({ onClose, user }) {
 
       <div className="flex flex-col gap-2">
         <label className="text-[12px] font-medium text-muted">Inviter quelqu'un</label>
-        <div className="relative bg-soft rounded-[10px] min-h-12 px-3 py-2 flex flex-wrap gap-2 items-center">
+        <div className="relative bg-soft rounded-[12px] min-h-12 px-3 py-2 flex flex-wrap gap-2 items-center">
           {added.map(p => (
-            <span key={p.id} className="flex items-center gap-1 text-[12px] font-medium px-2 py-1 rounded-full shrink-0 bg-white text-primary">
+            <span key={p.id} className="flex items-center gap-1 text-[12px] font-medium px-2 py-1 rounded-full shrink-0 bg-elevated text-primary">
               {displayName(p)}
               <button onPointerDown={e => { e.preventDefault(); toggle(p) }} className="leading-none min-w-0 min-h-0 w-4 h-4">&times;</button>
             </span>
@@ -282,7 +282,7 @@ function CalendarShareSheet({ onClose, user }) {
           />
           {searching && <span className="text-[11px] text-accent shrink-0">Recherche...</span>}
           {!searching && results.length > 0 && (
-            <ul className="absolute left-0 right-0 bottom-full mb-1 bg-white rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
+            <ul className="absolute left-0 right-0 bottom-full mb-1 bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
               {results.map(p => (
                 <li key={p.id}>
                   <button
@@ -290,7 +290,7 @@ function CalendarShareSheet({ onClose, user }) {
                     className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-soft"
                   >
                     <div className="w-8 h-8 rounded-full bg-soft flex items-center justify-center shrink-0">
-                      <span className="text-[12px] font-bold text-primary">
+                      <span className="text-[12px] font-semibold text-primary">
                         {((p.first_name?.[0] ?? '') + (p.last_name?.[0] ?? '')).toUpperCase() || '?'}
                       </span>
                     </div>
@@ -312,7 +312,7 @@ function CalendarShareSheet({ onClose, user }) {
         <button
           onClick={handleConfirm}
           disabled={saving}
-          className="h-12 w-full bg-primary text-white font-semibold text-[15px] rounded-[12px] disabled:opacity-60"
+          className="h-12 w-full bg-primary text-on-primary font-semibold text-[15px] rounded-full disabled:opacity-60"
         >
           {saving ? 'Envoi...' : `Envoyer ${added.length} invitation${added.length > 1 ? 's' : ''}`}
         </button>
@@ -662,14 +662,14 @@ export default function Calendar() {
   return (
     <div className="relative min-h-dvh bg-base overflow-hidden">
       {/* Blobs décoratifs */}
-      <div className="absolute -top-10 -left-10 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-20 blur-3xl pointer-events-none" />
-      <div className="absolute top-40 -right-16 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-15 blur-3xl pointer-events-none" />
+      <div className="absolute -top-10 -left-10 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-20 blur-3xl blob pointer-events-none" />
+      <div className="absolute top-40 -right-16 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-15 blur-3xl blob pointer-events-none" />
 
       <AppHeader title="Calendrier" titleExtra={shareChip} />
 
       <div className="pt-[76px]">
         {/* Navigation mois */}
-        <div className="sticky top-[76px] z-20 bg-base/90 backdrop-blur-sm px-4 py-2 flex items-center justify-between border-b border-white/60">
+        <div className="sticky top-[76px] z-20 bg-base/90 backdrop-blur-sm px-4 py-2 flex items-center justify-between border-b border-line">
           <button onClick={prevMonth} className="w-8 h-8 flex items-center justify-center" style={{ minWidth:0, minHeight:0 }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
               <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6z"/>
@@ -718,22 +718,22 @@ export default function Calendar() {
                           {sportType && (
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ opacity: 0.45 }}>
                               {sportType === 'cardio' ? (
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill={isSelected ? 'white' : isCottagecore ? '#a36252' : 'rgb(var(--color-primary))'}>
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill={isSelected ? 'rgb(var(--color-on-primary))' : isCottagecore ? '#a36252' : 'rgb(var(--color-primary))'}>
                                   <path d="M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z"/>
                                 </svg>
                               ) : (
-                                <svg width="22" height="22" viewBox="0 0 24 24" fill={isSelected ? 'white' : isCottagecore ? '#a36252' : 'rgb(var(--color-primary))'}>
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill={isSelected ? 'rgb(var(--color-on-primary))' : isCottagecore ? '#a36252' : 'rgb(var(--color-primary))'}>
                                   <path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29l-1.43-1.43z"/>
                                 </svg>
                               )}
                             </div>
                           )}
-                          <span className={`relative text-[13px] font-medium leading-none ${isSelected ? 'text-white' : 'text-dark'}`}>
+                          <span className={`relative text-[13px] font-medium leading-none ${isSelected ? 'text-on-primary' : 'text-dark'}`}>
                             {d}
                           </span>
                           {isPresent && (
                             <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full pointer-events-none"
-                              style={{ background: isSelected ? 'rgba(255,255,255,0.7)' : isCottagecore ? 'rgba(163,98,82,0.5)' : 'rgba(108,99,255,0.45)' }}
+                              style={{ background: isSelected ? 'rgb(var(--color-on-primary) / 0.7)' : isCottagecore ? 'rgba(163,98,82,0.5)' : 'rgb(var(--color-primary) / 0.45)' }}
                             />
                           )}
                         </div>
@@ -804,8 +804,8 @@ export default function Calendar() {
             </div>
 
             {selectedEvents.length === 0 && (
-              <div className={`bg-white/60 border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
-                <p className="text-[22px] font-bold text-primary leading-tight">Aucun événement</p>
+              <div className={`bg-surface border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
+                <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">Aucun événement</p>
                 <p className="text-[11px] text-accent">pour le moment</p>
               </div>
             )}
@@ -817,7 +817,7 @@ export default function Calendar() {
                   return (
                     <div
                       key={e.id}
-                      className={`relative rounded-[12px] px-4 py-3 ${isCottagecore ? 'cc-border' : ''}`}
+                      className={`relative rounded-[16px] px-4 py-3 border ${isCottagecore ? 'cc-border' : 'border-line'}`}
                       style={{ background: getEventColor(e.color, e.isMine, isCottagecore).card }}
                     >
                       {isCottagecore && EVENT_DECOS[decoIdx]}
@@ -828,7 +828,7 @@ export default function Calendar() {
                             {/* Mon event avec partenaire qui participe */}
                             {e.isMine && e.is_shared && (
                               <span
-                                className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 text-[#92400e]"
+                                className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 text-[#d97706]"
                                 style={{ background: 'rgba(251,191,36,0.3)' }}
                               >
                                 {partnerFirstName} participe
@@ -843,7 +843,7 @@ export default function Calendar() {
                             {/* Event du partenaire sans participation */}
                             {!e.isMine && !e.is_shared && (
                               <span
-                                className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 text-[#92400e]"
+                                className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 text-[#d97706]"
                                 style={{ background: 'rgba(251,191,36,0.3)' }}
                               >
                                 {e.partnerName}
@@ -894,7 +894,7 @@ export default function Calendar() {
       <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
         <button
           onClick={openAddEvent}
-          className={`w-full h-full bg-primary text-white font-semibold text-[15px] rounded-[12px] ${isCottagecore ? 'cc-border border-2' : ''}`}
+          className={`w-full h-full bg-primary text-on-primary font-semibold text-[15px] rounded-full ${isCottagecore ? 'cc-border border-2' : ''}`}
         >
           Ajouter un événement
         </button>
@@ -912,7 +912,7 @@ export default function Calendar() {
       {showAddEvent && (
         <BottomSheet onClose={() => setShowAddEvent(false)}>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[17px] font-bold text-dark">Nouvel événement</h2>
+            <h2 className="text-[17px] tracking-tight font-semibold text-dark">Nouvel événement</h2>
             <ColorBubble value={newColor} onChange={setNewColor} isCottagecore={isCottagecore} />
           </div>
 
@@ -948,7 +948,7 @@ export default function Calendar() {
               type="time"
               value={newTime}
               onChange={e => setNewTime(e.target.value)}
-              className="h-12 bg-soft rounded-[10px] px-3 text-[14px] text-dark outline-none [color-scheme:light]"
+              className="h-12 bg-soft rounded-[12px] px-3 text-[14px] text-dark outline-none"
             />
           </div>
 
@@ -960,7 +960,7 @@ export default function Calendar() {
               </div>
               <div
                 onClick={() => setNewShared(v => !v)}
-                className={`relative w-11 h-6 rounded-full cursor-pointer transition-colors shrink-0 ${newShared ? 'bg-primary' : 'bg-[#d5d3dc]'}`}
+                className={`relative w-11 h-6 rounded-full cursor-pointer transition-colors shrink-0 ${newShared ? 'bg-aurora' : 'bg-accent/40'}`}
               >
                 <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${newShared ? 'translate-x-5' : 'translate-x-0.5'}`} />
               </div>
@@ -977,7 +977,7 @@ export default function Calendar() {
       {editingEvent && (
         <BottomSheet onClose={() => setEditingEvent(null)}>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[17px] font-bold text-dark">Modifier l'événement</h2>
+            <h2 className="text-[17px] tracking-tight font-semibold text-dark">Modifier l'événement</h2>
             <ColorBubble value={newColor} onChange={setNewColor} isCottagecore={isCottagecore} />
           </div>
 
@@ -1013,7 +1013,7 @@ export default function Calendar() {
               type="time"
               value={newTime}
               onChange={e => setNewTime(e.target.value)}
-              className="h-12 bg-soft rounded-[10px] px-3 text-[14px] text-dark outline-none [color-scheme:light]"
+              className="h-12 bg-soft rounded-[12px] px-3 text-[14px] text-dark outline-none"
             />
           </div>
 
@@ -1025,7 +1025,7 @@ export default function Calendar() {
               </div>
               <div
                 onClick={() => setNewShared(v => !v)}
-                className={`relative w-11 h-6 rounded-full cursor-pointer transition-colors shrink-0 ${newShared ? 'bg-primary' : 'bg-[#d5d3dc]'}`}
+                className={`relative w-11 h-6 rounded-full cursor-pointer transition-colors shrink-0 ${newShared ? 'bg-aurora' : 'bg-accent/40'}`}
               >
                 <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${newShared ? 'translate-x-5' : 'translate-x-0.5'}`} />
               </div>

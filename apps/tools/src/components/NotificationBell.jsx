@@ -29,7 +29,7 @@ function ShareRequestItem({ n, onAccept, onDecline }) {
             <div className="flex gap-2 mt-2">
               <button
                 onClick={() => onAccept(n)}
-                className="flex-1 h-8 bg-primary text-white text-[12px] font-semibold rounded-[8px]"
+                className="flex-1 h-8 bg-primary text-on-primary text-[12px] font-semibold rounded-[8px]"
               >
                 Accepter
               </button>
@@ -79,15 +79,15 @@ export default function NotificationBell({ notifications, unreadCount, onOpen, o
             fill={unreadCount > 0 ? 'rgb(var(--color-primary))' : 'rgb(var(--color-muted))'} />
         </svg>
         {unreadCount > 0 && (
-          <span className="absolute top-1.5 right-1.5 w-[18px] h-[18px] rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center leading-none">
+          <span className="absolute top-1.5 right-1.5 w-[18px] h-[18px] rounded-full bg-aurora text-on-primary text-[10px] font-semibold flex items-center justify-center leading-none">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute top-[46px] right-0 z-50 w-[300px] bg-white rounded-[14px] shadow-xl border border-[#f0ebfa] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#f0ebfa] flex items-center justify-between">
+        <div className="absolute top-[46px] right-0 z-50 w-[300px] bg-elevated rounded-[14px] shadow-xl border border-line overflow-hidden">
+          <div className="px-4 py-3 border-b border-line flex items-center justify-between">
             <p className="text-[13px] font-semibold text-dark">Notifications</p>
             {notifications.length > 0 && (
               <button onClick={onDeleteAll} className="text-[11px] text-accent hover:text-[#ef4444] transition-colors">
@@ -99,12 +99,12 @@ export default function NotificationBell({ notifications, unreadCount, onOpen, o
             <div className="px-4 py-6 flex flex-col items-center gap-2">
               <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
                 <path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 002 2zm6-6V11c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 00-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"
-                  fill="#d0c9e8" />
+                  fill="rgb(var(--color-soft))" />
               </svg>
               <p className="text-[13px] text-accent">Aucune notification pour le moment</p>
             </div>
           ) : (
-            <ul className="max-h-[400px] overflow-y-auto divide-y divide-[#f0ebfa]">
+            <ul className="max-h-[400px] overflow-y-auto divide-y divide-line">
               {notifications.map(n =>
                 (n.type === 'collection_share_request' || n.type === 'calendar_share_request') ? (
                   <ShareRequestItem

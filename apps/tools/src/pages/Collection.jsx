@@ -28,19 +28,19 @@ function ConfirmSheet({ title, message, confirmLabel = 'Supprimer', onConfirm, o
   }
   return (
     <BottomSheet onClose={onClose}>
-      <h2 className="text-[17px] font-bold text-dark">{title}</h2>
+      <h2 className="text-[17px] tracking-tight font-semibold text-dark">{title}</h2>
       {message && <p className="text-[14px] text-muted leading-snug">{message}</p>}
       <div className="flex gap-3 mt-2">
         <button
           onClick={onClose}
-          className="flex-1 h-12 bg-soft text-primary font-semibold rounded-[12px]"
+          className="flex-1 h-12 bg-soft text-primary font-semibold rounded-full"
         >
           Annuler
         </button>
         <button
           onClick={handleConfirm}
           disabled={busy}
-          className="flex-1 h-12 bg-[#ef4444] text-white font-semibold rounded-[12px] disabled:opacity-40"
+          className="flex-1 h-12 bg-[#ef4444] text-white font-semibold rounded-full disabled:opacity-40"
         >
           {confirmLabel}
         </button>
@@ -73,10 +73,10 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
   const chipStyle = (n) => {
     const mine = myOwned.includes(n)
     const theirs = item.theirOwned.includes(n)
-    if (mine && theirs) return 'bg-primary text-white'
-    if (mine) return 'bg-accent text-black'
+    if (mine && theirs) return 'vol-both'
+    if (mine) return 'vol-mine'
     if (theirs) return 'bg-[#fbbf24] text-black'
-    return 'bg-[#d5d3dc] text-black'
+    return 'bg-soft text-muted'
   }
 
   const toggleVolume = async (n, confirmed = false) => {
@@ -102,7 +102,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
   }
 
   return (
-    <div className={`bg-white/70 border rounded-[8px] p-2 flex flex-col gap-2 relative ${isCottagecore ? 'cc-border' : 'border-white/85'}`}>
+    <div className={`bg-surface border rounded-[8px] p-2 flex flex-col gap-2 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
       {/* Pochette en fond de carte, faible opacité */}
       {item.cover_url && (
         <div className="absolute inset-0 rounded-[8px] overflow-hidden pointer-events-none" aria-hidden="true">
@@ -115,12 +115,12 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
       {isCottagecore && item._decoIdx === 3 && <><LeafSmall width={13} rotate={50}  style={{ position:'absolute', left:-5,  top:-6,  zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={-30} style={{ position:'absolute', left:'42%',top:-7,  zIndex:10, pointerEvents:'none' }} /><Mushroom  width={20} rotate={-15} style={{ position:'absolute', right:-8, bottom:-7,zIndex:10, pointerEvents:'none' }} /><LeafBig   width={16} rotate={45}  style={{ position:'absolute', left:-7,  bottom:-5,zIndex:10, pointerEvents:'none' }} /></>}
       {/* Row 1 — title + ownership chips + "En cours" */}
       <div className="relative flex items-center gap-1.5 min-w-0">
-        <p className="text-[14px] font-bold text-dark leading-snug truncate flex-1 min-w-0">{item.title}</p>
+        <p className="text-[14px] font-semibold text-dark leading-snug truncate flex-1 min-w-0">{item.title}</p>
         {item.myItemId && (
           <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-soft text-primary shrink-0 whitespace-nowrap">Moi</span>
         )}
         {item.theirName && (
-          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#fef3c7] text-[#d97706] shrink-0 whitespace-nowrap">{item.theirName}</span>
+          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#f59e0b]/15 text-[#d97706] shrink-0 whitespace-nowrap">{item.theirName}</span>
         )}
       </div>
 
@@ -141,7 +141,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
             {ongoing && (
               <button
                 onClick={() => changeDisplayMax(displayMax + 1)}
-                className="h-[32px] w-[32px] flex items-center justify-center rounded-[2px] text-[18px] font-semibold text-primary bg-soft"
+                className="h-[32px] w-[32px] flex items-center justify-center rounded-[2px] text-[18px] tracking-tight font-semibold text-primary bg-soft"
                 aria-label="Ajouter un tome"
               >
                 +
@@ -162,11 +162,11 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
             </svg>
           </button>
           {menuOpen && (
-            <div className="absolute right-0 top-full mt-1 z-20 bg-white rounded-[10px] shadow-lg border border-[#f0ebfa] overflow-hidden min-w-[160px]">
+            <div className="absolute right-0 top-full mt-1 z-20 bg-elevated rounded-[10px] shadow-lg border border-line overflow-hidden min-w-[160px]">
               {item.myItemId && (
                 <button
                   onClick={() => { setMenuOpen(false); setEditTitle(item.title); setEditOpen(true) }}
-                  className="w-full px-4 py-3 text-left text-[13px] text-dark font-medium hover:bg-soft border-b border-[#f0ebfa]"
+                  className="w-full px-4 py-3 text-left text-[13px] text-dark font-medium hover:bg-soft border-b border-line"
                 >
                   Modifier le titre
                 </button>
@@ -174,21 +174,21 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
               {item.myItemId && (
                 <button
                   onClick={async () => { setMenuOpen(false); const next = !ongoing; setOngoing(next); await onEdit(item.myItemId, { title: item.title, ongoing: next }) }}
-                  className="w-full px-4 py-3 text-left text-[13px] text-dark font-medium hover:bg-soft border-b border-[#f0ebfa]"
+                  className="w-full px-4 py-3 text-left text-[13px] text-dark font-medium hover:bg-soft border-b border-line"
                 >
                   {ongoing ? 'Marquer comme terminé' : 'Marquer en cours'}
                 </button>
               )}
               <button
                 onClick={() => { setMenuOpen(false); changeDisplayMax(Math.max(displayMax - 1, myOwned.length > 0 ? Math.max(...myOwned) : 0)) }}
-                className="w-full px-4 py-3 text-left text-[13px] text-dark font-medium hover:bg-soft border-b border-[#f0ebfa]"
+                className="w-full px-4 py-3 text-left text-[13px] text-dark font-medium hover:bg-soft border-b border-line"
               >
                 Retirer le dernier tome
               </button>
               {item.myItemId && (
                 <button
                   onClick={() => { setMenuOpen(false); setConfirm({ type: 'series' }) }}
-                  className="w-full px-4 py-3 text-left text-[13px] text-[#ef4444] font-medium hover:bg-[#fee2e2]"
+                  className="w-full px-4 py-3 text-left text-[13px] text-[#ef4444] font-medium hover:bg-red-500/10"
                 >
                   Supprimer
                 </button>
@@ -217,7 +217,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
 
       {editOpen && (
         <BottomSheet onClose={() => setEditOpen(false)}>
-          <h2 className="text-[17px] font-bold text-dark mb-4">Modifier le titre</h2>
+          <h2 className="text-[17px] tracking-tight font-semibold text-dark mb-4">Modifier le titre</h2>
           <TextField
             label="Titre"
             value={editTitle}
@@ -226,7 +226,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
           <button
             onClick={handleEditSave}
             disabled={!editTitle.trim()}
-            className="mt-5 w-full h-12 bg-primary text-white font-semibold rounded-[12px] disabled:opacity-40"
+            className="mt-5 w-full h-12 bg-primary text-on-primary font-semibold rounded-full disabled:opacity-40"
           >
             Enregistrer
           </button>
@@ -255,7 +255,7 @@ function VolumeGrid({ owned, total, ongoing, onChange }) {
             key={n}
             onClick={() => toggle(n)}
             className={`w-9 h-9 rounded-[8px] text-[13px] font-semibold transition-colors ${
-              owned.includes(n) ? 'bg-primary text-white' : 'bg-soft text-muted'
+              owned.includes(n) ? 'bg-primary text-on-primary' : 'bg-soft text-muted'
             }`}
           >
             {n}
@@ -366,7 +366,7 @@ function AddMangaSheet({ onClose, onSaved, category }) {
 
   return (
     <BottomSheet onClose={onClose}>
-      <h2 className="text-[17px] font-bold text-dark">Ajouter un {label}</h2>
+      <h2 className="text-[17px] tracking-tight font-semibold text-dark">Ajouter un {label}</h2>
       {!selected && (
         <>
           <TextField
@@ -417,7 +417,7 @@ function AddMangaSheet({ onClose, onSaved, category }) {
             <label className="relative shrink-0 cursor-pointer group">
               {selected.cover_url
                 ? <img src={selected.cover_url} alt={selected.title} className="w-14 h-20 object-cover rounded-[8px]" />
-                : <div className="w-14 h-20 bg-white/70 border border-dashed border-accent rounded-[8px] flex items-center justify-center">
+                : <div className="w-14 h-20 bg-surface border border-dashed border-accent rounded-[8px] flex items-center justify-center">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="rgb(var(--color-accent))"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
                   </div>
               }
@@ -430,7 +430,7 @@ function AddMangaSheet({ onClose, onSaved, category }) {
               <input
                 value={selected.title}
                 onChange={e => setSelected(prev => ({ ...prev, title: e.target.value }))}
-                className="w-full text-[15px] font-bold text-dark bg-transparent outline-none border-b border-accent pb-0.5 truncate"
+                className="w-full text-[15px] font-semibold text-dark bg-transparent outline-none border-b border-accent pb-0.5 truncate"
               />
               <p className="text-[12px] text-primary mt-1">
                 {loadingDetail ? 'Récupération...'
@@ -450,7 +450,7 @@ function AddMangaSheet({ onClose, onSaved, category }) {
           <button
             onClick={handleSave}
             disabled={saving || owned.length === 0}
-            className="h-12 w-full bg-primary text-white font-semibold text-[15px] rounded-[12px] disabled:opacity-40"
+            className="h-12 w-full bg-primary text-on-primary font-semibold text-[15px] rounded-full disabled:opacity-40"
           >
             {saving ? 'Enregistrement...' : owned.length === 0 ? 'Sélectionne au moins un tome' : 'Ajouter à ma collection'}
           </button>
@@ -583,7 +583,7 @@ function ShareSheet({ onClose }) {
 
   return (
     <BottomSheet onClose={onClose}>
-      <h2 className="text-[17px] font-bold text-dark">Partager la collection</h2>
+      <h2 className="text-[17px] tracking-tight font-semibold text-dark">Partager la collection</h2>
 
       {/* Partages en cours */}
       {loadingShares ? (
@@ -592,10 +592,10 @@ function ShareSheet({ onClose }) {
         <div className="flex flex-col gap-1">
           <p className="text-[12px] font-medium text-muted">Partages en cours</p>
           {uniqueShares.map(s => (
-            <div key={s.id} className="flex items-center justify-between bg-soft rounded-[10px] px-3 h-11">
+            <div key={s.id} className="flex items-center justify-between bg-soft rounded-[12px] px-3 h-11">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-full bg-soft flex items-center justify-center shrink-0">
-                  <span className="text-[11px] font-bold text-primary">
+                  <span className="text-[11px] font-semibold text-primary">
                     {((s.profile?.first_name?.[0] ?? '') + (s.profile?.last_name?.[0] ?? '')).toUpperCase() || '?'}
                   </span>
                 </div>
@@ -607,7 +607,7 @@ function ShareSheet({ onClose }) {
                 </span>
                 <button
                   onClick={() => handleDeleteShare(s)}
-                  className="w-6 h-6 flex items-center justify-center rounded-full bg-white text-[#ef4444]"
+                  className="w-6 h-6 flex items-center justify-center rounded-full bg-elevated text-[#ef4444]"
                   aria-label="Supprimer"
                 >
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -623,7 +623,7 @@ function ShareSheet({ onClose }) {
       {/* Ajouter un partage */}
       <div className="flex flex-col gap-2">
         <label className="text-[12px] font-medium text-muted">Inviter quelqu'un</label>
-        <div className="relative bg-soft rounded-[10px] min-h-12 px-3 py-2 flex flex-wrap gap-2 items-center">
+        <div className="relative bg-soft rounded-[12px] min-h-12 px-3 py-2 flex flex-wrap gap-2 items-center">
           {added.map(p => (
             <span key={p.id} className="flex items-center gap-1 text-[12px] font-medium px-2 py-1 rounded-full shrink-0 bg-soft text-primary">
               {displayName(p)}
@@ -639,7 +639,7 @@ function ShareSheet({ onClose }) {
           />
           {searching && <span className="text-[11px] text-accent shrink-0">Recherche...</span>}
           {!searching && results.length > 0 && (
-            <ul className="absolute left-0 right-0 bottom-full mb-1 bg-white rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
+            <ul className="absolute left-0 right-0 bottom-full mb-1 bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
               {results.map(p => (
                 <li key={p.id}>
                   <button
@@ -647,7 +647,7 @@ function ShareSheet({ onClose }) {
                     className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-soft"
                   >
                     <div className="w-8 h-8 rounded-full bg-soft flex items-center justify-center shrink-0">
-                      <span className="text-[12px] font-bold text-primary">
+                      <span className="text-[12px] font-semibold text-primary">
                         {((p.first_name?.[0] ?? '') + (p.last_name?.[0] ?? '')).toUpperCase() || '?'}
                       </span>
                     </div>
@@ -669,7 +669,7 @@ function ShareSheet({ onClose }) {
         <button
           onClick={handleConfirm}
           disabled={saving}
-          className="h-12 w-full bg-primary text-white font-semibold text-[15px] rounded-[12px] disabled:opacity-60"
+          className="h-12 w-full bg-primary text-on-primary font-semibold text-[15px] rounded-full disabled:opacity-60"
         >
           {saving ? 'Envoi...' : `Envoyer ${added.length} invitation${added.length > 1 ? 's' : ''}`}
         </button>
@@ -686,7 +686,7 @@ function CategoryDropdown({ value, onChange }) {
     <div className="relative">
       <button
         onClick={() => setOpen(o => !o)}
-        className="flex items-center justify-between gap-2 bg-white/70 border border-white/85 rounded-[12px] px-4 h-11 w-full"
+        className="flex items-center justify-between gap-2 bg-surface border border-line rounded-[12px] px-4 h-11 w-full"
       >
         <span className="text-[14px] font-semibold text-dark">{value}</span>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="rgb(var(--color-dark))"
@@ -695,7 +695,7 @@ function CategoryDropdown({ value, onChange }) {
         </svg>
       </button>
       {open && (
-        <div className="absolute top-[calc(100%+6px)] left-0 right-0 z-20 bg-white/90 backdrop-blur-md border border-white/80 rounded-[12px] shadow-lg overflow-hidden">
+        <div className="absolute top-[calc(100%+6px)] left-0 right-0 z-20 bg-elevated backdrop-blur-md border border-line rounded-[12px] shadow-lg overflow-hidden">
           {CATEGORIES.map(cat => (
             <button
               key={cat}
@@ -721,8 +721,8 @@ function CategoryDropdown({ value, onChange }) {
 // ─── WishlistCard ─────────────────────────────────────────────────────────────
 function WishlistCard({ item, onDelete, isCottagecore = false }) {
   return (
-    <div className={`bg-white/70 border rounded-[8px] px-3 py-3 flex items-center gap-3 relative ${isCottagecore ? 'cc-border' : 'border-white/85'}`}>
-      <p className="flex-1 text-[14px] font-bold text-dark leading-snug truncate min-w-0">{item.title}</p>
+    <div className={`bg-surface border rounded-[8px] px-3 py-3 flex items-center gap-3 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
+      <p className="flex-1 text-[14px] font-semibold text-dark leading-snug truncate min-w-0">{item.title}</p>
       <button
         onClick={() => onDelete(item.id)}
         className="w-7 h-7 flex items-center justify-center shrink-0 min-w-0 min-h-0"
@@ -753,7 +753,7 @@ function AddWishlistSheet({ onClose, onSaved, category }) {
 
   return (
     <BottomSheet onClose={onClose}>
-      <h2 className="text-[17px] font-bold text-dark mb-4">Ajouter une envie</h2>
+      <h2 className="text-[17px] tracking-tight font-semibold text-dark mb-4">Ajouter une envie</h2>
       <TextField
         label="Titre"
         value={title}
@@ -762,7 +762,7 @@ function AddWishlistSheet({ onClose, onSaved, category }) {
       <button
         onClick={handleSave}
         disabled={!title.trim() || saving}
-        className="mt-5 w-full h-12 bg-primary text-white font-semibold rounded-[12px] disabled:opacity-40"
+        className="mt-5 w-full h-12 bg-primary text-on-primary font-semibold rounded-full disabled:opacity-40"
       >
         {saving ? 'Enregistrement...' : 'Ajouter'}
       </button>
@@ -930,15 +930,15 @@ export default function Collection() {
 
   return (
     <div className="relative min-h-dvh bg-base overflow-hidden">
-      <div className="absolute -top-10 -left-10 w-64 h-64 rounded-full bg-[#c4b5fd] opacity-20 blur-3xl pointer-events-none" />
-      <div className="absolute top-32 right-0 w-56 h-56 rounded-full bg-[#a5f3fc] opacity-10 blur-3xl pointer-events-none" />
+      <div className="absolute -top-10 -left-10 w-64 h-64 rounded-full bg-[#c4b5fd] opacity-20 blur-3xl blob pointer-events-none" />
+      <div className="absolute top-32 right-0 w-56 h-56 rounded-full bg-[#a5f3fc] opacity-10 blur-3xl blob pointer-events-none" />
 
       <AppHeader title="Collection" titleExtra={shareChip} />
 
       {/* Barre de recherche */}
       <div className="pt-[76px]">
-        <div className="bg-white/55 backdrop-blur-sm border-b border-white/80 px-4 py-3 flex gap-2">
-          <div className="flex-1 flex items-center gap-2 bg-white/70 border border-white/85 rounded-[8px] px-3 h-[44px]">
+        <div className="bg-base/80 backdrop-blur-sm border-b border-line px-4 py-3 flex gap-2">
+          <div className="flex-1 flex items-center gap-2 bg-surface border border-line rounded-full pl-4 pr-3 h-[44px]">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))">
               <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
             </svg>
@@ -949,7 +949,7 @@ export default function Collection() {
               className="flex-1 bg-transparent text-[14px] font-semibold text-dark placeholder:text-accent outline-none"
             />
           </div>
-          <button className="w-[44px] h-[44px] flex items-center justify-center bg-white/75 border border-white/85 rounded-[8px]">
+          <button className="w-[44px] h-[44px] flex items-center justify-center bg-surface border border-line rounded-full">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
               <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z" />
             </svg>
@@ -959,13 +959,13 @@ export default function Collection() {
         <main className="px-4 pb-28">
           <div className="mt-4 mb-3 flex flex-col gap-3">
             {/* Toggle Collection / Envies */}
-            <div className="flex bg-soft rounded-[8px] p-[3px] gap-[2px] h-8">
+            <div className="flex bg-soft rounded-full p-[3px] gap-[2px] h-9">
               {['collection', 'envies'].map(mode => (
                 <button
                   key={mode}
                   onClick={() => setViewMode(mode)}
                   style={{ minWidth: 0, minHeight: 0 }}
-                  className={`flex-1 text-[12px] font-semibold rounded-[6px] transition-colors ${viewMode === mode ? 'bg-white text-primary shadow-sm' : 'text-muted'}`}
+                  className={`flex-1 text-[12px] font-semibold rounded-full transition-colors ${viewMode === mode ? 'bg-primary text-on-primary shadow-sm' : 'text-muted'}`}
                 >
                   {mode === 'collection' ? 'Collection' : 'Envies'}
                 </button>
@@ -978,8 +978,8 @@ export default function Collection() {
             loading ? (
               <p className="text-[14px] text-muted text-center mt-12">Chargement...</p>
             ) : filtered.length === 0 ? (
-              <div className={`bg-white/60 border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
-                <p className="text-[22px] font-bold text-primary leading-tight">
+              <div className={`bg-surface border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
+                <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">
                   {search ? 'Aucun résultat' : `Aucun ${categoryLabel}`}
                 </p>
                 <p className="text-[11px] text-accent">pour le moment</p>
@@ -995,8 +995,8 @@ export default function Collection() {
             wishlistLoading ? (
               <p className="text-[14px] text-muted text-center mt-12">Chargement...</p>
             ) : wishlist.length === 0 ? (
-              <div className={`bg-white/60 border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
-                <p className="text-[22px] font-bold text-primary leading-tight">Aucune envie</p>
+              <div className={`bg-surface border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
+                <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">Aucune envie</p>
                 <p className="text-[11px] text-accent">pour le moment</p>
               </div>
             ) : (
@@ -1014,7 +1014,7 @@ export default function Collection() {
       <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
         <button
           onClick={() => setSheetOpen(true)}
-          className={`w-full h-full bg-primary text-white font-semibold text-[14px] rounded-[12px]${isCottagecore ? ' cc-border border-2' : ''}`}
+          className={`w-full h-full bg-primary text-on-primary font-semibold text-[14px] rounded-full${isCottagecore ? ' cc-border border-2' : ''}`}
         >
           {viewMode === 'envies' ? `Ajouter une envie` : `Ajouter un ${categoryLabel}`}
         </button>

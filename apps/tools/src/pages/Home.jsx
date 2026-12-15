@@ -147,10 +147,10 @@ export default function Home() {
     <div className="relative w-full h-dvh overflow-hidden bg-base">
 
       {/* Blobs décoratifs */}
-      <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl pointer-events-none" />
-      <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-25 blur-3xl pointer-events-none" />
-      <div className="absolute -left-8 top-52 w-60 h-60 rounded-full bg-[#bbf7d0] opacity-20 blur-3xl pointer-events-none" />
-      <div className="absolute left-40 top-[460px] w-64 h-64 rounded-full bg-[#fed7aa] opacity-25 blur-3xl pointer-events-none" />
+      <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl blob pointer-events-none" />
+      <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-25 blur-3xl blob pointer-events-none" />
+      <div className="absolute -left-8 top-52 w-60 h-60 rounded-full bg-[#bbf7d0] opacity-20 blur-3xl blob pointer-events-none" />
+      <div className="absolute left-40 top-[460px] w-64 h-64 rounded-full bg-[#fed7aa] opacity-25 blur-3xl blob pointer-events-none" />
 
       <AppHeader title="Toolbox" />
 
@@ -158,7 +158,7 @@ export default function Home() {
       <div className="absolute top-[92px] left-4 right-4 bottom-4 flex flex-col gap-3">
 
         {/* Bloc bonne journée */}
-        <div className={`bg-white/55 border backdrop-blur-md rounded-[20px] flex flex-col items-center justify-center gap-2 py-6 px-6 relative ${isCottagecore ? 'cc-border' : 'border-white/85'}`}>
+        <div className={`hero-glow bg-surface border backdrop-blur-md rounded-[24px] flex flex-col items-center justify-center gap-2 py-8 px-6 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
           {isCottagecore && <>
             <LeafBig   width={28} rotate={-25} style={{ position:'absolute', left:-10,  top:-10,   zIndex:10, pointerEvents:'none' }} />
             <Flower    width={18} rotate={20}  style={{ position:'absolute', left:'38%',top:-10,   zIndex:10, pointerEvents:'none' }} />
@@ -167,14 +167,14 @@ export default function Home() {
             <LeafSmall width={13} rotate={60}  style={{ position:'absolute', left:'45%',bottom:-7, zIndex:10, pointerEvents:'none' }} />
             <Flower    width={16} rotate={30}  style={{ position:'absolute', right:-8,  bottom:-8, zIndex:10, pointerEvents:'none' }} />
           </>}
-          <p className="text-[22px] font-bold text-dark/90">Bonne journée</p>
+          <p className="text-[30px] tracking-tight font-semibold text-dark leading-none">Bonne journée</p>
           <p className="text-[13px] text-muted text-center leading-snug">
             Ouvre le menu pour accéder<br />à tes outils
           </p>
         </div>
 
         {/* Bloc plat du jour */}
-        <div className={`bg-white/55 border backdrop-blur-md rounded-[20px] px-4 py-4 flex flex-col gap-2 relative ${isCottagecore ? 'cc-border' : 'border-white/85'}`}>
+        <div className={`bg-surface border backdrop-blur-md rounded-[24px] px-5 py-5 flex flex-col gap-2 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
           {isCottagecore && <>
             <Mushroom  width={24} rotate={15}  style={{ position:'absolute', left:-10,  top:-9,    zIndex:10, pointerEvents:'none' }} />
             <LeafBig   width={22} rotate={-15} style={{ position:'absolute', left:'40%',top:-9,    zIndex:10, pointerEvents:'none' }} />
@@ -185,8 +185,8 @@ export default function Home() {
           </>}
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-              <span className={`text-[10px] font-semibold uppercase tracking-wide ${isCottagecore ? 'text-[#a36252]' : 'text-[#6c63ff]'}`}>Plat du jour</span>
-              <span className="text-[15px] font-bold text-dark leading-tight">
+              <span className={`text-[10px] font-semibold uppercase tracking-wide ${isCottagecore ? 'text-[#a36252]' : 'text-aurora'}`}>Plat du jour</span>
+              <span className="text-[15px] font-semibold text-dark leading-tight">
                 {todayMeal.emoji} {todayMeal.name}
               </span>
               <span className="text-[12px] text-muted leading-snug mt-0.5">{todayMeal.desc}</span>
@@ -194,7 +194,7 @@ export default function Home() {
             <div className="flex items-center gap-0.5 shrink-0 mt-0.5">
               {/* Cœur — hors dropdown */}
               <button onClick={toggleLike} style={{ minWidth: 0, minHeight: 0 }} className="p-1">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill={isLiked ? '#e11d48' : 'none'} stroke={isLiked ? '#e11d48' : '#736694'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill={isLiked ? '#e11d48' : 'none'} stroke={isLiked ? '#e11d48' : "rgb(var(--color-muted))"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                 </svg>
               </button>
@@ -202,7 +202,7 @@ export default function Home() {
               {/* Bouton ⋮ + dropdown */}
               <div className="relative">
                 <button onClick={() => setShowMenu(m => !m)} style={{ minWidth: 0, minHeight: 0 }} className="p-1">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="#736694">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
                     <circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>
                   </svg>
                 </button>
@@ -210,13 +210,13 @@ export default function Home() {
                   <>
                     {/* overlay transparent pour fermer */}
                     <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-                    <div className="absolute right-0 top-8 z-50 bg-white rounded-[12px] shadow-lg border border-black/5 py-1 w-48 flex flex-col">
+                    <div className="absolute right-0 top-8 z-50 bg-elevated rounded-[12px] shadow-lg border border-line py-1 w-48 flex flex-col">
                       <button
                         onClick={() => { regenerate(); setShowMenu(false) }}
                         style={{ minWidth: 0, minHeight: 0 }}
-                        className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-dark hover:bg-[#f2edfa] text-left"
+                        className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-dark hover:bg-soft text-left"
                       >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#736694" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M23 4v6h-6" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
                         </svg>
                         Autre suggestion
@@ -224,9 +224,9 @@ export default function Home() {
                       <button
                         onClick={() => { setShowAdd(true); setShowMenu(false) }}
                         style={{ minWidth: 0, minHeight: 0 }}
-                        className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-dark hover:bg-[#f2edfa] text-left"
+                        className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-dark hover:bg-soft text-left"
                       >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#736694" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>
                         </svg>
                         Ajouter un plat
@@ -235,9 +235,9 @@ export default function Home() {
                         <button
                           onClick={() => { setShowLiked(true); setShowMenu(false) }}
                           style={{ minWidth: 0, minHeight: 0 }}
-                          className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-dark hover:bg-[#f2edfa] text-left"
+                          className="flex items-center gap-2.5 px-3 py-2.5 text-[13px] text-dark hover:bg-soft text-left"
                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#736694" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
                           </svg>
                           Mes favoris ({liked.length})
@@ -256,7 +256,7 @@ export default function Home() {
       {/* BottomSheet ajout plat custom */}
       {showAdd && (
         <BottomSheet onClose={() => { setShowAdd(false); setAddForm({ name: '', desc: '' }) }}>
-          <h2 className="text-[17px] font-bold text-dark">Ajouter un plat</h2>
+          <h2 className="text-[17px] tracking-tight font-semibold text-dark">Ajouter un plat</h2>
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <label className="text-[12px] font-semibold text-muted">Nom du plat *</label>
@@ -266,7 +266,7 @@ export default function Home() {
                 onChange={e => setAddForm(f => ({ ...f, name: e.target.value }))}
                 onKeyDown={e => e.key === 'Enter' && addCustomMeal()}
                 placeholder="Ex : Gratin dauphinois"
-                className="h-12 rounded-[10px] bg-[#f2edfa] px-3 text-[14px] text-dark outline-none"
+                className="h-12 rounded-[12px] bg-soft px-3 text-[14px] text-dark outline-none"
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -276,13 +276,13 @@ export default function Home() {
                 onChange={e => setAddForm(f => ({ ...f, desc: e.target.value }))}
                 onKeyDown={e => e.key === 'Enter' && addCustomMeal()}
                 placeholder="Ingrédients, sauce…"
-                className="h-12 rounded-[10px] bg-[#f2edfa] px-3 text-[14px] text-dark outline-none"
+                className="h-12 rounded-[12px] bg-soft px-3 text-[14px] text-dark outline-none"
               />
             </div>
             <button
               onClick={addCustomMeal}
               disabled={!addForm.name.trim()}
-              className="h-12 rounded-[12px] bg-[#6c63ff] text-white font-semibold text-[15px] disabled:opacity-40"
+              className="h-12 rounded-full bg-primary text-on-primary font-semibold text-[15px] disabled:opacity-40"
             >
               Ajouter aux favoris
             </button>
@@ -294,7 +294,7 @@ export default function Home() {
       {showLiked && (
         <BottomSheet onClose={() => setShowLiked(false)}>
           <div className="flex items-center justify-between">
-            <h2 className="text-[17px] font-bold text-dark">Mes plats favoris</h2>
+            <h2 className="text-[17px] tracking-tight font-semibold text-dark">Mes plats favoris</h2>
             <button onClick={() => setShowLiked(false)} style={{ minWidth: 0, minHeight: 0 }} className="text-muted p-1">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -303,8 +303,8 @@ export default function Home() {
           </div>
           <div className="flex flex-col gap-2">
             {liked.map(meal => (
-              <div key={meal.id} className={`flex items-start gap-3 rounded-[12px] px-3 py-2.5 ${isCottagecore ? 'bg-[#f5ede6]' : 'bg-[#f2edfa]'}`}>
-                <span className="text-[22px] leading-none mt-0.5">{meal.emoji}</span>
+              <div key={meal.id} className={`flex items-start gap-3 rounded-[12px] px-3 py-2.5 ${isCottagecore ? 'bg-[#f5ede6]' : 'bg-soft'}`}>
+                <span className="text-[22px] tracking-tight leading-none mt-0.5">{meal.emoji}</span>
                 <div className="flex-1 min-w-0">
                   <p className="text-[14px] font-semibold text-dark leading-tight">{meal.name}</p>
                   <p className="text-[11px] text-muted leading-snug mt-0.5">{meal.desc}</p>

@@ -8,6 +8,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import BottomSheet from '../components/BottomSheet'
 import { TextField, FieldLabel } from '../components/FormFields'
+import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 const CATEGORIES = ['Mangas', 'Comics']
 
@@ -64,6 +65,8 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
     return item.ongoing ? Math.max(base, maxOwned + 5) : base
   })
 
+  const ownedCount = myOwned.filter(n => n <= displayMax).length
+
   const handleEditSave = async () => {
     if (!editTitle.trim()) return
     await onEdit(item.myItemId, { title: editTitle.trim(), ongoing })
@@ -102,11 +105,11 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
   }
 
   return (
-    <div className={`bg-surface border rounded-[8px] p-2 flex flex-col gap-2 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
-      {/* Pochette en fond de carte, faible opacité */}
+    <div className={`bg-surface border rounded-[24px] p-4 flex flex-col gap-3 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
+      {/* Pochette en fond de carte, faible opacité, fondue vers la droite */}
       {item.cover_url && (
-        <div className="absolute inset-0 rounded-[8px] overflow-hidden pointer-events-none" aria-hidden="true">
-          <img src={item.cover_url} alt="" className="h-full w-auto max-w-none opacity-[0.18]" />
+        <div className="absolute inset-0 rounded-[24px] overflow-hidden pointer-events-none" aria-hidden="true">
+          <img src={item.cover_url} alt="" className="h-full w-auto max-w-none opacity-[0.22] [mask-image:linear-gradient(90deg,#000_30%,transparent)]" />
         </div>
       )}
       {isCottagecore && item._decoIdx === 0 && <><LeafBig   width={22} rotate={-25} style={{ position:'absolute', left:-9,  top:-8,  zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={20}  style={{ position:'absolute', left:'44%',top:-9,  zIndex:10, pointerEvents:'none' }} /><LeafSmall width={12} rotate={70}  style={{ position:'absolute', right:-5, bottom:-5,zIndex:10, pointerEvents:'none' }} /><Mushroom  width={16} rotate={-8}  style={{ position:'absolute', right:-7, top:'35%',zIndex:10, pointerEvents:'none' }} /></>}
@@ -114,26 +117,39 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
       {isCottagecore && item._decoIdx === 2 && <><Flower    width={16} rotate={30}  style={{ position:'absolute', left:-7,  top:-7,  zIndex:10, pointerEvents:'none' }} /><LeafSmall width={12} rotate={65}  style={{ position:'absolute', left:'46%',top:-6,  zIndex:10, pointerEvents:'none' }} /><LeafBig   width={18} rotate={-10} style={{ position:'absolute', right:-8, top:-6,  zIndex:10, pointerEvents:'none' }} /><Mushroom  width={15} rotate={20}  style={{ position:'absolute', right:-6, bottom:-5,zIndex:10, pointerEvents:'none' }} /></>}
       {isCottagecore && item._decoIdx === 3 && <><LeafSmall width={13} rotate={50}  style={{ position:'absolute', left:-5,  top:-6,  zIndex:10, pointerEvents:'none' }} /><Flower    width={14} rotate={-30} style={{ position:'absolute', left:'42%',top:-7,  zIndex:10, pointerEvents:'none' }} /><Mushroom  width={20} rotate={-15} style={{ position:'absolute', right:-8, bottom:-7,zIndex:10, pointerEvents:'none' }} /><LeafBig   width={16} rotate={45}  style={{ position:'absolute', left:-7,  bottom:-5,zIndex:10, pointerEvents:'none' }} /></>}
       {/* Row 1 — title + ownership chips + "En cours" */}
-      <div className="relative flex items-center gap-1.5 min-w-0">
-        <p className="text-[14px] font-semibold text-dark leading-snug truncate flex-1 min-w-0">{item.title}</p>
-        {item.myItemId && (
-          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-soft text-primary shrink-0 whitespace-nowrap">Moi</span>
-        )}
-        {item.theirName && (
-          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[#f59e0b]/15 text-[#d97706] shrink-0 whitespace-nowrap">{item.theirName}</span>
-        )}
+      <div className="relative flex items-start gap-2 min-w-0">
+        <div className="flex-1 min-w-0">
+          <p className="text-[16px] font-semibold tracking-tight text-dark leading-snug truncate">{item.title}</p>
+          <p className="text-[12px] text-muted mt-0.5">
+            {ownedCount} / {displayMax} tome{displayMax > 1 ? 's' : ''}
+            {!ongoing && ' · terminée'}
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+          {item.myItemId && (
+            <span className="h-6 px-2.5 inline-flex items-center rounded-full border border-line text-[11px] font-medium text-muted whitespace-nowrap">Moi</span>
+          )}
+          {item.theirName && (
+            <span className="h-6 px-2.5 inline-flex items-center rounded-full bg-[#fbbf24]/15 text-[11px] font-medium text-[#fbbf24] whitespace-nowrap">{item.theirName}</span>
+          )}
+        </div>
+      </div>
+
+      {/* Progression */}
+      <div className="relative h-1.5 rounded-full bg-soft overflow-hidden">
+        <div className="h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
       </div>
 
       {/* Row 2 — volumes + menu */}
       <div className="relative flex items-center gap-3">
         {/* Volume chips — horizontal scroll, centered when few */}
-        <div className="flex-1 overflow-x-auto min-w-0 flex">
-          <div className="flex items-center gap-1 mx-auto py-1 px-1">
+        <div className="flex-1 overflow-x-auto min-w-0 flex [mask-image:linear-gradient(90deg,#000_85%,transparent)] [scrollbar-width:none]">
+          <div className="flex items-center gap-1.5 py-0.5">
             {Array.from({ length: displayMax }, (_, i) => i + 1).map(n => (
               <button
                 key={n}
                 onClick={() => toggleVolume(n)}
-                className={`h-[32px] min-w-[24px] px-1 flex items-center justify-center rounded-[2px] text-[14px] font-semibold transition-colors ${chipStyle(n)}`}
+                className={`h-9 min-w-[30px] px-1.5 flex items-center justify-center rounded-[10px] text-[14px] font-semibold transition-colors ${chipStyle(n)}`}
               >
                 {n}
               </button>
@@ -141,7 +157,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
             {ongoing && (
               <button
                 onClick={() => changeDisplayMax(displayMax + 1)}
-                className="h-[32px] w-[32px] flex items-center justify-center rounded-[2px] text-[18px] tracking-tight font-semibold text-primary bg-soft"
+                className="h-9 w-9 flex items-center justify-center rounded-full text-[18px] tracking-tight font-semibold text-dark border border-line-strong"
                 aria-label="Ajouter un tome"
               >
                 +
@@ -154,7 +170,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
         <div className="relative shrink-0">
           <button
             onClick={() => setMenuOpen(o => !o)}
-            className="w-8 h-8 flex items-center justify-center"
+            className="w-9 h-9 rounded-full bg-soft flex items-center justify-center"
             aria-label="Options"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
@@ -162,7 +178,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
             </svg>
           </button>
           {menuOpen && (
-            <div className="absolute right-0 top-full mt-1 z-20 bg-elevated rounded-[10px] shadow-lg border border-line overflow-hidden min-w-[160px]">
+            <div className="absolute right-0 top-full mt-2 z-20 bg-elevated rounded-[16px] shadow-lg border border-line overflow-hidden min-w-[190px]">
               {item.myItemId && (
                 <button
                   onClick={() => { setMenuOpen(false); setEditTitle(item.title); setEditOpen(true) }}
@@ -686,16 +702,16 @@ function CategoryDropdown({ value, onChange }) {
     <div className="relative">
       <button
         onClick={() => setOpen(o => !o)}
-        className="flex items-center justify-between gap-2 bg-surface border border-line rounded-[12px] px-4 h-11 w-full"
+        className="flex items-center justify-between gap-1 bg-surface border border-line rounded-full pl-4 pr-3 h-11"
       >
-        <span className="text-[14px] font-semibold text-dark">{value}</span>
+        <span className="text-[14px] font-medium text-dark">{value}</span>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="rgb(var(--color-dark))"
           className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}>
           <path d="M7 10l5 5 5-5H7z" />
         </svg>
       </button>
       {open && (
-        <div className="absolute top-[calc(100%+6px)] left-0 right-0 z-20 bg-elevated backdrop-blur-md border border-line rounded-[12px] shadow-lg overflow-hidden">
+        <div className="absolute top-[calc(100%+6px)] right-0 min-w-[160px] z-20 bg-elevated backdrop-blur-md border border-line rounded-[16px] shadow-lg overflow-hidden">
           {CATEGORIES.map(cat => (
             <button
               key={cat}
@@ -721,11 +737,12 @@ function CategoryDropdown({ value, onChange }) {
 // ─── WishlistCard ─────────────────────────────────────────────────────────────
 function WishlistCard({ item, onDelete, isCottagecore = false }) {
   return (
-    <div className={`bg-surface border rounded-[8px] px-3 py-3 flex items-center gap-3 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
-      <p className="flex-1 text-[14px] font-semibold text-dark leading-snug truncate min-w-0">{item.title}</p>
+    <div className={`bg-surface border rounded-[20px] pl-4 pr-2 py-2 flex items-center gap-3 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
+      <span className="w-2 h-2 rounded-full bg-aurora shrink-0" />
+      <p className="flex-1 text-[15px] font-semibold tracking-tight text-dark leading-snug truncate min-w-0">{item.title}</p>
       <button
         onClick={() => onDelete(item.id)}
-        className="w-7 h-7 flex items-center justify-center shrink-0 min-w-0 min-h-0"
+        className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 min-w-0 min-h-0 hover:bg-soft"
         aria-label="Supprimer"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
@@ -784,6 +801,58 @@ function ShareChip({ isShared, onClick }) {
       <svg width="13" height="13" viewBox="0 0 24 24" fill="rgb(var(--color-primary))">
         <path d="M7 10l5 5 5-5H7z" />
       </svg>
+    </div>
+  )
+}
+
+// ─── Encart résumé (même esprit que l'encart du haut de l'accueil) ─────────────
+function CollectionHero({ category, seriesCount, volumesCount, finishedCount, wishCount, loading, chrome }) {
+  return (
+    <section className="relative overflow-hidden rounded-[28px] border border-line bg-surface min-h-[168px] p-5 flex flex-col justify-end">
+      {chrome && (
+        <>
+          <img src={chromeLiquide} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
+        </>
+      )}
+      <div className={`relative ${chrome ? 'text-white' : 'text-dark'}`}>
+        <p className={`text-[13px] ${chrome ? 'text-white/75' : 'text-muted'}`}>Ma collection · {category}</p>
+        <p className="text-[40px] leading-none font-semibold tracking-tight mt-1">
+          {loading ? '–' : volumesCount}
+          <span className={`text-[18px] font-medium ml-2 ${chrome ? 'text-white/75' : 'text-muted'}`}>tome{volumesCount > 1 ? 's' : ''}</span>
+        </p>
+        <div className="flex flex-wrap gap-2 mt-3">
+          <HeroPill chrome={chrome}>{seriesCount} série{seriesCount > 1 ? 's' : ''}</HeroPill>
+          <HeroPill chrome={chrome}>{finishedCount} terminée{finishedCount > 1 ? 's' : ''}</HeroPill>
+          {wishCount != null && <HeroPill chrome={chrome}>{wishCount} envie{wishCount > 1 ? 's' : ''}</HeroPill>}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function HeroPill({ chrome, children }) {
+  return (
+    <span className={`h-7 px-3 inline-flex items-center rounded-full text-[12px] font-medium ${
+      chrome ? 'bg-white/15 border border-white/25 backdrop-blur-md text-white' : 'bg-soft text-dark'
+    }`}>
+      {children}
+    </span>
+  )
+}
+
+function EmptyCard({ title, subtitle, isCottagecore }) {
+  return (
+    <div className={`bg-surface border rounded-[24px] p-5 flex items-center gap-3 ${isCottagecore ? 'cc-border' : 'border-line'}`}>
+      <div className="w-11 h-11 shrink-0 rounded-full bg-soft flex items-center justify-center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="text-muted">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z" /><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" />
+        </svg>
+      </div>
+      <div className="min-w-0">
+        <p className="text-[15px] font-semibold tracking-tight text-dark">{title}</p>
+        <p className="text-[12px] text-muted">{subtitle}</p>
+      </div>
     </div>
   )
 }
@@ -935,57 +1004,61 @@ export default function Collection() {
 
       <AppHeader title="Collection" titleExtra={shareChip} />
 
-      {/* Barre de recherche */}
-      <div className="pt-[76px]">
-        <div className="bg-base/80 backdrop-blur-sm border-b border-line px-4 py-3 flex gap-2">
-          <div className="flex-1 flex items-center gap-2 bg-surface border border-line rounded-full pl-4 pr-3 h-[44px]">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))">
-              <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
-            </svg>
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Rechercher"
-              className="flex-1 bg-transparent text-[14px] font-semibold text-dark placeholder:text-accent outline-none"
-            />
-          </div>
-          <button className="w-[44px] h-[44px] flex items-center justify-center bg-surface border border-line rounded-full">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
-              <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z" />
-            </svg>
-          </button>
-        </div>
+      <main className="relative pt-[92px] pb-28 px-4">
+        <div className="max-w-xl mx-auto flex flex-col gap-4">
+          {/* ── Encart résumé ── */}
+          <CollectionHero
+            category={category}
+            seriesCount={mangas.filter(m => m.myItemId).length}
+            volumesCount={mangas.reduce((n, m) => n + (m.myOwned?.length ?? 0), 0)}
+            finishedCount={mangas.filter(m => m.myItemId && m.ongoing === false).length}
+            wishCount={viewMode === 'envies' ? wishlist.length : null}
+            loading={loading}
+            chrome={theme === 'kaizen'}
+          />
 
-        <main className="px-4 pb-28">
-          <div className="mt-4 mb-3 flex flex-col gap-3">
-            {/* Toggle Collection / Envies */}
-            <div className="flex bg-soft rounded-full p-[3px] gap-[2px] h-9">
-              {['collection', 'envies'].map(mode => (
-                <button
-                  key={mode}
-                  onClick={() => setViewMode(mode)}
-                  style={{ minWidth: 0, minHeight: 0 }}
-                  className={`flex-1 text-[12px] font-semibold rounded-full transition-colors ${viewMode === mode ? 'bg-primary text-on-primary shadow-sm' : 'text-muted'}`}
-                >
-                  {mode === 'collection' ? 'Collection' : 'Envies'}
-                </button>
-              ))}
+          {/* Collection / Envies */}
+          <div className="flex p-1 rounded-full bg-surface border border-line" role="tablist">
+            {['collection', 'envies'].map(mode => (
+              <button
+                key={mode}
+                role="tab"
+                aria-selected={viewMode === mode}
+                onClick={() => setViewMode(mode)}
+                className={`flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${viewMode === mode ? 'bg-primary text-on-primary' : 'text-muted'}`}
+              >
+                {mode === 'collection' ? 'Collection' : 'Envies'}
+              </button>
+            ))}
+          </div>
+
+          {/* Recherche + catégorie */}
+          <div className="flex gap-2">
+            <div className="flex-1 min-w-0 flex items-center gap-2 bg-surface border border-line rounded-full pl-4 pr-3 h-11">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))" className="shrink-0">
+                <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+              </svg>
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Rechercher"
+                className="flex-1 min-w-0 bg-transparent text-[14px] text-dark placeholder:text-accent outline-none"
+              />
             </div>
             <CategoryDropdown value={category} onChange={setCategory} />
           </div>
 
           {viewMode === 'collection' ? (
             loading ? (
-              <p className="text-[14px] text-muted text-center mt-12">Chargement...</p>
+              <div className="h-[120px] rounded-[24px] bg-surface border border-line animate-pulse" />
             ) : filtered.length === 0 ? (
-              <div className={`bg-surface border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
-                <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">
-                  {search ? 'Aucun résultat' : `Aucun ${categoryLabel}`}
-                </p>
-                <p className="text-[11px] text-accent">pour le moment</p>
-              </div>
+              <EmptyCard
+                title={search ? 'Aucun résultat' : `Aucun ${categoryLabel} pour l'instant`}
+                subtitle={search ? 'Essaie un autre titre.' : 'Ajoute ta première série avec le bouton en bas.'}
+                isCottagecore={isCottagecore}
+              />
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-3">
                 {filtered.map((item, _idx) => (
                   <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} onDelete={handleDelete} onUpdateOwned={handleUpdateOwned} onCreateOwned={handleCreateOwned} onEdit={handleEdit} isCottagecore={isCottagecore} />
                 ))}
@@ -993,12 +1066,9 @@ export default function Collection() {
             )
           ) : (
             wishlistLoading ? (
-              <p className="text-[14px] text-muted text-center mt-12">Chargement...</p>
+              <div className="h-[64px] rounded-[20px] bg-surface border border-line animate-pulse" />
             ) : wishlist.length === 0 ? (
-              <div className={`bg-surface border rounded-[12px] h-[64px] flex flex-col items-center justify-center mt-2 ${isCottagecore ? 'cc-border' : 'border-accent/50'}`}>
-                <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">Aucune envie</p>
-                <p className="text-[11px] text-accent">pour le moment</p>
-              </div>
+              <EmptyCard title="Aucune envie pour l'instant" subtitle="Note ici les séries que tu veux acheter." isCottagecore={isCottagecore} />
             ) : (
               <div className="flex flex-col gap-2">
                 {wishlist.map(item => (
@@ -1007,8 +1077,8 @@ export default function Collection() {
               </div>
             )
           )}
-        </main>
-      </div>
+        </div>
+      </main>
 
       {/* Bouton fixe en bas */}
       <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>

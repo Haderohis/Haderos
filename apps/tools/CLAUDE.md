@@ -304,6 +304,8 @@ Un groupe est considéré "own" uniquement s'il est dans `ckGroups` (localStorag
 
 ## Page Collection
 
+Refonte 2026-12 (style de l'accueil) : encart résumé en haut (`CollectionHero` : tomes, séries, terminées, envies ; fond chrome liquide en Kaizen), onglets Collection / Envies en pilule, recherche + catégorie sur une ligne, cartes `rounded-[24px]` avec « N / total tomes » + barre de progression aurore. Le bouton filtre (sans effet) a été retiré.
+
 ### Vues
 Switch compact pleine largeur (`h-8`, `bg-soft`) **Collection / Envies** au-dessus du sélecteur de catégorie.
 - `viewMode` state : `'collection'` | `'envies'`

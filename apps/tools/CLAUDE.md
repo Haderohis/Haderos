@@ -555,6 +555,7 @@ But : une carte **japonaise** par Pokémon, au choix AR (« Illustration rare »
 - Raretés manquantes : TCGdex n'a pas la rareté des cartes secrètes de plusieurs sets JP (SV1S, SV1a, SV2P/D, SV3, SV3a, SV4K/M, SV5a, SV7, SV7a, SV8a). Le script la déduit de l'ordre des numéros (AR → SR → SAR → UR, `guessRarities`, 100 % juste sur les sets connus) et retrouve le n° de Pokédex des ex par leur nom JP.
 - Prix de base = Cardmarket `trend` en € (champ `pricing.cardmarket` de TCGdex), cache localStorage `pkm_price_<id>` 1 j.
 - Taux ¥→€ : frankfurter.app (BCE), cache `pkm_jpy_eur`, modifiable dans le guide (`config.jpy_rate`), défaut 0,0058.
+- Pas de prix pour une carte déjà dans le classeur (demande utilisateur) : pas de « prix payé », pas de total dépensé, pas de prix Cardmarket dans la feuille d'une case possédée.
 - Comparaison prix trouvé vs base : vert #3FD68A si moins cher, corail si plus cher.
 
 ## API externes

@@ -42,7 +42,6 @@ export function pokemonProgress(goal) {
   return {
     owned: vals.filter(s => s.owned).length,
     chosen: vals.filter(s => s.card).length,
-    spent: vals.reduce((n, s) => n + (s.owned && s.price ? toEur(s.price, s.currency, goal.config?.jpy_rate ?? DEFAULT_JPY_EUR) : 0), 0),
   }
 }
 
@@ -114,7 +113,6 @@ export default function PokemonMasterSet({ goal, onGoalChange, onDeleted }) {
           </div>
           <div className="flex flex-wrap gap-2 mt-3">
             <Chip>{p.chosen} carte{p.chosen > 1 ? 's' : ''} choisie{p.chosen > 1 ? 's' : ''}</Chip>
-            <Chip>{fmtEur(p.spent)} dépensés</Chip>
             {data && <Chip>{Object.keys(data.byDex).length} Pokémon ont une carte</Chip>}
           </div>
         </div>
@@ -270,11 +268,9 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
   const kinds = [...new Set(all.map(c => c.r))]
   const [kind, setKind] = useState('all')
   const options = kind === 'all' ? all : all.filter(c => c.r === kind)
-  const prices = usePrices(all.map(c => c.id))
+  const prices = usePrices(slot.owned ? [] : all.map(c => c.id))
   const [card, setCard] = useState(slot.card ?? null)
   const [owned, setOwned] = useState(!!slot.owned)
-  const [price, setPrice] = useState(slot.price ?? '')
-  const [currency, setCurrency] = useState(slot.currency ?? 'JPY')
   const name = data.names[dex] ?? dexLabel(dex)
 
   return (
@@ -316,7 +312,8 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
                   </div>
                   <p className="text-[12px] font-medium text-dark mt-1.5 leading-tight line-clamp-1">{c.setName}</p>
                   <p className="text-[11px] text-muted">{c.set} · {c.num}</p>
-                  <p className="text-[13px] font-semibold text-aurora w-fit">{pr === undefined ? '…' : pr.trend ? fmtEur(pr.trend) : 'Prix inconnu'}</p>
+                  {/* Plus de prix une fois la carte dans le classeur */}
+                  {!slot.owned && <p className="text-[13px] font-semibold text-aurora w-fit">{pr === undefined ? '…' : pr.trend ? fmtEur(pr.trend) : 'Prix inconnu'}</p>}
                 </button>
               )
             })}
@@ -332,14 +329,11 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
               <span className="w-6 h-6 rounded-full bg-white" />
             </span>
           </button>
-          {owned && (
-            <PriceInput label="Prix payé" price={price} currency={currency} onPrice={setPrice} onCurrency={setCurrency} rate={rate} />
-          )}
         </div>
       )}
 
       <button
-        onClick={() => onSave({ card, owned: owned && !!card, price: owned && price !== '' ? Number(price) : null, currency })}
+        onClick={() => onSave({ card, owned: owned && !!card, price: null, offer: owned && card ? null : slot.offer ?? null })}
         disabled={all.length > 0 && owned && !card}
         className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40"
       >
@@ -475,7 +469,7 @@ function GuideRow({ w, name, base, loading, rate, onSlot, onOpen }) {
         onPrice={(v) => { setPrice(v); save(v, currency) }}
         onCurrency={(c) => { setCurrency(c); save(price, c) }} />
       <button
-        onClick={() => onSlot(w.dex, { owned: true, price: price === '' ? null : Number(price), currency, offer: null })}
+        onClick={() => onSlot(w.dex, { owned: true, price: null, offer: null })}
         className="h-10 rounded-full bg-elevated border border-line-strong text-[13px] font-semibold text-dark"
       >
         Achetée · mettre dans le classeur

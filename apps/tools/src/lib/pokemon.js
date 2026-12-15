@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react'
 
-// Données de l'objectif « Master Set Pokémon » : une carte AR japonaise par Pokémon (1025 cases).
-// - Cartes AR japonaises + noms FR : src/data/pokemon-ar-ja.json (généré par scripts/build-pokemon-ar.mjs),
+// Données de l'objectif « Master Set Pokémon » : une carte japonaise (AR, SAR ou V full art) par Pokémon (1025 cases).
+// - Cartes japonaises + noms FR : src/data/pokemon-ar-ja.json (généré par scripts/build-pokemon-ar.mjs),
 //   chargé à la demande, puis complété par les AR que TCGdex connaît en plus (nouveaux sets), en cache 1 jour.
 // - Prix de base : Cardmarket (prix tendance en €) via TCGdex, en cache 1 jour par carte.
 // - Taux yen → euro : BCE via frankfurter.app, en cache 1 jour (repli sur un taux par défaut, modifiable).
 export const MAX_DEX = 1025
 const API = 'https://api.tcgdex.net/v2/ja'
 const DAY = 86400000
+
+// Raretés proposées dans le classeur (même règle que scripts/build-pokemon-ar.mjs)
+export const RARITIES = [
+  { r: 'AR', label: 'AR', rarity: 'Illustration rare' },
+  { r: 'SAR', label: 'SAR', rarity: 'Special illustration rare' },
+  { r: 'V', label: 'V full art', rarity: 'Ultra Rare', keep: c => /^S\d/.test(c.id) && /V$/.test(c.name) },
+  { r: 'V', label: 'V full art', rarity: 'Character Super Rare', keep: c => /V$/.test(c.name) },
+]
+export const RARITY_LABEL = { AR: 'AR', SAR: 'SAR', V: 'V full art' }
 
 const readCache = (k) => { try { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); return v && Date.now() - v.at < DAY ? v.data : null } catch { return null } }
 const writeCache = (k, data) => { try { localStorage.setItem(k, JSON.stringify({ at: Date.now(), data })) } catch { /* quota */ } }
@@ -17,24 +26,29 @@ async function loadData() {
   const base = (await import('../data/pokemon-ar-ja.json')).default
   const cards = [...base.cards]
   // Cartes AR apparues depuis la génération du fichier
-  let extra = readCache('pkm_ar_extra')
+  let extra = readCache('pkm_cards_extra')
   if (!extra) {
     extra = []
     try {
-      const known = new Set(cards.map(c => c.id))
-      const list = await fetch(`${API}/cards?rarity=eq:Illustration%20rare`).then(r => r.json())
-      const fresh = list.filter(c => !known.has(c.id)).slice(0, 40)
-      for (const c of fresh) {
-        const d = await fetch(`${API}/cards/${encodeURIComponent(c.id)}`).then(r => r.json()).catch(() => null)
-        if (d?.dexId?.length) extra.push({ id: d.id, dex: d.dexId[0], ja: d.name, set: d.set?.id, setName: d.set?.name ?? d.set?.id, num: d.localId, img: d.image ?? null })
+      const known = new Set([...cards.map(c => c.id), ...(base.skip ?? [])])
+      const fresh = []
+      for (const src of RARITIES) {
+        const list = await fetch(`${API}/cards?rarity=eq:${encodeURIComponent(src.rarity)}`).then(r => r.json())
+        for (const c of list) if (!known.has(c.id) && (!src.keep || src.keep(c))) { known.add(c.id); fresh.push({ ...c, r: src.r }) }
       }
-      writeCache('pkm_ar_extra', extra)
+      for (const c of fresh.slice(0, 40)) {
+        const d = await fetch(`${API}/cards/${encodeURIComponent(c.id)}`).then(r => r.json()).catch(() => null)
+        if (d?.dexId?.length) extra.push({ id: d.id, r: c.r, dex: d.dexId[0], ja: d.name, set: d.set?.id, setName: d.set?.name ?? d.set?.id, num: d.localId, img: d.image ?? null })
+      }
+      writeCache('pkm_cards_extra', extra)
     } catch { /* hors ligne : on garde le fichier */ }
   }
   cards.push(...extra)
   const byDex = {}
   const byId = {}
-  for (const c of cards) { (byDex[c.dex] ??= []).push(c); byId[c.id] = c }
+  for (const c of cards) { c.r ??= 'AR'; (byDex[c.dex] ??= []).push(c); byId[c.id] = c }
+  const order = { SAR: 0, AR: 1, V: 2 }
+  for (const list of Object.values(byDex)) list.sort((a, b) => order[a.r] - order[b.r])
   return { names: base.names, byDex, byId, count: cards.length }
 }
 

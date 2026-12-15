@@ -19,7 +19,7 @@ export const TypeIcon = ({ kind, size }) => (kind === 'pokemon_master_set' ? <Po
 
 export const GOAL_TYPES = [
   { kind: 'tft_master', label: 'Master TFT', text: 'Monter jusqu’à Master sur Teamfight Tactics, avec une review de chaque partie.', ready: true },
-  { kind: 'pokemon_master_set', label: 'Master Set Pokémon', text: 'Une carte AR japonaise de chaque Pokémon, rangée dans un classeur.', ready: true },
+  { kind: 'pokemon_master_set', label: 'Master Set Pokémon', text: 'Une carte japonaise (AR, SAR ou V full art) de chaque Pokémon, rangée dans un classeur.', ready: true },
   { kind: 'soon', label: 'D’autres objectifs', text: 'Bientôt.', ready: false },
 ]
 
@@ -160,7 +160,7 @@ function PokemonTile({ goal, onOpen }) {
         <div className="flex items-center gap-3 mt-2">
           <div className="flex-1 min-w-0">
             <p className="text-[44px] leading-none font-semibold tracking-tight text-dark"><AnimatedNumber value={p.owned} /><span className="text-[16px] text-muted font-medium ml-1">/ {MAX_DEX}</span></p>
-            <p className="text-[13px] text-muted mt-1">cartes AR dans le classeur</p>
+            <p className="text-[13px] text-muted mt-1">cartes dans le classeur</p>
           </div>
           <PokeballIcon size={72} />
         </div>
@@ -303,7 +303,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
       </div>
       </>}
       {kind === 'pokemon_master_set' && (
-        <p className="text-[12px] text-muted leading-snug">Un classeur de {MAX_DEX} cases, 4 par rangée : pour chaque Pokémon tu choisis la carte AR japonaise que tu veux, puis le guide d’achat compare les prix trouvés (€ ou ¥) au prix Cardmarket.</p>
+        <p className="text-[12px] text-muted leading-snug">Un classeur de {MAX_DEX} cases, 4 par rangée : pour chaque Pokémon tu choisis la carte japonaise que tu veux (AR, SAR ou V full art), puis le guide d’achat compare les prix trouvés (€ ou ¥) au prix Cardmarket.</p>
       )}
       {error && <p className="text-[12px]" style={{ color: '#FF5A5F' }}>{error}</p>}
       <button onClick={submit} disabled={saving || !kind} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">

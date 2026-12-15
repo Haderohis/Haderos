@@ -542,10 +542,10 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 
 ## Objectif Master Set Pokémon (`kind = 'pokemon_master_set'`)
 
-But : une carte AR (Illustration rare) **japonaise** par Pokémon, classeur des 1025 Pokémon avec cases vides.
+But : une carte **japonaise** par Pokémon, au choix AR (« Illustration rare »), SAR (« Special illustration rare ») ou V full art (« Ultra Rare » / « Character Super Rare » des sets Épée et Bouclier `S…` dont le nom finit par V). Règle dans `RARITIES` (lib/pokemon.js) et dans le script. Classeur des 1025 Pokémon avec cases vides ; la feuille d'une case filtre par rareté (badge sur chaque carte).
 - Composant : `components/PokemonSet.jsx` (onglets Classeur / Guide d'achat), branché dans `pages/Goal.jsx`. Tuile accueil : `PokemonTile` dans `GoalsCard.jsx`.
 - Pas de table dédiée : tout est dans `goals.config` → `{ slots: { [dex]: { card, owned, price, currency: 'EUR'|'JPY', offer: {price, currency}|null } }, jpy_rate }` (écriture debouncée 500 ms).
-- Données : `src/data/pokemon-ar-ja.json` (noms FR 1..1025 + cartes AR JP), chargé en lazy. Régénérer quand un set sort : `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=$HOME/.ccr/ca-bundle.crt node apps/tools/scripts/build-pokemon-ar.mjs`. `usePokemonData()` ajoute aussi à la volée les nouvelles AR de TCGdex (cache 1 j).
+- Données : `src/data/pokemon-ar-ja.json` (noms FR 1..1025 + cartes JP avec `r` = AR|SAR|V, + `skip` = cartes sans Pokémon à ignorer), chargé en lazy. Régénérer quand un set sort : `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=$HOME/.ccr/ca-bundle.crt node apps/tools/scripts/build-pokemon-ar.mjs`. `usePokemonData()` ajoute aussi à la volée les nouvelles cartes de TCGdex (cache `pkm_cards_extra` 1 j).
 - Source : API TCGdex `https://api.tcgdex.net/v2/ja` (`rarity=eq:Illustration rare`). Beaucoup de cartes JP récentes n'ont pas d'image → placeholder nom JP + set/numéro.
 - Prix de base = Cardmarket `trend` en € (champ `pricing.cardmarket` de TCGdex), cache localStorage `pkm_price_<id>` 1 j.
 - Taux ¥→€ : frankfurter.app (BCE), cache `pkm_jpy_eur`, modifiable dans le guide (`config.jpy_rate`), défaut 0,0058.

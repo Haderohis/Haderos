@@ -5,11 +5,11 @@ import BottomSheet from './BottomSheet'
 import EmptyState from './EmptyState'
 import AnimatedNumber from './AnimatedNumber'
 import {
-  DEFAULT_JPY_EUR, MAX_DEX, cardImage, dexLabel, fmtEur, fmtYen, useJpyRate, usePokemonData, usePrices,
+  DEFAULT_JPY_EUR, MAX_DEX, RARITY_LABEL, cardImage, dexLabel, fmtEur, fmtYen, useJpyRate, usePokemonData, usePrices,
 } from '../lib/pokemon'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
-// Objectif « Master Set Pokémon » (kind = 'pokemon_master_set') : une carte AR japonaise par Pokémon.
+// Objectif « Master Set Pokémon » (kind = 'pokemon_master_set') : une carte japonaise (AR, SAR ou V full art) par Pokémon.
 // Tout est dans goals.config (pas de table) :
 //   slots: { [dex]: { card: id TCGdex | null, owned: bool, price, currency: 'EUR'|'JPY', offer: { price, currency } | null } }
 //   jpy_rate: taux ¥ → € saisi à la main (sinon taux BCE du jour, sinon DEFAULT_JPY_EUR)
@@ -100,7 +100,7 @@ export default function PokemonMasterSet({ goal, onGoalChange, onDeleted }) {
         {theme === 'kaizen' && <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/20" />}
         <div className="relative p-5 flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Master Set · AR japonaises</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Master Set · cartes japonaises</p>
             <button onClick={() => setSettings(true)} className="w-9 h-9 -mr-1 rounded-full bg-black/30 border border-line flex items-center justify-center text-dark" style={NOMIN} aria-label="Réglages de l'objectif">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
             </button>
@@ -115,7 +115,7 @@ export default function PokemonMasterSet({ goal, onGoalChange, onDeleted }) {
           <div className="flex flex-wrap gap-2 mt-3">
             <Chip>{p.chosen} carte{p.chosen > 1 ? 's' : ''} choisie{p.chosen > 1 ? 's' : ''}</Chip>
             <Chip>{fmtEur(p.spent)} dépensés</Chip>
-            {data && <Chip>{Object.keys(data.byDex).length} Pokémon ont une AR</Chip>}
+            {data && <Chip>{Object.keys(data.byDex).length} Pokémon ont une carte</Chip>}
           </div>
         </div>
       </section>
@@ -232,6 +232,11 @@ function CardFace({ card, name, className = '', dim = false }) {
   )
 }
 
+function RarityBadge({ r, className = '' }) {
+  const style = r === 'SAR' ? 'bg-aurora text-black' : r === 'V' ? 'bg-white text-black' : 'bg-black/70 text-white border border-white/20'
+  return <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide ${style} ${className}`}>{RARITY_LABEL[r] ?? r}</span>
+}
+
 function Slot({ dex, data, slot, onOpen }) {
   const card = slot?.card ? data.byDex[dex]?.find(c => c.id === slot.card) : null
   const hasAr = !!data.byDex[dex]
@@ -244,7 +249,7 @@ function Slot({ dex, data, slot, onOpen }) {
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-1">
             <span className="text-[11px] font-semibold text-muted">{dexLabel(dex)}</span>
-            {hasAr && <span className="text-[9px] text-accent">{data.byDex[dex].length} AR</span>}
+            {hasAr && <span className="text-[9px] text-accent">{data.byDex[dex].length} carte{data.byDex[dex].length > 1 ? 's' : ''}</span>}
           </div>
         )}
         {slot?.owned && (
@@ -261,8 +266,11 @@ function Slot({ dex, data, slot, onOpen }) {
 // ── Feuille d'une case : choix de la carte, possédée, prix payé ─────────────
 
 function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
-  const options = data.byDex[dex] ?? []
-  const prices = usePrices(options.map(c => c.id))
+  const all = data.byDex[dex] ?? []
+  const kinds = [...new Set(all.map(c => c.r))]
+  const [kind, setKind] = useState('all')
+  const options = kind === 'all' ? all : all.filter(c => c.r === kind)
+  const prices = usePrices(all.map(c => c.id))
   const [card, setCard] = useState(slot.card ?? null)
   const [owned, setOwned] = useState(!!slot.owned)
   const [price, setPrice] = useState(slot.price ?? '')
@@ -275,11 +283,21 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
         <p className="text-[12px] text-muted">{dexLabel(dex)}</p>
         <p className="text-[20px] font-semibold tracking-tight text-dark">{name}</p>
       </div>
-      {options.length === 0 ? (
-        <EmptyState size="sm" kicker="Pas encore d’AR" title="Aucune carte AR" subtitle="Aucune AR japonaise connue pour ce Pokémon. La case reste vide pour l’instant." />
+      {all.length === 0 ? (
+        <EmptyState size="sm" kicker="Pas encore de carte" title="Aucune AR, SAR ou V full art" subtitle="Aucune de ces cartes japonaises n’existe encore pour ce Pokémon. La case reste vide pour l’instant." />
       ) : (
         <>
           <p className="text-[12px] text-muted -mb-1">Choisis la carte à mettre dans le classeur</p>
+          {kinds.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-1 px-1">
+              {['all', ...['SAR', 'AR', 'V'].filter(k => kinds.includes(k))].map(k => (
+                <button key={k} onClick={() => setKind(k)} style={NOMIN}
+                  className={`h-8 px-3.5 rounded-full text-[12px] font-semibold whitespace-nowrap ${kind === k ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}>
+                  {k === 'all' ? `Toutes · ${all.length}` : `${RARITY_LABEL[k]} · ${all.filter(c => c.r === k).length}`}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             {options.map(c => {
               const on = card === c.id
@@ -289,6 +307,7 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
                   className={`text-left rounded-[16px] p-2 border ${on ? 'bg-surface border-dark' : 'bg-soft border-transparent'}`}>
                   <div className="relative aspect-[63/88] rounded-[8px] overflow-hidden">
                     <CardFace card={c} name={name} />
+                    <RarityBadge r={c.r} className="absolute bottom-1.5 left-1.5" />
                     {on && (
                       <span className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-aurora flex items-center justify-center">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -305,7 +324,7 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
         </>
       )}
 
-      {options.length > 0 && (
+      {all.length > 0 && (
         <div className="rounded-[16px] bg-soft/60 border border-line p-3 flex flex-col gap-3">
           <button onClick={() => setOwned(o => !o)} className="flex items-center justify-between" style={NOMIN}>
             <span className="text-[14px] font-semibold text-dark">Je l’ai dans le classeur</span>
@@ -321,10 +340,10 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
 
       <button
         onClick={() => onSave({ card, owned: owned && !!card, price: owned && price !== '' ? Number(price) : null, currency })}
-        disabled={options.length > 0 && owned && !card}
+        disabled={all.length > 0 && owned && !card}
         className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40"
       >
-        {options.length === 0 ? 'Fermer' : owned && !card ? 'Choisis d’abord la carte' : 'Enregistrer'}
+        {all.length === 0 ? 'Fermer' : owned && !card ? 'Choisis d’abord la carte' : 'Enregistrer'}
       </button>
     </BottomSheet>
   )
@@ -408,7 +427,7 @@ function Guide({ data, slots, rate, live, manualRate, onRate, onSlot, onOpen }) 
       </section>
 
       {todo > 0 && (
-        <p className="text-[12px] text-muted px-1">{todo} Pokémon ont une AR mais pas encore de carte choisie : choisis-la dans le classeur pour qu’elle arrive ici.</p>
+        <p className="text-[12px] text-muted px-1">{todo} Pokémon ont une carte possible mais pas encore de carte choisie : choisis-la dans le classeur pour qu’elle arrive ici.</p>
       )}
 
       {wanted.length > 0 && (
@@ -444,7 +463,7 @@ function GuideRow({ w, name, base, loading, rate, onSlot, onOpen }) {
         <div className="flex-1 min-w-0">
           <p className="text-[11px] text-muted">{dexLabel(w.dex)}</p>
           <p className="text-[15px] font-semibold text-dark leading-tight">{name}</p>
-          <p className="text-[11px] text-muted truncate">{w.card.setName} · {w.card.num}</p>
+          <p className="text-[11px] text-muted truncate">{RARITY_LABEL[w.card.r]} · {w.card.setName} · {w.card.num}</p>
         </div>
         <div className="text-right shrink-0">
           <p className="text-[11px] text-muted">Prix de base</p>

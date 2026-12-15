@@ -24,15 +24,15 @@ export function TextField({ label, required, error, ...props }) {
 export function DateField({ label, value, onChange }) {
   const ref = useRef(null)
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1 min-w-0">
       {label && <FieldLabel>{label}</FieldLabel>}
-      <div className="relative bg-soft rounded-[12px] h-12 flex items-center px-4">
+      <div className="relative bg-soft rounded-[12px] h-12 flex items-center gap-2 px-3 min-w-0">
         <input
           ref={ref}
           type="date"
           value={value}
           onChange={onChange}
-          className="flex-1 bg-transparent text-[14px] text-dark outline-none cursor-pointer"
+          className="flex-1 min-w-0 w-full bg-transparent text-[14px] text-dark outline-none cursor-pointer"
         />
         <svg
           width="16" height="16" viewBox="0 0 24 24" fill="none"

@@ -941,14 +941,14 @@ export default function Calendar() {
           />
 
           <div className="flex gap-3">
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <DateField
                 label="Date de début"
                 value={newDate}
                 onChange={e => setNewDate(e.target.value)}
               />
             </div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <DateField
                 label="Date de fin"
                 value={newEndDate}
@@ -1006,14 +1006,14 @@ export default function Calendar() {
           />
 
           <div className="flex gap-3">
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <DateField
                 label="Date de début"
                 value={newDate}
                 onChange={e => setNewDate(e.target.value)}
               />
             </div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <DateField
                 label="Date de fin"
                 value={newEndDate}

@@ -8,7 +8,9 @@ import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import MuscleFigure from '../components/MuscleFigure'
-import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES } from '../components/SportTemplates'
+import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES, templatesFromHistory } from '../components/SportTemplates'
+import SportProgress from '../components/SportProgress'
+import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 function getWeekStart(date) {
   const d = new Date(date)
@@ -186,6 +188,7 @@ export default function Sport() {
   const [templatesError, setTemplatesError] = useState(false)
   const [editingTemplate, setEditingTemplate] = useState(null) // null | { id?, name, exercises }
   const [applying, setApplying] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
 
   const weekStartStr = toDateStr(weekStart)
@@ -283,14 +286,42 @@ export default function Sport() {
     const seededKey = `sport_templates_seeded_${user.id}`
     if (!data?.length && !localStorage.getItem(seededKey)) {
       localStorage.setItem(seededKey, '1')
+      // D'abord d'après les séances déjà faites, sinon des séances de base
+      const fromHistory = templatesFromHistory(await fetchPastSessions())
+      const base = fromHistory.length ? fromHistory : DEFAULT_TEMPLATES
       const { data: seeded } = await supabase
         .from('sport_templates')
-        .insert(DEFAULT_TEMPLATES.map((t, i) => ({ ...t, user_id: user.id, position: i })))
+        .insert(base.map((t, i) => ({ ...t, user_id: user.id, position: i })))
         .select('id, name, exercises, position')
       setTemplates(seeded ?? [])
       return
     }
     setTemplates(data ?? [])
+  }
+
+  const fetchPastSessions = async () => {
+    const { data } = await supabase
+      .from('sport_sessions')
+      .select('session_date, sport_exercises(name, type, muscle, position)')
+      .eq('user_id', user.id)
+      .order('session_date', { ascending: false })
+      .limit(120)
+    return (data ?? []).map(s => ({ ...s, sport_exercises: [...(s.sport_exercises ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)) }))
+  }
+
+  // Crée / met à jour des séances types à partir des séances passées (même nom = mis à jour)
+  const importFromHistory = async () => {
+    setImporting(true)
+    const fromHistory = templatesFromHistory(await fetchPastSessions())
+    const byName = new Map((templates ?? []).map(t => [t.name.toLowerCase(), t]))
+    let pos = templates?.length ?? 0
+    for (const t of fromHistory) {
+      const existing = byName.get(t.name.toLowerCase())
+      if (existing) await supabase.from('sport_templates').update({ exercises: t.exercises }).eq('id', existing.id)
+      else await supabase.from('sport_templates').insert({ ...t, user_id: user.id, position: pos++ })
+    }
+    setImporting(false)
+    fetchTemplates()
   }
 
   const openTemplates = () => {
@@ -572,6 +603,17 @@ export default function Sport() {
         </div>
       </div>
 
+      {/* Historique de progression des exercices du jour */}
+      {!loading && dayExercises.length > 0 && (
+        <SportProgress
+          user={user}
+          exercises={dayExercises}
+          selectedDate={selectedDate}
+          refreshKey={dayExercises.reduce((n, e) => n + e.sport_sets.length, 0)}
+          renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={14} color="rgb(var(--color-dark))" />}
+        />
+      )}
+
       {/* Content */}
       <div className="flex flex-col gap-3">
 
@@ -579,17 +621,24 @@ export default function Sport() {
           <div className="h-[120px] rounded-[24px] bg-surface border border-line animate-pulse" />
         )}
 
-        {!loading && dayExercises.length === 0 && (
-          <div className="bg-surface border border-line cc-border rounded-[24px] p-5 flex items-center gap-3">
-            <div className="w-11 h-11 shrink-0 rounded-full bg-soft flex items-center justify-center">
-              <DumbbellIcon size={20} color="rgb(var(--color-muted))" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[15px] font-semibold tracking-tight text-dark">Aucun exercice ce jour-là</p>
-              <p className="text-[12px] text-muted">Ajoute ton premier exercice avec le bouton en bas.</p>
+        {!loading && dayExercises.length === 0 && (theme === 'kaizen' ? (
+          <div
+            className="relative h-[150px] rounded-[24px] overflow-hidden border border-line bg-surface bg-cover bg-center"
+            style={{ backgroundImage: `url(${chromeLiquide})` }}
+          >
+            <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/30 to-transparent" />
+            <div className="relative h-full flex flex-col justify-end p-5">
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Jour de repos</p>
+              <p className="text-[26px] tracking-tight font-semibold text-dark leading-tight">Aucun exercice</p>
+              <p className="text-[12px] text-muted">pour le moment</p>
             </div>
           </div>
-        )}
+        ) : (
+          <div className="bg-surface border border-line cc-border rounded-[12px] h-[64px] flex flex-col items-center justify-center">
+            <p className="text-[22px] tracking-tight font-semibold text-primary leading-tight">Aucun exercice</p>
+            <p className="text-[11px] text-accent">pour le moment</p>
+          </div>
+        ))}
 
         {!loading && dayExercises.map((exo, exoIdx) => {
           const perf = lastPerfs[exo.name]
@@ -897,6 +946,8 @@ export default function Sport() {
           dayLabel={selectedDate === TODAY ? "aujourd'hui" : selectedLabel}
           canSaveDay={dayExercises.length > 0}
           applying={applying}
+          importing={importing}
+          onImport={importFromHistory}
           onApply={applyTemplate}
           onEdit={tpl => setEditingTemplate(tpl)}
           onNew={() => setEditingTemplate({ name: '', exercises: [] })}

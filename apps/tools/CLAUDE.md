@@ -361,7 +361,11 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 ### Séances types (`components/SportTemplates.jsx`, table `sport_templates`)
 - En bas : grand bouton « Ajouter une séance » (→ `TemplatesSheet`) + petit « Exercice » (ajout d'un seul exercice, ancien flux).
 - `TemplatesSheet` : liste des séances types, clic = copie leurs exercices dans le jour sélectionné (`ensureSession`, saute les exercices déjà présents par nom, puis `reloadKey` relance le chargement du jour). Crayon → `TemplateEditor` (nom, liste d'exercices, ajout nom + muscu/cardio + muscle, suppression). « Nouvelle séance type » et « Enregistrer la séance du jour comme type ».
-- Première ouverture avec une table vide : insertion de `DEFAULT_TEMPLATES` (Bras, Épaules, Dos, Pectoraux, Jambes, Cardio), une seule fois (`localStorage('sport_templates_seeded_<uid>')`).
+- Première ouverture avec une table vide : séances types créées **d'après les séances passées** (`templatesFromHistory` : séances regroupées par ensemble de muscles travaillés, ex. « Pectoraux · Triceps », exercices les plus fréquents, 8 max), sinon `DEFAULT_TEMPLATES`. Une seule fois (`localStorage('sport_templates_seeded_<uid>')`). Bouton « Créer depuis mes séances passées » pour relancer (même nom = exercices mis à jour).
+
+### Progression (`components/SportProgress.jsx`)
+- Sous la semaine, si le jour a des exercices : pour chacun, meilleure perf. par séance jusqu'au jour affiché (charge max en kg, sinon reps max si poids du corps, minutes totales en cardio), 8 dernières séances en mini-courbe aurore + écart premier → dernier.
+- État vide du jour : comme le calendrier (carte chrome liquide « Jour de repos / Aucun exercice » en Kaizen).
 - Migration : `supabase/sport_templates_migration.sql` (`id`, `user_id`, `name`, `exercises` jsonb `[{name,type,muscle}]`, `position`, `created_at`, RLS par `user_id`). Si la table manque, la feuille affiche un message.
 
 ### Calendrier semaine

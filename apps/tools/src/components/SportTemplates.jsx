@@ -41,6 +41,45 @@ export const DEFAULT_TEMPLATES = [
   ] },
 ]
 
+const MUSCLE_ORDER = ['pectoraux', 'dos', 'epaules', 'biceps', 'triceps', 'jambes', 'abdos']
+const MUSCLE_LABEL = { pectoraux: 'Pectoraux', dos: 'Dos', epaules: 'Épaules', biceps: 'Biceps', triceps: 'Triceps', jambes: 'Jambes', abdos: 'Abdos' }
+
+// Construit des séances types à partir des séances déjà faites :
+// les séances qui travaillent les mêmes muscles sont regroupées (ex. « Pectoraux · Triceps »),
+// avec leurs exercices les plus fréquents. Les plus pratiquées d'abord.
+export function templatesFromHistory(sessions) {
+  const groups = new Map()
+  for (const s of sessions ?? []) {
+    const exos = s.sport_exercises ?? []
+    if (!exos.length) continue
+    const keys = new Set(exos.map(e => (e.type === 'cardio' ? 'cardio' : e.muscle ?? 'muscu')))
+    const sorted = [...keys].sort((a, b) => {
+      const ia = MUSCLE_ORDER.indexOf(a), ib = MUSCLE_ORDER.indexOf(b)
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
+    })
+    const sig = sorted.join('+')
+    const g = groups.get(sig) ?? { keys: sorted, count: 0, exos: new Map() }
+    g.count++
+    exos.forEach((e, i) => {
+      const k = e.name.trim().toLowerCase()
+      const cur = g.exos.get(k) ?? { name: e.name.trim(), type: e.type ?? 'strength', muscle: e.muscle ?? null, n: 0, pos: i }
+      cur.n++
+      g.exos.set(k, cur)
+    })
+    groups.set(sig, g)
+  }
+  return [...groups.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 8)
+    .map(g => ({
+      name: g.keys.map(k => (k === 'cardio' ? 'Cardio' : k === 'muscu' ? 'Muscu' : MUSCLE_LABEL[k] ?? k)).join(' · '),
+      exercises: [...g.exos.values()]
+        .sort((a, b) => b.n - a.n || a.pos - b.pos)
+        .slice(0, 8)
+        .map(({ name, type, muscle }) => ({ name, type, muscle })),
+    }))
+}
+
 const pencil = (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
     <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
@@ -60,7 +99,7 @@ function TemplateIcons({ exercises, renderIcon }) {
   )
 }
 
-export function TemplatesSheet({ templates, error, dayLabel, canSaveDay, applying, onApply, onEdit, onNew, onSaveDay, onClose, renderIcon }) {
+export function TemplatesSheet({ templates, error, dayLabel, canSaveDay, applying, importing, onApply, onEdit, onNew, onSaveDay, onImport, onClose, renderIcon }) {
   return (
     <BottomSheet onClose={onClose}>
       <div>
@@ -108,6 +147,9 @@ export function TemplatesSheet({ templates, error, dayLabel, canSaveDay, applyin
         <div className="flex flex-col gap-2">
           <button onClick={onNew} className="h-11 rounded-full border border-dashed border-line-strong text-[13px] font-medium text-dark">
             + Nouvelle séance type
+          </button>
+          <button onClick={onImport} disabled={importing} className="h-11 rounded-full bg-soft text-[13px] font-medium text-dark disabled:opacity-50">
+            {importing ? 'Analyse de tes séances…' : 'Créer depuis mes séances passées'}
           </button>
           {canSaveDay && (
             <button onClick={onSaveDay} className="h-11 rounded-full bg-soft text-[13px] font-medium text-dark">

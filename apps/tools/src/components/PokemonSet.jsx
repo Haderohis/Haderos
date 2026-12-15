@@ -47,30 +47,54 @@ export function pokemonProgress(goal) {
 
 const toEur = (price, currency, rate) => (price == null || price === '' ? null : currency === 'JPY' ? Number(price) * rate : Number(price))
 
-// Sauvegarde de la config : état local immédiat + écriture groupée (0,5 s)
+// Sauvegarde de la config : état local immédiat + écriture groupée (0,4 s).
+// Attention : une requête Supabase ne part que si on l'attend (await / .then) ; sans ça rien n'était enregistré.
+// On force aussi l'écriture en quittant la page ou en passant l'app en arrière-plan.
 function useGoalConfig(goal) {
   const [config, setConfig] = useState(goal.config ?? {})
+  const [saveError, setSaveError] = useState(false)
   const timer = useRef(null)
   const latest = useRef(config)
+  const dirty = useRef(false)
+
+  const flush = useCallback(() => {
+    clearTimeout(timer.current)
+    timer.current = null
+    if (!dirty.current) return
+    dirty.current = false
+    supabase.from('goals').update({ config: latest.current }).eq('id', goal.id)
+      .then(({ error }) => {
+        if (error) { dirty.current = true; setSaveError(true); console.warn('Objectif non enregistré', error) }
+        else setSaveError(false)
+      })
+  }, [goal.id])
+
   const update = useCallback((fn) => {
-    setConfig(prev => {
-      const next = fn(prev)
-      latest.current = next
-      clearTimeout(timer.current)
-      timer.current = setTimeout(() => { supabase.from('goals').update({ config: latest.current }).eq('id', goal.id) }, 500)
-      return next
-    })
-  }, [goal.id])
-  useEffect(() => () => {
-    if (timer.current) { clearTimeout(timer.current); supabase.from('goals').update({ config: latest.current }).eq('id', goal.id) }
-  }, [goal.id])
-  return [config, update]
+    const next = fn(latest.current)
+    latest.current = next
+    dirty.current = true
+    setConfig(next)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(flush, 400)
+  }, [flush])
+
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') flush() }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [flush])
+  return [config, update, saveError]
 }
 
 export default function PokemonMasterSet({ goal, onGoalChange, onDeleted }) {
   const { theme } = useTheme()
   const data = usePokemonData()
-  const [config, update] = useGoalConfig(goal)
+  const [config, update, saveError] = useGoalConfig(goal)
   const [tab, setTab] = useState(() => localStorage.getItem('pkm_tab') ?? 'binder')
   const [open, setOpen] = useState(null) // dex ouvert dans la feuille
   const [settings, setSettings] = useState(false)
@@ -118,6 +142,9 @@ export default function PokemonMasterSet({ goal, onGoalChange, onDeleted }) {
         </div>
       </section>
 
+      {saveError && (
+        <p className="text-[12px] text-[#FF5A5F] px-1 -mb-1">Tes changements n’ont pas pu être enregistrés. Vérifie ta connexion : on réessaie au prochain changement.</p>
+      )}
       <div className="flex p-1 rounded-full bg-surface border border-line" role="tablist">
         {[['binder', 'Classeur'], ['guide', 'Guide d’achat']].map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => switchTab(k)}

@@ -95,12 +95,12 @@ export default function GoalsCard({ user }) {
             className="-mx-4 px-4 flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {slides.map(g => (
-              <div key={g.id} className={`${count > 1 ? 'w-[86%]' : 'w-full'} shrink-0 snap-start`}>
+              <div key={g.id} className={`${count > 1 ? 'w-[86%]' : 'w-full'} shrink-0 snap-start flex`}>
                 <GoalTile goal={g} games={games.filter(x => x.goal_id === g.id)} onOpen={() => navigate(`/goals/${g.id}`)} />
               </div>
             ))}
             {canAdd && (
-              <div className="w-[86%] shrink-0 snap-start">
+              <div className="w-[86%] shrink-0 snap-start flex">
                 <AddGoalTile onClick={() => setCreating(true)} />
               </div>
             )}
@@ -151,7 +151,7 @@ function PokemonTile({ goal, onOpen }) {
   return (
     <button
       onClick={onOpen}
-      className={`relative w-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`}
+      className={`relative w-full h-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`}
       style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}) }}
     >
       {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
@@ -164,10 +164,12 @@ function PokemonTile({ goal, onOpen }) {
           </div>
           <PokeballIcon size={72} />
         </div>
-        <div className="mt-4 h-2 rounded-full bg-white/10 overflow-hidden">
-          <div className="bar-fill h-full rounded-full bg-aurora" style={{ width: `${Math.max(0.8, (p.owned / MAX_DEX) * 100)}%` }} />
+        <div className="mt-auto pt-4">
+          <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+            <div className="bar-fill h-full rounded-full bg-aurora" style={{ width: `${Math.max(0.8, (p.owned / MAX_DEX) * 100)}%` }} />
+          </div>
+          <p className="text-[11px] text-muted mt-1.5">{MAX_DEX - p.owned} cartes à trouver · {p.chosen - p.owned > 0 ? `${p.chosen - p.owned} dans le guide d’achat` : 'choisis-les dans le classeur'}</p>
         </div>
-        <p className="text-[11px] text-muted mt-1.5">{MAX_DEX - p.owned} cartes à trouver · {p.chosen - p.owned > 0 ? `${p.chosen - p.owned} dans le guide d’achat` : 'choisis-les dans le classeur'}</p>
       </div>
     </button>
   )
@@ -180,7 +182,7 @@ function TftTile({ goal, games, onOpen }) {
   return (
     <button
       onClick={onOpen}
-      className={`relative w-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`}
+      className={`relative w-full h-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`}
       style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}) }}
     >
       {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
@@ -202,7 +204,9 @@ function TftTile({ goal, games, onOpen }) {
             <p className="text-[12px] font-semibold text-dark">{s.current ? rankLabel(s.current) : 'Non classé'}</p>
           </div>
         </div>
-        <RankProgressBar value={s.currentValue} start={goal.config?.start} />
+        <div className="mt-auto">
+          <RankProgressBar value={s.currentValue} start={goal.config?.start} />
+        </div>
       </div>
     </button>
   )

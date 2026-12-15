@@ -19,27 +19,26 @@ const GREEN = '#3FD68A'
 const NOMIN = { minWidth: 0, minHeight: 0 }
 const PAGE = 16 // 4 × 4 par page de classeur
 
-// Poké Ball pleine (moitié haute en dégradé aurore chaud, bande noire, bouton central)
+// Poké Ball dans le style des icônes du thème (comme TftIcon) : trait en dégradé aurore,
+// moitié haute pleine, bouton central évidé
 export function PokeballIcon({ size = 44 }) {
   const id = `pkb-${size}`
   return (
     <div className="shrink-0 rounded-full bg-surface border border-line flex items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size * 0.7} height={size * 0.7} viewBox="0 0 24 24" aria-hidden="true">
+      <svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <defs>
           <linearGradient id={id} x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#FF5A5F" /><stop offset="1" stopColor="#FF8A4C" />
+            <stop offset="0" stopColor="#7FD4F0" /><stop offset="0.5" stopColor="#F3A6C8" /><stop offset="1" stopColor="#FF8A4C" />
           </linearGradient>
-          <linearGradient id={`${id}-b`} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#FFFFFF" /><stop offset="1" stopColor="#C9CBD3" />
-          </linearGradient>
+          <mask id={`${id}-m`}>
+            <rect width="24" height="24" fill="#fff" />
+            <circle cx="12" cy="12" r="4.4" fill="#000" />
+          </mask>
         </defs>
-        <path d="M2 12a10 10 0 0 1 20 0z" fill={`url(#${id})`} />
-        <path d="M2 12a10 10 0 0 0 20 0z" fill={`url(#${id}-b)`} />
-        <circle cx="12" cy="12" r="10" fill="none" stroke="#0E0E10" strokeWidth="1.6" />
-        <path d="M2 12h20" stroke="#0E0E10" strokeWidth="2.2" />
-        <circle cx="12" cy="12" r="3.6" fill="#FFFFFF" stroke="#0E0E10" strokeWidth="2" />
-        <circle cx="12" cy="12" r="1.4" fill="none" stroke="#C9CBD3" strokeWidth="0.9" />
-        <path d="M6.2 7.4a7 7 0 0 1 3.2-2.6" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="1.3" strokeLinecap="round" fill="none" />
+        <path d="M2.6 11.1a9.5 9.5 0 0 1 18.8 0z" fill={`url(#${id})`} mask={`url(#${id}-m)`} />
+        <circle cx="12" cy="12" r="9.5" stroke={`url(#${id})`} strokeWidth="1.8" />
+        <path d="M2.5 12h5.6M15.9 12h5.6" stroke={`url(#${id})`} strokeWidth="1.8" />
+        <circle cx="12" cy="12" r="2.9" stroke={`url(#${id})`} strokeWidth="1.8" />
       </svg>
     </div>
   )

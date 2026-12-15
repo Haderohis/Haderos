@@ -4,6 +4,8 @@ import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
+import { addDays, fmtDuration, fmtTime, fmtKg, sleepTone, avg } from '../lib/health'
+import HealthRecap from '../components/HealthRecap'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import LiquidShader from '../components/LiquidShader'
@@ -12,34 +14,12 @@ import LiquidShader from '../components/LiquidShader'
 
 const DAY_LETTERS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 
-function addDays(d, n) {
-  const x = new Date(d)
-  x.setDate(x.getDate() + n)
-  return x
-}
 
 /** Lundi de la semaine de `d` (00:00 local). */
 function mondayOf(d) {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
   const dow = (x.getDay() + 6) % 7 // 0 = lundi
   return addDays(x, -dow)
-}
-
-function fmtDuration(min) {
-  if (min == null) return null
-  const h = Math.floor(min / 60)
-  const m = min % 60
-  return { h, m: String(m).padStart(2, '0') }
-}
-
-function fmtTime(t) {
-  if (!t) return '–'
-  const [h, m] = t.split(':')
-  return `${Number(h)}:${m}`
-}
-
-function fmtKg(n, digits = 1) {
-  return n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
 function minutesBetween(bed, wake) {
@@ -62,15 +42,6 @@ function wakeDateForBedNow() {
 }
 
 const MORNING_KEY = 'home_morning_prompt'
-
-// Couleur d'une nuit : ≥ 8 h dégradé aurore, 6 h – 8 h blanc, < 6 h « critique » (corail)
-function sleepTone(min) {
-  if (min >= 8 * 60) return { text: 'text-aurora', bar: 'bg-aurora-v' }
-  if (min >= 6 * 60) return { text: 'text-dark', bar: 'bg-primary' }
-  return { text: 'text-[#FF5A5F]', bar: 'bg-[#FF5A5F]' }
-}
-
-const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null)
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -221,8 +192,8 @@ export default function Home() {
 
           {/* ── Sommeil + Poids ── */}
           <div className="grid grid-cols-2 gap-3">
-            <SleepCard logs={logs} today={today} onEdit={() => setSheet('sleep')} onBed={goToBed} />
-            <WeightCard logs={logs} today={today} onEdit={() => setSheet('weight')} />
+            <SleepCard logs={logs} today={today} onEdit={() => setSheet('sleep-recap')} onBed={goToBed} />
+            <WeightCard logs={logs} today={today} onEdit={() => setSheet('weight-recap')} onWeigh={() => setSheet('weight')} />
           </div>
 
           {healthError && (
@@ -247,6 +218,32 @@ export default function Home() {
         </div>
       </main>
 
+      {(sheet === 'sleep-recap' || sheet === 'weight-recap') && (
+        <HealthRecap
+          kind={sheet === 'sleep-recap' ? 'sleep' : 'weight'}
+          user={user}
+          today={today}
+          onClose={() => { setSheet(null); fetchLogs() }}
+          renderForm={(recapLogs, onSaved) => sheet === 'sleep-recap' ? (
+            <SleepSheet
+              embedded
+              user={user}
+              todayStr={todayStr}
+              current={recapLogs.find(l => l.log_date === todayStr)}
+              onSaved={onSaved}
+            />
+          ) : (
+            <WeightSheet
+              embedded
+              user={user}
+              todayStr={todayStr}
+              current={recapLogs.find(l => l.log_date === todayStr)}
+              last={[...recapLogs].reverse().find(l => l.weight_kg != null)}
+              onSaved={onSaved}
+            />
+          )}
+        />
+      )}
       {sheet === 'sleep' && (
         <SleepSheet
           user={user}
@@ -338,7 +335,7 @@ function SleepCard({ logs, today, onEdit, onBed }) {
   const d = fmtDuration(last?.sleep_minutes)
 
   return (
-    <CardShell onClick={onEdit} label="Modifier le sommeil">
+    <CardShell onClick={onEdit} label="Voir le récap du sommeil">
       <p className="text-[12px] text-muted">Sommeil</p>
       {d ? (
         <p className={`text-[26px] leading-none font-semibold tracking-tight mt-1 ${sleepTone(last.sleep_minutes).text}`}>
@@ -390,7 +387,7 @@ function SleepCard({ logs, today, onEdit, onBed }) {
   )
 }
 
-function WeightCard({ logs, today, onEdit }) {
+function WeightCard({ logs, today, onEdit, onWeigh }) {
   const todayStr = toDateStr(today)
   const weighedToday = logs.some(l => l.log_date === todayStr && l.weight_kg != null)
   const lastMuscle = [...logs].reverse().find(l => l.muscle_kg != null)?.muscle_kg
@@ -415,7 +412,7 @@ function WeightCard({ logs, today, onEdit }) {
   }
 
   return (
-    <CardShell onClick={onEdit} label="Ajouter une pesée">
+    <CardShell onClick={onEdit} label="Voir le récap du poids">
       <p className="text-[12px] text-muted truncate">Poids · moy. 7 j</p>
       {mean != null ? (
         <p className="text-[26px] leading-none font-semibold tracking-tight text-dark mt-1">
@@ -471,7 +468,7 @@ function WeightCard({ logs, today, onEdit }) {
         </div>
       ) : (
         <button
-          onClick={e => { e.stopPropagation(); onEdit() }}
+          onClick={e => { e.stopPropagation(); onWeigh() }}
           className="mt-auto h-9 min-h-0 rounded-full bg-primary text-on-primary text-[12px] font-semibold flex items-center justify-center gap-1.5"
         >
           <ScaleIcon color="rgb(var(--color-on-primary))" />
@@ -623,6 +620,12 @@ function SportCard({ sessionDates, recoveryDates, today, onGo, onToggleRecovery 
 
 // ─── Saisie ───────────────────────────────────────────────────────────────────
 
+// Formulaire en modale du bas, ou directement dans un écran (récap) si `embedded`
+function SheetWrap({ embedded, onClose, children }) {
+  if (embedded) return <div className="flex flex-col gap-4">{children}</div>
+  return <BottomSheet onClose={onClose}>{children}</BottomSheet>
+}
+
 const inputCls = 'w-full min-w-0 h-12 rounded-[12px] bg-soft border border-transparent focus:border-line-strong px-4 text-[16px] text-dark outline-none'
 
 function SheetHeader({ title, subtitle }) {
@@ -646,7 +649,7 @@ function SaveButton({ disabled, saving, onClick }) {
   )
 }
 
-function SleepSheet({ user, todayStr, current, onClose, onSaved }) {
+export function SleepSheet({ user, todayStr, current, onClose, onSaved, embedded = false }) {
   const [bed, setBed] = useState(current?.bed_time?.slice(0, 5) ?? '23:30')
   const [wake, setWake] = useState(current?.wake_time?.slice(0, 5) ?? '07:30')
   const [saving, setSaving] = useState(false)
@@ -665,8 +668,8 @@ function SleepSheet({ user, todayStr, current, onClose, onSaved }) {
   }
 
   return (
-    <BottomSheet onClose={onClose}>
-      <SheetHeader title="Nuit dernière" subtitle="Heure de coucher et de lever" />
+    <SheetWrap embedded={embedded} onClose={onClose}>
+      <SheetHeader title={embedded ? "Aujourd'hui" : "Nuit dernière"} subtitle={embedded ? "Corrige ta nuit si besoin" : "Heure de coucher et de lever"} />
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 min-w-0">
           <span className="text-[12px] text-muted">Couché à</span>
@@ -684,7 +687,7 @@ function SleepSheet({ user, todayStr, current, onClose, onSaved }) {
       )}
       {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
       <SaveButton disabled={!minutes} saving={saving} onClick={save} />
-    </BottomSheet>
+    </SheetWrap>
   )
 }
 
@@ -774,7 +777,7 @@ function MorningSheet({ user, todayStr, firstName, current, logs, onClose, onSav
   )
 }
 
-function WeightSheet({ user, todayStr, current, last, onClose, onSaved }) {
+export function WeightSheet({ user, todayStr, current, last, onClose, onSaved, embedded = false }) {
   const initial = current?.weight_kg ?? last?.weight_kg ?? ''
   const [kg, setKg] = useState(initial === '' ? '' : String(initial).replace('.', ','))
   const [saving, setSaving] = useState(false)
@@ -804,12 +807,12 @@ function WeightSheet({ user, todayStr, current, last, onClose, onSaved }) {
   }
 
   return (
-    <BottomSheet onClose={onClose}>
-      <SheetHeader title="Pesée du jour" subtitle="La moyenne sur 7 jours lisse les variations" />
+    <SheetWrap embedded={embedded} onClose={onClose}>
+      <SheetHeader title={embedded ? "Aujourd'hui" : "Pesée du jour"} subtitle={embedded ? "Corrige ta pesée si besoin" : "La moyenne sur 7 jours lisse les variations"} />
       <span className="text-[12px] text-muted -mb-2">Poids</span>
       <div className="relative">
         <input
-          autoFocus
+          autoFocus={!embedded}
           inputMode="decimal"
           placeholder="72,4"
           value={kg}
@@ -838,6 +841,6 @@ function WeightSheet({ user, todayStr, current, last, onClose, onSaved }) {
       <p className="text-[11px] text-accent -mt-2">Optionnel, si ta balance les donne.</p>
       {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
       <SaveButton disabled={!valid || !muscleOk || !fatOk} saving={saving} onClick={save} />
-    </BottomSheet>
+    </SheetWrap>
   )
 }

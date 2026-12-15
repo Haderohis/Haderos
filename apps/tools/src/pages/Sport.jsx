@@ -178,7 +178,7 @@ export default function Sport() {
   const [addingSet, setAddingSet] = useState({}) // { [exoId]: Array<{weight, reps, duration}> }
   const [editingSet, setEditingSet] = useState({}) // { [setId]: {weight, reps, duration} }
   const [restTimer, setRestTimer] = useState(false)
-  const [allExercises, setAllExercises] = useState([]) // { name, muscle }
+  const [allExercises, setAllExercises] = useState([]) // { name, muscle, type }
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -365,13 +365,13 @@ export default function Sport() {
     if (!user) return
     supabase
       .from('sport_exercises')
-      .select('name, muscle, sport_sessions!inner(user_id)')
+      .select('name, muscle, type, sport_sessions!inner(user_id)')
       .eq('sport_sessions.user_id', user.id)
       .then(({ data }) => {
         if (data) {
           const seen = new Map()
-          data.forEach(e => { if (!seen.has(e.name)) seen.set(e.name, e.muscle) })
-          setAllExercises([...seen.entries()].map(([name, muscle]) => ({ name, muscle })).sort((a, b) => a.name.localeCompare(b.name)))
+          data.forEach(e => { if (!seen.has(e.name)) seen.set(e.name, e) })
+          setAllExercises([...seen.values()].map(({ name, muscle, type }) => ({ name, muscle, type })).sort((a, b) => a.name.localeCompare(b.name)))
         }
       })
   }, [user, daySessionId])
@@ -999,7 +999,7 @@ export default function Sport() {
                 .slice(0, 6)
               return suggestions.length > 0 ? (
                 <ul onClick={e => e.stopPropagation()} className="absolute left-0 right-0 bottom-full mb-1 bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
-                  {suggestions.map(({ name, muscle }) => (
+                  {suggestions.map(({ name, muscle, type }) => (
                     <li key={name}>
                       <button
                         type="button"
@@ -1007,11 +1007,12 @@ export default function Sport() {
                           e.preventDefault()
                           setNewExerciseName(name)
                           if (muscle) { setNewExerciseMuscle(muscle); setFilterMuscle(muscle) }
+                          if (type) setNewExerciseType(type)
                           setShowSuggestions(false)
                         }}
                         className="w-full text-left px-4 py-3 text-[13px] text-dark hover:bg-soft flex items-center gap-2"
                       >
-                        <span className="text-primary">{muscle ? <MuscleFigure muscle={muscle} size={20} /> : <DumbbellIcon size={14} color="rgb(var(--color-accent))" />}</span>
+                        <span className="text-primary"><MuscleFigure muscle={type === 'cardio' ? 'cardio' : (muscle ?? 'biceps')} size={20} /></span>
                         <span className="flex-1">{name}</span>
                         {muscle && <span className="text-[11px] text-accent">{MUSCLES.find(m => m.key === muscle)?.label}</span>}
                       </button>
@@ -1040,14 +1041,14 @@ export default function Sport() {
           </div>
 
           {/* Toggle muscu / cardio */}
-          <div className="flex bg-soft rounded-[10px] p-1 gap-1">
+          <div className="flex p-1 rounded-full bg-soft border border-line gap-1">
             {[
-              ['strength', 'Musculation', <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29l-1.43-1.43z"/></svg>],
-              ['cardio', 'Cardio', <CardioIcon color="currentColor" />],
-            ].map(([val, label, icon]) => (
+              ['strength', 'Musculation', 'biceps'],
+              ['cardio', 'Cardio', 'cardio'],
+            ].map(([val, label, fig]) => (
               <button key={val} onClick={() => setNewExerciseType(val)}
-                className={`flex-1 h-10 rounded-[8px] text-[13px] font-semibold transition-colors flex items-center justify-center gap-1.5 ${newExerciseType === val ? 'bg-primary text-on-primary' : 'text-muted'}`}>
-                {icon}
+                className={`flex-1 h-11 rounded-full text-[13px] font-semibold transition-colors flex items-center justify-center gap-2 ${newExerciseType === val ? 'bg-surface text-dark border border-line-strong' : 'text-muted border border-transparent'}`}>
+                <MuscleFigure muscle={fig} size={26} />
                 {label}
               </button>
             ))}

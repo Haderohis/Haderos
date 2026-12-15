@@ -5,7 +5,7 @@ import { useInstallPrompt } from '../lib/pwa'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
-const VISIBLE_PATHS = ['/', '/calendar', '/collection', '/sport']
+const VISIBLE_PATHS = ['/', '/calendar', '/collection', '/sport', '/kitchen']
 
 const NAV_ITEMS = [
   {
@@ -59,6 +59,15 @@ const NAV_ITEMS = [
     icon: (active) => (
       <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'}>
         <path d="M20.57 14.86L22 13.43 20.57 12 17 15.57 8.43 7 12 3.43 10.57 2 9.14 3.43 7.71 2 5.57 4.14 4.14 2.71 2.71 4.14l1.43 1.43L2 7.71l1.43 1.43L2 10.57 3.43 12 7 8.43 15.57 17 12 20.57 13.43 22l1.43-1.43L16.29 22l2.14-2.14 1.43 1.43 1.43-1.43-1.43-1.43L22 16.29l-1.43-1.43z" />
+      </svg>
+    ),
+  },
+  {
+    path: '/kitchen',
+    label: 'Cuisine',
+    icon: (active) => (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="5" y="2.5" width="14" height="19" rx="2.5" /><path d="M5 9.5h14" /><path d="M8.5 5.5v1.5M8.5 12.5v3" />
       </svg>
     ),
   },

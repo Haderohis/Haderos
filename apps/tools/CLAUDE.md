@@ -26,6 +26,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 | `/dashboard` | Dashboard | Oui |
 | `/sport` | Sport | Oui |
 | `/calendar` | Calendrier | Oui |
+| `/kitchen` | Cuisine (frigo, courses, repas) | Oui |
 
 ## Structure des fichiers
 
@@ -43,7 +44,8 @@ src/
 │   ├── Dashboard.jsx
 │   ├── Collection.jsx       # Collection perso (mangas + comics) avec partage
 │   ├── Sport.jsx            # Suivi sport : calendrier semaine, exercices, séries
-│   └── Calendar.jsx         # Calendrier partagé : événements perso/partagés, vues mois
+│   ├── Calendar.jsx         # Calendrier partagé : événements perso/partagés, vues mois
+│   └── Kitchen.jsx          # Cuisine : frigo (stock), liste de courses, repas
 ├── components/
 │   ├── AppHeader.jsx        # Header partagé (menu + notifications) — prop titleExtra
 │   ├── Drawer.jsx           # Menu navigation latéral (fixed, nav scrollable)
@@ -73,6 +75,7 @@ supabase/
 ├── sport_migration.sql                 # Tables sport_sessions, sport_exercises, sport_sets + RLS
 ├── sport_add_muscle.sql                # ALTER sport_exercises ADD COLUMN muscle text
 ├── sport_templates_migration.sql       # Table sport_templates (séances types) + RLS
+├── kitchen_migration.sql               # Tables pantry_items, shopping_items, meals + RLS
 ├── checklist_items_migration.sql       # Table checklist_items (mode Checklist de /checklist)
 ├── checklist_items_share.sql           # ALTER: ajoute is_shared + RLS shared_select/update
 ├── checklist_separate_checks.sql       # ALTER: ajoute done_shared boolean DEFAULT false
@@ -240,6 +243,13 @@ Refonte 2026-12 (pendant la refonte, seuls Accueil et Calendrier sont dans le me
 - **Objectifs** (`GoalsCard`, sous Sport) : encart vide « Bientôt » en attente des indications de l'utilisateur.
 - L'ancien « Plat du jour » a été retiré (voir l'historique git).
 
+## Page Cuisine (`/kitchen`)
+
+Ajoutée 2026-12. Tables `pantry_items` (stock du frigo : `name`, `quantity` numeric, `unit` pcs|g|kg|ml|L, `expires_on`), `shopping_items` (`name`, `quantity` nullable, `unit`, `checked`, `pantry_item_id` → pantry, `on delete set null`), `meals` (`name`, `meal_date`, `meal_type` petit_dej|dejeuner|diner|collation, `ingredients` jsonb `[{pantry_item_id,name,quantity,unit}]`). Migration `supabase/kitchen_migration.sql` ; si les tables manquent, la page affiche une carte « Tables à créer ». Onglet mémorisé dans `localStorage('kitchen_tab')`.
+- **Frigo** : 3 chiffres (en stock, à consommer, épuisés), sections « À consommer vite » (périme dans ≤ 3 j ou périmé, corail `#FF5A5F` si périmé), « Dans le frigo », « Épuisés » (quantité 0, gardés pour pouvoir les racheter). Caddie par ligne = ajout à la liste de courses (coche si déjà dedans). Clic = feuille d'édition (quantité ±, unité, péremption, supprimer). Ajouter un produit au même nom + unité additionne au stock existant.
+- **Courses** : ajout rapide (suggestions depuis le frigo), coches = « dans le panier ». « Valider les courses (N) » → feuille quantité / unité / péremption par produit coché → ajouté au stock du même produit (pantry_item_id ou même nom + unité ; on garde la péremption la plus proche) sinon nouveau produit, puis les lignes validées sont supprimées et on bascule sur Frigo.
+- **Repas** : groupés par jour (30 derniers jours). Feuille « Nouveau repas » : nom, date, type, ingrédients du frigo (pas selon l'unité, plafonnés au stock, triés par péremption). Enregistrer retire les quantités du stock ; un produit qui tombe à 0 est ajouté automatiquement à la liste de courses. Supprimer un repas : « remettre au frigo » (restaure les quantités) ou non.
+
 ## Page Checklist (`/checklist`)
 
 ### Switch Checklist / Worklist
@@ -403,7 +413,7 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 ### Flow d'ajout exercice
 - BottomSheet avec `innerClassName="overflow-visible"` pour que l'autocomplete ne soit pas clippé
 - Formulaire : input nom (autocomplete) → chips muscle (masquées si cardio) → toggle muscu/cardio → bouton Ajouter
-- Icône cardio : `CardioIcon` (coureur filled) — même composant dans la modal et les cartes exercice
+- Toggle Musculation / Cardio en pilule avec les silhouettes `MuscleFigure` (biceps / cardio). Les suggestions d'autocomplete aussi (type cardio → cœur) et choisir une suggestion reprend son type.
 - Session auto-créée au premier `handleAddSet` via `ensureSession()`
 - Exercice ajouté → ligne de saisie ouverte automatiquement
 - Plusieurs lignes en attente simultanées possibles ("Ajouter une serie" toujours visible)

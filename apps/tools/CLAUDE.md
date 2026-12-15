@@ -635,6 +635,9 @@ Exporte 4 SVG inline réutilisables : `LeafSmall` · `LeafBig` · `Flower` · `M
 
 ## PWA (application installable)
 
+- Pages chargées en lazy via un `lazy()` maison dans App.jsx : si le fichier d'une page n'existe plus (app ouverte pendant une mise en prod), la page se recharge une fois (`chunk_reload_at` dans sessionStorage, garde 30 s ; aussi sur `vite:preloadError`). `PageErrorBoundary` affiche « Recharger » au lieu d'un écran noir.
+
+
 - `public/manifest.webmanifest` (nom HadeTools, `start_url`/`scope` = `./` → `/tools/` en prod), icônes dans `public/icons/` (générées depuis `public/favicon.svg` : fond noir + mallette en dégradé aurore ; `maskable-512.png` pour Android).
 - `public/sw.js` : service worker écrit à la main. Navigations réseau d'abord avec repli sur `index.html` en cache (hors ligne) ; `assets/` et `icons/` en cache d'abord ; rien d'autre (Supabase passe direct). Gère déjà `push` (payload JSON `{ title, body, url, tag }`) et `notificationclick`. Changer `CACHE` pour forcer une purge.
 - `src/lib/pwa.js` : `registerPWA()` (appelé dans `main.jsx`, service worker **uniquement en build prod**) + `useInstallPrompt()` → bouton « Installer l'app » dans le Drawer quand Chrome/Edge propose l'installation. Sur iPhone : Safari → Partager → « Sur l'écran d'accueil ».

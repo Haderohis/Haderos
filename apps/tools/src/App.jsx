@@ -1,9 +1,28 @@
-import { lazy, Suspense } from 'react'
+import { Component, lazy as reactLazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import ScrollToTop from './components/ScrollToTop'
 import RestTimerHost from './components/RestTimer'
+
+// Après une mise en prod, les anciens fichiers de pages (noms hashés) n'existent plus sur le serveur :
+// une app restée ouverte échouait à charger l'onglet et affichait une page noire. On recharge alors
+// la page une fois (garde de 30 s dans sessionStorage pour ne pas boucler) pour récupérer la nouvelle version.
+const RELOAD_KEY = 'chunk_reload_at'
+function reloadOnce() {
+  const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0)
+  if (Date.now() - last < 30000) return false
+  sessionStorage.setItem(RELOAD_KEY, String(Date.now()))
+  window.location.reload()
+  return true
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (e) => { if (reloadOnce()) e.preventDefault() })
+}
+const lazy = (load) => reactLazy(() => load().catch((err) => {
+  if (reloadOnce()) return new Promise(() => {}) // la page se recharge
+  throw err
+}))
 
 const Home = lazy(() => import('./pages/Home'))
 const Login = lazy(() => import('./pages/Login'))
@@ -25,6 +44,7 @@ export default function App() {
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <ScrollToTop />
       <RestTimerHost />
+      <PageErrorBoundary>
       <Suspense fallback={null}>
         <PageFade>
         <Routes>
@@ -51,6 +71,7 @@ export default function App() {
         </Routes>
         </PageFade>
       </Suspense>
+      </PageErrorBoundary>
     </BrowserRouter>
     </ThemeProvider>
   )
@@ -60,4 +81,22 @@ export default function App() {
 function PageFade({ children }) {
   const { pathname } = useLocation()
   return <div key={pathname} className="page-in">{children}</div>
+}
+
+// Filet de sécurité : si une page plante quand même, on propose de recharger au lieu d'un écran noir
+class PageErrorBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="min-h-screen bg-base flex flex-col items-center justify-center gap-4 px-8 text-center">
+        <p className="text-[18px] font-semibold tracking-tight text-dark">La page n’a pas pu se charger</p>
+        <p className="text-[13px] text-muted">Une nouvelle version de l’app est sans doute disponible.</p>
+        <button onClick={() => { sessionStorage.removeItem(RELOAD_KEY); window.location.reload() }} className="h-12 px-6 rounded-full bg-primary text-on-primary text-[14px] font-semibold">
+          Recharger
+        </button>
+      </div>
+    )
+  }
 }

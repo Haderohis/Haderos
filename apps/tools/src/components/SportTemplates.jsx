@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import BottomSheet from './BottomSheet'
 
 // Séances types (table sport_templates) : liste à copier dans la journée + éditeur.
@@ -99,7 +99,62 @@ function TemplateIcons({ exercises, renderIcon }) {
   )
 }
 
-export function TemplatesSheet({ templates, error, dayLabel, canSaveDay, applying, importing, onApply, onEdit, onNew, onSaveDay, onImport, onClose, renderIcon }) {
+// Ligne qui glisse vers la gauche pour révéler un bouton Supprimer
+const REVEAL = 84
+function SwipeRow({ open, onOpenChange, onDelete, deleteLabel, children }) {
+  const [drag, setDrag] = useState(null) // décalage pendant le glissé
+  const start = useRef(null)
+  const moved = useRef(false)
+  const offset = drag ?? (open ? -REVEAL : 0)
+
+  const down = (e) => { start.current = { x: e.clientX, y: e.clientY, base: open ? -REVEAL : 0, horiz: null }; moved.current = false }
+  const move = (e) => {
+    const st = start.current
+    if (!st) return
+    const dx = e.clientX - st.x, dy = e.clientY - st.y
+    if (st.horiz == null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) st.horiz = Math.abs(dx) > Math.abs(dy)
+    if (!st.horiz) return
+    moved.current = true
+    setDrag(Math.max(-REVEAL - 24, Math.min(0, st.base + dx)))
+  }
+  const up = () => {
+    if (start.current?.horiz && drag != null) onOpenChange(drag < -REVEAL / 2)
+    start.current = null
+    setDrag(null)
+  }
+
+  return (
+    <div className="relative rounded-[20px] overflow-hidden">
+      <button
+        onClick={onDelete}
+        className="absolute inset-y-0 right-0 w-[84px] bg-[#FF5A5F] text-white flex flex-col items-center justify-center gap-1 text-[11px] font-semibold"
+        aria-label={deleteLabel}
+        tabIndex={open ? 0 : -1}
+        style={{ minWidth: 0, minHeight: 0, visibility: offset < 0 ? 'visible' : 'hidden' }}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /></svg>
+        Supprimer
+      </button>
+      <div
+        className={`relative ${drag == null ? 'transition-transform duration-200' : ''}`}
+        style={{ transform: `translateX(${offset}px)`, touchAction: 'pan-y' }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onClickCapture={(e) => {
+          if (moved.current) { e.stopPropagation(); e.preventDefault(); moved.current = false; return }
+          if (open) { e.stopPropagation(); onOpenChange(false) }
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function TemplatesSheet({ templates, error, dayLabel, canSaveDay, applying, importing, onApply, onEdit, onDelete, onNew, onSaveDay, onImport, onClose, renderIcon }) {
+  const [openId, setOpenId] = useState(null)
   return (
     <BottomSheet onClose={onClose}>
       <div>
@@ -115,8 +170,16 @@ export function TemplatesSheet({ templates, error, dayLabel, canSaveDay, applyin
         <div className="h-[72px] rounded-[20px] bg-soft animate-pulse" />
       ) : (
         <div className="flex flex-col gap-2">
+          {templates.length > 0 && <p className="text-[11px] text-accent -mt-1">Glisse une séance vers la gauche pour la supprimer</p>}
           {templates.map(t => (
-            <div key={t.id} className="flex items-center gap-2 bg-surface border border-line rounded-[20px] p-2 pl-3">
+            <SwipeRow
+              key={t.id}
+              open={openId === t.id}
+              onOpenChange={(o) => setOpenId(o ? t.id : null)}
+              onDelete={() => { setOpenId(null); onDelete(t) }}
+              deleteLabel={`Supprimer ${t.name}`}
+            >
+            <div className="flex items-center gap-2 bg-surface border border-line rounded-[20px] p-2 pl-3">
               <button
                 onClick={() => onApply(t)}
                 disabled={applying}
@@ -139,6 +202,7 @@ export function TemplatesSheet({ templates, error, dayLabel, canSaveDay, applyin
                 {pencil}
               </button>
             </div>
+            </SwipeRow>
           ))}
         </div>
       )}

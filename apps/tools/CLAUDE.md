@@ -359,7 +359,8 @@ Liste de souhaits sans notion de tomes ni de partage.
 Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est plus sticky ; boutons jours `min-w-0` sinon la semaine déborde sur petits écrans), cartes exercice `rounded-[24px]` avec boutons ronds, champs de séries plus grands (h-9, sans flèches), « Ajouter une série » en pilule pointillée. L'encart résumé du haut a été retiré (jugé inutile).
 
 ### Séances types (`components/SportTemplates.jsx`, table `sport_templates`)
-- En bas : grand bouton « Ajouter une séance » (→ `TemplatesSheet`) + petit « Exercice » (ajout d'un seul exercice, ancien flux).
+- En bas : grand bouton « Ajouter une séance » (→ `TemplatesSheet`) + bouton rond haltère avec pastille « + » aurore (ajout d'un seul exercice, ancien flux).
+- Glisser une séance type vers la gauche (`SwipeRow`, pointer events, `touch-action: pan-y`) révèle « Supprimer » (une seule ligne ouverte à la fois).
 - `TemplatesSheet` : liste des séances types, clic = copie leurs exercices dans le jour sélectionné (`ensureSession`, saute les exercices déjà présents par nom, puis `reloadKey` relance le chargement du jour). Crayon → `TemplateEditor` (nom, liste d'exercices, ajout nom + muscu/cardio + muscle, suppression). « Nouvelle séance type » et « Enregistrer la séance du jour comme type ».
 - Première ouverture avec une table vide : séances types créées **d'après les séances passées** (`templatesFromHistory` : séances regroupées par ensemble de muscles travaillés, ex. « Pectoraux · Triceps », exercices les plus fréquents, 8 max), sinon `DEFAULT_TEMPLATES`. Une seule fois (`localStorage('sport_templates_seeded_<uid>')`). Bouton « Créer depuis mes séances passées » pour relancer (même nom = exercices mis à jour).
 

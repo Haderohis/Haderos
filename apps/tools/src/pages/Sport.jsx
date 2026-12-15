@@ -921,11 +921,14 @@ export default function Sport() {
           </button>
           <button
             onClick={() => setShowAddExercise(true)}
-            className={`h-full px-4 shrink-0 bg-elevated border border-line-strong rounded-full text-dark text-[13px] font-semibold inline-flex items-center gap-1.5${isCottagecore ? ' border-2 cc-border' : ''}`}
-            aria-label="Ajouter un exercice"
+            className={`relative h-full aspect-square shrink-0 rounded-full bg-elevated/80 backdrop-blur-md border border-line-strong flex items-center justify-center${isCottagecore ? ' border-2 cc-border' : ''}`}
+            aria-label="Ajouter un exercice seul"
+            title="Ajouter un exercice"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-dark))"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
-            Exercice
+            <DumbbellIcon size={22} color="rgb(var(--color-dark))" />
+            <span className="absolute -top-0.5 -right-0.5 w-[18px] h-[18px] rounded-full bg-aurora flex items-center justify-center ring-2 ring-base">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            </span>
           </button>
         </div>
         {isCottagecore && <>
@@ -948,6 +951,7 @@ export default function Sport() {
           applying={applying}
           importing={importing}
           onImport={importFromHistory}
+          onDelete={deleteTemplate}
           onApply={applyTemplate}
           onEdit={tpl => setEditingTemplate(tpl)}
           onNew={() => setEditingTemplate({ name: '', exercises: [] })}

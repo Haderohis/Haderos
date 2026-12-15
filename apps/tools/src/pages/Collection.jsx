@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+import AnimatedNumber from '../components/AnimatedNumber'
 import { scrollToTop } from '../lib/scroll'
 import EmptyState from '../components/EmptyState'
 import { useAuth } from '../hooks/useAuth'
@@ -141,7 +142,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
             {!ongoing && ' · terminée'}
           </p>
           <div className="h-1.5 rounded-full bg-soft overflow-hidden mt-2">
-            <div className="h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
+            <div className="bar-fill h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
           </div>
           <div className="flex items-center gap-1.5 mt-2">{owners}</div>
         </div>
@@ -173,7 +174,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
                     {ownedCount}<span className="text-[16px] text-muted font-medium ml-1">/ {displayMax} tome{displayMax > 1 ? 's' : ''}</span>
                   </p>
                   <div className="h-1.5 rounded-full bg-soft overflow-hidden mt-3">
-                    <div className="h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
+                    <div className="bar-fill h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 mt-3">{owners}</div>
                 </div>
@@ -859,7 +860,7 @@ function CollectionHero({ category, seriesCount, volumesCount, finishedCount, wi
       <div className={`relative ${chrome ? 'text-white' : 'text-dark'}`}>
         <p className={`text-[13px] ${chrome ? 'text-white/75' : 'text-muted'}`}>{shared ? 'Collection commune' : 'Ma collection'} · {category}</p>
         <p className="text-[40px] leading-none font-semibold tracking-tight mt-1">
-          {loading ? '–' : volumesCount}
+          {loading ? '–' : <AnimatedNumber value={volumesCount} />}
           <span className={`text-[18px] font-medium ml-2 ${chrome ? 'text-white/75' : 'text-muted'}`}>tome{volumesCount > 1 ? 's' : ''}</span>
         </p>
         <div className="flex flex-wrap gap-2 mt-3">

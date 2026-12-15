@@ -231,7 +231,7 @@ export function RankProgressBar({ value, start }) {
             const here = value >= from && value < from + 400
             return (
               <div key={t.key} className="relative flex-1 h-2.5 rounded-full overflow-visible" style={{ background: dark + '40' }}>
-                <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${fill * 100}%`, background: `linear-gradient(90deg, ${dark}, ${light})` }} />
+                <div className="bar-fill absolute inset-y-0 left-0 rounded-full" style={{ animationDelay: `${i * 120}ms`, width: `${fill * 100}%`, background: `linear-gradient(90deg, ${dark}, ${light})` }} />
                 {[25, 50, 75].map(p => <span key={p} className="absolute top-0 bottom-0 w-px bg-black/50" style={{ left: `${p}%` }} />)}
                 {here && <span className="absolute top-1/2 w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full bg-white border-2" style={{ left: `${fill * 100}%`, borderColor: light }} />}
               </div>

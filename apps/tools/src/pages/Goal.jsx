@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import AnimatedNumber from '../components/AnimatedNumber'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
@@ -150,7 +151,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
             <p className="text-[34px] leading-tight font-semibold tracking-tight text-dark">Objectif atteint</p>
           ) : (
             <p className="leading-none mt-1">
-              <span className="text-[56px] font-semibold tracking-tight text-dark">{s.remaining ?? '–'}</span>
+              <span className="text-[56px] font-semibold tracking-tight text-dark"><AnimatedNumber value={s.remaining ?? '–'} /></span>
               <span className="text-[18px] text-muted font-medium ml-1.5">LP avant Master</span>
             </p>
           )}
@@ -284,7 +285,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
 function Stat({ label, value, accent, critical }) {
   return (
     <div className="rounded-[20px] bg-surface border border-line px-3 py-3 min-w-0">
-      <p className={`text-[20px] font-semibold tracking-tight leading-none truncate ${accent ? 'text-aurora w-fit' : 'text-dark'}`} style={critical ? { color: CORAL } : undefined}>{value}</p>
+      <p className={`text-[20px] font-semibold tracking-tight leading-none truncate ${accent ? 'text-aurora w-fit' : 'text-dark'}`} style={critical ? { color: CORAL } : undefined}>{typeof value === 'number' ? <AnimatedNumber value={value} /> : value}</p>
       <p className="text-[11px] text-muted mt-1.5 truncate">{label}</p>
     </div>
   )

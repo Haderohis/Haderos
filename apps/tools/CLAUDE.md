@@ -188,6 +188,17 @@ Toutes les tables ont RLS activé.
 
 **Tous** les états vides, actuels et futurs, utilisent `<EmptyState kicker title subtitle size?>` (`src/components/EmptyState.jsx`) : en Kaizen, carte avec le fond chrome liquide (`assets/chrome-liquide.jpg`) comme « Aucun événement » du calendrier ; en Violet/Cottagecore, carte simple centrée. `size="sm"` dans les feuilles et petits panneaux. Ne pas écrire d'état vide en texte gris ou en carte maison. (Demande de l'utilisateur, 2026-12-15.)
 
+## Animations (automatiques, à ne pas refaire page par page)
+
+Demande de l'utilisateur (2026-12-15) : l'app était trop statique ; tout ce qui est ajouté doit s'animer sans travail en plus.
+- `lib/motion.js` (`installMotion()` dans `main.jsx`) : un MutationObserver anime **toute carte qui apparaît dans un `<main>`** (au chargement ou à l'ajout : nouvel exercice, nouvelle partie, nouveau repas…) : fondu + montée de 14 px, en cascade de 45 ms. Carte = classe `rounded-[16px]` à `rounded-[28px]` ou attribut `data-animate`. Exclure une zone : `data-no-animate`. Les éléments `fixed`, les squelettes `animate-pulse` et ce qui est hors écran ne sont pas animés. Ailleurs qu'un `<main>` : `data-animate-root`.
+- Rebond au toucher : CSS global sur `button`, `a`, `[role=button]` (propriété `scale: .97`, se combine aux `translate` Tailwind).
+- Changement de page : fondu (`PageFade` dans `App.jsx`, classe `.page-in`, opacité seulement : un `transform` casserait les éléments `fixed`).
+- Feuilles du bas : `BottomSheet` glisse depuis le bas (`.sheet-panel`) avec fond en fondu (`.sheet-scrim`).
+- Barres de progression : classe `bar-fill` sur la partie pleine → elle se remplit depuis la gauche.
+- Grands chiffres : `<AnimatedNumber value format? />` (`components/AnimatedNumber.jsx`) les fait défiler (streak, LP restants, tomes, stats de l'objectif). À utiliser pour tout nouveau grand chiffre.
+- Tout est coupé si le téléphone demande « réduire les animations ». Les animations se terminent sans laisser de `transform` (fill `backwards`).
+
 ## Composants réutilisables
 
 ### Graphiques (`src/components/ChartKit.jsx`)

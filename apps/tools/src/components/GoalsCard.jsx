@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import AnimatedNumber from './AnimatedNumber'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
@@ -151,7 +152,7 @@ export function GoalTile({ goal, games, onOpen }) {
               <p className="text-[30px] leading-tight font-semibold tracking-tight text-dark">Master atteint</p>
             ) : (
               <>
-                <p className="text-[44px] leading-none font-semibold tracking-tight text-dark">{s.remaining ?? '–'}<span className="text-[16px] text-muted font-medium ml-1">LP</span></p>
+                <p className="text-[44px] leading-none font-semibold tracking-tight text-dark"><AnimatedNumber value={s.remaining ?? '–'} /><span className="text-[16px] text-muted font-medium ml-1">LP</span></p>
                 <p className="text-[13px] text-muted mt-1">avant Master</p>
               </>
             )}

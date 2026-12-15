@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import ScrollToTop from './components/ScrollToTop'
@@ -24,6 +24,7 @@ export default function App() {
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <ScrollToTop />
       <Suspense fallback={null}>
+        <PageFade>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
@@ -46,8 +47,15 @@ export default function App() {
             }
           />
         </Routes>
+        </PageFade>
       </Suspense>
     </BrowserRouter>
     </ThemeProvider>
   )
+}
+
+// Fondu à chaque changement de page (la clé relance l'animation CSS)
+function PageFade({ children }) {
+  const { pathname } = useLocation()
+  return <div key={pathname} className="page-in">{children}</div>
 }

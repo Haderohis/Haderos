@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import AnimatedNumber from '../components/AnimatedNumber'
 import GoalsCard from '../components/GoalsCard'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
@@ -560,7 +561,7 @@ function SportCard({ sessionDates, todayProgress, recoveryDates, today, onGo, on
 
       {/* Streak, sur une seule ligne */}
       <p className="flex items-baseline gap-2 whitespace-nowrap -mt-1">
-        <span className={`text-[40px] leading-none font-semibold tracking-tight ${streak > 0 ? 'text-aurora' : 'text-accent'}`}>{streak}</span>
+        <span className={`text-[40px] leading-none font-semibold tracking-tight ${streak > 0 ? 'text-aurora' : 'text-accent'}`}><AnimatedNumber value={streak} /></span>
         <span className="text-[16px] text-dark font-medium tracking-tight">jour{streak > 1 ? 's' : ''} d'affilée</span>
       </p>
 

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
 import EmptyState from '../components/EmptyState'
 import { useAuth } from '../hooks/useAuth'
-import { GoalTile, NewGoalSheet, availableTypes, useGoals } from '../components/GoalsCard'
+import { GoalTile, KNOWN_KINDS, NewGoalSheet, availableTypes, useGoals } from '../components/GoalsCard'
 
 // Liste de tous les objectifs (entrée « Objectifs » du menu)
 export default function Goals() {
@@ -25,7 +25,7 @@ export default function Goals() {
           ) : goals.length === 0 ? (
             <EmptyState kicker="Objectifs" title="Aucun objectif" subtitle="Crée ton premier objectif avec le bouton en bas." />
           ) : (
-            goals.filter(g => g.kind === 'tft_master').map(g => (
+            goals.filter(g => KNOWN_KINDS.includes(g.kind)).map(g => (
               <GoalTile key={g.id} goal={g} games={games.filter(x => x.goal_id === g.id)} onOpen={() => navigate(`/goals/${g.id}`)} />
             ))
           )}

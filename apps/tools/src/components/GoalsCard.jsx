@@ -8,12 +8,18 @@ import EmptyState from './EmptyState'
 import { RankPicker, RankProgressBar, TierEmblem } from './TftParts'
 import { REGIONS, rankLabel, tftStats } from '../lib/tft'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
+import { PokeballIcon, pokemonProgress } from './PokemonSet'
+import { MAX_DEX } from '../lib/pokemon'
+
+export const KNOWN_KINDS = ['tft_master', 'pokemon_master_set']
+export const TypeIcon = ({ kind, size }) => (kind === 'pokemon_master_set' ? <PokeballIcon size={size} /> : <TftIcon size={size} />)
 
 // Objectifs : carrousel de l'accueil, cartes visuelles réutilisées par la page /goals, création.
 // Chaque type d'objectif a son propre affichage (ici : tft_master). Un type ne peut exister qu'une fois.
 
 export const GOAL_TYPES = [
   { kind: 'tft_master', label: 'Master TFT', text: 'Monter jusqu’à Master sur Teamfight Tactics, avec une review de chaque partie.', ready: true },
+  { kind: 'pokemon_master_set', label: 'Master Set Pokémon', text: 'Une carte AR japonaise de chaque Pokémon, rangée dans un classeur.', ready: true },
   { kind: 'soon', label: 'D’autres objectifs', text: 'Bientôt.', ready: false },
 ]
 
@@ -52,7 +58,7 @@ export default function GoalsCard({ user }) {
 
   if (!user) return null
   const canAdd = !missing && availableTypes(goals).length > 0
-  const slides = (goals ?? []).filter(g => g.kind === 'tft_master')
+  const slides = (goals ?? []).filter(g => KNOWN_KINDS.includes(g.kind))
   const count = slides.length + (canAdd && slides.length ? 1 : 0)
 
   const onScroll = () => {
@@ -134,6 +140,40 @@ export function AddGoalTile({ onClick }) {
 
 // Carte visuelle d'un objectif : LP restants + rang actuel, rien d'autre
 export function GoalTile({ goal, games, onOpen }) {
+  if (goal.kind === 'pokemon_master_set') return <PokemonTile goal={goal} onOpen={onOpen} />
+  return <TftTile goal={goal} games={games} onOpen={onOpen} />
+}
+
+function PokemonTile({ goal, onOpen }) {
+  const { theme } = useTheme()
+  const kaizen = theme === 'kaizen'
+  const p = pokemonProgress(goal)
+  return (
+    <button
+      onClick={onOpen}
+      className={`relative w-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`}
+      style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}) }}
+    >
+      {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
+      <div className="relative p-5 flex flex-col h-full">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{goal.title}</p>
+        <div className="flex items-center gap-3 mt-2">
+          <div className="flex-1 min-w-0">
+            <p className="text-[44px] leading-none font-semibold tracking-tight text-dark"><AnimatedNumber value={p.owned} /><span className="text-[16px] text-muted font-medium ml-1">/ {MAX_DEX}</span></p>
+            <p className="text-[13px] text-muted mt-1">cartes AR dans le classeur</p>
+          </div>
+          <PokeballIcon size={72} />
+        </div>
+        <div className="mt-4 h-2 rounded-full bg-white/10 overflow-hidden">
+          <div className="bar-fill h-full rounded-full bg-aurora" style={{ width: `${Math.max(0.8, (p.owned / MAX_DEX) * 100)}%` }} />
+        </div>
+        <p className="text-[11px] text-muted mt-1.5">{MAX_DEX - p.owned} cartes à trouver · {p.chosen - p.owned > 0 ? `${p.chosen - p.owned} dans le guide d’achat` : 'choisis-les dans le classeur'}</p>
+      </div>
+    </button>
+  )
+}
+
+function TftTile({ goal, games, onOpen }) {
   const { theme } = useTheme()
   const s = tftStats(goal, games)
   const kaizen = theme === 'kaizen'
@@ -188,7 +228,8 @@ export function TftIcon({ size = 44 }) {
 export function NewGoalSheet({ user, goals, onClose, onCreated }) {
   const taken = new Set((goals ?? []).map(g => g.kind))
   const [kind, setKind] = useState(() => availableTypes(goals)[0]?.kind ?? null)
-  const [title, setTitle] = useState('Master TFT')
+  const [title, setTitle] = useState(() => GOAL_TYPES.find(t => t.kind === availableTypes(goals)[0]?.kind)?.label ?? 'Objectif')
+  const pickKind = (k) => { setKind(k); setTitle(GOAL_TYPES.find(t => t.kind === k)?.label ?? title) }
   const [riotName, setRiotName] = useState('Haderos')
   const [riotTag, setRiotTag] = useState('')
   const [region, setRegion] = useState('euw')
@@ -202,8 +243,10 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
     const { data, error } = await supabase.from('goals').insert({
       user_id: user.id,
       kind,
-      title: title.trim() || 'Master TFT',
-      config: { riot_name: riotName.trim(), riot_tag: riotTag.trim().replace(/^#/, ''), region, target: 'MASTER', start: { ...start, lp: Number(start.lp) || 0 } },
+      title: title.trim() || GOAL_TYPES.find(t => t.kind === kind)?.label,
+      config: kind === 'pokemon_master_set'
+        ? { slots: {} }
+        : { riot_name: riotName.trim(), riot_tag: riotTag.trim().replace(/^#/, ''), region, target: 'MASTER', start: { ...start, lp: Number(start.lp) || 0 } },
     }).select('id').single()
     setSaving(false)
     if (error) { setError(error.message); return }
@@ -222,11 +265,11 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
             key={t.kind}
             type="button"
             disabled={!t.ready || taken.has(t.kind)}
-            onClick={() => setKind(t.kind)}
+            onClick={() => pickKind(t.kind)}
             className={`text-left rounded-[18px] border p-3 flex flex-col gap-1 disabled:opacity-40 ${kind === t.kind ? 'bg-surface border-line-strong' : 'bg-soft border-line'}`}
             style={{ minHeight: 0 }}
           >
-            {t.ready ? <TftIcon size={34} /> : <div className="w-[34px] h-[34px] rounded-full bg-surface border border-line" />}
+            {t.ready ? <TypeIcon kind={t.kind} size={34} /> : <div className="w-[34px] h-[34px] rounded-full bg-surface border border-line" />}
             <span className="text-[14px] font-semibold text-dark mt-1">{t.label}</span>
             <span className="text-[11px] text-muted leading-snug">{taken.has(t.kind) ? 'Déjà créé : un seul par type.' : t.text}</span>
           </button>
@@ -237,6 +280,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
         <span className="text-[12px] font-medium text-muted">Nom de l'objectif</span>
         <input value={title} onChange={e => setTitle(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark outline-none" />
       </label>
+      {kind === 'tft_master' && <>
       <div className="flex gap-2">
         <label className="flex flex-col gap-1.5 flex-1 min-w-0">
           <span className="text-[12px] font-medium text-muted">Pseudo Riot</span>
@@ -257,6 +301,10 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
         <span className="text-[12px] font-medium text-muted">Rang de départ</span>
         <RankPicker value={start} onChange={setStart} />
       </div>
+      </>}
+      {kind === 'pokemon_master_set' && (
+        <p className="text-[12px] text-muted leading-snug">Un classeur de {MAX_DEX} cases, 4 par rangée : pour chaque Pokémon tu choisis la carte AR japonaise que tu veux, puis le guide d’achat compare les prix trouvés (€ ou ¥) au prix Cardmarket.</p>
+      )}
       {error && <p className="text-[12px]" style={{ color: '#FF5A5F' }}>{error}</p>}
       <button onClick={submit} disabled={saving || !kind} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
         {saving ? 'Création…' : 'Créer l’objectif'}

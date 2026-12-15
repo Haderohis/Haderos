@@ -1,0 +1,516 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { useTheme } from '../contexts/ThemeContext'
+import BottomSheet from './BottomSheet'
+import EmptyState from './EmptyState'
+import AnimatedNumber from './AnimatedNumber'
+import {
+  DEFAULT_JPY_EUR, MAX_DEX, cardImage, dexLabel, fmtEur, fmtYen, useJpyRate, usePokemonData, usePrices,
+} from '../lib/pokemon'
+import chromeLiquide from '../assets/chrome-liquide.jpg'
+
+// Objectif « Master Set Pokémon » (kind = 'pokemon_master_set') : une carte AR japonaise par Pokémon.
+// Tout est dans goals.config (pas de table) :
+//   slots: { [dex]: { card: id TCGdex | null, owned: bool, price, currency: 'EUR'|'JPY', offer: { price, currency } | null } }
+//   jpy_rate: taux ¥ → € saisi à la main (sinon taux BCE du jour, sinon DEFAULT_JPY_EUR)
+
+const CORAL = '#FF5A5F'
+const GREEN = '#3FD68A'
+const NOMIN = { minWidth: 0, minHeight: 0 }
+const PAGE = 16 // 4 × 4 par page de classeur
+
+export function PokeballIcon({ size = 44 }) {
+  return (
+    <div className="shrink-0 rounded-full bg-surface border border-line flex items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size * 0.56} height={size * 0.56} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="pkm-ic" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0" stopColor="#7FD4F0" /><stop offset="0.5" stopColor="#F3A6C8" /><stop offset="1" stopColor="#FF8A4C" />
+          </linearGradient>
+        </defs>
+        <circle cx="12" cy="12" r="9" stroke="url(#pkm-ic)" strokeWidth="1.8" />
+        <path d="M3 12h6M15 12h6" stroke="url(#pkm-ic)" strokeWidth="1.8" />
+        <circle cx="12" cy="12" r="2.8" stroke="url(#pkm-ic)" strokeWidth="1.8" />
+      </svg>
+    </div>
+  )
+}
+
+export function pokemonProgress(goal) {
+  const slots = goal.config?.slots ?? {}
+  const vals = Object.values(slots)
+  return {
+    owned: vals.filter(s => s.owned).length,
+    chosen: vals.filter(s => s.card).length,
+    spent: vals.reduce((n, s) => n + (s.owned && s.price ? toEur(s.price, s.currency, goal.config?.jpy_rate ?? DEFAULT_JPY_EUR) : 0), 0),
+  }
+}
+
+const toEur = (price, currency, rate) => (price == null || price === '' ? null : currency === 'JPY' ? Number(price) * rate : Number(price))
+
+// Sauvegarde de la config : état local immédiat + écriture groupée (0,5 s)
+function useGoalConfig(goal) {
+  const [config, setConfig] = useState(goal.config ?? {})
+  const timer = useRef(null)
+  const latest = useRef(config)
+  const update = useCallback((fn) => {
+    setConfig(prev => {
+      const next = fn(prev)
+      latest.current = next
+      clearTimeout(timer.current)
+      timer.current = setTimeout(() => { supabase.from('goals').update({ config: latest.current }).eq('id', goal.id) }, 500)
+      return next
+    })
+  }, [goal.id])
+  useEffect(() => () => {
+    if (timer.current) { clearTimeout(timer.current); supabase.from('goals').update({ config: latest.current }).eq('id', goal.id) }
+  }, [goal.id])
+  return [config, update]
+}
+
+export default function PokemonMasterSet({ goal, onGoalChange, onDeleted }) {
+  const { theme } = useTheme()
+  const data = usePokemonData()
+  const [config, update] = useGoalConfig(goal)
+  const [tab, setTab] = useState(() => localStorage.getItem('pkm_tab') ?? 'binder')
+  const [open, setOpen] = useState(null) // dex ouvert dans la feuille
+  const [settings, setSettings] = useState(false)
+  const live = useJpyRate()
+  const rate = config.jpy_rate ?? live?.rate ?? DEFAULT_JPY_EUR
+  const slots = config.slots ?? {}
+  const p = pokemonProgress({ config })
+
+  const setSlot = (dex, patch) => update(c => {
+    const cur = c.slots?.[dex] ?? {}
+    const next = { ...cur, ...patch }
+    const s = { ...(c.slots ?? {}) }
+    if (!next.card && !next.owned) delete s[dex]
+    else s[dex] = next
+    return { ...c, slots: s }
+  })
+
+  const switchTab = (t) => { setTab(t); localStorage.setItem('pkm_tab', t); window.scrollTo(0, 0) }
+
+  return (
+    <>
+      <section
+        className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${theme === 'kaizen' ? 'bg-cover bg-center' : ''}`}
+        style={theme === 'kaizen' ? { backgroundImage: `url(${chromeLiquide})` } : undefined}
+      >
+        {theme === 'kaizen' && <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/20" />}
+        <div className="relative p-5 flex flex-col gap-1">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Master Set · AR japonaises</p>
+            <button onClick={() => setSettings(true)} className="w-9 h-9 -mr-1 rounded-full bg-black/30 border border-line flex items-center justify-center text-dark" style={NOMIN} aria-label="Réglages de l'objectif">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>
+            </button>
+          </div>
+          <p className="leading-none mt-1">
+            <span className="text-[56px] font-semibold tracking-tight text-dark"><AnimatedNumber value={p.owned} /></span>
+            <span className="text-[18px] text-muted font-medium ml-1.5">/ {MAX_DEX} cartes</span>
+          </p>
+          <div className="mt-3 h-2 rounded-full bg-white/10 overflow-hidden">
+            <div className="bar-fill h-full rounded-full bg-aurora" style={{ width: `${Math.max(0.6, (p.owned / MAX_DEX) * 100)}%` }} />
+          </div>
+          <div className="flex flex-wrap gap-2 mt-3">
+            <Chip>{p.chosen} carte{p.chosen > 1 ? 's' : ''} choisie{p.chosen > 1 ? 's' : ''}</Chip>
+            <Chip>{fmtEur(p.spent)} dépensés</Chip>
+            {data && <Chip>{Object.keys(data.byDex).length} Pokémon ont une AR</Chip>}
+          </div>
+        </div>
+      </section>
+
+      <div className="flex p-1 rounded-full bg-surface border border-line" role="tablist">
+        {[['binder', 'Classeur'], ['guide', 'Guide d’achat']].map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => switchTab(k)}
+            className={`flex-1 h-9 rounded-full text-[13px] font-medium ${tab === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{l}</button>
+        ))}
+      </div>
+
+      {!data ? (
+        <div className="h-[320px] rounded-[24px] bg-surface border border-line animate-pulse" />
+      ) : tab === 'binder' ? (
+        <Binder data={data} slots={slots} onOpen={setOpen} />
+      ) : (
+        <Guide data={data} slots={slots} rate={rate} live={live} manualRate={config.jpy_rate}
+          onRate={(r) => update(c => ({ ...c, jpy_rate: r }))}
+          onSlot={setSlot} onOpen={setOpen} />
+      )}
+
+      {open != null && data && (
+        <SlotSheet dex={open} data={data} slot={slots[open] ?? {}} rate={rate}
+          onClose={() => setOpen(null)}
+          onSave={(patch) => { setSlot(open, patch); setOpen(null) }} />
+      )}
+      {settings && (
+        <PokemonSettings goal={goal} onClose={() => setSettings(false)} onSaved={() => { setSettings(false); onGoalChange() }} onDeleted={onDeleted} />
+      )}
+    </>
+  )
+}
+
+function Chip({ children }) {
+  return <span className="h-7 px-3 rounded-full bg-black/30 border border-line-strong text-[12px] text-dark flex items-center">{children}</span>
+}
+
+// ── Classeur ────────────────────────────────────────────────────────────────
+
+const FILTERS = [
+  ['all', 'Tout'],
+  ['todo', 'À choisir'],
+  ['missing', 'Manquantes'],
+  ['owned', 'Possédées'],
+]
+
+function Binder({ data, slots, onOpen }) {
+  const [filter, setFilter] = useState('all')
+  const [q, setQ] = useState('')
+  const all = useMemo(() => Array.from({ length: MAX_DEX }, (_, i) => i + 1), [])
+  const query = q.trim().toLowerCase()
+  const list = all.filter(dex => {
+    const s = slots[dex]
+    if (filter === 'todo' && (s?.card || !data.byDex[dex])) return false
+    if (filter === 'missing' && !(s?.card && !s.owned)) return false
+    if (filter === 'owned' && !s?.owned) return false
+    if (query && !(String(dex).includes(query.replace('#', '')) || (data.names[dex] ?? '').toLowerCase().includes(query))) return false
+    return true
+  })
+  const paged = filter === 'all' && !query
+  const pages = []
+  if (paged) for (let i = 0; i < list.length; i += PAGE) pages.push(list.slice(i, i + PAGE))
+
+  return (
+    <>
+      <div className="sticky top-[84px] z-20 flex flex-col gap-2">
+        <div className="flex items-center gap-2 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))" className="shrink-0"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Nom ou numéro" className="flex-1 min-w-0 bg-transparent text-[14px] text-dark placeholder:text-accent outline-none" />
+        </div>
+        <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          {FILTERS.map(([k, l]) => (
+            <button key={k} onClick={() => setFilter(k)} style={NOMIN}
+              className={`shrink-0 h-8 px-3 rounded-full text-[12px] font-semibold border ${filter === k ? 'bg-primary text-on-primary border-transparent' : 'bg-elevated text-muted border-line-strong'}`}>{l}</button>
+          ))}
+        </div>
+      </div>
+
+      {list.length === 0 ? (
+        <EmptyState kicker="Classeur" title="Aucune case" subtitle={query ? 'Aucun Pokémon ne correspond.' : 'Rien dans ce filtre pour le moment.'} />
+      ) : paged ? (
+        pages.map((pg, i) => (
+          <section key={i} className="rounded-[24px] bg-surface border border-line p-3" style={{ contentVisibility: 'auto', containIntrinsicSize: '0 560px' }}>
+            <p className="text-[11px] text-muted mb-2 px-1">Page {i + 1} · {dexLabel(pg[0])} – {dexLabel(pg[pg.length - 1])}</p>
+            <div className="grid grid-cols-4 gap-2">
+              {pg.map(dex => <Slot key={dex} dex={dex} data={data} slot={slots[dex]} onOpen={onOpen} />)}
+            </div>
+          </section>
+        ))
+      ) : (
+        <section className="rounded-[24px] bg-surface border border-line p-3">
+          <p className="text-[11px] text-muted mb-2 px-1">{list.length} case{list.length > 1 ? 's' : ''}</p>
+          <div className="grid grid-cols-4 gap-2">
+            {list.map(dex => <Slot key={dex} dex={dex} data={data} slot={slots[dex]} onOpen={onOpen} />)}
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
+function CardFace({ card, name, className = '', dim = false }) {
+  const [broken, setBroken] = useState(false)
+  const src = cardImage(card)
+  if (src && !broken) {
+    return <img src={src} alt={name} loading="lazy" onError={() => setBroken(true)} className={`w-full h-full object-cover ${dim ? 'grayscale opacity-40' : ''} ${className}`} />
+  }
+  // Image absente sur TCGdex (fréquent pour les sets japonais récents)
+  return (
+    <div className={`w-full h-full flex flex-col items-center justify-center gap-0.5 p-1 text-center bg-gradient-to-b from-soft to-elevated ${dim ? 'opacity-60' : ''} ${className}`}>
+      <span className="text-[9px] leading-tight text-dark font-semibold line-clamp-2">{card.ja}</span>
+      <span className="text-[8px] text-muted">{card.set} {card.num}</span>
+    </div>
+  )
+}
+
+function Slot({ dex, data, slot, onOpen }) {
+  const card = slot?.card ? data.byDex[dex]?.find(c => c.id === slot.card) : null
+  const hasAr = !!data.byDex[dex]
+  const name = data.names[dex] ?? dexLabel(dex)
+  return (
+    <button onClick={() => onOpen(dex)} className="flex flex-col gap-1 min-w-0 text-left" style={NOMIN} aria-label={`${dexLabel(dex)} ${name}`}>
+      <div className={`relative w-full aspect-[63/88] rounded-[8px] overflow-hidden ${card ? 'border border-line' : 'border border-dashed border-line-strong'} ${!card && !hasAr ? 'opacity-40' : ''}`}>
+        {card ? (
+          <CardFace card={card} name={name} dim={!slot.owned} />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1">
+            <span className="text-[11px] font-semibold text-muted">{dexLabel(dex)}</span>
+            {hasAr && <span className="text-[9px] text-accent">{data.byDex[dex].length} AR</span>}
+          </div>
+        )}
+        {slot?.owned && (
+          <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-aurora flex items-center justify-center">
+            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          </span>
+        )}
+      </div>
+      <span className="text-[10px] leading-tight text-dark truncate w-full">{name}</span>
+    </button>
+  )
+}
+
+// ── Feuille d'une case : choix de la carte, possédée, prix payé ─────────────
+
+function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
+  const options = data.byDex[dex] ?? []
+  const prices = usePrices(options.map(c => c.id))
+  const [card, setCard] = useState(slot.card ?? null)
+  const [owned, setOwned] = useState(!!slot.owned)
+  const [price, setPrice] = useState(slot.price ?? '')
+  const [currency, setCurrency] = useState(slot.currency ?? 'JPY')
+  const name = data.names[dex] ?? dexLabel(dex)
+
+  return (
+    <BottomSheet onClose={onClose}>
+      <div>
+        <p className="text-[12px] text-muted">{dexLabel(dex)}</p>
+        <p className="text-[20px] font-semibold tracking-tight text-dark">{name}</p>
+      </div>
+      {options.length === 0 ? (
+        <EmptyState size="sm" kicker="Pas encore d’AR" title="Aucune carte AR" subtitle="Aucune AR japonaise connue pour ce Pokémon. La case reste vide pour l’instant." />
+      ) : (
+        <>
+          <p className="text-[12px] text-muted -mb-1">Choisis la carte à mettre dans le classeur</p>
+          <div className="grid grid-cols-2 gap-3">
+            {options.map(c => {
+              const on = card === c.id
+              const pr = prices[c.id]
+              return (
+                <button key={c.id} onClick={() => setCard(on ? null : c.id)} style={NOMIN}
+                  className={`text-left rounded-[16px] p-2 border ${on ? 'bg-surface border-dark' : 'bg-soft border-transparent'}`}>
+                  <div className="relative aspect-[63/88] rounded-[8px] overflow-hidden">
+                    <CardFace card={c} name={name} />
+                    {on && (
+                      <span className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-aurora flex items-center justify-center">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[12px] font-medium text-dark mt-1.5 leading-tight line-clamp-1">{c.setName}</p>
+                  <p className="text-[11px] text-muted">{c.set} · {c.num}</p>
+                  <p className="text-[13px] font-semibold text-aurora w-fit">{pr === undefined ? '…' : pr.trend ? fmtEur(pr.trend) : 'Prix inconnu'}</p>
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+
+      {options.length > 0 && (
+        <div className="rounded-[16px] bg-soft/60 border border-line p-3 flex flex-col gap-3">
+          <button onClick={() => setOwned(o => !o)} className="flex items-center justify-between" style={NOMIN}>
+            <span className="text-[14px] font-semibold text-dark">Je l’ai dans le classeur</span>
+            <span className={`w-12 h-7 rounded-full p-0.5 flex ${owned ? 'bg-aurora justify-end' : 'bg-elevated border border-line-strong justify-start'}`}>
+              <span className="w-6 h-6 rounded-full bg-white" />
+            </span>
+          </button>
+          {owned && (
+            <PriceInput label="Prix payé" price={price} currency={currency} onPrice={setPrice} onCurrency={setCurrency} rate={rate} />
+          )}
+        </div>
+      )}
+
+      <button
+        onClick={() => onSave({ card, owned: owned && !!card, price: owned && price !== '' ? Number(price) : null, currency })}
+        disabled={options.length > 0 && owned && !card}
+        className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40"
+      >
+        {options.length === 0 ? 'Fermer' : owned && !card ? 'Choisis d’abord la carte' : 'Enregistrer'}
+      </button>
+    </BottomSheet>
+  )
+}
+
+function PriceInput({ label, price, currency, onPrice, onCurrency, rate, base }) {
+  const eur = toEur(price, currency, rate)
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[12px] font-medium text-muted">{label}</span>
+      <div className="flex gap-2">
+        <input type="number" inputMode="decimal" min="0" value={price} onChange={e => onPrice(e.target.value)} placeholder={currency === 'JPY' ? '3000' : '20'}
+          className="flex-1 min-w-0 h-11 rounded-[14px] bg-elevated border border-line px-3 text-[15px] text-dark outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
+        <div className="flex p-1 rounded-full bg-elevated border border-line">
+          {[['JPY', '¥'], ['EUR', '€']].map(([k, l]) => (
+            <button key={k} onClick={() => onCurrency(k)} style={NOMIN}
+              className={`w-10 rounded-full text-[14px] font-semibold ${currency === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {price !== '' && price != null && (
+        <p className="text-[12px] text-muted">
+          {currency === 'JPY' && <>≈ {fmtEur(eur)}</>}
+          {base != null && eur != null && <Compare eur={eur} base={base} prefix={currency === 'JPY' ? ' · ' : ''} />}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function Compare({ eur, base, prefix = '' }) {
+  if (!base) return null
+  const diff = (eur - base) / base
+  const pct = Math.round(diff * 100)
+  const good = diff <= 0
+  return (
+    <span className="font-semibold" style={{ color: good ? GREEN : CORAL }}>
+      {prefix}{pct === 0 ? 'au prix de base' : `${pct > 0 ? '+' : '−'}${Math.abs(pct)} % ${good ? 'sous' : 'au-dessus du'} prix de base`}
+    </span>
+  )
+}
+
+// ── Guide d'achat ───────────────────────────────────────────────────────────
+
+function Guide({ data, slots, rate, live, manualRate, onRate, onSlot, onOpen }) {
+  const [sort, setSort] = useState('dex')
+  const wanted = Object.entries(slots)
+    .filter(([, s]) => s.card && !s.owned)
+    .map(([dex, s]) => ({ dex: Number(dex), slot: s, card: data.byId[s.card] }))
+    .filter(x => x.card)
+  const prices = usePrices(wanted.map(w => w.card.id))
+  const todo = Array.from({ length: MAX_DEX }, (_, i) => i + 1).filter(d => data.byDex[d] && !slots[d]?.card).length
+
+  const rows = [...wanted].sort((a, b) => {
+    if (sort === 'price') return (prices[b.card.id]?.trend ?? 0) - (prices[a.card.id]?.trend ?? 0)
+    if (sort === 'deal') {
+      const d = (w) => { const e = toEur(w.slot.offer?.price, w.slot.offer?.currency, rate); const p = prices[w.card.id]?.trend; return e != null && p ? (e - p) / p : 9 }
+      return d(a) - d(b)
+    }
+    return a.dex - b.dex
+  })
+  const baseTotal = wanted.reduce((n, w) => n + (prices[w.card.id]?.trend ?? 0), 0)
+  const offerTotal = wanted.reduce((n, w) => n + (toEur(w.slot.offer?.price, w.slot.offer?.currency, rate) ?? 0), 0)
+  const withOffer = wanted.filter(w => w.slot.offer?.price != null && w.slot.offer.price !== '').length
+
+  return (
+    <>
+      <section className="rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="rounded-[18px] bg-soft/60 border border-line p-3">
+            <p className="text-[20px] font-semibold text-dark leading-none"><AnimatedNumber value={baseTotal} format={v => fmtEur(v)} /></p>
+            <p className="text-[11px] text-muted mt-1.5">prix de base des {wanted.length} cartes à acheter</p>
+          </div>
+          <div className="rounded-[18px] bg-soft/60 border border-line p-3">
+            <p className="text-[20px] font-semibold text-dark leading-none">{withOffer ? fmtEur(offerTotal) : '–'}</p>
+            <p className="text-[11px] text-muted mt-1.5">{withOffer} prix trouvé{withOffer > 1 ? 's' : ''} {withOffer > 0 && withOffer < wanted.length ? '(partiel)' : ''}</p>
+          </div>
+        </div>
+        <RateRow rate={rate} live={live} manual={manualRate} onRate={onRate} />
+        <p className="text-[11px] text-muted leading-snug">Prix de base = prix tendance Cardmarket (version japonaise), mis à jour chaque jour.</p>
+      </section>
+
+      {todo > 0 && (
+        <p className="text-[12px] text-muted px-1">{todo} Pokémon ont une AR mais pas encore de carte choisie : choisis-la dans le classeur pour qu’elle arrive ici.</p>
+      )}
+
+      {wanted.length > 0 && (
+        <div className="flex gap-1.5">
+          {[['dex', 'Numéro'], ['price', 'Plus chères'], ['deal', 'Meilleures affaires']].map(([k, l]) => (
+            <button key={k} onClick={() => setSort(k)} style={NOMIN}
+              className={`h-8 px-3 rounded-full text-[12px] font-semibold border ${sort === k ? 'bg-primary text-on-primary border-transparent' : 'bg-elevated text-muted border-line-strong'}`}>{l}</button>
+          ))}
+        </div>
+      )}
+
+      {wanted.length === 0 ? (
+        <EmptyState kicker="Guide d’achat" title="Rien à acheter" subtitle="Choisis des cartes dans le classeur : celles que tu n’as pas encore arrivent ici avec leur prix." />
+      ) : (
+        rows.map(w => (
+          <GuideRow key={w.dex} w={w} name={data.names[w.dex]} base={prices[w.card.id]?.trend ?? null} loading={prices[w.card.id] === undefined}
+            rate={rate} onSlot={onSlot} onOpen={onOpen} />
+        ))
+      )}
+    </>
+  )
+}
+
+function GuideRow({ w, name, base, loading, rate, onSlot, onOpen }) {
+  const offer = w.slot.offer ?? {}
+  const [price, setPrice] = useState(offer.price ?? '')
+  const [currency, setCurrency] = useState(offer.currency ?? 'JPY')
+  const save = (p, c) => onSlot(w.dex, { offer: p === '' ? null : { price: Number(p), currency: c } })
+  return (
+    <div className="rounded-[24px] bg-surface border border-line p-3.5 flex flex-col gap-3">
+      <button onClick={() => onOpen(w.dex)} className="flex items-center gap-3 text-left" style={NOMIN}>
+        <div className="w-[58px] aspect-[63/88] rounded-[6px] overflow-hidden shrink-0 border border-line"><CardFace card={w.card} name={name} /></div>
+        <div className="flex-1 min-w-0">
+          <p className="text-[11px] text-muted">{dexLabel(w.dex)}</p>
+          <p className="text-[15px] font-semibold text-dark leading-tight">{name}</p>
+          <p className="text-[11px] text-muted truncate">{w.card.setName} · {w.card.num}</p>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="text-[11px] text-muted">Prix de base</p>
+          <p className="text-[16px] font-semibold text-aurora w-fit ml-auto">{loading ? '…' : base ? fmtEur(base) : '–'}</p>
+          {base && <p className="text-[10px] text-muted">≈ {fmtYen(base / rate)}</p>}
+        </div>
+      </button>
+      <PriceInput label="Prix trouvé" price={price} currency={currency} rate={rate} base={base}
+        onPrice={(v) => { setPrice(v); save(v, currency) }}
+        onCurrency={(c) => { setCurrency(c); save(price, c) }} />
+      <button
+        onClick={() => onSlot(w.dex, { owned: true, price: price === '' ? null : Number(price), currency, offer: null })}
+        className="h-10 rounded-full bg-elevated border border-line-strong text-[13px] font-semibold text-dark"
+      >
+        Achetée · mettre dans le classeur
+      </button>
+    </div>
+  )
+}
+
+function RateRow({ rate, live, manual, onRate }) {
+  const [edit, setEdit] = useState(false)
+  const [val, setVal] = useState(Math.round(1 / rate))
+  return (
+    <div className="flex items-center gap-2 text-[12px] text-muted">
+      {edit ? (
+        <>
+          <span>1 € =</span>
+          <input type="number" inputMode="numeric" value={val} onChange={e => setVal(e.target.value)} className="w-20 h-8 rounded-[10px] bg-elevated border border-line px-2 text-dark outline-none" />
+          <span>¥</span>
+          <button onClick={() => { const v = Number(val); if (v > 0) onRate(1 / v); setEdit(false) }} className="h-8 px-3 rounded-full bg-primary text-on-primary font-semibold" style={NOMIN}>OK</button>
+          {manual && <button onClick={() => { onRate(null); setEdit(false) }} className="h-8 px-2 text-accent underline" style={NOMIN}>Taux auto</button>}
+        </>
+      ) : (
+        <>
+          <span className="flex-1">1 € = {Math.round(1 / rate)} ¥ · {manual ? 'taux saisi' : live ? `BCE du ${new Date(live.date).toLocaleDateString('fr-FR')}` : 'taux par défaut'}</span>
+          <button onClick={() => setEdit(true)} className="h-8 px-3 rounded-full bg-soft border border-line text-dark font-semibold" style={NOMIN}>Modifier</button>
+        </>
+      )}
+    </div>
+  )
+}
+
+function PokemonSettings({ goal, onClose, onSaved, onDeleted }) {
+  const [title, setTitle] = useState(goal.title)
+  const [confirmDel, setConfirmDel] = useState(false)
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex items-center gap-3">
+        <PokeballIcon size={40} />
+        <p className="text-[20px] font-semibold tracking-tight text-dark">Réglages</p>
+      </div>
+      <label className="flex flex-col gap-1.5">
+        <span className="text-[12px] font-medium text-muted">Nom de l'objectif</span>
+        <input value={title} onChange={e => setTitle(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark outline-none" />
+      </label>
+      <button onClick={async () => { await supabase.from('goals').update({ title: title.trim() || goal.title }).eq('id', goal.id); onSaved() }}
+        className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold">Enregistrer</button>
+      {confirmDel ? (
+        <div className="flex gap-2">
+          <button onClick={() => setConfirmDel(false)} className="flex-1 h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Annuler</button>
+          <button onClick={async () => { await supabase.from('goals').delete().eq('id', goal.id); onDeleted() }} className="flex-1 h-11 rounded-full text-[13px] font-semibold text-white" style={{ background: CORAL }}>Supprimer le classeur</button>
+        </div>
+      ) : (
+        <button onClick={() => setConfirmDel(true)} className="h-11 rounded-full border text-[13px] font-semibold" style={{ color: CORAL, borderColor: CORAL + '55' }}>Supprimer l'objectif</button>
+      )}
+    </BottomSheet>
+  )
+}

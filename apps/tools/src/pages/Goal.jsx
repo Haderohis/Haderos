@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import AnimatedNumber from '../components/AnimatedNumber'
+import PokemonMasterSet from '../components/PokemonSet'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
@@ -61,6 +62,8 @@ export default function Goal() {
             <div className="h-[200px] rounded-[24px] bg-surface border border-line animate-pulse" />
           ) : goal === null ? (
             <EmptyState kicker="Objectif" title="Introuvable" subtitle="Cet objectif n'existe plus." />
+          ) : goal.kind === 'pokemon_master_set' ? (
+            <PokemonMasterSet goal={goal} onGoalChange={load} onDeleted={() => navigate('/goals')} />
           ) : goal.kind === 'tft_master' ? (
             <TftMaster goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/goals')} />
           ) : (

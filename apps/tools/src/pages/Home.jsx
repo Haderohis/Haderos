@@ -63,6 +63,13 @@ function wakeDateForBedNow() {
 
 const MORNING_KEY = 'home_morning_prompt'
 
+// Couleur d'une nuit : ≥ 8 h dégradé aurore, 6 h – 8 h blanc, < 6 h « critique » (corail)
+function sleepTone(min) {
+  if (min >= 8 * 60) return { text: 'text-aurora', bar: 'bg-aurora-v' }
+  if (min >= 6 * 60) return { text: 'text-dark', bar: 'bg-primary' }
+  return { text: 'text-[#FF5A5F]', bar: 'bg-[#FF5A5F]' }
+}
+
 const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null)
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -334,7 +341,7 @@ function SleepCard({ logs, today, onEdit, onBed }) {
     <CardShell onClick={onEdit} label="Modifier le sommeil">
       <p className="text-[12px] text-muted">Sommeil</p>
       {d ? (
-        <p className="text-[26px] leading-none font-semibold tracking-tight text-dark mt-1">
+        <p className={`text-[26px] leading-none font-semibold tracking-tight mt-1 ${sleepTone(last.sleep_minutes).text}`}>
           {d.h}<span className="text-[15px] text-muted font-medium mx-0.5">h</span>{d.m}
         </p>
       ) : (
@@ -353,7 +360,7 @@ function SleepCard({ logs, today, onEdit, onBed }) {
           return (
             <div
               key={i}
-              className={`flex-1 rounded-[3px] ${m == null ? 'bg-soft' : isLast ? 'bg-primary' : 'bg-accent/50'}`}
+              className={`flex-1 rounded-[3px] ${m == null ? 'bg-soft' : sleepTone(m).bar} ${m != null && !isLast ? 'opacity-50' : ''}`}
               style={{ height: h }}
             />
           )
@@ -681,7 +688,7 @@ function MorningSheet({ user, todayStr, firstName, current, logs, onClose, onSav
       <div className="rounded-[20px] bg-surface border border-line p-4 flex flex-col gap-3">
         <div className="flex items-baseline gap-2">
           {d ? (
-            <span className="text-[40px] leading-none font-semibold tracking-tight text-aurora">
+            <span className={`text-[40px] leading-none font-semibold tracking-tight ${sleepTone(minutes).text}`}>
               {d.h}<span className="text-[20px]"> h </span>{d.m}
             </span>
           ) : (

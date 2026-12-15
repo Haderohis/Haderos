@@ -390,8 +390,6 @@ function SleepCard({ logs, today, onEdit, onBed }) {
 function WeightCard({ logs, today, onEdit, onWeigh }) {
   const todayStr = toDateStr(today)
   const weighedToday = logs.some(l => l.log_date === todayStr && l.weight_kg != null)
-  const lastMuscle = [...logs].reverse().find(l => l.muscle_kg != null)?.muscle_kg
-  const lastFat = [...logs].reverse().find(l => l.fat_kg != null)?.fat_kg
   const weights = logs.filter(l => l.weight_kg != null).map(l => ({ date: l.log_date, kg: Number(l.weight_kg) }))
   const since = (n) => toDateStr(addDays(today, -n))
   const last7 = weights.filter(w => w.date > since(7)).map(w => w.kg)
@@ -426,18 +424,6 @@ function WeightCard({ logs, today, onEdit, onWeigh }) {
           ? `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmtKg(Math.abs(delta))} kg cette semaine`
           : mean != null ? 'Continue de te peser' : 'Ajoute une pesée'}
       </p>
-
-      {/* Composition corporelle (dernière mesure) */}
-      <div className="flex flex-col gap-0.5 mt-1.5 text-[11px]">
-        <p className="flex justify-between gap-2">
-          <span className="text-muted">Muscle</span>
-          <span className="text-dark font-medium">{lastMuscle != null ? `${fmtKg(Number(lastMuscle))} kg` : '–'}</span>
-        </p>
-        <p className="flex justify-between gap-2">
-          <span className="text-muted">Graisse</span>
-          <span className="text-dark font-medium">{lastFat != null ? `${fmtKg(Number(lastFat))} kg` : '–'}</span>
-        </p>
-      </div>
 
       <div className="h-[38px] mt-2">
         {path ? (

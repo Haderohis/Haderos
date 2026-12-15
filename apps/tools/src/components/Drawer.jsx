@@ -1,6 +1,7 @@
 ﻿import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
+import { useInstallPrompt } from '../lib/pwa'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
@@ -68,6 +69,7 @@ export default function Drawer({ open, onClose }) {
   const location = useLocation()
   const { user, signOut } = useAuth()
   const profile = useProfile(user)
+  const { canInstall, install } = useInstallPrompt()
 
   const firstName = profile?.first_name ?? ''
   const lastName = profile?.last_name ?? ''
@@ -149,6 +151,17 @@ export default function Drawer({ open, onClose }) {
 
           {/* Déconnexion — fixe en bas */}
           <div className="px-3 pb-10 pt-3 shrink-0 border-t border-line">
+            {canInstall && (
+              <button
+                onClick={install}
+                className="flex items-center justify-center gap-2 w-full h-11 mb-2 bg-aurora rounded-full"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-on-primary))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" />
+                </svg>
+                <span className="text-[13px] font-semibold text-on-primary">Installer l'app</span>
+              </button>
+            )}
             <button
               onClick={handleSignOut}
               className="flex items-center justify-center gap-2 w-full h-11 border border-line bg-surface rounded-full hover:border-line-strong transition-colors"

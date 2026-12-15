@@ -52,7 +52,7 @@ function useStops() {
     : ['rgb(var(--color-primary))', 'rgb(var(--color-primary))']
 }
 
-export default function SportProgress({ user, dayExercises, selectedDate, refreshKey, renderIcon }) {
+export default function SportProgress({ user, dayExercises, selectedDate, refreshKey, renderIcon, embedded = false }) {
   const [history, setHistory] = useState(null) // [{ name, type, muscle, points: [{date, value, unit}] }]
   const [open, setOpen] = useState(false)
   const stops = useStops()
@@ -102,7 +102,9 @@ export default function SportProgress({ user, dayExercises, selectedDate, refres
     <>
       <button
         onClick={() => setOpen(true)}
-        className="bg-surface border border-line cc-border rounded-[24px] p-4 flex items-center gap-3 text-left hover:border-line-strong transition-colors"
+        className={embedded
+          ? 'relative w-full rounded-[18px] bg-base/40 border border-line px-3 py-3 flex items-center gap-3 text-left'
+          : 'bg-surface border border-line cc-border rounded-[24px] p-4 flex items-center gap-3 text-left hover:border-line-strong transition-colors'}
       >
         <div className="w-11 h-11 rounded-full bg-soft flex items-center justify-center shrink-0">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="url(#prog-ic)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

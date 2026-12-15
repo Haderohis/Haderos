@@ -628,17 +628,6 @@ export default function Sport() {
         </div>
       </div>
 
-      {/* Historique de progression des exercices du jour */}
-      {user && (
-        <SportProgress
-          user={user}
-          dayExercises={dayExercises}
-          selectedDate={selectedDate}
-          refreshKey={dayExercises.reduce((n, e) => n + e.sport_sets.length, 0)}
-          renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={14} color="rgb(var(--color-dark))" />}
-        />
-      )}
-
       {/* Content */}
       <div className="flex flex-col gap-3">
 
@@ -650,7 +639,21 @@ export default function Sport() {
           <EmptyState kicker="Jour de repos" title="Aucun exercice" />
         )}
 
-        {!loading && sessionDone && <SessionDoneCard exercises={dayExercises} />}
+        {!loading && sessionDone && (
+          <SessionDoneCard exercises={dayExercises}>
+            {/* Progression : seulement sur la carte de séance validée */}
+            {user && (
+              <SportProgress
+                embedded
+                user={user}
+                dayExercises={dayExercises}
+                selectedDate={selectedDate}
+                refreshKey={dayExercises.reduce((n, e) => n + e.sport_sets.length, 0)}
+                renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={14} color="rgb(var(--color-dark))" />}
+              />
+            )}
+          </SessionDoneCard>
+        )}
 
         {!loading && dayExercises.map((exo, exoIdx) => {
           const perf = lastPerfs[exo.name]
@@ -1110,13 +1113,14 @@ export default function Sport() {
 }
 
 // Toutes les séries de tous les exercices sont faites → séance validée
-function SessionDoneCard({ exercises }) {
+function SessionDoneCard({ exercises, children }) {
   const sets = exercises.reduce((n, e) => n + e.sport_sets.length, 0)
   const volume = exercises.reduce((n, e) => n + e.sport_sets.reduce((m, st) => m + (st.weight_kg ?? 0) * (st.reps ?? 0), 0), 0)
   const minutes = Math.round(exercises.reduce((n, e) => n + e.sport_sets.reduce((m, st) => m + (st.duration_seconds ?? 0), 0), 0) / 60)
   return (
-    <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-4">
+    <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex flex-col gap-3">
       <div className="absolute inset-0 bg-aurora opacity-[0.12] pointer-events-none" />
+      <div className="relative flex items-center gap-4">
       <div className="relative w-12 h-12 shrink-0 rounded-full bg-aurora flex items-center justify-center">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
       </div>
@@ -1128,6 +1132,8 @@ function SessionDoneCard({ exercises }) {
           {minutes > 0 && <> · {minutes} min de cardio</>}
         </p>
       </div>
+      </div>
+      {children}
     </div>
   )
 }

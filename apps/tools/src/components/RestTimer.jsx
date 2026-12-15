@@ -27,19 +27,23 @@ export default function RestTimer({ onClose }) {
     } catch {}
   }
 
+  // Basé sur l'heure de fin (et pas un décompte) : reste juste si le téléphone met l'app en pause
+  const endAt = useRef(Date.now() + DEFAULT_SECONDS * 1000)
   useEffect(() => {
-    intervalRef.current = setInterval(() => {
-      setRemaining(prev => {
-        if (prev <= 1) {
-          clearInterval(intervalRef.current)
-          playBeep()
-          setTimeout(onClose, 1200)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-    return () => clearInterval(intervalRef.current)
+    let done = false
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((endAt.current - Date.now()) / 1000))
+      setRemaining(left)
+      if (left === 0 && !done) {
+        done = true
+        clearInterval(intervalRef.current)
+        playBeep()
+        setTimeout(onClose, 1200)
+      }
+    }
+    intervalRef.current = setInterval(tick, 250)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(intervalRef.current); document.removeEventListener('visibilitychange', tick) }
   }, [])
 
   const mins = Math.floor(remaining / 60).toString().padStart(2, '0')

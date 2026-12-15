@@ -468,6 +468,8 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 - Se ferme automatiquement 1,2s après le bip
 
 - Séries non validées (`addingSet`) sauvegardées dans localStorage `sport_pending_<date>` (par id d'exercice) et restaurées au chargement du jour : on les retrouve après avoir quitté l'app.
+- Progression (`SportProgress embedded`) affichée seulement dans la carte « Séance validée » (`SessionDoneCard` children), plus en carte séparée (demande utilisateur).
+- `RestTimer` calcule le temps restant depuis une heure de fin (juste même si l'app a été mise en pause).
 
 ## Page Calendrier (`/calendar`)
 

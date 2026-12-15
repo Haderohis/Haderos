@@ -59,7 +59,7 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm }) 
 
   return (
     <div className="fixed inset-0 z-50 bg-base flex flex-col" role="dialog" aria-modal="true" aria-label={kind === 'sleep' ? 'Récap du sommeil' : 'Récap du poids'}>
-      <header className="h-[76px] shrink-0 flex items-center px-4 border-b border-line bg-base/80 backdrop-blur-md relative">
+      <header className="absolute top-0 inset-x-0 z-10 h-[76px] flex items-center px-4 glass-header">
         <button
           onClick={onClose}
           className="w-11 h-11 rounded-full bg-surface border border-line flex items-center justify-center text-dark"
@@ -73,7 +73,7 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm }) 
       </header>
 
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-xl mx-auto px-4 pt-4 pb-10 flex flex-col gap-4">
+        <div className="max-w-xl mx-auto px-4 pt-[92px] pb-10 flex flex-col gap-4">
           <div className="flex p-1 rounded-full bg-surface border border-line" role="tablist" aria-label="Période">
             {RANGES.map(r => (
               <button

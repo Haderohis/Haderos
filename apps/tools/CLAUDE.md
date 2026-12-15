@@ -182,6 +182,7 @@ Modal slide-up pour les formulaires. Toutes les pages d'ajout/édition l'utilise
 - Fermeture par clic sur le fond uniquement si le `pointerdown` **et** le `click` ont lieu sur le fond lui-même (`e.target === e.currentTarget`). Évite les fermetures involontaires quand un élément interne qui dépasse de la feuille (ex. autocomplete Sport en `bottom-full`) disparaît entre l'appui et le relâchement, ou quand on relâche hors de la feuille. Pas besoin de `stopPropagation` dans le contenu.
 
 ### `<AppHeader title titleExtra?>`
+En verre dépoli (classe `.glass-header` dans index.css) : le contenu des pages doit défiler SOUS le header (pas de conteneur qui commence à 76 px), sinon l'effet ne se voit pas. Même classe sur les headers des écrans plein écran (récap santé, détail série).
 Header commun avec bouton menu hamburger + cloche notifications. Gère lui-même le Drawer et `useNotifications`. `titleExtra` permet d'injecter un élément à droite du titre (ex: ShareChip). Ne pas dupliquer le header manuellement.
 
 ### `<Drawer open onClose>`

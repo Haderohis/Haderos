@@ -11,7 +11,7 @@ export default function AppHeader({ title, titleExtra }) {
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 h-[76px] bg-base/80 border-b border-line backdrop-blur-md z-30 flex items-center px-4">
+      <header className="fixed top-0 left-0 right-0 h-[76px] glass-header z-30 flex items-center px-4">
         <button
           onClick={() => setMenuOpen(true)}
           className="flex flex-col gap-[5px] p-2 min-w-[44px] min-h-[44px] justify-center"

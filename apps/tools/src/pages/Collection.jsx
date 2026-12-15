@@ -149,7 +149,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
       {/* ── Écran détail : tous les tomes + actions ── */}
       {open && (
         <div className="fixed inset-0 z-50 bg-base flex flex-col" role="dialog" aria-modal="true" aria-label={item.title}>
-          <header className="h-[76px] shrink-0 flex items-center gap-3 px-4 border-b border-line bg-base/80 backdrop-blur-md">
+          <header className="absolute top-0 inset-x-0 z-10 h-[76px] flex items-center gap-3 px-4 glass-header">
             <button
               onClick={() => setOpen(false)}
               className="w-11 h-11 shrink-0 rounded-full bg-surface border border-line flex items-center justify-center text-dark"
@@ -161,7 +161,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
           </header>
 
           <div className="flex-1 overflow-y-auto">
-            <div className="max-w-xl mx-auto px-4 pt-4 pb-10 flex flex-col gap-4">
+            <div className="max-w-xl mx-auto px-4 pt-[92px] pb-10 flex flex-col gap-4">
               {/* Résumé */}
               <section className="rounded-[24px] bg-surface border border-line p-5 flex gap-4 items-center">
                 <Cover url={item.cover_url} title={item.title} className="w-[72px] h-[100px] rounded-[14px] text-[26px]" />

@@ -174,8 +174,8 @@ export default function Home() {
     <div className="relative w-full h-dvh overflow-hidden bg-base">
       <AppHeader title="Toolbox" />
 
-      <main className="absolute top-[76px] inset-x-0 bottom-0 overflow-y-auto">
-        <div className="px-4 pt-4 pb-10 flex flex-col gap-3 max-w-[720px] mx-auto">
+      <main className="absolute inset-0 overflow-y-auto">
+        <div className="px-4 pt-[92px] pb-10 flex flex-col gap-3 max-w-[720px] mx-auto">
 
           {/* ── Encart du haut : shader animé + bonjour ── */}
           <section className="relative h-[210px] rounded-[28px] overflow-hidden border border-line">

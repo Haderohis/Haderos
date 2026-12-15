@@ -3,6 +3,8 @@ import EmptyState from '../components/EmptyState'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import { startRest } from '../components/RestTimer'
+import StreakModal from '../components/StreakModal'
+import { fetchStreakChange } from '../lib/streak'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
@@ -207,6 +209,7 @@ export default function Sport() {
   // Séries saisies mais pas encore validées : gardées dans localStorage par jour, pour les retrouver
   // si on quitte l'app (clé sport_pending_<date>). pendingReady = jour dont le brouillon est déjà restauré.
   const pendingReady = useRef(null)
+  const [streakModal, setStreakModal] = useState(null) // { before, after } après la dernière série du jour
 
   const weekStartStr = toDateStr(weekStart)
   const isCurrentWeek = weekStartStr === CURRENT_WEEK_START
@@ -539,6 +542,10 @@ export default function Sport() {
     const { data: newSet } = await supabase.from('sport_sets').insert(payload).select().single()
     setSaving(false)
     if (newSet) {
+      // Dernière série de la journée : tous les exercices ont une série et plus aucune série en attente
+      const pendingLeft = Object.entries(addingSet).reduce((n, [id, r]) => n + (r?.length ?? 0) - (id === String(exo.id) ? 1 : 0), 0)
+      const wasDone = dayExercises.every(e => e.sport_sets.length > 0) && Object.values(addingSet).every(r => !r?.length)
+      const nowDone = pendingLeft === 0 && dayExercises.every(e => e.id === exo.id || e.sport_sets.length > 0)
       setDayExercises(prev => prev.map(e =>
         e.id === exo.id ? { ...e, sport_sets: [...e.sport_sets, newSet] } : e
       ))
@@ -547,7 +554,10 @@ export default function Sport() {
         next.splice(pendingIndex, 1)
         return { ...prev, [exo.id]: next }
       })
-      if (exo.type === 'strength') startRest()
+      if (nowDone) {
+        // Pas de récup après la dernière série ; on fête la série de jours si c'est aujourd'hui
+        if (!wasDone && selectedDate === TODAY) fetchStreakChange(user.id).then(setStreakModal).catch(() => {})
+      } else if (exo.type === 'strength') startRest()
     }
   }
 
@@ -970,6 +980,7 @@ export default function Sport() {
         </>}
       </div>
 
+      {streakModal && <StreakModal before={streakModal.before} after={streakModal.after} onClose={() => setStreakModal(null)} />}
       {showTemplates && !editingTemplate && (
         <TemplatesSheet
           templates={templates}

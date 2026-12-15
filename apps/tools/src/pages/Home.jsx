@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
+import { computeDayStreak, STREAK_BREAK_DAYS } from '../lib/streak'
 import { addDays, fmtDuration, fmtTime, fmtKg, sleepTone, avg } from '../lib/health'
 import HealthRecap from '../components/HealthRecap'
 import AppHeader from '../components/AppHeader'
@@ -474,31 +475,6 @@ function WeightCard({ logs, today, onEdit, onWeigh }) {
       )}
     </CardShell>
   )
-}
-
-/**
- * Streak en jours : du premier au dernier jour actif de la série en cours.
- * Un jour « actif » = séance de sport (≥ 1 exercice) ou jour de récup déclaré.
- * La série se casse dès qu'il y a 3 jours d'affilée sans jour actif
- * (aujourd'hui compris : 3 jours vides jusqu'à aujourd'hui → 0).
- */
-const STREAK_BREAK_DAYS = 3
-
-function computeDayStreak(isActive, today) {
-  let gap = 0
-  let firstActive = null // jour actif le plus ancien de la série (en jours avant aujourd'hui)
-  let lastActive = null  // jour actif le plus récent
-  for (let i = 0; i < 400; i++) {
-    const ds = toDateStr(addDays(today, -i))
-    if (isActive(ds)) {
-      if (lastActive == null) lastActive = i
-      firstActive = i
-      gap = 0
-    } else if (++gap >= STREAK_BREAK_DAYS) break
-  }
-  // On compte du premier au dernier jour actif : aujourd'hui ne compte
-  // qu'une fois la séance (ou la récup) faite.
-  return firstActive == null ? 0 : firstActive - lastActive + 1
 }
 
 function CheckIcon({ size = 12 }) {

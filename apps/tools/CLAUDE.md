@@ -72,6 +72,7 @@ supabase/
 ├── collection_shares_recipient_delete.sql  # Policy: recipient peut supprimer un partage
 ├── sport_migration.sql                 # Tables sport_sessions, sport_exercises, sport_sets + RLS
 ├── sport_add_muscle.sql                # ALTER sport_exercises ADD COLUMN muscle text
+├── sport_templates_migration.sql       # Table sport_templates (séances types) + RLS
 ├── checklist_items_migration.sql       # Table checklist_items (mode Checklist de /checklist)
 ├── checklist_items_share.sql           # ALTER: ajoute is_shared + RLS shared_select/update
 ├── checklist_separate_checks.sql       # ALTER: ajoute done_shared boolean DEFAULT false
@@ -354,7 +355,13 @@ Liste de souhaits sans notion de tomes ni de partage.
 
 ## Page Sport
 
-Refonte 2026-12 (style de l'accueil) : encart résumé du jour sélectionné en haut (exercices, séries, kg soulevés = Σ poids × reps, minutes de cardio ; fond chrome liquide en Kaizen), semaine dans une carte arrondie (n'est plus sticky), cartes exercice `rounded-[24px]` avec boutons ronds, champs de séries plus grands (h-9, sans flèches), « Ajouter une série » en pilule pointillée.
+Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est plus sticky ; boutons jours `min-w-0` sinon la semaine déborde sur petits écrans), cartes exercice `rounded-[24px]` avec boutons ronds, champs de séries plus grands (h-9, sans flèches), « Ajouter une série » en pilule pointillée. L'encart résumé du haut a été retiré (jugé inutile).
+
+### Séances types (`components/SportTemplates.jsx`, table `sport_templates`)
+- En bas : grand bouton « Ajouter une séance » (→ `TemplatesSheet`) + petit « Exercice » (ajout d'un seul exercice, ancien flux).
+- `TemplatesSheet` : liste des séances types, clic = copie leurs exercices dans le jour sélectionné (`ensureSession`, saute les exercices déjà présents par nom, puis `reloadKey` relance le chargement du jour). Crayon → `TemplateEditor` (nom, liste d'exercices, ajout nom + muscu/cardio + muscle, suppression). « Nouvelle séance type » et « Enregistrer la séance du jour comme type ».
+- Première ouverture avec une table vide : insertion de `DEFAULT_TEMPLATES` (Bras, Épaules, Dos, Pectoraux, Jambes, Cardio), une seule fois (`localStorage('sport_templates_seeded_<uid>')`).
+- Migration : `supabase/sport_templates_migration.sql` (`id`, `user_id`, `name`, `exercises` jsonb `[{name,type,muscle}]`, `position`, `created_at`, RLS par `user_id`). Si la table manque, la feuille affiche un message.
 
 ### Calendrier semaine
 - Sous-header `sticky top-[76px]` (dans `pt-[76px]` wrapper, même pattern que Collection)

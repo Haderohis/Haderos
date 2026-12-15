@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
-import chromeLiquide from '../assets/chrome-liquide.jpg'
+import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES } from '../components/SportTemplates'
 
 function getWeekStart(date) {
   const d = new Date(date)
@@ -180,6 +180,12 @@ export default function Sport() {
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
   const [showNutrition, setShowNutrition] = useState(false)
+  const [showTemplates, setShowTemplates] = useState(false)
+  const [templates, setTemplates] = useState(null)
+  const [templatesError, setTemplatesError] = useState(false)
+  const [editingTemplate, setEditingTemplate] = useState(null) // null | { id?, name, exercises }
+  const [applying, setApplying] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
 
   const weekStartStr = toDateStr(weekStart)
   const isCurrentWeek = weekStartStr === CURRENT_WEEK_START
@@ -260,7 +266,67 @@ export default function Sport() {
         }
         setLastPerfs(perfs)
       })
-  }, [user, selectedDate])
+  }, [user, selectedDate, reloadKey])
+
+  // ── Séances types (sport_templates) ──
+  const fetchTemplates = async () => {
+    const { data, error } = await supabase
+      .from('sport_templates')
+      .select('id, name, exercises, position')
+      .eq('user_id', user.id)
+      .order('position')
+      .order('created_at')
+    if (error) { setTemplatesError(true); return }
+    setTemplatesError(false)
+    // Première utilisation : on crée les séances types de base (une seule fois)
+    const seededKey = `sport_templates_seeded_${user.id}`
+    if (!data?.length && !localStorage.getItem(seededKey)) {
+      localStorage.setItem(seededKey, '1')
+      const { data: seeded } = await supabase
+        .from('sport_templates')
+        .insert(DEFAULT_TEMPLATES.map((t, i) => ({ ...t, user_id: user.id, position: i })))
+        .select('id, name, exercises, position')
+      setTemplates(seeded ?? [])
+      return
+    }
+    setTemplates(data ?? [])
+  }
+
+  const openTemplates = () => {
+    setShowTemplates(true)
+    if (user) fetchTemplates()
+  }
+
+  const applyTemplate = async (tpl) => {
+    setApplying(true)
+    const sid = await ensureSession()
+    if (!sid) { setApplying(false); return }
+    const existing = new Set(dayExercises.map(e => e.name.toLowerCase()))
+    const rows = tpl.exercises
+      .filter(e => !existing.has(e.name.toLowerCase()))
+      .map((e, i) => ({ session_id: sid, name: e.name, type: e.type ?? 'strength', muscle: e.muscle ?? null, position: dayExercises.length + i }))
+    if (rows.length) await supabase.from('sport_exercises').insert(rows)
+    setApplying(false)
+    setShowTemplates(false)
+    setReloadKey(k => k + 1)
+    setWeekSessions(prev => prev.map(s => s.id === sid ? { ...s, sport_exercises: [...(s.sport_exercises ?? []), ...rows.map(r => ({ type: r.type }))] } : s))
+  }
+
+  const saveTemplate = async ({ name, exercises }) => {
+    if (editingTemplate?.id) {
+      await supabase.from('sport_templates').update({ name, exercises }).eq('id', editingTemplate.id)
+    } else {
+      await supabase.from('sport_templates').insert({ user_id: user.id, name, exercises, position: templates?.length ?? 0 })
+    }
+    setEditingTemplate(null)
+    fetchTemplates()
+  }
+
+  const deleteTemplate = async (tpl) => {
+    await supabase.from('sport_templates').delete().eq('id', tpl.id)
+    setEditingTemplate(null)
+    fetchTemplates()
+  }
 
   // Autocomplete
   useEffect(() => {
@@ -402,14 +468,6 @@ export default function Sport() {
 
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
 
-  // Résumé du jour sélectionné (encart du haut)
-  const allSets = dayExercises.flatMap(e => e.sport_sets.map(st => ({ ...st, type: e.type })))
-  const daySummary = {
-    exercises: dayExercises.length,
-    sets: allSets.length,
-    volume: allSets.filter(st => st.type === 'strength').reduce((n, st) => n + (Number(st.weight_kg) || 0) * (Number(st.reps) || 0), 0),
-    cardioMin: Math.round(allSets.filter(st => st.type === 'cardio').reduce((n, st) => n + (st.duration_seconds || 0), 0) / 60),
-  }
   const selectedLabel = selectedDate === TODAY
     ? "Aujourd'hui"
     : new Date(selectedDate + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -460,34 +518,6 @@ export default function Sport() {
 
       <main className="relative pt-[92px] pb-28 px-4">
       <div className="max-w-xl mx-auto flex flex-col gap-4">
-      {/* ── Encart résumé du jour ── */}
-      <section className="relative overflow-hidden rounded-[28px] border border-line bg-surface min-h-[168px] p-5 flex flex-col justify-end">
-        {theme === 'kaizen' && (
-          <>
-            <img src={chromeLiquide} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
-          </>
-        )}
-        <div className={`relative ${theme === 'kaizen' ? 'text-white' : 'text-dark'}`}>
-          <p className={`text-[13px] first-letter:uppercase ${theme === 'kaizen' ? 'text-white/75' : 'text-muted'}`}>Séance · {selectedLabel}</p>
-          <p className="text-[40px] leading-none font-semibold tracking-tight mt-1">
-            {daySummary.exercises}
-            <span className={`text-[18px] font-medium ml-2 ${theme === 'kaizen' ? 'text-white/75' : 'text-muted'}`}>exercice{daySummary.exercises > 1 ? 's' : ''}</span>
-          </p>
-          <div className="flex flex-wrap gap-2 mt-3">
-            {[
-              `${daySummary.sets} série${daySummary.sets > 1 ? 's' : ''}`,
-              daySummary.volume > 0 && `${Math.round(daySummary.volume).toLocaleString('fr-FR')} kg soulevés`,
-              daySummary.cardioMin > 0 && `${daySummary.cardioMin} min de cardio`,
-            ].filter(Boolean).map(t => (
-              <span key={t} className={`h-7 px-3 inline-flex items-center rounded-full text-[12px] font-medium ${
-                theme === 'kaizen' ? 'bg-white/15 border border-white/25 backdrop-blur-md text-white' : 'bg-soft text-dark'
-              }`}>{t}</span>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ── Semaine ── */}
       <div className="bg-surface border border-line cc-border rounded-[24px] p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between">
@@ -505,7 +535,7 @@ export default function Sport() {
           </button>
         </div>
 
-        <div className="flex gap-[4px] items-center">
+        <div className="flex gap-[2px] items-center">
           {weekDays.map((day, i) => {
             const dateStr = toDateStr(day)
             const isSelected = dateStr === selectedDate
@@ -521,7 +551,8 @@ export default function Sport() {
                 key={dateStr}
                 onClick={() => !isFuture && setSelectedDate(dateStr)}
                 disabled={isFuture}
-                className={`flex flex-1 flex-col h-[56px] items-center justify-center gap-[6px] overflow-hidden px-[2px] rounded-full transition-colors ${
+                style={{ minWidth: 0, minHeight: 0 }}
+                className={`flex flex-1 min-w-0 flex-col h-[56px] items-center justify-center gap-[6px] overflow-hidden px-[2px] rounded-full transition-colors ${
                   isSelected ? 'bg-primary' : isToday ? 'border border-line-strong' : ''
                 } ${isFuture ? 'cursor-default' : ''}`}
               >
@@ -831,12 +862,22 @@ export default function Sport() {
 
       {/* Bouton ajouter exercice */}
       <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
-        <button
-          onClick={() => setShowAddExercise(true)}
-          className={`w-full h-full bg-primary rounded-full text-on-primary text-[14px] font-semibold${isCottagecore ? ' border-2 cc-border' : ''}`}
-        >
-          Ajouter un exercice
-        </button>
+        <div className="flex gap-2 h-full">
+          <button
+            onClick={openTemplates}
+            className={`flex-1 h-full bg-primary rounded-full text-on-primary text-[14px] font-semibold${isCottagecore ? ' border-2 cc-border' : ''}`}
+          >
+            Ajouter une séance
+          </button>
+          <button
+            onClick={() => setShowAddExercise(true)}
+            className={`h-full px-4 shrink-0 bg-elevated border border-line-strong rounded-full text-dark text-[13px] font-semibold inline-flex items-center gap-1.5${isCottagecore ? ' border-2 cc-border' : ''}`}
+            aria-label="Ajouter un exercice"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-dark))"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
+            Exercice
+          </button>
+        </div>
         {isCottagecore && <>
           <LeafBig    width={24} rotate={-30} style={{ position:'absolute', left:-6,    top:-10,    zIndex:11, pointerEvents:'none' }} />
           <LeafSmall  width={16} rotate={140} style={{ position:'absolute', left:14,    top:-12,    zIndex:11, pointerEvents:'none' }} />
@@ -847,6 +888,33 @@ export default function Sport() {
           <LeafSmall  width={14} rotate={60}  style={{ position:'absolute', left:'45%', bottom:-8,  zIndex:11, pointerEvents:'none' }} />
         </>}
       </div>
+
+      {showTemplates && !editingTemplate && (
+        <TemplatesSheet
+          templates={templates}
+          error={templatesError}
+          dayLabel={selectedDate === TODAY ? "aujourd'hui" : selectedLabel}
+          canSaveDay={dayExercises.length > 0}
+          applying={applying}
+          onApply={applyTemplate}
+          onEdit={tpl => setEditingTemplate(tpl)}
+          onNew={() => setEditingTemplate({ name: '', exercises: [] })}
+          onSaveDay={() => setEditingTemplate({ name: '', exercises: dayExercises.map(e => ({ name: e.name, type: e.type, muscle: e.muscle ?? null })) })}
+          onClose={() => setShowTemplates(false)}
+          renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={16} color="rgb(var(--color-on-primary))" />}
+        />
+      )}
+      {editingTemplate && (
+        <TemplateEditor
+          template={editingTemplate}
+          muscles={MUSCLES}
+          suggestions={allExercises}
+          onSave={saveTemplate}
+          onDelete={deleteTemplate}
+          onClose={() => setEditingTemplate(null)}
+          renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={16} color="rgb(var(--color-on-primary))" />}
+        />
+      )}
 
       {/* BottomSheet — Nouvel exercice */}
       {showAddExercise && (

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 
@@ -20,7 +20,9 @@ export default function App() {
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Suspense fallback={null}>
         <Routes>
-          <Route path="/" element={<Home />} />
+          {/* Refonte en cours : l'accueil ouvre directement le calendrier (remettre <Home /> plus tard) */}
+          <Route path="/" element={<Navigate to="/calendar" replace />} />
+          <Route path="/home" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/checklist" element={<Checklist />} />

@@ -2,6 +2,10 @@
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 
+// Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
+// ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
+const VISIBLE_PATHS = ['/calendar']
+
 const NAV_ITEMS = [
   {
     path: '/',
@@ -123,7 +127,7 @@ export default function Drawer({ open, onClose }) {
 
           {/* Navigation — scrollable */}
           <div className="flex-1 overflow-y-auto px-3 pt-4 flex flex-col gap-1 min-h-0">
-            {NAV_ITEMS.map(({ path, label, icon }) => {
+            {NAV_ITEMS.filter(({ path }) => VISIBLE_PATHS.includes(path)).map(({ path, label, icon }) => {
               const active = location.pathname === path
               return (
                 <button

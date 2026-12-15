@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { addDays, fmtDuration, fmtTime, fmtKg, sleepTone, avg } from '../lib/health'
+import { TipRow, AxisRow, HitZones, Marker, labelIndices, longDay } from './ChartKit'
 
 // Écran récap plein écran pour le sommeil ou le poids :
 // sélecteur de période, graphique, chiffres clés, puis formulaire du jour (renderForm).
@@ -151,17 +152,31 @@ function periodLabel(range) {
   }[range.id]
 }
 
-function axisLabels(buckets, range) {
+// Libellés de l'axe X, placés sous la barre / le point correspondant.
+// pctOf(i) = position horizontale (%) du point i dans la zone du graphique.
+function axisLabels(buckets, range, pctOf) {
   if (!buckets.length) return []
   const fmt = (d) => range.id === '7d'
     ? SHORT_DAY[d.getDay()]
     : range.weekly
       ? d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')
       : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '')
-  if (range.id === '7d') return buckets.map(b => fmt(b.date))
-  const n = buckets.length
-  const idx = [0, Math.round((n - 1) / 3), Math.round((2 * (n - 1)) / 3), n - 1]
-  return idx.map(i => fmt(buckets[i].date))
+  let idx
+  if (range.id === '7d') idx = buckets.map((_, i) => i)
+  else if (range.weekly) {
+    // Un libellé au début de chaque mois (une semaine sur ~4), au plus 6
+    idx = buckets.map((b, i) => i).filter(i => i === 0 || buckets[i].date.getMonth() !== buckets[i - 1].date.getMonth())
+    if (range.id === '1y') idx = idx.filter((_, k) => k % 2 === 0)
+  } else idx = labelIndices(buckets.length, 5)
+  return idx.map(i => ({ pct: pctOf(i), text: fmt(buckets[i].date) }))
+}
+
+// Texte de la bulle : date exacte (jour) ou semaine
+function bucketDate(b, range) {
+  if (!range.weekly) return longDay(toDateStr(b.date))
+  const end = addDays(b.date, 6)
+  const f = (d) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '')
+  return `Semaine du ${f(b.date)} au ${f(end)}`
 }
 
 // ── Sommeil ─────────────────────────────────────────────────────────────
@@ -193,7 +208,20 @@ function SleepRecap({ logs, buckets, range, today }) {
   const good = mins.filter(m => m >= 8 * 60).length
   const short = mins.filter(m => m < 6 * 60).length
   const d = fmtDuration(mean != null ? Math.round(mean) : null)
-  const labels = axisLabels(buckets, range)
+  const [sel, setSel] = useState(null)
+  useEffect(() => setSel(null), [range.id])
+  const n = buckets.length
+  const pctOf = (i) => ((i + 0.5) / n) * 100
+  const labels = axisLabels(buckets, range, pctOf)
+  const selB = sel != null ? buckets[sel] : null
+  const tip = selB && {
+    pct: pctOf(sel),
+    label: bucketDate(selB, range),
+    value: selB.value == null
+      ? 'Pas de donnée'
+      : `${range.weekly ? 'Moy. ' : ''}${durText(Math.round(selB.value))}${range.weekly ? ` · ${selB.count} nuit${selB.count > 1 ? 's' : ''}` : ''}`,
+  }
+  const padX = n > 40 ? 'px-[1px]' : n > 10 ? 'px-[1.5px]' : 'px-1'
 
   return (
     <>
@@ -207,26 +235,32 @@ function SleepRecap({ logs, buckets, range, today }) {
           <p className="text-[40px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
         )}
 
-        <div className="relative h-[150px] mt-5">
+        <TipRow tip={tip} className="mt-3 mr-7" />
+        <div className="relative h-[150px]">
           {[8, 6].map(h => (
             <div key={h} className="absolute left-0 right-0 border-t border-dashed border-line-strong/70" style={{ bottom: `${(h * 60 / MAX_SLEEP) * 100}%` }}>
               <span className="absolute -top-[9px] right-0 text-[10px] text-accent bg-surface pl-1">{h} h</span>
             </div>
           ))}
-          <div className={`absolute inset-0 pr-7 flex items-end ${buckets.length > 40 ? 'gap-[2px]' : buckets.length > 10 ? 'gap-[3px]' : 'gap-2'}`}>
+          <div className="absolute inset-0 right-7 flex items-end">
             {buckets.map((b, i) => (
-              <div
+              <button
                 key={i}
-                title={b.value != null ? `${fmtDuration(Math.round(b.value)).h} h ${fmtDuration(Math.round(b.value)).m}` : 'Pas de donnée'}
-                className={`flex-1 rounded-[3px] ${b.value == null ? 'bg-soft' : sleepTone(b.value).bar}`}
-                style={{ height: b.value == null ? 3 : `${Math.min(100, Math.max(4, (b.value / MAX_SLEEP) * 100))}%` }}
-              />
+                type="button"
+                onClick={() => setSel(sel === i ? null : i)}
+                className={`flex-1 h-full flex items-end ${padX}`}
+                style={{ minWidth: 0, minHeight: 0 }}
+                aria-label={`${bucketDate(b, range)} : ${b.value != null ? durText(Math.round(b.value)) : 'pas de donnée'}`}
+              >
+                <span
+                  className={`block w-full rounded-[3px] transition-opacity ${b.value == null ? 'bg-soft' : sleepTone(b.value).bar} ${sel != null && sel !== i ? 'opacity-35' : ''} ${sel === i ? 'ring-2 ring-dark/80' : ''}`}
+                  style={{ height: b.value == null ? 3 : `${Math.min(100, Math.max(4, (b.value / MAX_SLEEP) * 100))}%` }}
+                />
+              </button>
             ))}
           </div>
         </div>
-        <div className="flex justify-between pr-7 mt-2 text-[10px] text-accent">
-          {labels.map((l, i) => <span key={i}>{l}</span>)}
-        </div>
+        <AxisRow labels={labels} className="mr-7" />
 
         <div className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-[11px] text-muted">
           <Legend className="bg-aurora" label="8 h et +" />
@@ -278,8 +312,9 @@ function WeightRecap({ logs, buckets, range, today }) {
   const muscle = comp('muscle_kg')
   const fat = comp('fat_kg')
 
-  const labels = axisLabels(buckets, range)
   const pts = buckets.map((b, i) => ({ i, v: b.value })).filter(p => p.v != null)
+  const [sel, setSel] = useState(null) // index dans pts
+  useEffect(() => setSel(null), [range.id])
   const W = 320; const H = 150; const PAD = 10
   const lo = pts.length ? Math.min(...pts.map(p => p.v)) : 0
   const hi = pts.length ? Math.max(...pts.map(p => p.v)) : 1
@@ -292,6 +327,14 @@ function WeightRecap({ logs, buckets, range, today }) {
     ? ['#7FD4F0', '#B7A9F7', '#F3A6C8', '#FF8A4C']
     : ['rgb(var(--color-primary))', 'rgb(var(--color-primary))']
   const lastPt = pts[pts.length - 1]
+  const pctOf = (i) => (x(i) / W) * 100
+  const labels = axisLabels(buckets, range, pctOf)
+  const selP = sel != null ? pts[sel] : null
+  const tip = selP && {
+    pct: pctOf(selP.i),
+    label: bucketDate(buckets[selP.i], range),
+    value: `${range.weekly ? 'Moy. ' : ''}${fmtKg(selP.v)} kg${range.weekly ? ` · ${buckets[selP.i].count} pesée${buckets[selP.i].count > 1 ? 's' : ''}` : ''}`,
+  }
 
   return (
     <>
@@ -304,8 +347,10 @@ function WeightRecap({ logs, buckets, range, today }) {
           {delta != null && <DeltaChip delta={delta} />}
         </div>
 
-        <div className="mt-5">
+        <div className="mt-3">
+          {pts.length > 0 && <TipRow tip={tip} />}
           {pts.length ? (
+            <div className="relative h-[150px]">
             <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[150px] overflow-visible" preserveAspectRatio="none">
               <defs>
                 <linearGradient id="wr-line" x1="0" x2="1" y1="0" y2="0">
@@ -321,19 +366,25 @@ function WeightRecap({ logs, buckets, range, today }) {
               ))}
               {area && <path d={area} fill="url(#wr-area)" />}
               <path d={path} fill="none" stroke="url(#wr-line)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-              {pts.length <= 31 && pts.map(p => (
-                <circle key={p.i} cx={x(p.i)} cy={y(p.v)} r="2.2" fill="rgb(var(--color-dark))" vectorEffect="non-scaling-stroke" />
-              ))}
-              {lastPt && <circle cx={x(lastPt.i)} cy={y(lastPt.v)} r="4" fill="rgb(var(--color-base))" stroke="url(#wr-line)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />}
             </svg>
+            {pts.length <= 31 && pts.map(p => (
+              <span key={p.i} className="absolute w-[5px] h-[5px] -ml-[2.5px] -mt-[2.5px] rounded-full bg-[rgb(var(--color-dark))] pointer-events-none" style={{ left: `${pctOf(p.i)}%`, top: `${(y(p.v) / H) * 100}%` }} />
+            ))}
+            {lastPt && sel == null && <Marker pctX={pctOf(lastPt.i)} pctY={(y(lastPt.v) / H) * 100} hideLine />}
+            {selP && <Marker pctX={pctOf(selP.i)} pctY={(y(selP.v) / H) * 100} />}
+            <HitZones
+              points={pts.map(p => ({ pct: pctOf(p.i) }))}
+              selected={sel}
+              onSelect={setSel}
+              label={(k) => `${bucketDate(buckets[pts[k].i], range)} : ${fmtKg(pts[k].v)} kg`}
+            />
+            </div>
           ) : (
             <div className="h-[150px] rounded-[16px] bg-soft/50 flex items-center justify-center text-[13px] text-muted">
               Aucune pesée sur cette période
             </div>
           )}
-          <div className="flex justify-between mt-2 text-[10px] text-accent">
-            {labels.map((l, i) => <span key={i}>{l}</span>)}
-          </div>
+          <AxisRow labels={labels} />
         </div>
       </section>
 

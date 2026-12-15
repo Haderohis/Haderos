@@ -184,6 +184,9 @@ Toutes les tables ont RLS activé.
 
 ## Composants réutilisables
 
+### Graphiques (`src/components/ChartKit.jsx`)
+Utilisé par `HealthRecap` (sommeil/poids) et `SportProgress`. `TipRow` = bulle « date exacte · valeur » au-dessus de la barre/du point touché ; `AxisRow` = libellés X placés exactement sous chaque barre/point (positions en %, libellés trop proches retirés) ; `HitZones` = zones cliquables autour des points d'une courbe ; `Marker` = repère vertical + point. Barres : colonnes `flex-1` sans `gap` (espacement par padding) pour que le centre de la barre i soit à `(i + 0.5) / n`. Courbes : points en HTML (pas de `<circle>` dans un SVG `preserveAspectRatio="none"`, sinon ils sont déformés).
+
 ### `<BottomSheet onClose>`
 Modal slide-up pour les formulaires. Toutes les pages d'ajout/édition l'utilisent.
 - Fermeture par clic sur le fond uniquement si le `pointerdown` **et** le `click` ont lieu sur le fond lui-même (`e.target === e.currentTarget`). Évite les fermetures involontaires quand un élément interne qui dépasse de la feuille (ex. autocomplete Sport en `bottom-full`) disparaît entre l'appui et le relâchement, ou quand on relâche hors de la feuille. Pas besoin de `stopPropagation` dans le contenu.

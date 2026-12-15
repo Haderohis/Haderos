@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import EmptyState from './EmptyState'
+import { TipRow, AxisRow, HitZones, Marker, labelIndices, longDay } from './ChartKit'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
@@ -227,6 +228,12 @@ function ExerciseCard({ ex, renderIcon }) {
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')
   const area = pts.length > 1 ? `${path} L${x(pts.length - 1).toFixed(1)},${H} L${x(0).toFixed(1)},${H} Z` : null
   const gid = `pg-${ex.name.replace(/[^a-z0-9]/gi, '')}`
+  const [sel, setSel] = useState(null)
+  useEffect(() => setSel(null), [pts.length, pts[0]?.date])
+  const pctOf = (i) => (x(i) / W) * 100
+  const labels = labelIndices(pts.length, 4).map(i => ({ pct: pctOf(i), text: shortDate(pts[i].date) }))
+  const selP = sel != null ? pts[sel] : null
+  const tip = selP && { pct: pctOf(sel), label: longDay(selP.date), value: `${fmt(selP.value)} ${selP.unit}` }
 
   return (
     <section className="rounded-[24px] bg-surface border border-line p-4">
@@ -244,7 +251,9 @@ function ExerciseCard({ ex, renderIcon }) {
         </div>
       </div>
 
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-[110px] mt-3 overflow-visible" aria-hidden="true">
+      <TipRow tip={tip} className="mt-2" hint="Touche un point pour le détail" />
+      <div className="relative h-[110px]">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-[110px] overflow-visible" aria-hidden="true">
         <defs>
           <linearGradient id={gid} x1="0" x2="1" y1="0" y2="0">
             {stops.map((c, i) => <stop key={i} offset={i / (stops.length - 1)} style={{ stopColor: c }} />)}
@@ -257,14 +266,14 @@ function ExerciseCard({ ex, renderIcon }) {
         {[0.33, 0.66].map(f => <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="var(--c-line)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />)}
         {area && <path d={area} fill={`url(#${gid}-a)`} />}
         {pts.length > 1 && <path d={path} fill="none" stroke={`url(#${gid})`} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-        {pts.map((p, i) => (
-          <circle key={p.date} cx={x(i)} cy={y(p.value)} r={i === pts.length - 1 ? 3.5 : 2.2} fill="rgb(var(--color-dark))" vectorEffect="non-scaling-stroke" />
-        ))}
       </svg>
-      <div className="flex justify-between mt-1 text-[10px] text-accent">
-        <span>{shortDate(pts[0].date)}</span>
-        {pts.length > 1 && <span>{shortDate(last.date)}</span>}
+      {pts.map((p, i) => (
+        <span key={p.date} className={`absolute rounded-full bg-[rgb(var(--color-dark))] pointer-events-none ${i === pts.length - 1 ? 'w-[7px] h-[7px] -ml-[3.5px] -mt-[3.5px]' : 'w-[5px] h-[5px] -ml-[2.5px] -mt-[2.5px]'}`} style={{ left: `${pctOf(i)}%`, top: `${(y(p.value) / H) * 100}%` }} />
+      ))}
+      {selP && <Marker pctX={pctOf(sel)} pctY={(y(selP.value) / H) * 100} />}
+      <HitZones points={pts.map((_, i) => ({ pct: pctOf(i) }))} selected={sel} onSelect={setSel} label={(k) => `${longDay(pts[k].date)} : ${fmt(pts[k].value)} ${pts[k].unit}`} />
       </div>
+      <AxisRow labels={labels} className="mt-1" />
     </section>
   )
 }

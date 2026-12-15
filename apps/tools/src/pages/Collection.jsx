@@ -65,7 +65,8 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
     return item.ongoing ? Math.max(base, maxOwned + 5) : base
   })
 
-  const ownedCount = myOwned.filter(n => n <= displayMax).length
+  // Tomes présents dans la collection commune (les miens + ceux de la personne avec qui je partage)
+  const ownedCount = new Set([...myOwned, ...(item.theirOwned ?? [])].filter(n => n <= displayMax)).size
 
   const handleEditSave = async () => {
     if (!editTitle.trim()) return
@@ -806,7 +807,7 @@ function ShareChip({ isShared, onClick }) {
 }
 
 // ─── Encart résumé (même esprit que l'encart du haut de l'accueil) ─────────────
-function CollectionHero({ category, seriesCount, volumesCount, finishedCount, wishCount, loading, chrome }) {
+function CollectionHero({ category, seriesCount, volumesCount, finishedCount, wishCount, loading, chrome, shared }) {
   return (
     <section className="relative overflow-hidden rounded-[28px] border border-line bg-surface min-h-[168px] p-5 flex flex-col justify-end">
       {chrome && (
@@ -816,7 +817,7 @@ function CollectionHero({ category, seriesCount, volumesCount, finishedCount, wi
         </>
       )}
       <div className={`relative ${chrome ? 'text-white' : 'text-dark'}`}>
-        <p className={`text-[13px] ${chrome ? 'text-white/75' : 'text-muted'}`}>Ma collection · {category}</p>
+        <p className={`text-[13px] ${chrome ? 'text-white/75' : 'text-muted'}`}>{shared ? 'Collection commune' : 'Ma collection'} · {category}</p>
         <p className="text-[40px] leading-none font-semibold tracking-tight mt-1">
           {loading ? '–' : volumesCount}
           <span className={`text-[18px] font-medium ml-2 ${chrome ? 'text-white/75' : 'text-muted'}`}>tome{volumesCount > 1 ? 's' : ''}</span>
@@ -1009,12 +1010,13 @@ export default function Collection() {
           {/* ── Encart résumé ── */}
           <CollectionHero
             category={category}
-            seriesCount={mangas.filter(m => m.myItemId).length}
-            volumesCount={mangas.reduce((n, m) => n + (m.myOwned?.length ?? 0), 0)}
-            finishedCount={mangas.filter(m => m.myItemId && m.ongoing === false).length}
+            seriesCount={mangas.length}
+            volumesCount={mangas.reduce((n, m) => n + new Set([...(m.myOwned ?? []), ...(m.theirOwned ?? [])]).size, 0)}
+            finishedCount={mangas.filter(m => m.ongoing === false).length}
             wishCount={viewMode === 'envies' ? wishlist.length : null}
             loading={loading}
             chrome={theme === 'kaizen'}
+            shared={mangas.some(m => m.theirName)}
           />
 
           {/* Collection / Envies */}

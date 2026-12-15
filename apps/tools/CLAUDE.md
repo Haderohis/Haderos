@@ -337,7 +337,7 @@ Un groupe est considéré "own" uniquement s'il est dans `ckGroups` (localStorag
 
 ## Page Collection
 
-Séries triées par ordre alphabétique (`localeCompare` fr, numérique). Refonte 2026-12 (style de l'accueil) : encart résumé en haut (`CollectionHero` : tomes, séries, terminées, envies — compte aussi les tomes de la personne avec qui la collection est partagée ; fond chrome liquide en Kaizen), onglets Collection / Envies en pilule, recherche + catégorie sur une ligne, cartes `rounded-[24px]` avec « N / total tomes » + barre de progression aurore. Le bouton filtre (sans effet) a été retiré.
+Séries triées par ordre alphabétique (`localeCompare` fr, numérique). La ligne recherche + catégorie est `sticky top-[84px]` (pilules opaques `bg-elevated`) pour rester accessible en défilant ; le conteneur racine est en `overflow-x-clip` (un `overflow-hidden` casserait le sticky). Refonte 2026-12 (style de l'accueil) : encart résumé en haut (`CollectionHero` : tomes, séries, terminées, envies — compte aussi les tomes de la personne avec qui la collection est partagée ; fond chrome liquide en Kaizen), onglets Collection / Envies en pilule, recherche + catégorie sur une ligne, cartes `rounded-[24px]` avec « N / total tomes » + barre de progression aurore. Le bouton filtre (sans effet) a été retiré.
 
 ### Vues
 Switch compact pleine largeur (`h-8`, `bg-soft`) **Collection / Envies** au-dessus du sélecteur de catégorie.

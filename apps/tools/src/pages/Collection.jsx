@@ -743,7 +743,7 @@ function CategoryDropdown({ value, onChange }) {
     <div className="relative">
       <button
         onClick={() => setOpen(o => !o)}
-        className="flex items-center justify-between gap-1 bg-surface border border-line rounded-full pl-4 pr-3 h-11"
+        className="flex items-center justify-between gap-1 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]"
       >
         <span className="text-[14px] font-medium text-dark">{value}</span>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="rgb(var(--color-dark))"
@@ -1025,7 +1025,7 @@ export default function Collection() {
   )
 
   return (
-    <div className="relative min-h-dvh bg-base overflow-hidden">
+    <div className="relative min-h-dvh bg-base overflow-x-clip">
       <div className="absolute -top-10 -left-10 w-64 h-64 rounded-full bg-[#c4b5fd] opacity-20 blur-3xl blob pointer-events-none" />
       <div className="absolute top-32 right-0 w-56 h-56 rounded-full bg-[#a5f3fc] opacity-10 blur-3xl blob pointer-events-none" />
 
@@ -1060,9 +1060,9 @@ export default function Collection() {
             ))}
           </div>
 
-          {/* Recherche + catégorie */}
-          <div className="flex gap-2">
-            <div className="flex-1 min-w-0 flex items-center gap-2 bg-surface border border-line rounded-full pl-4 pr-3 h-11">
+          {/* Recherche + catégorie : restent sous le header quand on fait défiler */}
+          <div className="sticky top-[84px] z-20 flex gap-2">
+            <div className="flex-1 min-w-0 flex items-center gap-2 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))" className="shrink-0">
                 <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
               </svg>

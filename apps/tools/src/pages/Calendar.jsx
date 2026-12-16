@@ -383,6 +383,116 @@ function EventCard({ e, color, partnerFirstName, onEdit, onDelete }) {
   )
 }
 
+// ─── Anniversaires (récurrence annuelle, table calendar_birthdays) ─────────
+const BDAY_COLOR = '#F3A6C8'
+const BDAY_COLOR_CC = '#c0707a'
+
+function CakeIcon({ size = 20, color = '#000', strokeWidth = 2.2 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 21h16M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7" />
+      <path d="M5 16.5c1.2 0 1.2 1 2.33 1s1.17-1 2.34-1 1.16 1 2.33 1 1.17-1 2.33-1 1.17 1 2.34 1 1.16-1 2.33-1" />
+      <path d="M12 12V8.5M12 6.2c.8-.7.8-1.6 0-2.7-.8 1.1-.8 2 0 2.7z" />
+    </svg>
+  )
+}
+
+// Le 29 février tombe le 28 les années non bissextiles.
+function birthdayDayIn(b, year) {
+  const last = new Date(year, b.month, 0).getDate()
+  return Math.min(b.day, last)
+}
+
+function BirthdayCard({ b, color, year, onEdit, onDelete }) {
+  const age = b.birth_year ? year - b.birth_year : null
+  return (
+    <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5">
+      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${color}2E, transparent 60%)` }} />
+      <div className="relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center" style={{ background: color }}>
+        <CakeIcon size={20} color="#000" />
+      </div>
+      <div className="relative flex-1 min-w-0">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted truncate">
+          Anniversaire{age != null && age > 0 ? ` · ${age} an${age > 1 ? 's' : ''}` : ''}
+        </p>
+        <p className="mt-0.5 text-[15px] font-semibold tracking-tight text-dark leading-snug">{b.name}</p>
+        {!b.isMine && b.partnerName && <span className="inline-flex mt-1.5 h-6 px-2.5 items-center rounded-full bg-soft border border-line text-[11px] font-medium text-dark">{b.partnerName}</span>}
+      </div>
+      {b.isMine && (
+        <div className="relative flex items-center gap-1 shrink-0">
+          <button onClick={onEdit} aria-label="Modifier" style={{ minWidth: 0, minHeight: 0 }} className="w-9 h-9 rounded-full bg-elevated border border-line flex items-center justify-center">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+          </button>
+          <button onClick={onDelete} aria-label="Supprimer" style={{ minWidth: 0, minHeight: 0 }} className="w-9 h-9 rounded-full bg-elevated border border-line flex items-center justify-center">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Formulaire anniversaire (ajout ou modification) : nom, date, année connue ou non.
+function BirthdayForm({ initial, defaultDate, userId, onDone }) {
+  const pad = (n) => String(n).padStart(2, '0')
+  const [name, setName] = useState(initial?.name ?? '')
+  const [date, setDate] = useState(() => initial
+    ? `${initial.birth_year ?? 2000}-${pad(initial.month)}-${pad(initial.day)}`
+    : defaultDate)
+  const [knowYear, setKnowYear] = useState(initial ? initial.birth_year != null : false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const save = async () => {
+    if (!name.trim() || !date) return
+    setError('')
+    setSaving(true)
+    const [y, m, d] = date.split('-').map(Number)
+    const row = { name: name.trim(), day: d, month: m, birth_year: knowYear ? y : null }
+    const { error } = initial
+      ? await supabase.from('calendar_birthdays').update(row).eq('id', initial.id)
+      : await supabase.from('calendar_birthdays').insert({ ...row, user_id: userId })
+    setSaving(false)
+    if (error) { setError('Impossible d’enregistrer. La table des anniversaires n’existe peut-être pas encore.'); return }
+    onDone()
+  }
+
+  return (
+    <>
+      <TextField label="Prénom / nom" required value={name} onChange={e => setName(e.target.value)} placeholder="Ex : Léa" />
+      <DateField label={knowYear ? 'Date de naissance' : 'Date (l’année n’est pas utilisée)'} value={date} onChange={e => setDate(e.target.value)} />
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-[13px] font-medium text-dark">Je connais l’année</p>
+          <p className="text-[11px] text-muted mt-0.5">Pour afficher l’âge le jour J</p>
+        </div>
+        <div onClick={() => setKnowYear(v => !v)}
+          className={`relative w-11 h-6 rounded-full cursor-pointer transition-colors shrink-0 ${knowYear ? 'bg-aurora' : 'bg-accent/40'}`}>
+          <div className={`absolute top-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${knowYear ? 'translate-x-5' : 'translate-x-0.5'}`} />
+        </div>
+      </div>
+      <p className="text-[11px] text-accent -mt-1">Revient tous les ans à la même date.</p>
+      {error && <p className="text-[12px] text-[#FF5A5F]">{error}</p>}
+      <SubmitButton onClick={save} disabled={saving || !name.trim() || !date}>
+        {saving ? 'Enregistrement...' : initial ? 'Enregistrer' : 'Ajouter'}
+      </SubmitButton>
+    </>
+  )
+}
+
+function KindSwitch({ value, onChange }) {
+  return (
+    <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-soft border border-line">
+      {[['event', 'Événement'], ['birthday', 'Anniversaire']].map(([k, label]) => (
+        <button key={k} onClick={() => onChange(k)} style={{ minWidth: 0, minHeight: 0 }}
+          className={`h-9 rounded-full text-[13px] font-semibold transition-colors ${value === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 // Choix rapide d'un mois et d'une année (toucher « Mois Année » en haut)
 function MonthPicker({ month, year, onClose, onPick, onToday }) {
   const [y, setY] = useState(year)
@@ -435,6 +545,9 @@ export default function Calendar() {
   const [timelineDays, setTimelineDays] = useState({}) // { date: [{ title, kind }] } moments de la Timeline
   const navigate = useNavigate()
   const [presentielDays, setPresentielDays] = useState(new Set())
+  const [birthdays, setBirthdays] = useState([]) // anniversaires (tous, récurrence annuelle)
+  const [addKind, setAddKind] = useState('event') // 'event' | 'birthday' dans la feuille d'ajout
+  const [editingBirthday, setEditingBirthday] = useState(null)
   const [partnerProfiles, setPartnerProfiles] = useState([])
   const [showAddEvent, setShowAddEvent] = useState(false)
   const [showShare, setShowShare] = useState(false)
@@ -534,6 +647,24 @@ export default function Calendar() {
     setTimelineDays(by)
   }, [user, currentMonth])
 
+  const fetchBirthdays = useCallback(async () => {
+    if (!user) return
+    const { data, error } = await supabase.from('calendar_birthdays').select('id, user_id, name, day, month, birth_year')
+    if (error) { setBirthdays([]); return } // table pas encore créée
+    const theirIds = [...new Set((data ?? []).filter(b => b.user_id !== user.id).map(b => b.user_id))]
+    let names = {}
+    if (theirIds.length) {
+      const { data: profiles } = await supabase.from('profiles').select('id, first_name, display_name').in('id', theirIds)
+      names = Object.fromEntries((profiles ?? []).map(p => [p.id, p.first_name || p.display_name || 'Partenaire']))
+    }
+    setBirthdays((data ?? []).map(b => ({ ...b, isMine: b.user_id === user.id, partnerName: names[b.user_id] ?? null })))
+  }, [user])
+
+  const handleDeleteBirthday = async (id) => {
+    setBirthdays(bs => bs.filter(b => b.id !== id))
+    await supabase.from('calendar_birthdays').delete().eq('id', id)
+  }
+
   const togglePresentiel = async (ds) => {
     if (presentielDays.has(ds)) {
       setPresentielDays(prev => { const s = new Set(prev); s.delete(ds); return s })
@@ -585,19 +716,21 @@ export default function Calendar() {
     fetchSportDates()
     fetchPresentiel()
     fetchTimeline()
-  }, [fetchPartners, fetchEvents, fetchSportDates, fetchPresentiel, fetchTimeline])
+    fetchBirthdays()
+  }, [fetchPartners, fetchEvents, fetchSportDates, fetchPresentiel, fetchTimeline, fetchBirthdays])
 
   useEffect(() => {
     if (!user) return
     const ch = supabase.channel(`cal:${user.id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events' }, fetchEvents)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_birthdays' }, fetchBirthdays)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_shares' }, () => {
         fetchPartners()
         fetchEvents()
       })
       .subscribe()
     return () => supabase.removeChannel(ch)
-  }, [user, fetchEvents, fetchPartners])
+  }, [user, fetchEvents, fetchPartners, fetchBirthdays])
 
   // Calcul grille
   const year = currentMonth.getFullYear()
@@ -659,6 +792,17 @@ export default function Calendar() {
   const prevMonth = () => setCurrentMonth(new Date(year, month - 1, 1))
   const nextMonth = () => setCurrentMonth(new Date(year, month + 1, 1))
 
+  // Anniversaires du mois affiché : { 'YYYY-MM-DD': [b] }
+  const birthdayDays = useMemo(() => {
+    const by = {}
+    for (const b of birthdays) {
+      if (b.month !== month + 1) continue
+      const ds = `${year}-${String(month + 1).padStart(2, '0')}-${String(birthdayDayIn(b, year)).padStart(2, '0')}`
+      ;(by[ds] ??= []).push(b)
+    }
+    return by
+  }, [birthdays, year, month])
+
   const dayStr = (d) => `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
 
   const eventCoversDay = (e, ds) =>
@@ -688,6 +832,7 @@ export default function Calendar() {
     setNewShared(false)
     setNewColor('violet')
     setTitleError('')
+    setAddKind('event')
     setShowAddEvent(true)
   }
 
@@ -841,6 +986,7 @@ export default function Calendar() {
                     const sportType = sportDays[ds]
                     const isPresent = presentielDays.has(ds)
                     const tlKind = timelineDays[ds]?.[0]?.kind
+                    const hasBday = !!birthdayDays[ds]
                     return (
                       <div key={di} className="flex flex-col items-center py-1 cursor-pointer" onClick={() => handleDayTap(d)}>
                         <div className={`relative w-8 h-8 flex items-center justify-center rounded-full transition-colors
@@ -866,6 +1012,12 @@ export default function Calendar() {
                             <div className="absolute top-0.5 right-0.5 w-[5px] h-[5px] rounded-full pointer-events-none"
                               style={{ background: isSelected ? 'rgb(var(--color-on-primary) / 0.8)' : TL_COLOR[tlKind] ?? 'rgb(var(--color-muted))', opacity: isSelected ? 1 : 0.8 }}
                             />
+                          )}
+                          {hasBday && (
+                            <div className="absolute -top-1 -left-1 w-[13px] h-[13px] rounded-full flex items-center justify-center pointer-events-none"
+                              style={{ background: isCottagecore ? BDAY_COLOR_CC : BDAY_COLOR, boxShadow: '0 0 0 1.5px rgb(var(--color-base))' }}>
+                              <CakeIcon size={9} strokeWidth={2.8} color="#000" />
+                            </div>
                           )}
                           {isPresent && (
                             <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full pointer-events-none"
@@ -939,7 +1091,16 @@ export default function Calendar() {
               </div>
             </div>
 
-            {selectedEvents.length === 0 && (
+            {birthdayDays[selectedDay]?.length > 0 && (
+              <div className="flex flex-col gap-3 mb-3">
+                {birthdayDays[selectedDay].map(b => (
+                  <BirthdayCard key={b.id} b={b} year={year} color={isCottagecore ? BDAY_COLOR_CC : BDAY_COLOR}
+                    onEdit={() => setEditingBirthday(b)} onDelete={() => handleDeleteBirthday(b.id)} />
+                ))}
+              </div>
+            )}
+
+            {selectedEvents.length === 0 && !birthdayDays[selectedDay]?.length && (
               <EmptyState kicker="Journée libre" title="Aucun événement" className="mt-2" />
             )}
 
@@ -1068,9 +1229,16 @@ export default function Calendar() {
       {showAddEvent && (
         <BottomSheet onClose={() => setShowAddEvent(false)}>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[17px] tracking-tight font-semibold text-dark">Nouvel événement</h2>
-            <ColorBubble value={newColor} onChange={setNewColor} isCottagecore={isCottagecore} />
+            <h2 className="text-[17px] tracking-tight font-semibold text-dark">{addKind === 'birthday' ? 'Nouvel anniversaire' : 'Nouvel événement'}</h2>
+            {addKind === 'event' && <ColorBubble value={newColor} onChange={setNewColor} isCottagecore={isCottagecore} />}
           </div>
+
+          <KindSwitch value={addKind} onChange={setAddKind} />
+
+          {addKind === 'birthday' ? (
+            <BirthdayForm defaultDate={selectedDay ?? today} userId={user?.id}
+              onDone={() => { setShowAddEvent(false); fetchBirthdays() }} />
+          ) : <>
 
           <TextField
             label="Titre"
@@ -1126,6 +1294,7 @@ export default function Calendar() {
           <SubmitButton onClick={handleAddEvent} disabled={saving || !newTitle.trim()}>
             {saving ? 'Ajout...' : 'Ajouter'}
           </SubmitButton>
+          </>}
         </BottomSheet>
       )}
 
@@ -1191,6 +1360,15 @@ export default function Calendar() {
           <SubmitButton onClick={handleSaveEvent} disabled={saving || !newTitle.trim()}>
             {saving ? 'Enregistrement...' : 'Enregistrer'}
           </SubmitButton>
+        </BottomSheet>
+      )}
+
+      {/* BottomSheet : Modifier un anniversaire */}
+      {editingBirthday && (
+        <BottomSheet onClose={() => setEditingBirthday(null)}>
+          <h2 className="text-[17px] tracking-tight font-semibold text-dark">Modifier l’anniversaire</h2>
+          <BirthdayForm initial={editingBirthday} userId={user?.id}
+            onDone={() => { setEditingBirthday(null); fetchBirthdays() }} />
         </BottomSheet>
       )}
 

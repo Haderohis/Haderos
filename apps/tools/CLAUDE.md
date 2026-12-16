@@ -566,6 +566,12 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 - Visible uniquement si la séance a au moins 1 exercice (sessions vides ignorées)
 - Type = majoritaire parmi les exercices (`cardioCount > total/2` → cardio, sinon strength)
 
+### Anniversaires (récurrence annuelle)
+- Table `calendar_birthdays` (`name`, `day`, `month`, `birth_year` optionnel) : `supabase/calendar_birthdays_migration.sql` (RLS : propriétaire + lecture par les partages de calendrier acceptés, comme `calendar_events`). Si la table n'existe pas, le calendrier marche sans.
+- Ajout depuis « Ajouter un événement » : sélecteur Événement / Anniversaire en haut de la feuille → `BirthdayForm` (nom, date, « Je connais l'année » pour afficher l'âge). Modif/suppression depuis la carte.
+- Grille : petite pastille rose (#F3A6C8, cottagecore #c0707a) avec un gâteau, en haut à gauche du numéro (haut droite = Timeline, bas = présentiel, fond = sport). 29 février → 28 les années non bissextiles.
+- Panneau du jour : `BirthdayCard` (« Anniversaire · N ans ») au-dessus des événements ; l'état vide n'apparaît que s'il n'y a ni événement ni anniversaire.
+
 ### Cottagecore
 - EventCards : 4 variantes, `decoIdx = parseInt(id.replace(/-/g,'').slice(-2), 16) % 4`
 - Bouton fixe : 6 décos (même pattern Expenses/Sport)

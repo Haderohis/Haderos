@@ -126,13 +126,14 @@ export default function Timeline() {
   const filtered = useMemo(() => {
     const q = norm(query.trim())
     return moments.filter(m => {
+      if (!m.moment_date.startsWith(String(year))) return false // seulement l'année affichée
       if (kind !== 'all' && m.kind !== kind) return false
       if (day && m.moment_date !== day) return false
       if (!q) return true
       const who = [m.user_id, ...(m.shared_with ?? [])].map(id => profiles[id]).filter(Boolean).map(displayName)
       return [m.title, m.detail, m.platform, m.location, m.comment, KIND[m.kind]?.label, ...who].some(t => norm(t).includes(q))
     })
-  }, [moments, kind, day, query, profiles])
+  }, [moments, kind, day, query, profiles, year])
 
   const byYear = useMemo(() => {
     const groups = []
@@ -160,7 +161,7 @@ export default function Timeline() {
             <div className="h-[220px] rounded-[24px] bg-surface border border-line animate-pulse" />
           ) : (
             <>
-              <YearCard year={year} onYear={setYear} moments={yearMoments} counts={counts} day={day}
+              <YearCard year={year} onYear={(y) => { setYear(y); setDay(null) }} moments={yearMoments} counts={counts} day={day}
                 onDay={(d) => setDay(d === day ? null : d)} onKind={(k) => setKind(kind === k ? 'all' : k)} kind={kind} />
 
               {/* Recherche + filtre par type, collants */}
@@ -175,10 +176,6 @@ export default function Timeline() {
                     </button>
                   )}
                 </div>
-                <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-                  <KindFilter active={kind === 'all'} onClick={() => setKind('all')} label="Tout" />
-                  {KINDS.map(k => <KindFilter key={k.key} k={k} active={kind === k.key} onClick={() => setKind(kind === k.key ? 'all' : k.key)} />)}
-                </div>
                 {day && (
                   <button onClick={() => setDay(null)} style={NOMIN}
                     className="self-start h-8 pl-3 pr-2 rounded-full bg-primary text-on-primary text-[12px] font-semibold flex items-center gap-1.5">
@@ -191,7 +188,7 @@ export default function Timeline() {
               {moments.length === 0 ? (
                 <EmptyState kicker="Timeline" title="Aucun moment" subtitle="Ajoute un film, une série, une activité… ils s’aligneront ici, année par année." />
               ) : filtered.length === 0 ? (
-                <EmptyState kicker="Recherche" title="Aucun moment" subtitle="Rien ne correspond à ta recherche ou à ce filtre." />
+                <EmptyState kicker={String(year)} title="Aucun moment" subtitle={query || kind !== 'all' || day ? 'Rien ne correspond à ta recherche ou à ce filtre.' : 'Rien cette année. Change d’année avec les flèches.'} />
               ) : (
                 byYear.map(g => (
                   <section key={g.year} className="flex flex-col gap-3">
@@ -329,15 +326,6 @@ function YearCard({ year, onYear, moments, counts, day, onDay, kind, onKind }) {
   )
 }
 
-function KindFilter({ k, active, onClick, label }) {
-  return (
-    <button onClick={onClick} style={NOMIN}
-      className={`shrink-0 h-9 pl-2.5 pr-3 rounded-full border text-[12px] font-semibold flex items-center gap-1.5 ${active ? 'bg-primary text-on-primary border-transparent' : 'bg-elevated text-muted border-line-strong'}`}>
-      <span style={{ color: active ? undefined : k?.color }}><KindIcon kind={k?.key ?? 'all'} size={15} /></span>
-      {label ?? k.label}
-    </button>
-  )
-}
 
 // ─── Carte d'un moment ─────────────────────────────────────────────────────
 

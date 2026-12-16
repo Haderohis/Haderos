@@ -301,3 +301,10 @@
   .page-in, .sheet-scrim, .sheet-panel, .bar-fill, .bar-dot, .streak-pop, .streak-glow, .riot-ring, .riot-key, .riot-badge { animation: none; }
   button:not(:disabled):active, a:active, [role="button"]:active { scale: none; }
 }
+
+/* Calendrier : glissement de la grille au changement de mois (swipe ou flèches) */
+@keyframes cal-slide-next { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes cal-slide-prev { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.cal-slide-next { animation: cal-slide-next 260ms cubic-bezier(.2,.8,.2,1); }
+.cal-slide-prev { animation: cal-slide-prev 260ms cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .cal-slide-next, .cal-slide-prev { animation: none; } }

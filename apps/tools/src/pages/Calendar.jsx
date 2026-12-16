@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
 import { supabase } from '../lib/supabase'
@@ -789,8 +789,21 @@ export default function Calendar() {
   }, [events, weeks, year, month])
 
   const [showMonthPicker, setShowMonthPicker] = useState(false)
-  const prevMonth = () => setCurrentMonth(new Date(year, month - 1, 1))
-  const nextMonth = () => setCurrentMonth(new Date(year, month + 1, 1))
+  const [slideDir, setSlideDir] = useState(0) // -1 mois précédent, 1 mois suivant : sens de l'animation de la grille
+  const prevMonth = () => { setSlideDir(-1); setCurrentMonth(new Date(year, month - 1, 1)) }
+  const nextMonth = () => { setSlideDir(1); setCurrentMonth(new Date(year, month + 1, 1)) }
+
+  // Swipe horizontal sur la grille pour changer de mois (le scroll vertical reste libre)
+  const swipeRef = useRef(null)
+  const onSwipeStart = (e) => { const t = e.touches[0]; swipeRef.current = { x: t.clientX, y: t.clientY } }
+  const onSwipeEnd = (e) => {
+    const s0 = swipeRef.current; swipeRef.current = null
+    if (!s0) return
+    const t = e.changedTouches[0]
+    const dx = t.clientX - s0.x, dy = t.clientY - s0.y
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+    if (dx < 0) nextMonth(); else prevMonth()
+  }
 
   // Anniversaires du mois affiché : { 'YYYY-MM-DD': [b] }
   const birthdayDays = useMemo(() => {
@@ -960,8 +973,9 @@ export default function Calendar() {
           </button>
         </div>
 
-        {/* Grille calendrier */}
-        <div className="px-3 pt-3">
+        {/* Grille calendrier (swipe gauche/droite = mois suivant/précédent) */}
+        <div className="px-3 pt-3" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd}>
+          <div key={`${year}-${month}`} className={slideDir > 0 ? 'cal-slide-next' : slideDir < 0 ? 'cal-slide-prev' : ''}>
           {/* En-têtes jours */}
           <div className="grid grid-cols-7 mb-1">
             {DAYS_FR.map((d, i) => (
@@ -1067,6 +1081,7 @@ export default function Calendar() {
               </div>
             )
           })}
+          </div>
         </div>
 
         {/* Panel événements du jour sélectionné */}

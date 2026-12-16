@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
-import EmptyState from '../components/EmptyState'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 // Onglet Jeux : liste des jeux disponibles. Chaque jeu a sa route /games/<slug>.
@@ -33,7 +32,16 @@ export default function Games() {
               </div>
             </button>
           ))}
-          <EmptyState size="sm" kicker="Bientôt" title="D’autres jeux arrivent" subtitle="Dis-moi lequel tu veux ensuite." />
+          {/* Emplacement « à venir » : volontairement discret (pointillés, sans image) pour ne pas ressembler à un jeu jouable */}
+          <div className="rounded-[24px] border border-dashed border-line-strong p-4 flex items-center gap-3.5">
+            <div className="w-11 h-11 shrink-0 rounded-full border border-dashed border-line-strong flex items-center justify-center">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">Bientôt</p>
+              <p className="mt-0.5 text-[14px] font-medium text-muted">D’autres jeux arrivent. Dis-moi lequel tu veux ensuite.</p>
+            </div>
+          </div>
         </div>
       </main>
     </div>

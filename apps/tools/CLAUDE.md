@@ -307,7 +307,7 @@ Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (
 
 ## Page Jeux (`/games`)
 
-- `pages/Games.jsx` : liste des jeux (carte « Le Grand Sondage » sur fond chrome liquide + EmptyState « Bientôt »).
+- `pages/Games.jsx` : liste des jeux (carte « Le Grand Sondage » sur fond chrome liquide) + emplacement « Bientôt » en pointillés sans image (demande de l’utilisateur : il ne doit pas ressembler à un jeu ; exception à la règle des états vides).
 - `/games/sondage` → `pages/SurveyGame.jsx` : jeu de sondage (mécanique générique « on a demandé à 100 personnes »). Ne pas reprendre le nom, le visuel ni les questions d'une émission TV existante.
   - Setup : 2 à 6 équipes (joueurs optionnels), nombre de manches, gestion des questions.
   - Manche en **mode animateur** (demande de l'utilisateur) : le téléphone est tenu par l'animateur qui voit toutes les réponses ; les équipes répondent à l'oral **à tour de rôle**. Tap sur une réponse = attribuée à l'équipe dont c'est le tour (+ points), « Faute » = une croix pour cette équipe ; dans les deux cas le tour passe à l'équipe suivante non éliminée. 3 fautes = éliminée de la manche. Tap sur une équipe du tableau des scores = lui donner la main. Annuler, Terminer la manche. Pas de saisie clavier.

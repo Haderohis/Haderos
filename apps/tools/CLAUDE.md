@@ -222,7 +222,7 @@ En verre dépoli (classe `.glass-header` dans index.css) : le contenu des pages 
 Header commun avec bouton menu hamburger + cloche notifications. Gère lui-même le Drawer et `useNotifications`. `titleExtra` permet d'injecter un élément à droite du titre (ex: ShareChip). Ne pas dupliquer le header manuellement.
 
 ### `<Drawer open onClose>`
-Position `fixed` (ne scroll pas avec la page). Navigation scrollable, déconnexion + version toujours visibles en bas.
+Position `fixed` (ne scroll pas avec la page). Navigation scrollable, déconnexion + version toujours visibles en bas. Ouvert : la page derrière est bloquée (overflow hidden sur html, body et chaque `<main>`, fond `touch-none`), restauré à la fermeture.
 
 ### `<NotificationBell>`
 Utilisé en interne par `AppHeader`. Gère `collection_share_request` et `calendar_share_request` (boutons Accepter/Refuser). Ne pas importer directement dans les pages.

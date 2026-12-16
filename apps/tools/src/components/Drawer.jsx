@@ -1,7 +1,7 @@
 ﻿import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useInstallPrompt, isStandalone, installPlatform } from '../lib/pwa'
 import { useHiddenTabs } from '../lib/tabs'
 import BottomSheet from './BottomSheet'
@@ -112,6 +112,15 @@ export default function Drawer({ open, onClose }) {
     ? `${firstName[0]}${lastName[0]}`.toUpperCase()
     : displayName?.slice(0, 2).toUpperCase() ?? '??'
 
+  // Menu ouvert : la page derrière ne défile plus (fenêtre + conteneurs <main> qui défilent eux-mêmes, ex. accueil)
+  useEffect(() => {
+    if (!open) return
+    const els = [document.documentElement, document.body, ...document.querySelectorAll('main')]
+    const prev = els.map(el => [el.style.overflow, el.style.overscrollBehavior])
+    els.forEach(el => { el.style.overflow = 'hidden'; el.style.overscrollBehavior = 'none' })
+    return () => els.forEach((el, i) => { el.style.overflow = prev[i][0]; el.style.overscrollBehavior = prev[i][1] })
+  }, [open])
+
   const handleNav = (path) => {
     onClose()
     navigate(path)
@@ -127,14 +136,15 @@ export default function Drawer({ open, onClose }) {
       {/* Overlay */}
       <div
         onClick={onClose}
-        className={`fixed inset-0 bg-scrim z-30 transition-opacity duration-300 ${
+        onTouchMove={e => e.preventDefault()}
+        className={`fixed inset-0 bg-scrim z-30 touch-none transition-opacity duration-300 ${
           open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       />
 
       {/* Drawer */}
       <nav
-        className={`fixed top-0 left-0 h-full w-[248px] z-40 bg-base transition-transform duration-300 ${
+        className={`fixed top-0 left-0 h-full w-[248px] z-40 overscroll-contain bg-base transition-transform duration-300 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -162,7 +172,7 @@ export default function Drawer({ open, onClose }) {
           <div className="mx-4 h-px bg-line" />
 
           {/* Navigation — scrollable */}
-          <div className="flex-1 overflow-y-auto px-3 pt-4 flex flex-col gap-1 min-h-0">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-4 flex flex-col gap-1 min-h-0">
             {NAV_ITEMS.filter(({ path }) => VISIBLE_PATHS.includes(path) && !isHidden(path)).map(({ path, label, icon }) => {
               const active = location.pathname === path
               return (

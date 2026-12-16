@@ -373,7 +373,7 @@ function MomentCard({ m, mine, profiles, onOpen, variant = 'classic' }) {
           {/* repère coloré sur la règle + trait jusqu'à la carte */}
           {/* un seul bloc centré : le fond masque les graduations grises sous le repère, et repère + trait sont sur la même ligne */}
           <span className="absolute -left-12 top-1/2 -translate-y-1/2 w-12 h-[10px] flex items-center bg-base pointer-events-none">
-            <span className="w-[30px] h-[3px] rounded-full shrink-0" style={{ background: k.color }} />
+            <span className="w-[30px] h-[3px] rounded-l-full shrink-0" style={{ background: k.color }} />
             <span className="flex-1 h-[3px]" style={{ background: k.color + '80' }} />
           </span>
         </>

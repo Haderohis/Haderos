@@ -40,3 +40,6 @@ create policy timeline_delete on public.timeline_moments
 
 create index if not exists timeline_moments_user_date_idx on public.timeline_moments (user_id, moment_date desc);
 create index if not exists timeline_moments_shared_idx on public.timeline_moments using gin (shared_with);
+
+-- Photo d'une activité (aussi dans timeline_photo.sql)
+alter table public.timeline_moments add column if not exists photo text;

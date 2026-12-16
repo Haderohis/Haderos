@@ -81,6 +81,7 @@ supabase/
 ├── sport_templates_migration.sql       # Table sport_templates (séances types) + RLS
 ├── kitchen_migration.sql               # Tables pantry_items, shopping_items, meals + RLS
 ├── timeline_migration.sql              # Table timeline_moments + RLS (lecture si partagé)
+├── timeline_photo.sql                  # ALTER timeline_moments ADD COLUMN photo text
 ├── goals_migration.sql                 # Tables goals + tft_games (objectifs, reviews TFT) + RLS
 ├── goals_riot_sync.sql                 # tft_games : parties importées de Riot (review/rang facultatifs)
 ├── goals_sets_champions.sql            # tft_games.set_number + units (champions), un objectif par type
@@ -294,7 +295,7 @@ Ajoutée 2026-12. Tables `pantry_items` (stock du frigo : `name`, `quantity` num
 
 ## Page Timeline (`/timeline`)
 
-Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (fichier XAKaUmVpNmLPE4bcTP8ETn, nœud 8:102), **adaptée au style Kaizen** (consigne : s'inspirer du Figma mais garder le design actuel de l'app). Appareil photo / photos prévus plus tard.
+Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (fichier XAKaUmVpNmLPE4bcTP8ETn, nœud 8:102), **adaptée au style Kaizen** (consigne : s'inspirer du Figma mais garder le design actuel de l'app). Photo : seulement pour une **activité** (`photo` text = JPEG base64 réduit à 1000 px, `resizePhoto`) ; `<input type=file accept=image/*>` (galerie ou appareil photo du téléphone). Affichée en fondu à droite de la carte + en grand dans la vue partagée. Colonne ajoutée par `supabase/timeline_photo.sql` ; le front n'envoie `photo` que si nécessaire.
 - Table `timeline_moments` (`kind` film|serie|activite|jeu|livre, `title`, `moment_date`, `rating` 0–10 nullable, `detail` ex. « Saison 2 », `platform`, `location`, `comment`, `loved`, `shared_with uuid[]`). RLS : lecture si créateur ou dans `shared_with`, écriture créateur seul. Migration `supabase/timeline_migration.sql` ; si absente, carte « Table à créer ».
 - Encart de l'année : nombre de moments, compteurs par type (touche = filtre), heatmap façon GitHub (semaines en colonnes, toucher un jour = filtre par jour), flèches d'année.
 - Recherche collante (titre, précision, plateforme, lieu, commentaire, type, personnes) + chips de type. Frise groupée par année (pilule année + trait vertical + point couleur du type).

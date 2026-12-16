@@ -31,6 +31,24 @@ function isMissingTable(error) {
   return error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message ?? '')
 }
 
+// Photo réduite (côté le plus long 1000 px, JPEG) stockée en base64 dans timeline_moments.photo
+function resizePhoto(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onload = () => {
+      const ratio = Math.min(1, 1000 / Math.max(img.width, img.height))
+      const c = document.createElement('canvas')
+      c.width = Math.round(img.width * ratio); c.height = Math.round(img.height * ratio)
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+      URL.revokeObjectURL(url)
+      resolve(c.toDataURL('image/jpeg', 0.78))
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')) }
+    img.src = url
+  })
+}
+
 function fmtDay(ds) {
   return new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
 }
@@ -55,6 +73,7 @@ const Star = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 
 const Heart = ({ size = 13, filled }) => <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" /></svg>
 const Pin = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
 const Bubble = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z" /></svg>
+const Photo = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><rect x="3" y="4.5" width="18" height="15" rx="2.5" /><path d="M3 15.5l5-4.5 4 3.5 3-2.5 6 5" /><circle cx="15.5" cy="9" r="1.5" /></svg>
 const People = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5" /><path d="M16 4.8a3.2 3.2 0 0 1 0 6.4M18.5 14.8c1.4.8 2.3 2.6 2.5 5.2" /></svg>
 
 // ─── Page ───────────────────────────────────────────────────────────────────
@@ -325,7 +344,12 @@ function MomentCard({ m, mine, profiles, onOpen }) {
       <span className="absolute -left-[15px] top-5 w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: k.color }} />
       <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface">
         <div className="absolute inset-y-0 left-0 w-[3px]" style={{ background: k.color }} />
-        <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${k.color}1F, transparent 55%)` }} />
+        {m.photo ? (
+          <img src={m.photo} alt="" className="absolute inset-y-0 right-0 w-[48%] h-full object-cover pointer-events-none"
+            style={{ maskImage: 'linear-gradient(to left, rgba(0,0,0,.75), transparent)', WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,.75), transparent)' }} />
+        ) : (
+          <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${k.color}1F, transparent 55%)` }} />
+        )}
         <button onClick={onOpen} className="relative w-full text-left p-4 pl-5 flex flex-col gap-2.5" style={NOMIN}>
           <div className="flex items-start gap-3">
             <div className="flex-1 min-w-0">
@@ -335,15 +359,18 @@ function MomentCard({ m, mine, profiles, onOpen }) {
                 {m.detail && <span className="ml-2 align-middle inline-flex h-6 px-2 items-center rounded-full bg-soft border border-line text-[11px] font-medium text-muted">{m.detail}</span>}
               </p>
             </div>
-            <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: k.color + '26', color: k.color }}>
-              <KindIcon kind={m.kind} size={18} />
-            </span>
+            {!m.photo && (
+              <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: k.color + '26', color: k.color }}>
+                <KindIcon kind={m.kind} size={18} />
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {m.rating != null && <Chip><Star />{m.rating}/10</Chip>}
             {m.loved && <Chip style={{ color: '#F0508C', borderColor: '#F0508C55', background: '#F0508C14' }}><Heart filled />Love</Chip>}
             {m.platform && <Chip>{m.platform}</Chip>}
             {m.location && <Chip><span className="text-muted"><Pin /></span>{m.location}</Chip>}
+            {m.photo && <Chip><span className="text-muted"><Photo /></span>Photo</Chip>}
             {others.length > 0 && <Chip><span className="text-muted"><People /></span>{mine ? 'avec ' : 'par '}{others.map(firstName).join(', ')}</Chip>}
           </div>
         </button>
@@ -376,6 +403,8 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
   const [location, setLocation] = useState(moment?.location ?? '')
   const [comment, setComment] = useState(moment?.comment ?? '')
   const [loved, setLoved] = useState(moment?.loved ?? false)
+  const [photo, setPhoto] = useState(moment?.photo ?? null)
+  const [photoBusy, setPhotoBusy] = useState(false)
   const [shared, setShared] = useState(() => (moment?.shared_with ?? []).map(id => profiles[id] ?? { id }))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -387,6 +416,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
     return (
       <BottomSheet onClose={onClose}>
         <SheetTitle title={moment.title} subtitle={`Partagé par ${displayName(owner)}`} onClose={onClose} />
+        {moment.photo && <img src={moment.photo} alt="" className="w-full rounded-[20px] border border-line" />}
         <MomentCard m={moment} mine={false} profiles={profiles} onOpen={() => {}} />
       </BottomSheet>
     )
@@ -400,10 +430,17 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
       detail: detail.trim() || null, platform: platform.trim() || null, location: location.trim() || null,
       comment: comment.trim() || null, loved, shared_with: shared.map(p => p.id), updated_at: new Date().toISOString(),
     }
+    // Photo seulement pour une activité ; la colonne n'est envoyée que si besoin (migration timeline_photo.sql)
+    const keepPhoto = kind === 'activite' ? photo : null
+    if (keepPhoto || moment?.photo) row.photo = keepPhoto
     const { error: err } = editing
       ? await supabase.from('timeline_moments').update(row).eq('id', moment.id)
       : await supabase.from('timeline_moments').insert({ ...row, user_id: user.id })
-    if (err) { setSaving(false); setError('Enregistrement impossible : ' + err.message); return }
+    if (err) {
+      setSaving(false)
+      setError(/photo/.test(err.message ?? '') ? 'La colonne photo n’existe pas encore : lance supabase/timeline_photo.sql dans Supabase.' : 'Enregistrement impossible : ' + err.message)
+      return
+    }
     // Notifie les personnes nouvellement ajoutées
     const before = new Set(moment?.shared_with ?? [])
     const added = shared.filter(p => !before.has(p.id))
@@ -458,6 +495,33 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
         <TextField label="Lieu" value={location} onChange={e => setLocation(e.target.value)} placeholder="Optionnel" />
       </div>
 
+      {kind === 'activite' && (
+        <div className="flex flex-col gap-1">
+          <FieldLabel>Photo</FieldLabel>
+          {photo ? (
+            <div className="relative">
+              <img src={photo} alt="" className="w-full max-h-[260px] object-cover rounded-[16px] border border-line" />
+              <button onClick={() => setPhoto(null)} style={NOMIN} aria-label="Retirer la photo"
+                className="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center">
+                <svg width="14" height="14" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.6}><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </div>
+          ) : (
+            <label className="h-[88px] rounded-[16px] border border-dashed border-line-strong bg-soft flex flex-col items-center justify-center gap-1.5 text-muted cursor-pointer">
+              <Photo size={22} />
+              <span className="text-[13px] font-medium">{photoBusy ? 'Préparation…' : 'Ajouter une photo'}</span>
+              <input type="file" accept="image/*" className="hidden" onChange={async e => {
+                const f = e.target.files?.[0]; e.target.value = ''
+                if (!f) return
+                setPhotoBusy(true)
+                try { setPhoto(await resizePhoto(f)) } catch { setError('Impossible de lire cette image.') }
+                setPhotoBusy(false)
+              }} />
+            </label>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-col gap-1">
         <FieldLabel>Commentaire</FieldLabel>
         <textarea value={comment} onChange={e => setComment(e.target.value)} rows={3} placeholder="Ce que tu en as pensé, un souvenir…"
@@ -473,7 +537,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
 
       {error && <p className="text-[13px]" style={{ color: CORAL }}>{error}</p>}
 
-      <button onClick={save} disabled={saving} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
+      <button onClick={save} disabled={saving || photoBusy} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
         {saving ? 'Enregistrement…' : editing ? 'Enregistrer' : 'Ajouter à la timeline'}
       </button>
       {editing && (confirmDel ? (

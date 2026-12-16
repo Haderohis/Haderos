@@ -452,7 +452,7 @@ function Compare({ eur, base, prefix = '' }) {
 // ── Guide d'achat ───────────────────────────────────────────────────────────
 
 function Guide({ data, slots, rate, live, manualRate, onRate, onSlot, onOpen }) {
-  const [sort, setSort] = useState('dex')
+  const [q, setQ] = useState('')
   const wanted = Object.entries(slots)
     .filter(([, s]) => s.card && !s.owned)
     .map(([dex, s]) => ({ dex: Number(dex), slot: s, card: slotCard(s, data) }))
@@ -460,14 +460,11 @@ function Guide({ data, slots, rate, live, manualRate, onRate, onSlot, onOpen }) 
   const prices = usePrices(wanted.map(w => w.card.id))
   const todo = Array.from({ length: MAX_DEX }, (_, i) => i + 1).filter(d => data.byDex[d] && !slots[d]?.card).length
 
-  const rows = [...wanted].sort((a, b) => {
-    if (sort === 'price') return (prices[b.card.id]?.trend ?? 0) - (prices[a.card.id]?.trend ?? 0)
-    if (sort === 'deal') {
-      const d = (w) => { const e = toEur(w.slot.offer?.price, w.slot.offer?.currency, rate); const p = prices[w.card.id]?.trend; return e != null && p ? (e - p) / p : 9 }
-      return d(a) - d(b)
-    }
-    return a.dex - b.dex
-  })
+  // Recherche : nom, numéro, extension ou lieu où la carte a été vue
+  const query = q.trim().toLowerCase()
+  const rows = [...wanted].sort((a, b) => a.dex - b.dex).filter(w => !query
+    || String(w.dex).includes(query.replace('#', ''))
+    || [data.names[w.dex], w.card.setName, w.slot.place].some(t => (t ?? '').toLowerCase().includes(query)))
   const baseTotal = wanted.reduce((n, w) => n + (prices[w.card.id]?.trend ?? 0), 0)
   const offerTotal = wanted.reduce((n, w) => n + (toEur(w.slot.offer?.price, w.slot.offer?.currency, rate) ?? 0), 0)
   const withOffer = wanted.filter(w => w.slot.offer?.price != null && w.slot.offer.price !== '').length
@@ -494,16 +491,16 @@ function Guide({ data, slots, rate, live, manualRate, onRate, onSlot, onOpen }) 
       )}
 
       {wanted.length > 0 && (
-        <div className="flex gap-1.5">
-          {[['dex', 'Numéro'], ['price', 'Plus chères'], ['deal', 'Meilleures affaires']].map(([k, l]) => (
-            <button key={k} onClick={() => setSort(k)} style={NOMIN}
-              className={`h-8 px-3 rounded-full text-[12px] font-semibold border ${sort === k ? 'bg-primary text-on-primary border-transparent' : 'bg-elevated text-muted border-line-strong'}`}>{l}</button>
-          ))}
+        <div className="sticky top-[84px] z-20 flex items-center gap-2 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))" className="shrink-0"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Nom, numéro, lieu…" className="flex-1 min-w-0 bg-transparent text-[14px] text-dark placeholder:text-accent outline-none" />
         </div>
       )}
 
       {wanted.length === 0 ? (
         <EmptyState kicker="Guide d’achat" title="Rien à acheter" subtitle="Choisis des cartes dans le classeur : celles que tu n’as pas encore arrivent ici avec leur prix." />
+      ) : rows.length === 0 ? (
+        <EmptyState kicker="Guide d’achat" title="Aucune carte" subtitle="Aucune carte ne correspond à ta recherche." />
       ) : (
         rows.map(w => (
           <GuideRow key={w.dex} w={w} name={data.names[w.dex]} base={prices[w.card.id]?.trend ?? null} loading={prices[w.card.id] === undefined}

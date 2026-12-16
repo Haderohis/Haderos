@@ -17,14 +17,57 @@ const DAYS_FR = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 const MONTHS_FR = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre']
 
 const EVENT_COLORS = [
-  { key: 'violet',  bar: 'rgba(108,99,255,0.82)',  card: 'rgba(108,99,255,0.10)',   barCC: 'rgba(180,90,70,0.92)',   cardCC: 'rgba(180,90,70,0.14)' },
-  { key: 'rose',    bar: 'rgba(236,72,153,0.82)',   card: 'rgba(236,72,153,0.10)',   barCC: 'rgba(200,100,115,0.92)', cardCC: 'rgba(200,100,115,0.14)' },
-  { key: 'red',     bar: 'rgba(239,68,68,0.82)',    card: 'rgba(239,68,68,0.10)',    barCC: 'rgba(175,65,50,0.92)',   cardCC: 'rgba(175,65,50,0.14)' },
-  { key: 'orange',  bar: 'rgba(249,115,22,0.82)',   card: 'rgba(249,115,22,0.10)',   barCC: 'rgba(200,140,55,0.92)', cardCC: 'rgba(200,140,55,0.14)' },
-  { key: 'green',   bar: 'rgba(34,197,94,0.82)',    card: 'rgba(34,197,94,0.10)',    barCC: 'rgba(90,135,70,0.92)',  cardCC: 'rgba(90,135,70,0.14)' },
-  { key: 'teal',    bar: 'rgba(20,184,166,0.82)',   card: 'rgba(20,184,166,0.10)',   barCC: 'rgba(65,125,105,0.92)', cardCC: 'rgba(65,125,105,0.14)' },
-  { key: 'blue',    bar: 'rgba(59,130,246,0.82)',   card: 'rgba(59,130,246,0.10)',   barCC: 'rgba(75,100,150,0.92)', cardCC: 'rgba(75,100,150,0.14)' },
+  { key: 'violet', label: 'Neutre', icon: 'neutral',  bar: 'rgba(108,99,255,0.82)',  card: 'rgba(108,99,255,0.10)',   barCC: 'rgba(180,90,70,0.92)',   cardCC: 'rgba(180,90,70,0.14)' },
+  { key: 'rose', label: 'Couple', icon: 'couple',    bar: 'rgba(236,72,153,0.82)',   card: 'rgba(236,72,153,0.10)',   barCC: 'rgba(200,100,115,0.92)', cardCC: 'rgba(200,100,115,0.14)' },
+  { key: 'red', label: 'Médical', icon: 'medical',     bar: 'rgba(239,68,68,0.82)',    card: 'rgba(239,68,68,0.10)',    barCC: 'rgba(175,65,50,0.92)',   cardCC: 'rgba(175,65,50,0.14)' },
+  { key: 'orange', label: 'Concert / festival', icon: 'concert',  bar: 'rgba(249,115,22,0.82)',   card: 'rgba(249,115,22,0.10)',   barCC: 'rgba(200,140,55,0.92)', cardCC: 'rgba(200,140,55,0.14)' },
+  { key: 'green', label: 'Autre', icon: 'legacy', legacy: true,   bar: 'rgba(34,197,94,0.82)',    card: 'rgba(34,197,94,0.10)',    barCC: 'rgba(90,135,70,0.92)',  cardCC: 'rgba(90,135,70,0.14)' },
+  { key: 'teal', label: 'Voyage', icon: 'travel',    bar: 'rgba(20,184,166,0.82)',   card: 'rgba(20,184,166,0.10)',   barCC: 'rgba(65,125,105,0.92)', cardCC: 'rgba(65,125,105,0.14)' },
+  { key: 'blue', label: 'Travail', icon: 'work',    bar: 'rgba(59,130,246,0.82)',   card: 'rgba(59,130,246,0.10)',   barCC: 'rgba(75,100,150,0.92)', cardCC: 'rgba(75,100,150,0.14)' },
 ]
+// Thèmes d'événement : la couleur découle du thème choisi (clé stockée dans calendar_events.color).
+// 'green' = ancienne couleur sans thème, gardée pour les événements existants mais plus proposée.
+const THEME_ORDER = ['violet', 'blue', 'rose', 'orange', 'teal', 'red']
+const EVENT_THEMES = THEME_ORDER.map(k => EVENT_COLORS.find(c => c.key === k))
+
+function ThemeIcon({ icon, size = 20, color = '#fff', strokeWidth = 2.2 }) {
+  const p = { fill: 'none', stroke: color, strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round' }
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" {...p}>
+      {icon === 'work' && <><rect x="3" y="7" width="18" height="13" rx="2.5" /><path d="M8.5 7V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V7M3 12.5h18" /></>}
+      {icon === 'couple' && <path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.3a4.2 4.2 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z" />}
+      {icon === 'concert' && <><path d="M9 18V5.5l11-2V16" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></>}
+      {icon === 'travel' && <path d="M21.5 2.5L10.5 13.5M21.5 2.5l-7 19-4-8-8-4z" />}
+      {icon === 'medical' && <path d="M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z" />}
+      {(!icon || icon === 'neutral' || icon === 'legacy') && <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>}
+    </svg>
+  )
+}
+
+// Sélecteur de thème (remplace l'ancienne bulle de couleur)
+function ThemePicker({ value, onChange, isCottagecore }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-[12px] font-medium text-muted">Thème</label>
+      <div className="grid grid-cols-3 gap-2">
+        {EVENT_THEMES.map(t => {
+          const bg = isCottagecore ? t.barCC : t.bar
+          const on = value === t.key
+          return (
+            <button key={t.key} type="button" onClick={() => onChange(t.key)} style={{ minWidth: 0, minHeight: 0, ...(on ? { borderColor: bg, background: bg.replace(/[\d.]+\)$/, '0.16)') } : {}) }}
+              className={`h-[58px] rounded-[14px] border flex flex-col items-center justify-center gap-1 px-1 transition-colors ${on ? '' : 'bg-soft border-transparent'}`}>
+              <span className="w-6 h-6 rounded-full flex items-center justify-center" style={{ background: bg }}>
+                <ThemeIcon icon={t.icon} size={13} strokeWidth={2.4} />
+              </span>
+              <span className={`text-[11px] font-semibold leading-tight text-center ${on ? 'text-dark' : 'text-muted'}`}>{t.label}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function getEventColor(colorKey, isMine, isCottagecore) {
   if (!isMine) return { bar: 'rgba(251,191,36,0.85)', card: 'rgba(251,191,36,0.10)', text: '#78350f' }
   const c = EVENT_COLORS.find(c => c.key === colorKey) ?? EVENT_COLORS[0]
@@ -33,40 +76,6 @@ function getEventColor(colorKey, isMine, isCottagecore) {
     card: isCottagecore ? c.cardCC : c.card,
     text: 'white',
   }
-}
-
-function ColorBubble({ value, onChange, isCottagecore }) {
-  const [open, setOpen] = useState(false)
-  const current = EVENT_COLORS.find(c => c.key === value) ?? EVENT_COLORS[0]
-  const bubbleBg = isCottagecore ? current.barCC : current.bar
-  return (
-    <div className="relative">
-      <div
-        onClick={() => setOpen(v => !v)}
-        className="w-7 h-7 rounded-full cursor-pointer shrink-0"
-        style={{ background: bubbleBg }}
-      />
-      {open && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-9 z-50 bg-elevated rounded-[12px] shadow-lg p-2 flex gap-1.5 flex-wrap" style={{ width: 168 }}>
-            {EVENT_COLORS.map(c => {
-              const bg = isCottagecore ? c.barCC : c.bar
-              return (
-                <div key={c.key}
-                  onClick={() => { onChange(c.key); setOpen(false) }}
-                  className="w-8 h-8 rounded-full cursor-pointer flex items-center justify-center shrink-0"
-                  style={{ background: bg, boxShadow: value === c.key ? `0 0 0 2px var(--c-elevated), 0 0 0 3.5px ${bg}` : 'none' }}
-                >
-                  {value === c.key && <svg width="13" height="13" viewBox="0 0 24 24" fill="white"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>}
-                </div>
-              )
-            })}
-          </div>
-        </>
-      )}
-    </div>
-  )
 }
 
 function fmtDateRange(startDate, endDate) {
@@ -352,17 +361,15 @@ function SportDayCard({ muscles, onOpen }) {
 // Carte d'un événement (thème Kaizen) : même famille que les cartes de l'accueil.
 // Pastille ronde à la couleur de l'événement, kicker heure/période, titre, actions discrètes.
 function EventCard({ e, color, partnerFirstName, onEdit, onDelete }) {
-  const when = [e.start_time && e.start_time.slice(0, 5), e.end_date && fmtDateRange(e.event_date, e.end_date)].filter(Boolean).join(' · ')
+  const theme = EVENT_COLORS.find(c => c.key === e.color)
+  const themeLabel = theme && !['violet', 'green'].includes(theme.key) ? theme.label : null
+  const when = [themeLabel, e.start_time && e.start_time.slice(0, 5), e.end_date && fmtDateRange(e.event_date, e.end_date)].filter(Boolean).join(' · ')
   const badge = e.isMine && e.is_shared ? (partnerFirstName ? `${partnerFirstName} participe` : "Partagé") : !e.isMine && e.is_shared ? 'Je participe' : !e.isMine ? e.partnerName : null
   return (
     <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5">
       <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${color.replace(/[\d.]+\)$/, '0.16)')}, transparent 60%)` }} />
       <div className="relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center" style={{ background: color }}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          {e.start_time
-            ? <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>
-            : <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>}
-        </svg>
+        <ThemeIcon icon={theme?.icon} size={20} />
       </div>
       <div className="relative flex-1 min-w-0">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted truncate">{when || 'Toute la journée'}</p>
@@ -1245,7 +1252,6 @@ export default function Calendar() {
         <BottomSheet onClose={() => setShowAddEvent(false)}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px] tracking-tight font-semibold text-dark">{addKind === 'birthday' ? 'Nouvel anniversaire' : 'Nouvel événement'}</h2>
-            {addKind === 'event' && <ColorBubble value={newColor} onChange={setNewColor} isCottagecore={isCottagecore} />}
           </div>
 
           <KindSwitch value={addKind} onChange={setAddKind} />
@@ -1263,6 +1269,8 @@ export default function Calendar() {
             placeholder="Ex : Anniversaire, RDV médecin..."
             error={titleError}
           />
+
+          <ThemePicker value={newColor} onChange={setNewColor} isCottagecore={isCottagecore} />
 
           <div className="flex gap-3">
             <div className="flex-1 min-w-0">
@@ -1318,7 +1326,6 @@ export default function Calendar() {
         <BottomSheet onClose={() => setEditingEvent(null)}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px] tracking-tight font-semibold text-dark">Modifier l'événement</h2>
-            <ColorBubble value={newColor} onChange={setNewColor} isCottagecore={isCottagecore} />
           </div>
 
           <TextField
@@ -1329,6 +1336,8 @@ export default function Calendar() {
             placeholder="Ex : Anniversaire, RDV médecin..."
             error={titleError}
           />
+
+          <ThemePicker value={newColor} onChange={setNewColor} isCottagecore={isCottagecore} />
 
           <div className="flex gap-3">
             <div className="flex-1 min-w-0">

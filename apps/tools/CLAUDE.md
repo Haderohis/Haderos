@@ -537,14 +537,14 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 - Suppression bidirectionnelle (supprime les deux sens en même temps)
 - ShareChip dans `titleExtra` du header
 
-### Couleurs d'événements
-- 7 couleurs : `violet` · `rose` · `red` · `orange` · `green` · `teal` · `blue` — stockées dans `calendar_events.color`
-- Chaque couleur a une variante `bar`/`card` (thème violet) et `barCC`/`cardCC` (thème cottagecore — tons terreux/naturels, opacité 0.92)
-- `getEventColor(colorKey, isMine, isCottagecore)` → `{ bar, card, text }` — events partenaire toujours amber
-- Sélecteur : bulle unique colorée à droite du titre de la modal → dropdown au clic avec les 7 couleurs (couleurs adaptées au thème actif)
+### Thèmes d'événements (couleur liée au thème)
+- La couleur n'est plus choisie librement : on choisit un **thème** (`ThemePicker`, grille 3×2 dans le formulaire) et la couleur en découle. Clé stockée dans `calendar_events.color` (pas de migration) :
+  `violet` Neutre · `blue` Travail · `rose` Couple · `orange` Concert / festival · `teal` Voyage · `red` Médical. `green` = ancienne couleur sans thème (« Autre »), gardée pour l'existant mais plus proposée.
+- `EVENT_COLORS` porte `label`/`icon` ; `ThemeIcon` dessine l'icône (calendrier, mallette, cœur, note, avion en papier, croix). EventCard : pastille = icône du thème, kicker = thème (sauf Neutre) · heure · période.
+- Variantes `bar`/`card` (Kaizen/violet) et `barCC`/`cardCC` (cottagecore) ; `getEventColor(colorKey, isMine, isCottagecore)` → `{ bar, card, text }` — events partenaire toujours amber.
 
 ### Formulaire ajout/édition
-- Titre (requis) · Date début · Date de fin (optionnelle) · Heure (optionnelle) · Couleur (bulle+dropdown) · Toggle "[Prénom] participe" (visible si partage accepté)
+- Titre (requis) · Thème · Date début · Date de fin (optionnelle) · Heure (optionnelle) · Toggle "[Prénom] participe" (visible si partage accepté)
 - `end_date` ignorée si ≤ `event_date` (stocké null)
 - `fetchEvents()` appelé directement après INSERT (pas de dépendance au temps réel pour le rafraîchissement immédiat)
 

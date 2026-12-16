@@ -220,20 +220,27 @@ export function RankProgressBar({ value, start }) {
   const first = 0
   const tiers = TIERS.slice(first, 7)
   const showDivisions = tiers.length <= 3
+  // Animation en un seul balayage : du plus bas niveau jusqu'au rang actuel.
+  // Chaque segment démarre quand le précédent est plein, à vitesse constante.
+  const fills = tiers.map((_, i) => Math.max(0, Math.min(1, (value - (first + i) * 400) / 400)))
+  const total = fills.reduce((a, b) => a + b, 0)
+  const per = total > 0 ? Math.min(450, 1500 / total) : 0
   return (
     <div className="mt-4">
       <div className="flex items-center gap-2">
         <div className="flex-1 flex gap-[3px]">
           {tiers.map((t, i) => {
             const from = (first + i) * 400
-            const fill = Math.max(0, Math.min(1, (value - from) / 400))
+            const fill = fills[i]
+            const before = fills.slice(0, i).reduce((a, b) => a + b, 0)
+            const last = fill < 1 || i === tiers.length - 1 || fills[i + 1] === 0
             const [light, dark] = TIER_COLORS[t.key]
             const here = value >= from && value < from + 400
             return (
               <div key={t.key} className="relative flex-1 h-2.5 rounded-full overflow-visible" style={{ background: dark + '40' }}>
-                <div className="bar-fill absolute inset-y-0 left-0 rounded-full" style={{ animationDelay: `${i * 120}ms`, width: `${fill * 100}%`, background: `linear-gradient(90deg, ${dark}, ${light})` }} />
+                <div className="bar-fill absolute inset-y-0 left-0 rounded-full" style={{ animationDelay: `${before * per}ms`, animationDuration: `${Math.max(fill * per, 1)}ms`, animationTimingFunction: last ? 'cubic-bezier(.2,.8,.2,1)' : i === 0 ? 'cubic-bezier(.5,0,1,1)' : 'linear', width: `${fill * 100}%`, background: `linear-gradient(90deg, ${dark}, ${light})` }} />
                 {[25, 50, 75].map(p => <span key={p} className="absolute top-0 bottom-0 w-px bg-black/50" style={{ left: `${p}%` }} />)}
-                {here && <span className="absolute top-1/2 w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full bg-white border-2" style={{ left: `${fill * 100}%`, borderColor: light }} />}
+                {here && <span className="bar-dot absolute top-1/2 w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full bg-white border-2" style={{ animationDelay: `${(before + fill) * per}ms`, left: `${fill * 100}%`, borderColor: light }} />}
               </div>
             )
           })}

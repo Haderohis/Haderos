@@ -10,9 +10,9 @@ import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices } from '../components/ChartKit'
 import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TierEmblem, ChampionIcon, RankProgressBar } from '../components/TftParts'
-import { useChampions, champName } from '../lib/tftChampions'
+import { useChampions } from '../lib/tftChampions'
 import { TftIcon } from '../components/GoalsCard'
-import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, championStats, ladder, pastSets, rankLabel, tacticsUrl, tftStats, tierAt } from '../lib/tft'
+import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, ladder, pastSets, rankLabel, tacticsUrl, tftStats, tierAt } from '../lib/tft'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 const CORAL = '#FF5A5F'
@@ -136,7 +136,6 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
   if (games == null) return <div className="h-[200px] rounded-[24px] bg-surface border border-line animate-pulse" />
 
   const n = s.list.length
-  const champs = championStats(s.list)
   const previous = pastSets(goal, games)
   const top4Rate = n ? Math.round((s.top4 / n) * 100) : null
   const last10 = s.list.slice(-10)
@@ -234,7 +233,6 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
 
       {s.list.some(g => g.value != null) && <LadderChart list={s.list.filter(g => g.value != null)} start={goal.config?.start} />}
 
-      {champs.length > 0 && <ChampionsCard champs={champs} champions={champions} />}
 
       {previous.length > 0 && <PastSetsCard sets={previous} />}
 
@@ -465,24 +463,6 @@ function GoalSettings({ goal, current, onClose, onSaved, onDeleted }) {
         <button onClick={() => setConfirmDel(true)} className="h-11 rounded-full border text-[13px] font-semibold" style={{ color: CORAL, borderColor: CORAL + '55' }}>Supprimer l'objectif</button>
       )}
     </BottomSheet>
-  )
-}
-
-function ChampionsCard({ champs, champions }) {
-  const top = champs.slice(0, 8)
-  return (
-    <section className="rounded-[24px] bg-surface border border-line p-4">
-      <p className="text-[12px] text-muted mb-3">Champions les plus joués</p>
-      <div className="grid grid-cols-4 gap-x-2 gap-y-3">
-        {top.map(c => (
-          <div key={c.id} className="flex flex-col items-center gap-1.5 min-w-0">
-            <ChampionIcon unit={{ id: c.id }} champions={champions} size={48} />
-            <p className="text-[11px] font-semibold text-dark truncate max-w-full">{champName(c.id, champions)}</p>
-            <p className="text-[10px] text-muted -mt-1">{c.games} p. · moy. {c.avg.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</p>
-          </div>
-        ))}
-      </div>
-    </section>
   )
 }
 

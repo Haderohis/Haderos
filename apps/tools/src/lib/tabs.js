@@ -9,6 +9,7 @@ export const REQUIRED_TABS = [
 ]
 export const OPTIONAL_TABS = [
   { path: '/timeline', label: 'Timeline' },
+  { path: '/games', label: 'Jeux' },
   { path: '/collection', label: 'Collection' },
   { path: '/sport', label: 'Sport', home: true },
   { path: '/kitchen', label: 'Cuisine' },

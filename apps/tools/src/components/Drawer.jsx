@@ -8,7 +8,7 @@ import BottomSheet from './BottomSheet'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
-const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/timeline', '/collection', '/sport', '/kitchen']
+const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/timeline', '/games', '/collection', '/sport', '/kitchen']
 
 const NAV_ITEMS = [
   {
@@ -62,6 +62,15 @@ const NAV_ITEMS = [
     icon: (active) => (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <path d="M6 3v18" /><circle cx="6" cy="7" r="2.2" fill={active ? 'rgb(var(--color-dark))' : 'none'} /><circle cx="6" cy="17" r="2.2" /><path d="M11 7h9M11 17h6" />
+      </svg>
+    ),
+  },
+  {
+    path: '/games',
+    label: 'Jeux',
+    icon: (active) => (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3.5" y="3.5" width="17" height="17" rx="4" /><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1.2" /><circle cx="15.5" cy="8.5" r="1.2" /><circle cx="8.5" cy="15.5" r="1.2" />
       </svg>
     ),
   },

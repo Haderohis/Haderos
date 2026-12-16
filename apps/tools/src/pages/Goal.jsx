@@ -1,3 +1,4 @@
+import RiotKeyModal from '../components/RiotKeyModal'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import AnimatedNumber from '../components/AnimatedNumber'
 import PokemonMasterSet from '../components/PokemonSet'
@@ -91,6 +92,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
   const s = useMemo(() => tftStats(goal, games ?? []), [goal, games])
   const champions = useChampions((games ?? []).some(g => g.units?.length))
   const [sync, setSync] = useState(null) // { running } | { ok, text } | { error, text }
+  const [keyModal, setKeyModal] = useState(false) // clé Riot expirée → modale (une fois par session à l'ouverture)
 
   const runSync = useCallback(async (silent = false) => {
     setSync({ running: true })
@@ -102,12 +104,17 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
     if (data.error) {
       const text = SYNC_ERRORS[data.error] ?? `Synchro impossible (${data.error}${data.status ? ' ' + data.status : ''}).`
       setSync(silent && data.error === 'missing_riot_id' ? null : { error: true, text })
-      return
+      if (data.error === 'key_invalid' && (!silent || !sessionStorage.getItem('riot_key_modal'))) {
+        sessionStorage.setItem('riot_key_modal', '1')
+        setKeyModal(true)
+      }
+      return false
     }
     if (data.new_set) setSync({ ok: true, text: `Set ${data.new_set} détecté : l’objectif repart de zéro (Fer IV). L’ancien set est dans « Sets précédents ».` })
     else setSync({ ok: true, text: data.imported ? `${data.imported} nouvelle${data.imported > 1 ? 's' : ''} partie${data.imported > 1 ? 's' : ''} importée${data.imported > 1 ? 's' : ''}` : 'À jour : aucune nouvelle partie classée' })
     onGoalChange()
     load()
+    return true
   }, [goal.id, load, onGoalChange])
 
   // Synchro automatique à l'ouverture (une fois), si le Riot ID est complet
@@ -184,6 +191,8 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
           </div>
         </div>
       </section>
+
+      {keyModal && <RiotKeyModal onClose={() => setKeyModal(false)} onRetry={async () => { setKeyModal(false); await runSync() }} />}
 
       {sync?.text && (
         <div className="rounded-[16px] border px-4 py-3 text-[13px] flex items-start gap-3" style={sync.error ? { color: CORAL, borderColor: CORAL + '55' } : undefined}>

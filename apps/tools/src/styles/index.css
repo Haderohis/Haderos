@@ -279,6 +279,12 @@
 @keyframes streak-glow { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.12) } }
 .streak-pop { animation: streak-pop .45s cubic-bezier(.2,.9,.25,1.15) backwards; }
 .streak-glow { animation: streak-glow 1.8s ease-in-out infinite; }
+@keyframes riot-ring { from { stroke-dashoffset: 0 } to { stroke-dashoffset: 314 } }
+@keyframes riot-key { 0%, 70%, 100% { rotate: 0deg } 76% { rotate: -14deg } 82% { rotate: 12deg } 88% { rotate: -8deg } 94% { rotate: 5deg } }
+@keyframes riot-badge { 0%, 100% { scale: 1 } 50% { scale: 1.12 } }
+.riot-ring { animation: riot-ring 1.6s cubic-bezier(.6,0,.3,1) .3s both; }
+.riot-key { animation: riot-key 2.4s ease-in-out 1.6s infinite; transform-origin: center; }
+.riot-badge { animation: riot-badge 1.2s ease-in-out 1.9s infinite; }
 @keyframes bar-grow { from { transform: scaleX(0) } to { transform: none } }
 
 /* Changement de page : fondu (pas de transform, sinon les éléments « fixed » de la page bougent) */
@@ -290,6 +296,6 @@
 .bar-fill { transform-origin: left center; animation: bar-grow 0.9s cubic-bezier(.2, .8, .2, 1) backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-in, .sheet-scrim, .sheet-panel, .bar-fill, .streak-pop, .streak-glow { animation: none; }
+  .page-in, .sheet-scrim, .sheet-panel, .bar-fill, .streak-pop, .streak-glow, .riot-ring, .riot-key, .riot-badge { animation: none; }
   button:not(:disabled):active, a:active, [role="button"]:active { scale: none; }
 }

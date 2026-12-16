@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
@@ -383,10 +384,44 @@ function MomentCard({ m, mine, profiles, onOpen }) {
 
 // ─── Détail d'un moment (toucher une carte) ───────────────────────────────
 
+// Photo plein écran (au-dessus de la feuille) + téléchargement du fichier JPEG.
+function PhotoViewer({ src, name, onClose }) {
+  const fileName = `${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'photo'}.jpg`
+  const download = () => {
+    const a = document.createElement('a')
+    a.href = src
+    a.download = fileName
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  }
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return createPortal(
+    <div className="fixed inset-0 z-[70] bg-black flex items-center justify-center sheet-scrim" onClick={onClose}>
+      <img src={src} alt="" className="max-w-full max-h-full object-contain select-none" style={{ touchAction: 'pinch-zoom' }} onClick={e => e.stopPropagation()} />
+      <div className="absolute top-0 inset-x-0 flex items-center justify-between p-4" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
+        <button onClick={onClose} style={NOMIN} className="w-11 h-11 rounded-full bg-white/10 backdrop-blur flex items-center justify-center" aria-label="Fermer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        </button>
+        <button onClick={e => { e.stopPropagation(); download() }} style={NOMIN} className="h-11 px-4 rounded-full bg-white text-black text-[14px] font-semibold flex items-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+          Télécharger
+        </button>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
   const k = KIND[m.kind] ?? KIND.activite
   const others = mine ? (m.shared_with ?? []).map(id => profiles[id]).filter(Boolean) : []
   const owner = profiles[m.user_id]
+  const [viewer, setViewer] = useState(false)
   return (
     <BottomSheet onClose={onClose}>
       <div className="flex items-start justify-between gap-3">
@@ -400,7 +435,15 @@ function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
         </button>
       </div>
 
-      {m.photo && <img src={m.photo} alt="" className="w-full max-h-[50dvh] object-cover rounded-[20px] border border-line" />}
+      {m.photo && (
+        <button onClick={() => setViewer(true)} style={NOMIN} className="relative block w-full" aria-label="Voir la photo en grand">
+          <img src={m.photo} alt="" className="w-full max-h-[50dvh] object-cover rounded-[20px] border border-line" />
+          <span className="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full bg-black/55 backdrop-blur flex items-center justify-center">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
+          </span>
+        </button>
+      )}
+      {viewer && m.photo && <PhotoViewer src={m.photo} name={`${m.title}-${m.moment_date}`} onClose={() => setViewer(false)} />}
 
       {m.rating != null && m.kind !== 'activite' && (
         <div className="flex items-center gap-3">

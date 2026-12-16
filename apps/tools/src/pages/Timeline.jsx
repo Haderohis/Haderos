@@ -1,0 +1,562 @@
+import { useState, useEffect, useMemo, useCallback } from 'react'
+import AppHeader from '../components/AppHeader'
+import BottomSheet from '../components/BottomSheet'
+import EmptyState from '../components/EmptyState'
+import AnimatedNumber from '../components/AnimatedNumber'
+import { TextField, DateField, FieldLabel } from '../components/FormFields'
+import { useAuth } from '../hooks/useAuth'
+import { useProfile } from '../hooks/useProfile'
+import { supabase } from '../lib/supabase'
+import { toDateStr } from '../lib/date'
+
+// Timeline : moments de vie (film, série, activité, jeu vidéo, livre), partageables.
+// Inspiré de la maquette Figma « timelife » (heatmap de l'année, compteurs par type,
+// frise par année, recherche + filtre par type) mais au style Kaizen de l'app.
+
+const NOMIN = { minWidth: 0, minHeight: 0 }
+const CORAL = '#FF5A5F'
+
+export const KINDS = [
+  { key: 'film', label: 'Film', color: '#F0508C' },
+  { key: 'serie', label: 'Série', color: '#A35BF5' },
+  { key: 'activite', label: 'Activité', color: '#2EC4B6' },
+  { key: 'jeu', label: 'Jeu vidéo', color: '#FF6B3D' },
+  { key: 'livre', label: 'Livre', color: '#3DBE5C' },
+]
+const KIND = Object.fromEntries(KINDS.map(k => [k.key, k]))
+
+const DETAIL_HINT = { film: 'Version, cinéma…', serie: 'Saison 2', activite: 'Avec qui, quoi…', jeu: 'Platine, 100 %…', livre: 'Tome 3' }
+const PLATFORM_HINT = { film: 'Cinéma, Netflix…', serie: 'Netflix, Prime…', activite: '', jeu: 'PlayStation, Switch…', livre: 'Papier, Kindle…' }
+
+const displayName = (p) => p?.display_name || `${p?.first_name ?? ''} ${p?.last_name ?? ''}`.trim() || 'Utilisateur'
+const firstName = (p) => p?.first_name || p?.display_name || 'Quelqu’un'
+const norm = (s) => (s ?? '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+function isMissingTable(error) {
+  if (!error) return false
+  return error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message ?? '')
+}
+
+function fmtDay(ds) {
+  return new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
+}
+
+// ─── Icônes ─────────────────────────────────────────────────────────────────
+
+const STROKE = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' }
+
+export function KindIcon({ kind, size = 16 }) {
+  const p = { width: size, height: size, viewBox: '0 0 24 24', ...STROKE }
+  switch (kind) {
+    case 'film': return <svg {...p}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4" /></svg>
+    case 'serie': return <svg {...p}><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M3 11h18M7 7l2-4M12 7l2-4M17 7l2-4" /></svg>
+    case 'activite': return <svg {...p}><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 16l5-5 4 4 3-3 6 6" /><circle cx="15.5" cy="8.5" r="1.5" /></svg>
+    case 'jeu': return <svg {...p}><path d="M7 8h10a4 4 0 0 1 4 4l.6 4.2a2 2 0 0 1-3.5 1.6L16 15H8l-2.1 2.8a2 2 0 0 1-3.5-1.6L3 12a4 4 0 0 1 4-4z" /><path d="M8 10.5v3M6.5 12h3M15.5 11.5h.01M17.5 13h.01" /></svg>
+    case 'livre': return <svg {...p}><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3" /><path d="M9 7h6" /></svg>
+    default: return <svg {...p}><path d="M7 9a3 3 0 1 0 0 6c3 0 7-6 10-6a3 3 0 1 1 0 6c-3 0-7-6-10-6z" /></svg> // ∞ = tout
+  }
+}
+
+const Star = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="#FFC23D"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" /></svg>
+const Heart = ({ size = 13, filled }) => <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" /></svg>
+const Pin = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
+const Bubble = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z" /></svg>
+const People = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5" /><path d="M16 4.8a3.2 3.2 0 0 1 0 6.4M18.5 14.8c1.4.8 2.3 2.6 2.5 5.2" /></svg>
+
+// ─── Page ───────────────────────────────────────────────────────────────────
+
+export default function Timeline() {
+  const { user } = useAuth()
+  const me = useProfile(user)
+  const [moments, setMoments] = useState([])
+  const [profiles, setProfiles] = useState({})
+  const [loading, setLoading] = useState(true)
+  const [missing, setMissing] = useState(false)
+  const [query, setQuery] = useState('')
+  const [kind, setKind] = useState('all')
+  const [day, setDay] = useState(null)
+  const [year, setYear] = useState(new Date().getFullYear())
+  const [sheet, setSheet] = useState(null) // null | { moment? }
+
+  const load = useCallback(async () => {
+    if (!user) return
+    const { data, error } = await supabase
+      .from('timeline_moments')
+      .select('*')
+      .order('moment_date', { ascending: false })
+      .order('created_at', { ascending: false })
+    if (isMissingTable(error)) { setMissing(true); setLoading(false); return }
+    setMissing(false)
+    const list = data ?? []
+    setMoments(list)
+    const ids = [...new Set(list.flatMap(m => [m.user_id, ...(m.shared_with ?? [])]).filter(id => id !== user.id))]
+    if (ids.length) {
+      const { data: ps } = await supabase.from('profiles').select('id, first_name, last_name, display_name').in('id', ids)
+      setProfiles(Object.fromEntries((ps ?? []).map(p => [p.id, p])))
+    }
+    setLoading(false)
+  }, [user])
+
+  useEffect(() => { load() }, [load])
+
+  const filtered = useMemo(() => {
+    const q = norm(query.trim())
+    return moments.filter(m => {
+      if (kind !== 'all' && m.kind !== kind) return false
+      if (day && m.moment_date !== day) return false
+      if (!q) return true
+      const who = [m.user_id, ...(m.shared_with ?? [])].map(id => profiles[id]).filter(Boolean).map(displayName)
+      return [m.title, m.detail, m.platform, m.location, m.comment, KIND[m.kind]?.label, ...who].some(t => norm(t).includes(q))
+    })
+  }, [moments, kind, day, query, profiles])
+
+  const byYear = useMemo(() => {
+    const groups = []
+    for (const m of filtered) {
+      const y = m.moment_date.slice(0, 4)
+      if (!groups.length || groups[groups.length - 1].year !== y) groups.push({ year: y, items: [] })
+      groups[groups.length - 1].items.push(m)
+    }
+    return groups
+  }, [filtered])
+
+  const yearMoments = moments.filter(m => m.moment_date.startsWith(String(year)))
+  const counts = Object.fromEntries(KINDS.map(k => [k.key, yearMoments.filter(m => m.kind === k.key).length]))
+
+  return (
+    <div className="min-h-dvh bg-base overflow-x-clip">
+      <AppHeader title="Timeline" />
+
+      <main className="relative pt-[92px] pb-28 px-4">
+        <div className="max-w-xl mx-auto flex flex-col gap-4">
+          {missing ? (
+            <EmptyState kicker="Configuration" title="Table à créer"
+              subtitle="Lance le script supabase/timeline_migration.sql dans Supabase (SQL Editor) pour activer la Timeline." />
+          ) : loading ? (
+            <div className="h-[220px] rounded-[24px] bg-surface border border-line animate-pulse" />
+          ) : (
+            <>
+              <YearCard year={year} onYear={setYear} moments={yearMoments} counts={counts} day={day}
+                onDay={(d) => setDay(d === day ? null : d)} onKind={(k) => setKind(kind === k ? 'all' : k)} kind={kind} />
+
+              {/* Recherche + filtre par type, collants */}
+              <div className="sticky top-[84px] z-20 flex flex-col gap-2">
+                <div className="flex items-center gap-2 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))" className="shrink-0"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
+                  <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Titre, lieu, personne…"
+                    className="flex-1 min-w-0 bg-transparent text-[14px] text-dark placeholder:text-accent outline-none" />
+                  {query && (
+                    <button onClick={() => setQuery('')} style={NOMIN} className="w-6 h-6 flex items-center justify-center text-muted" aria-label="Effacer">
+                      <svg width="14" height="14" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.4}><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    </button>
+                  )}
+                </div>
+                <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+                  <KindFilter active={kind === 'all'} onClick={() => setKind('all')} label="Tout" />
+                  {KINDS.map(k => <KindFilter key={k.key} k={k} active={kind === k.key} onClick={() => setKind(kind === k.key ? 'all' : k.key)} />)}
+                </div>
+                {day && (
+                  <button onClick={() => setDay(null)} style={NOMIN}
+                    className="self-start h-8 pl-3 pr-2 rounded-full bg-primary text-on-primary text-[12px] font-semibold flex items-center gap-1.5">
+                    {fmtDay(day)}
+                    <svg width="14" height="14" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.4}><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  </button>
+                )}
+              </div>
+
+              {moments.length === 0 ? (
+                <EmptyState kicker="Timeline" title="Aucun moment" subtitle="Ajoute un film, une série, une activité… ils s’aligneront ici, année par année." />
+              ) : filtered.length === 0 ? (
+                <EmptyState kicker="Recherche" title="Aucun moment" subtitle="Rien ne correspond à ta recherche ou à ce filtre." />
+              ) : (
+                byYear.map(g => (
+                  <section key={g.year} className="flex flex-col gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="h-9 px-4 rounded-full border border-line-strong bg-surface text-[17px] font-semibold tracking-tight text-dark flex items-center">{g.year}</span>
+                      <span className="flex-1 h-px bg-line" />
+                      <span className="text-[12px] text-muted">{g.items.length} moment{g.items.length > 1 ? 's' : ''}</span>
+                    </div>
+                    <div className="relative flex flex-col gap-3 pl-4">
+                      <span className="absolute left-[5px] top-2 bottom-2 w-px bg-line-strong" />
+                      {g.items.map(m => (
+                        <MomentCard key={m.id} m={m} mine={m.user_id === user.id} profiles={profiles}
+                          onOpen={() => setSheet({ moment: m })} />
+                      ))}
+                    </div>
+                  </section>
+                ))
+              )}
+            </>
+          )}
+        </div>
+      </main>
+
+      {!missing && (
+        <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+          <button onClick={() => setSheet({})} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.4}><path d="M12 5v14M5 12h14" /></svg>
+            Ajouter un moment
+          </button>
+        </div>
+      )}
+
+      {sheet && (
+        <MomentSheet user={user} me={me} moment={sheet.moment} profiles={profiles}
+          onClose={() => setSheet(null)} onSaved={() => { setSheet(null); load() }} />
+      )}
+    </div>
+  )
+}
+
+// ─── Encart de l'année : compteurs par type + heatmap ───────────────────────
+
+const MONTHS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc']
+const HEAT = ['rgb(var(--color-dark) / 0.06)', 'rgba(127,212,240,0.35)', 'rgba(127,212,240,0.6)', 'rgba(183,169,247,0.85)', '#FF8A4C']
+
+function YearCard({ year, onYear, moments, counts, day, onDay, kind, onKind }) {
+  const thisYear = new Date().getFullYear()
+  const todayStr = toDateStr(new Date())
+  const perDay = {}
+  for (const m of moments) perDay[m.moment_date] = (perDay[m.moment_date] ?? 0) + 1
+
+  // Colonnes = semaines (lundi → dimanche), depuis le lundi qui précède le 1er janvier
+  const jan1 = new Date(year, 0, 1)
+  const start = new Date(jan1); start.setDate(jan1.getDate() - ((jan1.getDay() + 6) % 7))
+  const weeks = []
+  const dec31 = new Date(year, 11, 31)
+  for (let d = new Date(start); d <= dec31; ) {
+    const col = []
+    for (let i = 0; i < 7; i++) {
+      col.push(d.getFullYear() === year ? toDateStr(d) : null)
+      d = new Date(d); d.setDate(d.getDate() + 1)
+    }
+    weeks.push(col)
+  }
+  const monthCols = MONTHS.map((label, mi) => {
+    const first = new Date(year, mi, 1)
+    return { label, col: Math.floor((first - start) / (7 * 864e5)) }
+  })
+
+  return (
+    <section className="rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-4">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Timeline · {year}</p>
+          <p className="text-[34px] leading-none font-semibold tracking-tight text-dark mt-1.5">
+            <AnimatedNumber value={moments.length} /><span className="text-[15px] text-muted font-medium ml-1.5">moment{moments.length > 1 ? 's' : ''}</span>
+          </p>
+        </div>
+        <div className="flex items-center gap-1">
+          <button onClick={() => onYear(year - 1)} style={NOMIN} className="w-9 h-9 rounded-full bg-elevated border border-line flex items-center justify-center text-dark" aria-label="Année précédente">
+            <svg width="16" height="16" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.2}><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+          <button onClick={() => year < thisYear && onYear(year + 1)} disabled={year >= thisYear} style={NOMIN} className="w-9 h-9 rounded-full bg-elevated border border-line flex items-center justify-center text-dark disabled:opacity-30" aria-label="Année suivante">
+            <svg width="16" height="16" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.2}><path d="M9 18l6-6-6-6" /></svg>
+          </button>
+        </div>
+      </div>
+
+      {/* Compteurs par type (touche = filtre) */}
+      <div className="grid grid-cols-5 gap-1.5">
+        {KINDS.map(k => (
+          <button key={k.key} onClick={() => onKind(k.key)} style={{ ...NOMIN, color: k.color, background: k.color + (kind === k.key ? '33' : '14'), borderColor: k.color + (kind === k.key ? 'AA' : '40') }}
+            className="h-11 rounded-[14px] border flex items-center justify-center gap-1.5">
+            <KindIcon kind={k.key} size={15} />
+            <span className="text-[14px] font-semibold text-dark">{counts[k.key]}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Heatmap de l'année */}
+      <div>
+        <div className="relative h-4 ml-3">
+          {monthCols.map(m => (
+            <span key={m.label} className="absolute text-[9px] text-muted" style={{ left: `${(m.col / weeks.length) * 100}%` }}>{m.label}</span>
+          ))}
+        </div>
+        <div className="flex gap-1">
+          <div className="flex flex-col justify-between py-[1px] text-[8px] text-muted w-2">
+            {['L', '', 'M', '', 'V', '', 'D'].map((l, i) => <span key={i} className="leading-none h-[5px] flex items-center">{l}</span>)}
+          </div>
+          <div className="flex-1 grid gap-[2px]" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
+            {weeks.map((col, ci) => (
+              <div key={ci} className="flex flex-col gap-[2px]">
+                {col.map((ds, ri) => {
+                  if (!ds) return <span key={ri} className="aspect-square" />
+                  const n = perDay[ds] ?? 0
+                  const sel = ds === day
+                  return (
+                    <button key={ri} onClick={() => n && onDay(ds)} disabled={!n} style={{ ...NOMIN, background: HEAT[Math.min(n, 4)] }}
+                      aria-label={`${fmtDay(ds)} : ${n} moment${n > 1 ? 's' : ''}`}
+                      className={`aspect-square rounded-[2px] ${sel ? 'ring-[1.5px] ring-dark' : ''} ${ds === todayStr ? 'outline outline-1 outline-[#FF8A4C]' : ''}`} />
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center justify-end gap-1 mt-2 text-[10px] text-muted">
+          <span className="mr-1">Moins</span>
+          {HEAT.map((c, i) => <span key={i} className="w-2.5 h-2.5 rounded-[2px]" style={{ background: c }} />)}
+          <span className="ml-1">Plus</span>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function KindFilter({ k, active, onClick, label }) {
+  return (
+    <button onClick={onClick} style={NOMIN}
+      className={`shrink-0 h-9 pl-2.5 pr-3 rounded-full border text-[12px] font-semibold flex items-center gap-1.5 ${active ? 'bg-primary text-on-primary border-transparent' : 'bg-elevated text-muted border-line-strong'}`}>
+      <span style={{ color: active ? undefined : k?.color }}><KindIcon kind={k?.key ?? 'all'} size={15} /></span>
+      {label ?? k.label}
+    </button>
+  )
+}
+
+// ─── Carte d'un moment ─────────────────────────────────────────────────────
+
+function Chip({ children, style, className = '' }) {
+  return <span style={style} className={`h-7 px-2.5 rounded-full bg-soft border border-line text-[12px] text-dark flex items-center gap-1.5 shrink-0 ${className}`}>{children}</span>
+}
+
+function MomentCard({ m, mine, profiles, onOpen }) {
+  const k = KIND[m.kind] ?? KIND.activite
+  const [showComment, setShowComment] = useState(false)
+  const others = mine ? (m.shared_with ?? []).map(id => profiles[id]).filter(Boolean) : [profiles[m.user_id]].filter(Boolean)
+  return (
+    <div className="relative">
+      {/* point sur la frise */}
+      <span className="absolute -left-[15px] top-5 w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: k.color }} />
+      <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface">
+        <div className="absolute inset-y-0 left-0 w-[3px]" style={{ background: k.color }} />
+        <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${k.color}1F, transparent 55%)` }} />
+        <button onClick={onOpen} className="relative w-full text-left p-4 pl-5 flex flex-col gap-2.5" style={NOMIN}>
+          <div className="flex items-start gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: k.color }}>{k.label} · {fmtDay(m.moment_date)}</p>
+              <p className="text-[17px] font-semibold tracking-tight text-dark leading-snug mt-0.5">
+                {m.title}
+                {m.detail && <span className="ml-2 align-middle inline-flex h-6 px-2 items-center rounded-full bg-soft border border-line text-[11px] font-medium text-muted">{m.detail}</span>}
+              </p>
+            </div>
+            <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: k.color + '26', color: k.color }}>
+              <KindIcon kind={m.kind} size={18} />
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {m.rating != null && <Chip><Star />{m.rating}/10</Chip>}
+            {m.loved && <Chip style={{ color: '#F0508C', borderColor: '#F0508C55', background: '#F0508C14' }}><Heart filled />Love</Chip>}
+            {m.platform && <Chip>{m.platform}</Chip>}
+            {m.location && <Chip><span className="text-muted"><Pin /></span>{m.location}</Chip>}
+            {others.length > 0 && <Chip><span className="text-muted"><People /></span>{mine ? 'avec ' : 'par '}{others.map(firstName).join(', ')}</Chip>}
+          </div>
+        </button>
+        {m.comment && (
+          <div className="relative px-5 pb-4 -mt-1">
+            <button onClick={() => setShowComment(s => !s)} style={NOMIN}
+              className="h-7 px-2.5 rounded-full bg-elevated border border-line-strong text-[12px] text-dark flex items-center gap-1.5">
+              <Bubble />Commentaire
+              <span className="w-1.5 h-1.5 rounded-full bg-[#3FD68A]" />
+            </button>
+            {showComment && <p className="mt-2 text-[13px] text-muted leading-relaxed whitespace-pre-line">{m.comment}</p>}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ─── Ajout / édition ───────────────────────────────────────────────────────
+
+function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
+  const editing = !!moment
+  const mine = !moment || moment.user_id === user.id
+  const [kind, setKind] = useState(moment?.kind ?? 'film')
+  const [title, setTitle] = useState(moment?.title ?? '')
+  const [date, setDate] = useState(moment?.moment_date ?? toDateStr(new Date()))
+  const [rating, setRating] = useState(moment?.rating ?? null)
+  const [detail, setDetail] = useState(moment?.detail ?? '')
+  const [platform, setPlatform] = useState(moment?.platform ?? '')
+  const [location, setLocation] = useState(moment?.location ?? '')
+  const [comment, setComment] = useState(moment?.comment ?? '')
+  const [loved, setLoved] = useState(moment?.loved ?? false)
+  const [shared, setShared] = useState(() => (moment?.shared_with ?? []).map(id => profiles[id] ?? { id }))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [confirmDel, setConfirmDel] = useState(false)
+
+  if (!mine) {
+    // Moment partagé par quelqu'un d'autre : lecture seule
+    const owner = profiles[moment.user_id]
+    return (
+      <BottomSheet onClose={onClose}>
+        <SheetTitle title={moment.title} subtitle={`Partagé par ${displayName(owner)}`} onClose={onClose} />
+        <MomentCard m={moment} mine={false} profiles={profiles} onOpen={() => {}} />
+      </BottomSheet>
+    )
+  }
+
+  const save = async () => {
+    if (!title.trim()) { setError('Donne un titre à ce moment.'); return }
+    setSaving(true)
+    const row = {
+      kind, title: title.trim(), moment_date: date, rating,
+      detail: detail.trim() || null, platform: platform.trim() || null, location: location.trim() || null,
+      comment: comment.trim() || null, loved, shared_with: shared.map(p => p.id), updated_at: new Date().toISOString(),
+    }
+    const { error: err } = editing
+      ? await supabase.from('timeline_moments').update(row).eq('id', moment.id)
+      : await supabase.from('timeline_moments').insert({ ...row, user_id: user.id })
+    if (err) { setSaving(false); setError('Enregistrement impossible : ' + err.message); return }
+    // Notifie les personnes nouvellement ajoutées
+    const before = new Set(moment?.shared_with ?? [])
+    const added = shared.filter(p => !before.has(p.id))
+    if (added.length) {
+      await supabase.from('notifications').insert(added.map(p => ({
+        user_id: p.id, type: 'timeline_shared', read: false,
+        message: `${me ? displayName(me) : 'Quelqu’un'} a partagé un moment avec toi : ${title.trim()}`,
+      })))
+    }
+    onSaved()
+  }
+
+  const del = async () => {
+    await supabase.from('timeline_moments').delete().eq('id', moment.id)
+    onSaved()
+  }
+
+  return (
+    <BottomSheet onClose={onClose}>
+      <SheetTitle title={editing ? 'Modifier le moment' : 'Nouveau moment'} onClose={onClose} />
+
+      <div className="grid grid-cols-5 gap-1.5">
+        {KINDS.map(k => (
+          <button key={k.key} onClick={() => setKind(k.key)} style={{ ...NOMIN, color: kind === k.key ? k.color : undefined, background: kind === k.key ? k.color + '22' : undefined, borderColor: kind === k.key ? k.color + '99' : undefined }}
+            className={`h-[60px] rounded-[16px] border flex flex-col items-center justify-center gap-1 ${kind === k.key ? '' : 'bg-soft border-line text-muted'}`}>
+            <KindIcon kind={k.key} size={18} />
+            <span className={`text-[10px] font-semibold ${kind === k.key ? 'text-dark' : ''}`}>{k.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <TextField label="Titre" required value={title} onChange={e => { setTitle(e.target.value); setError('') }} placeholder={kind === 'activite' ? 'Astérix avec Minou' : 'Blue Eye Samurai'} />
+
+      <div className="grid grid-cols-2 gap-3">
+        <DateField label="Date" value={date} onChange={e => setDate(e.target.value)} />
+        <TextField label="Précision" value={detail} onChange={e => setDetail(e.target.value)} placeholder={DETAIL_HINT[kind]} />
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <FieldLabel>Note</FieldLabel>
+        <div className="flex gap-1">
+          {Array.from({ length: 11 }, (_, n) => (
+            <button key={n} onClick={() => setRating(rating === n ? null : n)} style={NOMIN}
+              className={`flex-1 h-10 rounded-[10px] text-[13px] font-semibold ${rating != null && n <= rating ? 'bg-[#FFC23D] text-black' : 'bg-soft text-muted'}`}>{n}</button>
+          ))}
+        </div>
+        <p className="text-[11px] text-accent">{rating == null ? 'Pas de note (touche un chiffre)' : `${rating}/10 · retouche pour enlever`}</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <TextField label="Plateforme" value={platform} onChange={e => setPlatform(e.target.value)} placeholder={PLATFORM_HINT[kind] || 'Optionnel'} />
+        <TextField label="Lieu" value={location} onChange={e => setLocation(e.target.value)} placeholder="Optionnel" />
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <FieldLabel>Commentaire</FieldLabel>
+        <textarea value={comment} onChange={e => setComment(e.target.value)} rows={3} placeholder="Ce que tu en as pensé, un souvenir…"
+          className="bg-soft border border-transparent focus:border-line-strong rounded-[12px] px-4 py-3 text-[14px] text-dark outline-none placeholder:text-accent resize-none" />
+      </div>
+
+      <button onClick={() => setLoved(l => !l)} style={{ color: loved ? '#F0508C' : undefined, borderColor: loved ? '#F0508C88' : undefined, background: loved ? '#F0508C14' : undefined }}
+        className={`h-12 rounded-full border flex items-center justify-center gap-2 text-[14px] font-semibold ${loved ? '' : 'bg-soft border-line text-muted'}`}>
+        <Heart size={16} filled={loved} />{loved ? 'Coup de cœur' : 'Marquer comme coup de cœur'}
+      </button>
+
+      <SharePicker user={user} shared={shared} onChange={setShared} />
+
+      {error && <p className="text-[13px]" style={{ color: CORAL }}>{error}</p>}
+
+      <button onClick={save} disabled={saving} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
+        {saving ? 'Enregistrement…' : editing ? 'Enregistrer' : 'Ajouter à la timeline'}
+      </button>
+      {editing && (confirmDel ? (
+        <div className="flex gap-2">
+          <button onClick={() => setConfirmDel(false)} className="flex-1 h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Annuler</button>
+          <button onClick={del} className="flex-1 h-11 rounded-full text-[13px] font-semibold text-white" style={{ background: CORAL }}>Supprimer</button>
+        </div>
+      ) : (
+        <button onClick={() => setConfirmDel(true)} className="h-11 rounded-full border text-[13px] font-semibold" style={{ color: CORAL, borderColor: CORAL + '55' }}>Supprimer le moment</button>
+      ))}
+    </BottomSheet>
+  )
+}
+
+function SheetTitle({ title, subtitle, onClose }) {
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-[20px] font-semibold tracking-tight text-dark">{title}</p>
+        {subtitle && <p className="text-[12px] text-muted mt-0.5">{subtitle}</p>}
+      </div>
+      <button onClick={onClose} className="w-9 h-9 rounded-full bg-soft flex items-center justify-center text-muted shrink-0" style={NOMIN} aria-label="Fermer">
+        <svg width="16" height="16" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.2}><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+  )
+}
+
+// Partage avec d'autres utilisateurs (recherche par nom dans profiles)
+function SharePicker({ user, shared, onChange }) {
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState([])
+  useEffect(() => {
+    const term = q.trim()
+    if (!term) { setResults([]); return }
+    const t = setTimeout(async () => {
+      const safe = term.replace(/[%,()]/g, '')
+      const { data } = await supabase.from('profiles').select('id, first_name, last_name, display_name')
+        .neq('id', user.id)
+        .or(`display_name.ilike.%${safe}%,first_name.ilike.%${safe}%,last_name.ilike.%${safe}%`)
+        .limit(5)
+      setResults((data ?? []).filter(p => !shared.some(s => s.id === p.id)))
+    }, 300)
+    return () => clearTimeout(t)
+  }, [q, user, shared])
+
+  return (
+    <div className="flex flex-col gap-2">
+      <FieldLabel>Partager avec</FieldLabel>
+      {shared.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {shared.map(p => (
+            <span key={p.id} className="h-8 pl-3 pr-1.5 rounded-full bg-soft border border-line text-[12px] font-medium text-dark flex items-center gap-1.5">
+              {p.first_name || p.display_name ? displayName(p) : 'Utilisateur'}
+              <button onClick={() => onChange(shared.filter(s => s.id !== p.id))} style={NOMIN} className="w-5 h-5 rounded-full bg-elevated flex items-center justify-center text-muted" aria-label="Retirer">
+                <svg width="10" height="10" viewBox="0 0 24 24" {...STROKE} strokeWidth={3}><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="bg-soft rounded-[12px] h-12 flex items-center gap-2 px-4">
+        <span className="text-muted"><People size={16} /></span>
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher une personne"
+          className="flex-1 min-w-0 bg-transparent text-[14px] text-dark outline-none placeholder:text-accent" />
+      </div>
+      {results.length > 0 && (
+        <div className="rounded-[16px] border border-line overflow-hidden">
+          {results.map(p => (
+            <button key={p.id} onClick={() => { onChange([...shared, p]); setQ('') }}
+              className="w-full h-12 px-4 flex items-center justify-between text-left border-b border-line last:border-0 bg-surface">
+              <span className="text-[14px] text-dark">{displayName(p)}</span>
+              <span className="text-[12px] font-semibold text-accent">Ajouter</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

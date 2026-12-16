@@ -8,7 +8,7 @@ import BottomSheet from './BottomSheet'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
-const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/collection', '/sport', '/kitchen']
+const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/timeline', '/collection', '/sport', '/kitchen']
 
 const NAV_ITEMS = [
   {
@@ -53,6 +53,15 @@ const NAV_ITEMS = [
     icon: (active) => (
       <svg width="20" height="20" viewBox="0 0 24 24" fill={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'}>
         <path d="M20 3h-1V1h-2v2H7V1H5v2H4C2.9 3 2 3.9 2 5v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V8h16v13zM9 10H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2zm-8 4H7v2h2v-2zm4 0h-2v2h2v-2zm4 0h-2v2h2v-2z"/>
+      </svg>
+    ),
+  },
+  {
+    path: '/timeline',
+    label: 'Timeline',
+    icon: (active) => (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 3v18" /><circle cx="6" cy="7" r="2.2" fill={active ? 'rgb(var(--color-dark))' : 'none'} /><circle cx="6" cy="17" r="2.2" /><path d="M11 7h9M11 17h6" />
       </svg>
     ),
   },

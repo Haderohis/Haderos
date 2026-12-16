@@ -27,6 +27,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 | `/sport` | Sport | Oui |
 | `/calendar` | Calendrier | Oui |
 | `/kitchen` | Cuisine (frigo, courses, repas) | Oui |
+| `/timeline` | Timeline (moments de vie partageables) | Oui |
 | `/goals` | Liste des objectifs (entrée « Objectifs » du menu) | Oui |
 | `/goals/:id` | Objectif (écran selon le type, ex. Master TFT) | Oui |
 
@@ -47,7 +48,8 @@ src/
 │   ├── Collection.jsx       # Collection perso (mangas + comics) avec partage
 │   ├── Sport.jsx            # Suivi sport : calendrier semaine, exercices, séries
 │   ├── Calendar.jsx         # Calendrier partagé : événements perso/partagés, vues mois ; sous le jour sélectionné, cartes Kaizen façon TomorrowCard de l’accueil : EventCard (pastille couleur de l’événement, kicker heure/période, actions rondes ; ancien rendu gardé pour Cottagecore) et encart sport (SportDayCard : SEULEMENT les muscles ciblés, ex. « Pectoraux · Cardio », → /sport ; l’utilisateur l’a voulu très simple) si une séance terminée existe ce jour-là
-│   └── Kitchen.jsx          # Cuisine : frigo (stock), liste de courses, repas
+│   ├── Kitchen.jsx          # Cuisine : frigo (stock), liste de courses, repas
+│   └── Timeline.jsx         # Timeline : moments de vie (film, série, activité, jeu, livre), partage
 ├── components/
 │   ├── AppHeader.jsx        # Header partagé (menu + notifications) — prop titleExtra
 │   ├── Drawer.jsx           # Menu navigation latéral (fixed, nav scrollable)
@@ -78,6 +80,7 @@ supabase/
 ├── sport_add_muscle.sql                # ALTER sport_exercises ADD COLUMN muscle text
 ├── sport_templates_migration.sql       # Table sport_templates (séances types) + RLS
 ├── kitchen_migration.sql               # Tables pantry_items, shopping_items, meals + RLS
+├── timeline_migration.sql              # Table timeline_moments + RLS (lecture si partagé)
 ├── goals_migration.sql                 # Tables goals + tft_games (objectifs, reviews TFT) + RLS
 ├── goals_riot_sync.sql                 # tft_games : parties importées de Riot (review/rang facultatifs)
 ├── goals_sets_champions.sql            # tft_games.set_number + units (champions), un objectif par type
@@ -120,7 +123,7 @@ RLS : SELECT/INSERT si lié à une dépense accessible. DELETE si payer ou debto
 
 ### `notifications`
 `id` · `user_id` · `type` · `message` · `read` · `data` (jsonb) · `created_at`
-Types : `new_expense` · `reimbursement` · `collection_share_request` · `collection_share_accepted` · `calendar_share_request` · `calendar_share_accepted` · `calendar_event_shared`
+Types : `timeline_shared` (message simple) · `new_expense` · `reimbursement` · `collection_share_request` · `collection_share_accepted` · `calendar_share_request` · `calendar_share_accepted` · `calendar_event_shared`
 - `collection_share_request` / `calendar_share_request` : `data = { share_id, owner_id, recipient_name }`
 - `calendar_event_shared` : message simple, pas de `data`
 RLS : SELECT/UPDATE par `user_id` ; INSERT par tout utilisateur authentifié.
@@ -186,7 +189,7 @@ Toutes les tables ont RLS activé.
 
 ## Onglets masquables (Réglages → Onglets)
 
-- `lib/tabs.js` : `REQUIRED_TABS` (Accueil, Calendrier, toujours affichés) et `OPTIONAL_TABS` (Collection, Sport, Cuisine, Objectifs). `useHiddenTabs()` lit/écrit localStorage `tools_hidden_tabs` (par appareil).
+- `lib/tabs.js` : `REQUIRED_TABS` (Accueil, Calendrier, toujours affichés) et `OPTIONAL_TABS` (Timeline, Collection, Sport, Cuisine, Objectifs). `useHiddenTabs()` lit/écrit localStorage `tools_hidden_tabs` (par appareil).
 - Drawer filtre aussi par `isHidden` (en plus de `VISIBLE_PATHS`). Accueil : Sport masqué → pas de `SportCard` ; Objectifs masqué → pas de `GoalsCard`. Un nouvel onglet optionnel s'ajoute dans `OPTIONAL_TABS`.
 
 ## États vides (règle permanente)
@@ -288,6 +291,15 @@ Ajoutée 2026-12. Tables `pantry_items` (stock du frigo : `name`, `quantity` num
 - **Courses** : ajout rapide (suggestions depuis le frigo), coches = « dans le panier ». « Valider les courses (N) » → feuille quantité / unité / péremption par produit coché → ajouté au stock du même produit (pantry_item_id ou même nom + unité ; on garde la péremption la plus proche) sinon nouveau produit, puis les lignes validées sont supprimées et on bascule sur Frigo.
 - **Portions par repas** (carte repliable en haut de Repas, `PORTIONS`) : repères féculents / protéines, déplacés depuis Sport (le « i » du header Sport a été retiré).
 - **Repas** : groupés par jour (30 derniers jours). Feuille « Nouveau repas » : nom, date, type, ingrédients du frigo (pas selon l'unité, plafonnés au stock, triés par péremption). Enregistrer retire les quantités du stock ; un produit qui tombe à 0 est ajouté automatiquement à la liste de courses. Supprimer un repas : « remettre au frigo » (restaure les quantités) ou non.
+
+## Page Timeline (`/timeline`)
+
+Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (fichier XAKaUmVpNmLPE4bcTP8ETn, nœud 8:102), **adaptée au style Kaizen** (consigne : s'inspirer du Figma mais garder le design actuel de l'app). Appareil photo / photos prévus plus tard.
+- Table `timeline_moments` (`kind` film|serie|activite|jeu|livre, `title`, `moment_date`, `rating` 0–10 nullable, `detail` ex. « Saison 2 », `platform`, `location`, `comment`, `loved`, `shared_with uuid[]`). RLS : lecture si créateur ou dans `shared_with`, écriture créateur seul. Migration `supabase/timeline_migration.sql` ; si absente, carte « Table à créer ».
+- Encart de l'année : nombre de moments, compteurs par type (touche = filtre), heatmap façon GitHub (semaines en colonnes, toucher un jour = filtre par jour), flèches d'année.
+- Recherche collante (titre, précision, plateforme, lieu, commentaire, type, personnes) + chips de type. Frise groupée par année (pilule année + trait vertical + point couleur du type).
+- `MomentCard` : bord + kicker à la couleur du type (`KINDS`), chips note / Love / plateforme / lieu / « avec X » ou « par X », bouton « Commentaire » qui déplie. Toucher = édition (moment d'un autre = lecture seule).
+- Partage : recherche dans `profiles`, notification `timeline_shared` aux nouvelles personnes.
 
 ## Page Checklist (`/checklist`)
 

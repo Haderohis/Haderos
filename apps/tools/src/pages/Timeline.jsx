@@ -455,6 +455,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
   const [date, setDate] = useState(moment?.moment_date ?? toDateStr(new Date()))
   const [rating, setRating] = useState(moment?.rating ?? null)
   const [platinum, setPlatinum] = useState(moment ? isPlatinum(moment) : false)
+  const lockPlatform = kind === 'jeu' && platinum
   const [platform, setPlatform] = useState(moment?.platform ?? '')
   const [location, setLocation] = useState(moment?.location ?? '')
   const [comment, setComment] = useState(moment?.comment ?? '')
@@ -483,7 +484,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
     setSaving(true)
     const row = {
       kind, title: title.trim(), moment_date: date, rating,
-      detail: kind === 'jeu' && platinum ? 'Platine' : null, platform: platform.trim() || null, location: location.trim() || null,
+      detail: kind === 'jeu' && platinum ? 'Platine' : null, platform: lockPlatform ? 'PlayStation' : platform.trim() || null, location: location.trim() || null,
       comment: comment.trim() || null, loved, shared_with: shared.map(p => p.id), updated_at: new Date().toISOString(),
     }
     // Photo seulement pour une activité ; la colonne n'est envoyée que si besoin (migration timeline_photo.sql)
@@ -533,7 +534,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
       <DateField label="Date" value={date} onChange={e => setDate(e.target.value)} />
 
       {kind === 'jeu' && (
-        <button onClick={() => setPlatinum(p => !p)} style={{ color: platinum ? '#9FD8F0' : undefined, borderColor: platinum ? '#9FD8F088' : undefined, background: platinum ? '#9FD8F014' : undefined }}
+        <button onClick={() => { const on = !platinum; setPlatinum(on); if (on) setPlatform('PlayStation') }} style={{ color: platinum ? '#9FD8F0' : undefined, borderColor: platinum ? '#9FD8F088' : undefined, background: platinum ? '#9FD8F014' : undefined }}
           className={`h-12 rounded-[14px] border px-4 flex items-center gap-3 text-[14px] font-semibold ${platinum ? '' : 'bg-soft border-line text-muted'}`}>
           <Trophy size={18} />
           <span className="flex-1 text-left">Platiné</span>
@@ -556,7 +557,9 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="Plateforme" value={platform} onChange={e => setPlatform(e.target.value)} placeholder={PLATFORM_HINT[kind] || 'Optionnel'} />
+        {/* Platine = trophée PlayStation : plateforme imposée */}
+        <TextField label="Plateforme" value={lockPlatform ? 'PlayStation' : platform} onChange={e => setPlatform(e.target.value)}
+          disabled={lockPlatform} placeholder={PLATFORM_HINT[kind] || 'Optionnel'} style={lockPlatform ? { opacity: 0.6 } : undefined} />
         <TextField label="Lieu" value={location} onChange={e => setLocation(e.target.value)} placeholder="Optionnel" />
       </div>
 

@@ -324,35 +324,18 @@ function CalendarShareSheet({ onClose, user }) {
 }
 
 // ── Page principale ────────────────────────────────────────────────────────────
-// Encart du jour sélectionné : séance de sport terminée ce jour-là
-function SportDayCard({ session, onOpen }) {
-  const { exercises } = session
-  const totalSets = exercises.reduce((n, e) => n + e.sets, 0)
-  const cardio = exercises.some(e => e.type === 'cardio')
-  const strength = exercises.some(e => e.type === 'strength')
-  const kind = cardio && strength ? 'Muscu + cardio' : cardio ? 'Cardio' : 'Musculation'
+// Encart du jour sélectionné : juste les muscles ciblés par la séance faite ce jour-là
+const MUSCLE_LABELS = { pectoraux: 'Pectoraux', biceps: 'Biceps', triceps: 'Triceps', dos: 'Dos', jambes: 'Jambes', epaules: 'Épaules', abdos: 'Abdos', cardio: 'Cardio' }
+
+function SportDayCard({ muscles, onOpen }) {
   return (
-    <button onClick={onOpen} className="w-full mt-3 rounded-[24px] bg-surface border border-line p-4 text-left flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-aurora flex items-center justify-center shrink-0">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-on-primary))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
-          </svg>
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-[11px] font-semibold tracking-[0.08em] uppercase text-aurora w-fit">Séance de sport faite</p>
-          <p className="text-[15px] font-semibold text-dark leading-tight truncate">{session.name || kind}</p>
-          <p className="text-[12px] text-muted">{exercises.length} exercice{exercises.length > 1 ? 's' : ''} · {totalSets} série{totalSets > 1 ? 's' : ''}{session.name ? ` · ${kind}` : ''}</p>
-        </div>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="rgb(var(--color-muted))" className="shrink-0"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z" /></svg>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {exercises.map((e, i) => (
-          <span key={i} className="h-7 px-2.5 rounded-full bg-soft border border-line text-[12px] text-dark flex items-center gap-1.5">
-            {e.name}<span className="text-muted">{e.type === 'cardio' ? '' : `× ${e.sets}`}</span>
-          </span>
-        ))}
-      </div>
+    <button onClick={onOpen} className="w-full mt-3 rounded-[20px] bg-surface border border-line px-4 py-3 text-left flex items-center gap-3">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-accent))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+        <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
+      </svg>
+      <p className="flex-1 min-w-0 text-[14px] font-semibold text-dark truncate">
+        {muscles.length ? muscles.map(m => MUSCLE_LABELS[m] ?? m).join(' · ') : 'Séance de sport'}
+      </p>
     </button>
   )
 }
@@ -423,7 +406,7 @@ export default function Calendar() {
     const sessionIds = sessions.map(s => s.id)
     const { data: exercises } = await supabase
       .from('sport_exercises')
-      .select('session_id, name, type, position, sport_sets(id)')
+      .select('session_id, type, muscle, sport_sets(id)')
       .in('session_id', sessionIds)
     const byDate = {}
     const details = {}
@@ -434,11 +417,7 @@ export default function Calendar() {
       const hasCardio = exos.some(e => e.type === 'cardio')
       byDate[s.session_date] = hasCardio ? 'cardio' : 'strength'
       // Détail pour l'encart « Séance de sport » du jour sélectionné
-      details[s.session_date] = {
-        name: s.name,
-        exercises: [...exos].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-          .map(e => ({ name: e.name, type: e.type, sets: (e.sport_sets ?? []).length })),
-      }
+      details[s.session_date] = [...new Set(exos.map(e => e.type === 'cardio' ? 'cardio' : e.muscle).filter(Boolean))]
     }
     setSportDays(byDate)
     setSportDetails(details)
@@ -854,7 +833,7 @@ export default function Calendar() {
             )}
 
             {sportDetails[selectedDay] && (
-              <SportDayCard session={sportDetails[selectedDay]} onOpen={() => navigate('/sport')} />
+              <SportDayCard muscles={sportDetails[selectedDay]} onOpen={() => navigate('/sport')} />
             )}
 
             {selectedEvents.length > 0 && (

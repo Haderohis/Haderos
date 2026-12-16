@@ -367,7 +367,7 @@ function MomentCard({ m, mine, profiles, onOpen }) {
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {m.rating != null && <Chip><Star /><span className="font-semibold" style={{ color: ratingColor(m.rating) }}>{m.rating}</span>/10</Chip>}
+            {m.rating != null && m.kind !== 'activite' && <Chip><Star /><span className="font-semibold" style={{ color: ratingColor(m.rating) }}>{m.rating}</span>/10</Chip>}
             {isPlatinum(m) && <Chip style={{ color: '#9FD8F0', borderColor: '#9FD8F055', background: '#9FD8F014' }}><Trophy />Platine</Chip>}
             {m.loved && <Chip style={{ color: '#F0508C', borderColor: '#F0508C55', background: '#F0508C14' }}><Heart filled />Love</Chip>}
             {m.platform && <Chip>{m.platform}</Chip>}
@@ -402,7 +402,7 @@ function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
 
       {m.photo && <img src={m.photo} alt="" className="w-full max-h-[50dvh] object-cover rounded-[20px] border border-line" />}
 
-      {m.rating != null && (
+      {m.rating != null && m.kind !== 'activite' && (
         <div className="flex items-center gap-3">
           <p className="text-[34px] font-semibold leading-none tracking-tight" style={{ color: ratingColor(m.rating) }}>{m.rating}<span className="text-[16px] text-muted font-medium">/10</span></p>
           <div className="flex-1 h-2 rounded-full bg-soft overflow-hidden">
@@ -471,7 +471,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
     if (!title.trim()) { setError('Donne un titre à ce moment.'); return }
     setSaving(true)
     const row = {
-      kind, title: title.trim(), moment_date: date, rating,
+      kind, title: title.trim(), moment_date: date, rating: kind === 'activite' ? null : rating, // pas de note pour une activité
       detail: kind === 'jeu' && platinum ? 'Platine' : null, platform: lockPlatform ? 'PlayStation' : platform.trim() || null, location: location.trim() || null,
       comment: comment.trim() || null, loved, shared_with: shared.map(p => p.id), updated_at: new Date().toISOString(),
     }
@@ -532,7 +532,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
         </button>
       )}
 
-      <div className="flex flex-col gap-1">
+      {kind !== 'activite' && <div className="flex flex-col gap-1">
         <FieldLabel>Note</FieldLabel>
         <div className="flex gap-1">
           {Array.from({ length: 11 }, (_, n) => (
@@ -542,7 +542,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
           ))}
         </div>
         <p className="text-[11px] text-accent">{rating == null ? 'Pas de note (touche un chiffre)' : `${rating}/10 · retouche pour enlever`}</p>
-      </div>
+      </div>}
 
       <div className="grid grid-cols-2 gap-3">
         {/* Platine = trophée PlayStation : plateforme imposée */}

@@ -19,8 +19,15 @@ const CORAL = '#FF5A5F'
 
 const KIND = Object.fromEntries(KINDS.map(k => [k.key, k]))
 
-// Note 0 → 10 : rouge → orange → jaune → vert
-const ratingColor = (n) => `hsl(${Math.round((n / 10) * 135)} 80% 56%)`
+// Note 0 → 10 dans la palette de l'app : corail (critique) → orange → rose → lavande → bleu aurore
+const RATING_STOPS = ['#FF5A5F', '#FF8A4C', '#F3A6C8', '#B7A9F7', '#7FD4F0']
+const ratingColor = (n) => {
+  const t = (Math.max(0, Math.min(10, n)) / 10) * (RATING_STOPS.length - 1)
+  const i = Math.min(RATING_STOPS.length - 2, Math.floor(t)); const f = t - i
+  const hex = (h) => [1, 3, 5].map(j => parseInt(h.slice(j, j + 2), 16))
+  const a = hex(RATING_STOPS[i]); const b = hex(RATING_STOPS[i + 1])
+  return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * f)).join(' ')})`
+}
 const isPlatinum = (m) => m.kind === 'jeu' && /^platin/i.test(m.detail ?? '')
 
 const PLATFORM_HINT = { film: 'Cinéma, Netflix…', serie: 'Netflix, Prime…', activite: '', jeu: 'PlayStation, Switch…', livre: 'Papier, Kindle…' }
@@ -344,7 +351,7 @@ function MomentCard({ m, mine, profiles, onOpen }) {
   return (
     <div className="relative">
       {/* point sur la frise */}
-      <span className="absolute -left-[15px] top-5 w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: k.color }} />
+      <span className="absolute -left-[15px] top-1/2 -mt-[4.5px] w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: k.color }} />
       <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface">
         {m.photo ? (
           <img src={m.photo} alt="" className="absolute inset-y-0 right-0 w-[48%] h-full object-cover pointer-events-none"

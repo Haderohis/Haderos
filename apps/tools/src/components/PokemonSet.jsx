@@ -11,7 +11,7 @@ import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 // Objectif « Master Set Pokémon » (kind = 'pokemon_master_set') : une carte japonaise (AR, SAR ou V full art) par Pokémon.
 // Tout est dans goals.config (pas de table) :
-//   slots: { [dex]: { card: id TCGdex | null, owned: bool, price, currency: 'EUR'|'JPY', offer: { price, currency } | null } }
+//   slots: { [dex]: { card: id TCGdex | null, owned: bool, price, currency: 'EUR'|'JPY', offer: { price, currency } | null, place: texte (lieu où la carte a été vue) | null } }
 //   jpy_rate: taux ¥ → € saisi à la main (sinon taux BCE du jour, sinon DEFAULT_JPY_EUR)
 
 const CORAL = '#FF5A5F'
@@ -518,6 +518,7 @@ function GuideRow({ w, name, base, loading, rate, onSlot, onOpen }) {
   const offer = w.slot.offer ?? {}
   const [price, setPrice] = useState(offer.price ?? '')
   const [currency, setCurrency] = useState(offer.currency ?? 'JPY')
+  const [place, setPlace] = useState(w.slot.place ?? '')
   const save = (p, c) => onSlot(w.dex, { offer: p === '' ? null : { price: Number(p), currency: c } })
   return (
     <div className="rounded-[24px] bg-surface border border-line p-3.5 flex flex-col gap-3">
@@ -537,13 +538,49 @@ function GuideRow({ w, name, base, loading, rate, onSlot, onOpen }) {
       <PriceInput label="Prix trouvé" price={price} currency={currency} rate={rate} base={base}
         onPrice={(v) => { setPrice(v); save(v, currency) }}
         onCurrency={(c) => { setCurrency(c); save(price, c) }} />
+      <PlaceInput value={place} onChange={(v) => { setPlace(v); onSlot(w.dex, { place: v.trim() ? v : null }) }} />
       <button
-        onClick={() => onSlot(w.dex, { owned: true, price: null, offer: null })}
+        onClick={() => onSlot(w.dex, { owned: true, price: null, offer: null, place: null })}
         className="h-10 rounded-full bg-elevated border border-line-strong text-[13px] font-semibold text-dark"
       >
         Achetée · mettre dans le classeur
       </button>
     </div>
+  )
+}
+
+// Lieu où la carte a été vue (boutique, salon, site…) pour pouvoir y retourner.
+// Un lien web s'ouvre tel quel, sinon le lieu s'ouvre dans Maps.
+function PlaceInput({ value, onChange }) {
+  const v = value.trim()
+  const isUrl = /^https?:\/\//i.test(v)
+  const href = isUrl ? v : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v)}`
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[12px] font-medium text-muted">Où je l’ai vue</span>
+      <div className="flex gap-2">
+        <div className="flex-1 min-w-0 h-11 rounded-[14px] bg-elevated border border-line px-3 flex items-center gap-2">
+          <PinIcon />
+          <input type="text" value={value} onChange={e => onChange(e.target.value)} placeholder="Boutique, salon, lien…"
+            className="flex-1 min-w-0 bg-transparent text-[15px] text-dark outline-none placeholder:text-muted" />
+        </div>
+        {v && (
+          <a href={href} target="_blank" rel="noreferrer"
+            className="h-11 px-4 rounded-full bg-primary text-on-primary text-[13px] font-semibold flex items-center shrink-0">
+            {isUrl ? 'Ouvrir' : 'Y aller'}
+          </a>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function PinIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted shrink-0">
+      <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </svg>
   )
 }
 

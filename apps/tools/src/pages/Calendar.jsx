@@ -329,14 +329,55 @@ const MUSCLE_LABELS = { pectoraux: 'Pectoraux', biceps: 'Biceps', triceps: 'Tric
 
 function SportDayCard({ muscles, onOpen }) {
   return (
-    <button onClick={onOpen} className="w-full mt-3 rounded-[20px] bg-surface border border-line px-4 py-3 text-left flex items-center gap-3">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-accent))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
-        <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
-      </svg>
-      <p className="flex-1 min-w-0 text-[14px] font-semibold text-dark truncate">
-        {muscles.length ? muscles.map(m => MUSCLE_LABELS[m] ?? m).join(' · ') : 'Séance de sport'}
-      </p>
+    <button onClick={onOpen} className="relative overflow-hidden w-full mt-3 text-left rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5">
+      <div className="absolute inset-0 bg-aurora opacity-[0.08] pointer-events-none" />
+      <div className="relative w-11 h-11 shrink-0 rounded-full bg-aurora flex items-center justify-center">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
+        </svg>
+      </div>
+      <div className="relative flex-1 min-w-0">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Séance faite</p>
+        <p className="mt-0.5 text-[15px] font-semibold tracking-tight text-dark truncate">
+          {muscles.length ? muscles.map(m => MUSCLE_LABELS[m] ?? m).join(' · ') : 'Sport'}
+        </p>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="relative shrink-0"><path d="M9 18l6-6-6-6" /></svg>
     </button>
+  )
+}
+
+// Carte d'un événement (thème Kaizen) : même famille que les cartes de l'accueil.
+// Pastille ronde à la couleur de l'événement, kicker heure/période, titre, actions discrètes.
+function EventCard({ e, color, partnerFirstName, onEdit, onDelete }) {
+  const when = [e.start_time && e.start_time.slice(0, 5), e.end_date && fmtDateRange(e.event_date, e.end_date)].filter(Boolean).join(' · ')
+  const badge = e.isMine && e.is_shared ? (partnerFirstName ? `${partnerFirstName} participe` : "Partagé") : !e.isMine && e.is_shared ? 'Je participe' : !e.isMine ? e.partnerName : null
+  return (
+    <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5">
+      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${color.replace(/[\d.]+\)$/, '0.16)')}, transparent 60%)` }} />
+      <div className="relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center" style={{ background: color }}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          {e.start_time
+            ? <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>
+            : <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>}
+        </svg>
+      </div>
+      <div className="relative flex-1 min-w-0">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted truncate">{when || 'Toute la journée'}</p>
+        <p className="mt-0.5 text-[15px] font-semibold tracking-tight text-dark leading-snug">{e.title}</p>
+        {badge && <span className="inline-flex mt-1.5 h-6 px-2.5 items-center rounded-full bg-soft border border-line text-[11px] font-medium text-dark">{badge}</span>}
+      </div>
+      {e.isMine && (
+        <div className="relative flex items-center gap-1 shrink-0">
+          <button onClick={onEdit} aria-label="Modifier" style={{ minWidth: 0, minHeight: 0 }} className="w-9 h-9 rounded-full bg-elevated border border-line flex items-center justify-center">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+          </button>
+          <button onClick={onDelete} aria-label="Supprimer" style={{ minWidth: 0, minHeight: 0 }} className="w-9 h-9 rounded-full bg-elevated border border-line flex items-center justify-center">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -839,6 +880,10 @@ export default function Calendar() {
             {selectedEvents.length > 0 && (
               <div className="flex flex-col gap-3">
                 {selectedEvents.map((e) => {
+                  if (!isCottagecore) return (
+                    <EventCard key={e.id} e={e} color={getEventColor(e.color, e.isMine, false).bar} partnerFirstName={partnerFirstName}
+                      onEdit={() => openEditEvent(e)} onDelete={() => handleDeleteEvent(e.id)} />
+                  )
                   const decoIdx = parseInt(String(e.id).replace(/-/g, '').slice(-2), 16) % 4
                   return (
                     <div

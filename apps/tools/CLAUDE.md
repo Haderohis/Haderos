@@ -46,7 +46,7 @@ src/
 │   ├── Dashboard.jsx
 │   ├── Collection.jsx       # Collection perso (mangas + comics) avec partage
 │   ├── Sport.jsx            # Suivi sport : calendrier semaine, exercices, séries
-│   ├── Calendar.jsx         # Calendrier partagé : événements perso/partagés, vues mois ; sous le jour sélectionné, petit encart sport (SportDayCard : SEULEMENT les muscles ciblés, ex. « Pectoraux · Cardio », → /sport ; l’utilisateur l’a voulu très simple) si une séance terminée existe ce jour-là
+│   ├── Calendar.jsx         # Calendrier partagé : événements perso/partagés, vues mois ; sous le jour sélectionné, cartes Kaizen façon TomorrowCard de l’accueil : EventCard (pastille couleur de l’événement, kicker heure/période, actions rondes ; ancien rendu gardé pour Cottagecore) et encart sport (SportDayCard : SEULEMENT les muscles ciblés, ex. « Pectoraux · Cardio », → /sport ; l’utilisateur l’a voulu très simple) si une séance terminée existe ce jour-là
 │   └── Kitchen.jsx          # Cuisine : frigo (stock), liste de courses, repas
 ├── components/
 │   ├── AppHeader.jsx        # Header partagé (menu + notifications) — prop titleExtra

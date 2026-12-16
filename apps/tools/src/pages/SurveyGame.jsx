@@ -18,20 +18,6 @@ const MAX_STRIKES = 3
 const LS_GAME = 'survey_game'
 const LS_QUESTIONS = 'survey_questions'
 
-const norm = (s) => (s ?? '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-  .replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
-  .replace(/\b(le|la|les|un|une|des|du|de|d|l)\b/g, '').replace(/\s+/g, ' ').trim()
-  .replace(/s\b/g, '') // pluriel simple
-
-function matchAnswer(guess, answers, revealed) {
-  const g = norm(guess)
-  if (!g) return -1
-  return answers.findIndex((a, i) => !revealed.includes(i) && [a.text, ...(a.alias ?? [])].some(t => {
-    const n = norm(t)
-    return n === g || (g.length >= 4 && (n.includes(g) || g.includes(n)))
-  }))
-}
-
 function shuffle(arr) {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
@@ -116,7 +102,27 @@ export default function SurveyGame() {
 
 // État d'une nouvelle manche : l'équipe qui commence tourne à chaque manche
 function newRound(round, nTeams) {
-  return { active: round % nTeams, revealed: [], strikes: 0, phase: 'play', pot: 0, steal: null, winner: null }
+  return { start: round % nTeams, log: [], phase: 'play' }
+}
+
+// Rejoue le journal de la manche (réponses attribuées, fautes, changements de tour) :
+// permet l'annulation et garde l'état simple à sauvegarder.
+function deriveRound(game, nAnswers) {
+  const n = game.teams.length
+  const found = {}
+  const strikes = Array(n).fill(0)
+  const pts = Array(n).fill(0)
+  let active = game.start ?? 0
+  const out = (t) => strikes[t] >= MAX_STRIKES
+  const nextFrom = (t) => { for (let k = 1; k <= n; k++) { const c = (t + k) % n; if (!out(c)) return c } return -1 }
+  for (const a of game.log ?? []) {
+    if (a.type === 'turn') active = a.team
+    else if (a.type === 'ans') { found[a.i] = a.team; active = nextFrom(a.team) }
+    else if (a.type === 'ko') { strikes[a.team]++; active = nextFrom(a.team) }
+  }
+  const allFound = Object.keys(found).length === nAnswers
+  const done = game.phase === 'done' || allFound || active === -1
+  return { found, strikes, pts, active, allFound, done, allOut: active === -1 }
 }
 
 // ─── Préparation : équipes / joueurs ───────────────────────────────────────
@@ -136,7 +142,7 @@ function Setup({ pool, customCount, useSamples, onStart, onQuestions }) {
         <div className="absolute inset-0 bg-aurora opacity-[0.08] pointer-events-none" />
         <p className="relative text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Nouvelle partie</p>
         <p className="relative text-[22px] font-semibold tracking-tight text-dark leading-tight mt-1">On a demandé à 100 personnes…</p>
-        <p className="relative text-[13px] text-muted mt-1.5">Trouvez les réponses les plus données. 3 erreurs et l’autre équipe peut voler les points de la manche.</p>
+        <p className="relative text-[13px] text-muted mt-1.5">Le téléphone est tenu par l’animateur : il voit les réponses, les équipes répondent à l’oral chacune leur tour. 3 fautes et l’équipe est éliminée de la manche.</p>
       </section>
 
       <section className="rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-3">
@@ -189,142 +195,134 @@ function Setup({ pool, customCount, useSamples, onStart, onQuestions }) {
   )
 }
 
-// ─── Manche ────────────────────────────────────────────────────────────────
+// ─── Manche (mode animateur) ───────────────────────────────────────────────
+// Le téléphone est tenu par l'animateur : il voit toutes les réponses, les équipes répondent
+// à l'oral chacune leur tour, il touche la bonne réponse pour l'attribuer ou marque une faute.
 
 function Round({ game, setGame }) {
   const q = game.questions[game.round]
   const answers = [...q.answers].sort((a, b) => b.points - a.points)
-  const [guess, setGuess] = useState('')
   const [flash, setFlash] = useState(null) // 'ok' | 'ko'
-  const team = game.teams[game.active]
-  const stealer = game.steal != null ? game.teams[game.steal] : null
-  const allFound = game.revealed.length === answers.length
-  const roundPoints = game.revealed.reduce((n, i) => n + answers[i].points, 0)
+  const st = deriveRound(game, answers.length)
+  for (const [i, t] of Object.entries(st.found)) st.pts[t] += answers[i].points
+  const team = st.active >= 0 ? game.teams[st.active] : null
+  const log = game.log ?? []
 
-  const set = (patch) => setGame(g => ({ ...g, ...patch }))
   const blink = (k) => { setFlash(k); setTimeout(() => setFlash(null), 650) }
+  const push = (a) => setGame(g => ({ ...g, log: [...(g.log ?? []), a] }))
 
-  const award = (teamIdx, extraRevealed) => {
-    setGame(g => {
-      const revealed = extraRevealed ?? g.revealed
-      const pot = revealed.reduce((n, i) => n + answers[i].points, 0)
-      return { ...g, revealed, phase: 'done', winner: teamIdx, pot, teams: g.teams.map((t, i) => (i === teamIdx ? { ...t, score: t.score + pot } : t)) }
-    })
+  const assign = (i) => {
+    if (st.done || st.found[i] != null) return
+    blink('ok'); push({ type: 'ans', i, team: st.active })
   }
-
-  const reveal = (i) => {
-    if (game.phase === 'done' || game.revealed.includes(i)) return
-    blink('ok')
-    if (game.phase === 'steal') { award(game.steal, [...game.revealed, i]); return }
-    const revealed = [...game.revealed, i]
-    if (revealed.length === answers.length) award(game.active, revealed)
-    else set({ revealed })
-  }
-
-  const strike = () => {
-    if (game.phase === 'done') return
-    blink('ko')
-    if (game.phase === 'steal') { award(game.active); return } // vol raté : l'équipe active garde la cagnotte
-    const strikes = game.strikes + 1
-    if (strikes >= MAX_STRIKES) set({ strikes, phase: 'steal', steal: (game.active + 1) % game.teams.length })
-    else set({ strikes })
-  }
-
-  const submit = (e) => {
-    e.preventDefault()
-    const i = matchAnswer(guess, answers, game.revealed)
-    setGuess('')
-    if (i >= 0) reveal(i); else strike()
-  }
-
-  const next = () => setGame(g => ({ ...g, round: g.round + 1, ...newRound(g.round + 1, g.teams.length) }))
+  const fault = () => { if (st.done) return; blink('ko'); push({ type: 'ko', team: st.active }) }
+  const setTurn = (t) => { if (st.done || t === st.active || st.strikes[t] >= MAX_STRIKES) return; push({ type: 'turn', team: t }) }
+  const undo = () => setGame(g => ({ ...g, phase: 'play', log: (g.log ?? []).slice(0, -1) }))
+  const end = () => setGame(g => ({ ...g, phase: 'done' }))
+  const next = () => setGame(g => ({
+    ...g, teams: g.teams.map((t, i) => ({ ...t, score: t.score + st.pts[i] })),
+    round: g.round + 1, ...newRound(g.round + 1, g.teams.length),
+  }))
 
   return (
     <>
-      <Scoreboard teams={game.teams} active={game.phase === 'steal' ? game.steal : game.active} />
+      <Scoreboard teams={game.teams} active={st.done ? -1 : st.active} roundPts={st.pts} strikes={st.strikes} onPick={setTurn} />
 
       <section className={`relative overflow-hidden rounded-[24px] bg-surface border p-5 transition-colors ${flash === 'ko' ? 'border-[#FF5A5F]' : flash === 'ok' ? 'border-[#3FD68A]' : 'border-line'}`}>
         <div className="absolute inset-0 bg-aurora opacity-[0.07] pointer-events-none" />
         <p className="relative text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Manche {game.round + 1} / {game.questions.length} · On a demandé à 100 personnes</p>
         <p className="relative text-[21px] font-semibold tracking-tight text-dark leading-snug mt-1.5">{q.q}</p>
-        <div className="relative flex items-center justify-between mt-3">
-          <p className="text-[12px] text-muted">Points de la manche</p>
-          <p className="text-[22px] font-semibold text-dark"><AnimatedNumber value={roundPoints} /></p>
-        </div>
+        <p className="relative text-[11px] text-accent mt-2">Lis la question à voix haute. Les réponses ci-dessous sont pour toi, l’animateur.</p>
       </section>
 
-      {/* Tableau des réponses */}
+      {!st.done && team && (
+        <div className="rounded-[18px] border px-4 py-3 flex items-center gap-3" style={{ borderColor: team.color + '66', background: team.color + '14' }}>
+          <span className="w-3 h-3 rounded-full shrink-0" style={{ background: team.color }} />
+          <p className="flex-1 min-w-0 text-[14px] text-dark">
+            À <span className="font-semibold" style={{ color: team.color }}>{team.name}</span> de répondre
+            {team.players ? <span className="text-muted"> · {team.players}</span> : null}
+          </p>
+          <span className="text-[12px] tabular-nums" style={{ color: st.strikes[st.active] ? CORAL : undefined }}>
+            {'✕'.repeat(st.strikes[st.active])}<span className="text-muted/40">{'✕'.repeat(MAX_STRIKES - st.strikes[st.active])}</span>
+          </span>
+        </div>
+      )}
+
+      {/* Réponses : visibles par l'animateur, un tap attribue la réponse à l'équipe dont c'est le tour */}
       <section className="grid grid-cols-1 gap-2">
         {answers.map((a, i) => {
-          const shown = game.revealed.includes(i) || game.phase === 'done'
-          const found = game.revealed.includes(i)
+          const owner = st.found[i] != null ? game.teams[st.found[i]] : null
           return (
-            <button key={i} onClick={() => reveal(i)} disabled={shown}
-              className={`relative h-14 rounded-[16px] border flex items-center gap-3 px-3 text-left overflow-hidden ${found ? 'bg-surface border-line-strong' : shown ? 'bg-surface/50 border-line' : 'bg-elevated border-line'}`}>
-              {found && <span className="absolute inset-0 bg-aurora opacity-[0.12] pointer-events-none" />}
-              <span className={`relative w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0 ${found ? 'bg-aurora text-black' : 'bg-soft text-muted'}`}>{i + 1}</span>
-              <span className={`relative flex-1 min-w-0 truncate text-[16px] font-semibold ${shown ? (found ? 'text-dark' : 'text-muted') : 'text-accent'}`}>
-                {shown ? a.text : '• • •'}
+            <button key={i} onClick={() => assign(i)} disabled={!!owner || st.done}
+              className={`relative min-h-14 py-2 rounded-[16px] border flex items-center gap-3 px-3 text-left overflow-hidden transition-colors ${owner ? 'bg-surface' : 'bg-elevated border-line'}`}
+              style={owner ? { borderColor: owner.color + '88' } : undefined}>
+              {owner && <span className="absolute inset-0 pointer-events-none" style={{ background: owner.color, opacity: 0.12 }} />}
+              <span className="relative w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0"
+                style={owner ? { background: owner.color, color: '#000' } : undefined}>
+                <span className={owner ? '' : 'w-8 h-8 rounded-full bg-soft text-muted flex items-center justify-center'}>{i + 1}</span>
               </span>
-              <span className={`relative text-[18px] font-semibold tabular-nums ${shown ? (found ? 'text-dark' : 'text-muted') : 'text-transparent'}`}>{a.points}</span>
+              <span className="relative flex-1 min-w-0">
+                <span className={`block truncate text-[16px] font-semibold ${owner ? 'text-dark' : st.done ? 'text-muted' : 'text-dark/80'}`}>{a.text}</span>
+                {owner && <span className="block text-[11px] font-semibold" style={{ color: owner.color }}>{owner.name}</span>}
+              </span>
+              <span className={`relative text-[18px] font-semibold tabular-nums ${owner ? 'text-dark' : 'text-muted'}`}>{a.points}</span>
             </button>
           )
         })}
       </section>
 
-      {/* Erreurs */}
-      <div className="flex items-center justify-center gap-2">
-        {Array.from({ length: MAX_STRIKES }, (_, i) => (
-          <span key={i} className="w-11 h-11 rounded-full border-2 flex items-center justify-center text-[18px] font-bold"
-            style={{ borderColor: i < game.strikes ? CORAL : 'rgb(var(--color-dark) / 0.15)', color: i < game.strikes ? CORAL : 'transparent', background: i < game.strikes ? CORAL + '1A' : 'transparent' }}>✕</span>
-        ))}
-      </div>
-
-      {game.phase === 'done' ? (
+      {st.done ? (
         <section className="rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-3">
           <p className="text-[15px] text-dark">
-            {allFound && game.winner === game.active && game.steal == null ? 'Tableau complet ! ' : game.steal != null && game.winner === game.steal ? 'Vol réussi ! ' : game.steal != null ? 'Vol raté. ' : ''}
-            <span className="font-semibold" style={{ color: game.teams[game.winner].color }}>{game.teams[game.winner].name}</span> remporte {game.pot} points.
+            {st.allFound ? 'Tableau complet ! ' : st.allOut ? 'Toutes les équipes ont 3 fautes. ' : 'Manche terminée. '}
           </p>
-          <button onClick={next} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold">
-            {game.round + 1 >= game.questions.length ? 'Voir les résultats' : 'Manche suivante'}
-          </button>
+          <div className="flex flex-col gap-1.5">
+            {game.teams.map((t, i) => (
+              <div key={i} className="flex items-center justify-between text-[14px]">
+                <span className="font-semibold" style={{ color: t.color }}>{t.name}</span>
+                <span className="text-dark tabular-nums">+{st.pts[i]}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            {log.length > 0 && <button onClick={undo} className="h-12 px-4 rounded-full bg-elevated border border-line text-[13px] font-semibold text-muted">Annuler</button>}
+            <button onClick={next} className="flex-1 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold">
+              {game.round + 1 >= game.questions.length ? 'Voir les résultats' : 'Manche suivante'}
+            </button>
+          </div>
         </section>
       ) : (
         <section className="rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-3">
-          <p className="text-[13px] text-muted">
-            {game.phase === 'steal'
-              ? <>Vol ! <span className="font-semibold" style={{ color: stealer.color }}>{stealer.name}</span> a <b className="text-dark">une seule</b> proposition pour prendre les points.</>
-              : <>À <span className="font-semibold" style={{ color: team.color }}>{team.name}</span> de répondre{team.players ? ` (${team.players})` : ''}.</>}
-          </p>
-          <form onSubmit={submit} className="flex gap-2">
-            <input value={guess} onChange={e => setGuess(e.target.value)} placeholder="Taper une réponse…"
-              className="flex-1 min-w-0 h-12 rounded-full bg-soft border border-transparent focus:border-line-strong px-4 text-[15px] text-dark outline-none placeholder:text-accent" />
-            <button type="submit" disabled={!guess.trim()} className="h-12 px-5 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">Valider</button>
-          </form>
+          <button onClick={fault} className="h-12 rounded-full border text-[14px] font-semibold" style={{ color: CORAL, borderColor: CORAL + '66', background: CORAL + '10' }}>
+            ✕ Faute pour {team?.name}
+          </button>
           <div className="flex gap-2">
-            <button onClick={strike} className="flex-1 h-11 rounded-full border text-[13px] font-semibold" style={{ color: CORAL, borderColor: CORAL + '66' }}>✕ Mauvaise réponse</button>
-            {game.phase === 'play' && (
-              <button onClick={() => award(game.active)} className="flex-1 h-11 rounded-full bg-elevated border border-line-strong text-[13px] font-semibold text-dark">Arrêter la manche</button>
-            )}
+            <button onClick={undo} disabled={!log.length} className="flex-1 h-11 rounded-full bg-elevated border border-line text-[13px] font-semibold text-muted disabled:opacity-40">Annuler</button>
+            <button onClick={end} className="flex-1 h-11 rounded-full bg-elevated border border-line-strong text-[13px] font-semibold text-dark">Terminer la manche</button>
           </div>
-          <p className="text-[11px] text-accent">Animateur : touche une case pour la révéler si la réponse est bonne mais formulée autrement.</p>
+          <p className="text-[11px] text-accent">Touche une réponse pour la donner à l’équipe dont c’est le tour, puis le tour passe à la suivante. 3 fautes et l’équipe ne joue plus de la manche. Touche une équipe en haut pour lui donner la main.</p>
         </section>
       )}
     </>
   )
 }
 
-function Scoreboard({ teams, active }) {
+function Scoreboard({ teams, active, roundPts, strikes, onPick }) {
   return (
-    <div className={`grid gap-2 ${teams.length > 3 ? 'grid-cols-3' : teams.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-      {teams.map((t, i) => (
-        <div key={i} className="rounded-[18px] bg-surface border p-3 transition-colors"
-          style={{ borderColor: i === active ? t.color : 'rgb(var(--color-dark) / 0.08)', background: i === active ? t.color + '14' : undefined }}>
-          <p className="text-[12px] font-semibold truncate" style={{ color: t.color }}>{t.name}</p>
-          <p className="text-[22px] font-semibold text-dark leading-tight"><AnimatedNumber value={t.score} /></p>
-        </div>
-      ))}
+    <div className={`grid gap-2 ${teams.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+      {teams.map((t, i) => {
+        const out = strikes && strikes[i] >= MAX_STRIKES
+        return (
+          <button key={i} onClick={() => onPick?.(i)} style={{ ...NOMIN, borderColor: i === active ? t.color : 'rgb(var(--color-dark) / 0.08)', background: i === active ? t.color + '14' : undefined }}
+            className={`rounded-[18px] bg-surface border p-3 text-left transition-colors ${out ? 'opacity-45' : ''}`}>
+            <p className="text-[12px] font-semibold truncate" style={{ color: t.color }}>{t.name}</p>
+            <p className="text-[22px] font-semibold text-dark leading-tight"><AnimatedNumber value={t.score + (roundPts?.[i] ?? 0)} /></p>
+            {strikes && (
+              <p className="text-[10px] tracking-[0.15em] h-3 leading-3" style={{ color: CORAL }}>{'✕'.repeat(strikes[i])}</p>
+            )}
+          </button>
+        )
+      })}
     </div>
   )
 }

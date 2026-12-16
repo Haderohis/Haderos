@@ -405,7 +405,7 @@ Liste de souhaits sans notion de tomes ni de partage.
 
 ## Page Sport
 
-Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est plus sticky ; boutons jours `min-w-0` sinon la semaine déborde sur petits écrans), cartes exercice `rounded-[24px]` avec boutons ronds, champs de séries plus grands (h-9, sans flèches), « Ajouter une série » en pilule pointillée. L'encart résumé du haut a été retiré (jugé inutile).
+Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est plus sticky ; boutons jours `min-w-0` sinon la semaine déborde sur petits écrans), cartes exercice `rounded-[24px]` avec boutons ronds, champs de séries plus grands (h-9, sans flèches), « Ajouter une série » en pilule pointillée. L'encart résumé du haut a été retiré (jugé inutile). Jours de récup (`health_logs.is_recovery`) : petite lune dans la semaine si pas de séance ce jour-là.
 
 ### Séances types (`components/SportTemplates.jsx`, table `sport_templates`)
 - Chaque exercice d'une séance type a `sets` / `reps` (stepper dans l'éditeur, 3 × 10 par défaut, cardio 1 série). Copier la séance ouvre directement ces séries (`plannedRows` dans Sport.jsx) avec le poids de la dernière fois. Un exercice sans série (ajout seul ou rechargement du jour) ouvre aussi ses séries : nombre et valeurs de la dernière fois.

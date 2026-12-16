@@ -184,6 +184,7 @@ export default function Sport() {
   const [weekStart, setWeekStart] = useState(() => getWeekStart(new Date()))
   const [selectedDate, setSelectedDate] = useState(TODAY)
   const [weekSessions, setWeekSessions] = useState([])
+  const [weekRecovery, setWeekRecovery] = useState(new Set())
   const [dayExercises, setDayExercises] = useState([])
   const [daySessionId, setDaySessionId] = useState(null)
   const [showAddExercise, setShowAddExercise] = useState(false)
@@ -226,6 +227,15 @@ export default function Sport() {
       .gte('session_date', toDateStr(weekStart))
       .lte('session_date', toDateStr(weekEnd))
       .then(({ data }) => setWeekSessions(data ?? []))
+    // Jours de récup déclarés (accueil → bouton « Récup ») : icône lune dans la semaine
+    supabase
+      .from('health_logs')
+      .select('log_date')
+      .eq('user_id', user.id)
+      .eq('is_recovery', true)
+      .gte('log_date', toDateStr(weekStart))
+      .lte('log_date', toDateStr(weekEnd))
+      .then(({ data }) => setWeekRecovery(new Set((data ?? []).map(r => r.log_date))))
   }, [user, weekStartStr])
 
   // Fetch exercises for selected day + their last perfs
@@ -629,6 +639,9 @@ export default function Sport() {
                   {hasSession && (sessionType === 'cardio'
                     ? <CardioIcon size={12} color={isSelected ? 'rgb(var(--color-on-primary))' : 'rgb(var(--color-primary))'} />
                     : <DumbbellIcon size={12} color={isSelected ? 'rgb(var(--color-on-primary))' : 'rgb(var(--color-primary))'} />
+                  )}
+                  {!hasSession && weekRecovery.has(dateStr) && (
+                    <MoonIcon size={11} color={isSelected ? 'rgb(var(--color-on-primary))' : 'rgb(var(--color-muted))'} />
                   )}
                 </div>
               </button>
@@ -1144,5 +1157,14 @@ function SessionDoneCard({ exercises, children }) {
       </div>
       {children}
     </div>
+  )
+}
+
+// Jour de récupération (même icône que sur l'accueil)
+function MoonIcon({ size = 12, color = 'currentColor' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-label="Jour de récup">
+      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+    </svg>
   )
 }

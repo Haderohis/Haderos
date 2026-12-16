@@ -1,8 +1,11 @@
 // Questions du « Grand Sondage ».
 // SAMPLE_QUESTIONS : quelques questions d'exemple écrites pour l'app (chiffres inventés, pour tester).
+// surveyBank.txt : banque de ~100 questions originales écrites pour l'app (même format texte), ajoutée aux exemples.
 // Les vraies questions de l'utilisateur sont importées par texte collé (parseQuestions) et gardées sur l'appareil.
 
-export const SAMPLE_QUESTIONS = [
+import BANK from './surveyBank.txt?raw'
+
+const BASE_QUESTIONS = [
   { q: 'Une chose qu’on emporte toujours à la plage', answers: [
     { text: 'Serviette', points: 34 }, { text: 'Crème solaire', points: 26, alias: ['creme', 'solaire', 'protection'] },
     { text: 'Maillot de bain', points: 14, alias: ['maillot'] }, { text: 'Lunettes de soleil', points: 11, alias: ['lunettes'] },
@@ -41,6 +44,8 @@ export const SAMPLE_QUESTIONS = [
     { text: 'Miroir', points: 13, alias: ['glace'] }, { text: 'Shampoing', points: 10 }, { text: 'Rasoir', points: 6 },
   ] },
 ]
+
+export const SAMPLE_QUESTIONS = [...BASE_QUESTIONS, ...parseQuestions(BANK)]
 
 // Format texte :
 //   ? La question

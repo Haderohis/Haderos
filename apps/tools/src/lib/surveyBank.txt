@@ -1,0 +1,777 @@
+? Un fruit qu'on mange en été
+Pastèque | 30 | pasteque
+Melon | 24
+Pêche | 15 | peche, nectarine
+Fraise | 12 | fraises
+Abricot | 9
+Cerise | 6 | cerises
+
+? Une chose qu'on fait juste avant de se coucher
+Se brosser les dents | 34 | dents, brosser
+Regarder son téléphone | 22 | telephone, portable, ecran
+Lire | 15 | livre, lecture
+Mettre son réveil | 12 | reveil, alarme
+Boire un verre d'eau | 8 | eau
+Prendre une douche | 5 | douche
+
+? Un objet qu'on trouve dans un sac à main
+Portefeuille | 31 | porte-monnaie, porte monnaie
+Clés | 24 | cle, clef
+Téléphone | 17 | portable
+Mouchoirs | 12 | mouchoir
+Rouge à lèvres | 8 | maquillage, baume
+Chewing-gum | 4 | chewing gum, bonbons
+
+? Un légume que les enfants n'aiment pas
+Brocoli | 28 | brocolis
+Épinards | 25 | epinard
+Choux de Bruxelles | 18 | chou, choux
+Haricots verts | 11 | haricots
+Endives | 9 | endive
+Courgette | 5 | courgettes
+
+? Un sport qu'on regarde à la télé
+Football | 42 | foot
+Rugby | 18
+Tennis | 15
+Formule 1 | 10 | f1, course auto
+Cyclisme | 8 | tour de france, velo
+Handball | 4 | hand
+
+? Une chose qu'on oublie en partant en vacances
+Chargeur | 29 | chargeur de telephone
+Brosse à dents | 22 | dents
+Maillot de bain | 15 | maillot
+Crème solaire | 12 | creme
+Passeport | 10 | papiers, carte d'identite
+Médicaments | 6 | medicament
+
+? Un endroit où on fait la queue
+Supermarché | 33 | caisse, courses, magasin
+Poste | 21 | bureau de poste
+Boulangerie | 14 | boulanger
+Parc d'attractions | 12 | manege, disneyland
+Médecin | 9 | docteur, urgences
+Préfecture | 6 | mairie, administration
+
+? Un animal qu'on a comme animal de compagnie
+Chien | 38
+Chat | 34
+Lapin | 10
+Poisson | 8 | poisson rouge
+Hamster | 5 | cochon d'inde
+Oiseau | 3 | perruche, canari
+
+? Une couleur de voiture
+Gris | 27
+Noir | 24
+Blanc | 22
+Bleu | 12
+Rouge | 10
+Vert | 3
+
+? Un objet qu'on emporte au cinéma
+Pop-corn | 36 | popcorn
+Boisson | 22 | soda, eau
+Téléphone | 15 | portable
+Veste | 10 | pull, gilet
+Bonbons | 9 | bonbon
+Lunettes | 5 | lunettes 3d
+
+? Quelque chose qu'on fait en attendant le bus
+Regarder son téléphone | 41 | telephone, portable
+Écouter de la musique | 20 | musique
+Regarder l'heure | 14 | heure, montre
+Discuter | 11 | parler
+Lire | 7 | livre
+Fumer | 4 | cigarette
+
+? Un plat qu'on mange en hiver
+Raclette | 33
+Fondue | 21 | fondue savoyarde
+Tartiflette | 17
+Pot-au-feu | 11 | pot au feu
+Soupe | 10 | potage
+Choucroute | 5
+
+? Une chose qui peut tomber en panne à la maison
+Machine à laver | 30 | lave-linge, lave linge
+Chauffage | 20 | chaudiere
+Internet | 17 | box, wifi
+Frigo | 14 | refrigerateur, frigidaire
+Lave-vaisselle | 10 | lave vaisselle
+Télé | 6 | television
+
+? Un cadeau qu'on offre à sa mère
+Fleurs | 34 | bouquet
+Parfum | 25
+Bijou | 16 | bijoux, collier
+Chocolats | 11 | chocolat
+Livre | 7
+Restaurant | 4 | repas
+
+? Un mot qu'on dit en décrochant le téléphone
+Allô | 58 | allo
+Oui | 18
+Bonjour | 13
+Salut | 7
+Coucou | 3
+
+? Une chose qu'on fait le premier jour des vacances
+Dormir | 35 | grasse matinee
+Défaire sa valise | 18 | valise, bagages
+Aller à la plage | 15 | plage
+Se promener | 12 | balade, visiter
+Boire un verre | 10 | apero
+Faire les courses | 6 | courses
+
+? Une raison de se disputer en couple
+Le ménage | 32 | menage, taches menageres
+L'argent | 20 | argent
+La jalousie | 16 | jalousie
+La belle-famille | 13 | famille, belle-mere
+Le téléphone | 10 | telephone
+La télécommande | 6 | tele
+
+? Quelque chose qu'on trouve dans un frigo
+Lait | 26
+Beurre | 21
+Fromage | 18
+Œufs | 14 | oeufs, oeuf
+Yaourts | 11 | yaourt
+Moutarde | 6
+
+? Un instrument de musique
+Guitare | 33
+Piano | 29
+Batterie | 14
+Violon | 12
+Flûte | 7 | flute
+Trompette | 4
+
+? Une chose qui fait peur aux enfants
+Le noir | 33 | noir, obscurite
+Les monstres | 22 | monstre
+Les araignées | 13 | araignee
+L'orage | 12 | orage, tonnerre
+Les clowns | 11 | clown
+Le docteur | 6 | piqure
+
+? Un endroit où on perd son temps
+Les transports | 26 | bouchons, metro
+Les réseaux sociaux | 24 | reseaux, instagram, tiktok
+La salle d'attente | 18 | medecin
+Les réunions | 14 | reunion
+La file d'attente | 11 | queue
+L'administration | 5 | prefecture
+
+? Un fast-food ou plat à emporter
+Burger | 33 | hamburger
+Pizza | 26
+Kebab | 18
+Sushi | 10 | sushis
+Tacos | 8
+Chinois | 4 | nems
+
+? Une chose qu'on fait quand on s'ennuie
+Regarder son téléphone | 36 | telephone, portable
+Dormir | 16 | sieste
+Manger | 14 | grignoter
+Regarder la télé | 13 | tele, serie
+Jouer aux jeux vidéo | 11 | jeux, jouer
+Lire | 6
+
+? Un objet qu'on trouve sur un bureau
+Ordinateur | 34 | pc, ecran
+Stylo | 24 | crayon
+Lampe | 14
+Papier | 11 | feuilles, cahier
+Tasse | 9 | mug, cafe
+Agrafeuse | 4
+
+? Une saison préférée
+Été | 45 | ete
+Printemps | 24
+Automne | 19
+Hiver | 12
+
+? Un mot pour dire qu'on est fatigué
+Crevé | 30 | creve
+Épuisé | 25 | epuise
+Mort | 16
+Naze | 12 | nase
+Lessivé | 9 | lessive
+Claqué | 6 | claque
+
+? Une chose qu'on achète à la boulangerie
+Baguette | 52 | pain
+Croissant | 20 | croissants
+Pain au chocolat | 15 | chocolatine
+Gâteau | 7 | gateau, patisserie
+Éclair | 4 | eclair
+
+? Une chose qui coûte de plus en plus cher
+Essence | 32 | carburant, gasoil
+Loyer | 20 | logement, immobilier
+Courses | 17 | nourriture, alimentation
+Électricité | 15 | electricite, energie
+Café | 8 | cafe
+Cinéma | 5 | cinema
+
+? Un jeu de société
+Monopoly | 33
+Uno | 20
+Scrabble | 15
+Cluedo | 12
+Trivial Pursuit | 10 | trivial
+Échecs | 7 | echecs
+
+? Une chose qu'on fait au réveil
+Boire un café | 33 | cafe
+Regarder son téléphone | 22 | telephone
+Aller aux toilettes | 16 | toilettes, wc
+Prendre une douche | 14 | douche
+S'étirer | 8 | etirer, baillers
+Éteindre le réveil | 5 | reveil
+
+? Une ville de France qu'on visite
+Paris | 40
+Marseille | 15
+Lyon | 13
+Bordeaux | 12
+Nice | 10
+Strasbourg | 6
+
+? Un objet qu'on prête et qu'on ne revoit jamais
+Livre | 36
+Stylo | 22
+Argent | 15 | sous
+DVD | 10 | film
+Parapluie | 9
+Pull | 5 | vetement
+
+? Une boisson chaude
+Café | 47 | cafe
+Thé | 29 | the
+Chocolat chaud | 16 | chocolat
+Tisane | 5 | infusion
+Vin chaud | 3
+
+? Quelque chose qu'on fait à un mariage
+Danser | 34 | danse
+Manger | 21 | repas
+Boire | 16
+Pleurer | 11 | emotion
+Prendre des photos | 10 | photos
+Lancer le riz | 5 | riz
+
+? Une excuse pour ne pas aller à une soirée
+Fatigué | 36 | fatigue
+Malade | 25
+Travail | 15 | boulot
+Pas de baby-sitter | 9 | enfants
+Autre soirée | 8 | deja pris
+Pas de voiture | 4 | transport
+
+? Un personnage de conte
+Le Petit Chaperon rouge | 30 | chaperon rouge
+Cendrillon | 24
+Blanche-Neige | 19 | blanche neige
+Le Petit Poucet | 11 | petit poucet
+La Belle au bois dormant | 9 | belle au bois dormant
+Pinocchio | 5
+
+? Une chose qu'on trouve dans une trousse
+Stylo | 38 | stylos
+Crayon | 20 | crayon a papier
+Gomme | 16
+Règle | 12 | regle
+Ciseaux | 8
+Colle | 5
+
+? Un endroit où on n'a pas de réseau
+Campagne | 30 | foret, nature
+Métro | 22 | metro, tunnel
+Montagne | 18
+Ascenseur | 12
+Parking souterrain | 10 | parking, sous-sol
+Cave | 5
+
+? Une chose qu'on fait le 31 décembre
+Faire la fête | 33 | fete, soiree
+Compter à rebours | 20 | decompte, compte a rebours
+Boire du champagne | 18 | champagne
+S'embrasser | 13 | bisous, embrasser
+Prendre des résolutions | 9 | resolutions
+Feux d'artifice | 4 | feu d'artifice
+
+? Un objet qu'on a toujours dans sa voiture
+Gilet jaune | 28 | gilet
+Triangle | 15
+Lunettes de soleil | 14 | lunettes
+Chargeur | 13
+Eau | 12 | bouteille d'eau
+Papiers | 10 | carte grise
+
+? Une chose qui énerve au volant
+Les bouchons | 32 | embouteillages, trafic
+Les gens qui ne mettent pas le clignotant | 20 | clignotant
+Les feux rouges | 15 | feu rouge
+Les radars | 12 | radar
+Les trottinettes | 10 | trottinette, velos
+Se faire coller | 6 | coller
+
+? Un dessert de restaurant
+Fondant au chocolat | 29 | moelleux, fondant
+Crème brûlée | 23 | creme brulee
+Tiramisu | 17
+Café gourmand | 13 | cafe gourmand
+Profiteroles | 9
+Île flottante | 6 | ile flottante
+
+? Une chose qu'on ne prête jamais
+Brosse à dents | 37 | brosse a dents
+Voiture | 19
+Sous-vêtements | 14 | culotte, slip
+Téléphone | 12 | telephone
+Brosse à cheveux | 9 | peigne
+Argent | 5
+
+? Une application qu'on utilise tous les jours
+WhatsApp | 30 | whatsapp
+Instagram | 22
+YouTube | 14 | youtube
+TikTok | 13 | tiktok
+Snapchat | 10
+Maps | 6 | gps, google maps
+
+? Une chose qu'on fait quand on est malade
+Dormir | 34 | se reposer, repos
+Prendre des médicaments | 22 | medicaments, doliprane
+Aller chez le médecin | 16 | medecin, docteur
+Boire du thé | 12 | the, tisane
+Regarder des séries | 10 | series, tele
+Se plaindre | 4 | rale
+
+? Un objet qu'on trouve à la plage
+Parasol | 25
+Serviette | 23
+Seau | 16 | pelle
+Coquillage | 13 | coquillages
+Ballon | 10
+Glacière | 8 | glaciere
+
+? Un pays où on rêve de partir
+Japon | 26
+États-Unis | 20 | usa, amerique, etats unis
+Australie | 14
+Canada | 12
+Thaïlande | 11 | thailande
+Islande | 7
+
+? Une chose qu'on fait pendant une panne d'électricité
+Allumer des bougies | 36 | bougies, bougie
+Chercher une lampe | 20 | lampe de poche, lampe
+Vérifier le disjoncteur | 15 | disjoncteur, compteur
+Jouer aux cartes | 11 | jeux de societe
+Dormir | 10
+Regarder chez les voisins | 5 | voisins
+
+? Un métier où on travaille la nuit
+Infirmier | 26 | infirmiere
+Boulanger | 22
+Policier | 15 | police
+Chauffeur de taxi | 12 | taxi
+Barman | 10 | serveur
+Veilleur de nuit | 9 | gardien, vigile
+
+? Une chose qu'on fait au parc
+Se promener | 30 | balade, marcher
+Courir | 21 | footing, jogging
+Pique-niquer | 17 | pique-nique, pique nique
+Jouer au ballon | 12 | foot, ballon
+Lire | 9
+Promener le chien | 7 | chien
+
+? Un cri ou un bruit d'animal
+Ouaf | 30 | wouf, aboiement
+Miaou | 28 | miaulement
+Meuh | 16 | meu
+Cocorico | 12
+Coin-coin | 8 | coin coin
+Hihan | 4 | hi-han
+
+? Une chose qu'on garde dans son portefeuille
+Carte bancaire | 39 | carte bleue, cb
+Carte d'identité | 22 | identite, papiers
+Billets | 14 | argent, liquide
+Permis de conduire | 11 | permis
+Carte vitale | 8 | vitale
+Photo | 4
+
+? Un mot qu'on crie dans un stade
+But | 36
+Allez | 25
+Arbitre | 15 | arbitre vendu
+Hors-jeu | 10 | hors jeu
+Penalty | 8
+Ola | 4
+
+? Une chose qu'on fait sous la douche
+Chanter | 36 | chansons
+Se laver les cheveux | 26 | shampoing, cheveux
+Réfléchir | 15 | reflechir, penser
+Se raser | 11 | raser
+Pleurer | 6
+Faire pipi | 4 | pipi
+
+? Une chose qu'on offre à un anniversaire d'enfant
+Jouet | 35 | jouets
+Livre | 16
+Lego | 15 | legos
+Peluche | 12 | doudou
+Jeu vidéo | 10 | jeu video
+Vêtements | 6 | vetement
+
+? Une chose qui se fait en famille à Noël
+Ouvrir les cadeaux | 36 | cadeaux
+Le repas | 26 | manger, repas
+Décorer le sapin | 18 | sapin
+Aller à la messe | 8 | messe
+Regarder un film | 7 | film
+Jouer à des jeux | 4 | jeux
+
+? Une matière à l'école
+Maths | 35 | mathematiques
+Français | 25 | francais
+Histoire | 15 | histoire-geo, geographie
+Anglais | 12
+Sport | 8 | eps
+Musique | 4
+
+? Un objet qu'on emporte en randonnée
+Gourde | 34 | eau, bouteille
+Sac à dos | 20 | sac
+Chaussures de marche | 15 | chaussures
+Carte | 11 | gps
+Casquette | 10 | chapeau
+Barres de céréales | 7 | en-cas, barres
+
+? Une chose qu'on fait en premier en rentrant chez soi
+Enlever ses chaussures | 34 | chaussures
+Poser ses clés | 18 | cles
+Aller aux toilettes | 16 | toilettes
+Se changer | 13 | pyjama
+Ouvrir le frigo | 11 | manger
+Allumer la télé | 6 | tele
+
+? Un fromage français
+Camembert | 30
+Comté | 20 | comte
+Roquefort | 15
+Brie | 13
+Reblochon | 10
+Chèvre | 8 | chevre
+
+? Une chose qui se trouve dans un hôtel
+Lit | 26
+Réception | 20 | accueil, reception
+Piscine | 15
+Mini-bar | 13 | minibar
+Petit-déjeuner | 12 | buffet
+Peignoir | 8
+
+? Une chose que les ados font tout le temps
+Être sur leur téléphone | 45 | telephone, portable
+Dormir | 17
+Jouer aux jeux vidéo | 13 | jeux video
+Râler | 11 | raler
+Manger | 8
+Sortir | 5
+
+? Un super-pouvoir qu'on aimerait avoir
+Voler | 34
+Être invisible | 23 | invisible
+Se téléporter | 17 | teleportation
+Lire dans les pensées | 12 | telepathie
+Arrêter le temps | 9 | temps
+Super force | 5 | force
+
+? Une chose qui sent bon
+Pain chaud | 22 | pain, boulangerie
+Café | 18 | cafe
+Fleurs | 17 | rose
+Linge propre | 14 | lessive, linge
+Parfum | 13
+Herbe coupée | 9 | herbe
+
+? Une chose qui sent mauvais
+Poubelle | 30 | poubelles, ordures
+Chaussettes | 20 | pieds
+Œuf pourri | 15 | oeuf
+Toilettes | 13 | wc
+Poisson | 10
+Égouts | 7 | egout
+
+? Un objet qu'on casse souvent
+Verre | 36 | verres
+Assiette | 22
+Téléphone | 15 | ecran
+Lunettes | 11
+Tasse | 8 | mug
+Ampoule | 5
+
+? Une chose qu'on regarde avant de partir de chez soi
+La météo | 33 | meteo
+L'heure | 20 | heure
+Si on a ses clés | 18 | cles
+Le miroir | 14 | miroir
+Si la porte est fermée | 8 | porte
+Le trafic | 5 | gps
+
+? Un métier lié aux animaux
+Vétérinaire | 46 | veto
+Soigneur | 15 | zoo
+Éleveur | 12 | eleveur, agriculteur
+Toiletteur | 10
+Dresseur | 9
+Pêcheur | 5 | pecheur
+
+? Une chose qu'on mange au petit-déjeuner
+Pain | 27 | tartines, tartine
+Céréales | 22 | cereales
+Croissant | 17
+Yaourt | 11
+Fruits | 10 | fruit
+Œufs | 7 | oeufs
+
+? Une chose qu'on fait avant un examen
+Réviser | 42 | reviser
+Dormir | 18
+Stresser | 14 | stress
+Prier | 10
+Manger | 8 | petit dej
+Vérifier son matériel | 5 | stylo
+
+? Un élément de la météo
+Pluie | 30
+Soleil | 26
+Neige | 15
+Vent | 13
+Orage | 10
+Brouillard | 5
+
+? Un moyen de transport
+Voiture | 34
+Train | 20
+Bus | 14
+Avion | 12
+Vélo | 11 | velo
+Métro | 7 | metro
+
+? Une chose qu'on ne fait plus en grandissant
+Croire au Père Noël | 34 | pere noel
+Faire la sieste | 18 | sieste
+Jouer aux poupées | 15 | jouer, jouets
+Regarder des dessins animés | 13 | dessins animes
+Sucer son pouce | 10 | pouce
+Avoir un doudou | 7 | doudou
+
+? Une chose qu'on peut gagner à un jeu télé
+Argent | 44 | cheque
+Voiture | 20
+Voyage | 17 | vacances
+Électroménager | 8 | electromenager
+Cadeaux | 7
+Rien | 3
+
+? Une chose dans laquelle on met de l'eau
+Verre | 26
+Bouteille | 23 | gourde
+Casserole | 15
+Arrosoir | 12
+Baignoire | 12 | bain
+Piscine | 9
+
+? Un dessin animé ou personnage de dessin animé
+Mickey | 30
+Bob l'éponge | 20 | bob
+Pikachu | 15
+Les Simpson | 13 | simpson, homer
+Tom et Jerry | 11 | tom
+Scooby-Doo | 7 | scooby
+
+? Une chose qu'on fait quand il pleut
+Prendre un parapluie | 38 | parapluie
+Rester à la maison | 22 | maison
+Regarder un film | 14 | film, serie
+Courir | 10
+Sauter dans les flaques | 8 | flaques
+Dormir | 5
+
+? Un endroit où il faut parler doucement
+Bibliothèque | 40 | bibliotheque
+Hôpital | 20 | hopital
+Église | 14 | eglise
+Cinéma | 10 | cinema
+Musée | 8 | musee
+Chambre de bébé | 6 | bebe
+
+? Un accessoire de mode
+Montre | 25
+Lunettes de soleil | 20 | lunettes
+Sac | 17 | sac a main
+Écharpe | 13 | echarpe
+Chapeau | 12 | casquette
+Ceinture | 9
+
+? Une raison d'appeler sa mère
+Lui demander une recette | 28 | recette
+Prendre des nouvelles | 24 | nouvelles
+Demander de l'argent | 16 | argent
+Son anniversaire | 13 | anniversaire
+Demander conseil | 12 | conseil
+Faire garder les enfants | 5 | enfants
+
+? Une chose qu'on fait dans un avion
+Dormir | 37
+Regarder un film | 23 | film
+Lire | 13
+Manger | 12
+Regarder par le hublot | 8 | hublot
+Avoir peur | 5 | peur
+
+? Une chose qui se mange avec les doigts
+Frites | 30
+Pizza | 20
+Burger | 17 | hamburger
+Chips | 12
+Sushi | 11 | sushis
+Ailes de poulet | 8 | poulet
+
+? Un mot qu'on dit souvent au travail
+Bonjour | 32
+Réunion | 18 | reunion
+Café | 16 | cafe
+Mail | 14 | email
+Merci | 12
+Pause | 6
+
+? Une chose qu'on fait au supermarché
+Pousser le chariot | 22 | chariot, caddie
+Comparer les prix | 21 | prix
+Faire la queue | 19 | queue, caisse
+Oublier sa liste | 16 | liste
+Acheter des choses inutiles | 12 | inutile
+Goûter | 7 | degustation
+
+? Un endroit où on va en vacances
+La mer | 38 | plage, mer
+La montagne | 25 | montagne
+La campagne | 14 | campagne
+L'étranger | 11 | etranger
+Chez la famille | 7 | famille
+Camping | 4
+
+? Une chose qui fait mal
+Se cogner le petit orteil | 32 | orteil, petit orteil
+Une piqûre | 18 | piqure
+Le dentiste | 15 | dents
+Une coupure | 13 | coupure
+Une brûlure | 11 | brulure
+Une rupture | 8 | chagrin d'amour
+
+? Un objet qu'on utilise en cuisine
+Couteau | 25
+Casserole | 20
+Poêle | 18 | poele
+Cuillère | 15 | cuillere
+Spatule | 10
+Fouet | 8
+
+? Une chose qu'on fait quand on gagne au loto
+Acheter une maison | 34 | maison
+Voyager | 22 | voyage
+Quitter son travail | 15 | demissionner
+Aider sa famille | 13 | famille
+Acheter une voiture | 9 | voiture
+Faire la fête | 5 | fete
+
+? Une chose qui se trouve dans le ciel
+Nuages | 30 | nuage
+Soleil | 22
+Avion | 15
+Oiseaux | 13 | oiseau
+Étoiles | 11 | etoiles
+Lune | 8
+
+? Une chose qu'on fait à la salle de sport
+Courir | 24 | tapis
+Soulever des poids | 22 | musculation, muscu
+Transpirer | 16 | transpirer
+Se regarder dans le miroir | 15 | miroir
+Faire du vélo | 12 | velo
+Discuter | 6
+
+? Une chose qu'on garde en souvenir
+Photos | 38 | photo
+Lettres | 18 | lettre
+Billets de concert | 13 | billets, tickets
+Coquillages | 11
+Bijoux | 10 | bague
+Dessins d'enfants | 7 | dessins
+
+? Un prénom qu'on donne à un chien
+Rex | 26
+Max | 18
+Médor | 16 | medor
+Rocky | 12
+Oscar | 10
+Filou | 8
+
+? Une chose qu'on dit quand on se cogne
+Aïe | 50 | aie
+Mince | 16
+Ouille | 14
+Zut | 10
+Oh là là | 6 | oh la la
+
+? Un endroit où on attend longtemps
+Urgences | 33 | hopital
+Aéroport | 20 | aeroport
+Médecin | 16 | medecin, docteur
+Gare | 14 | train
+Administration | 10 | prefecture, mairie
+Restaurant | 4
+
+? Une chose qu'on fait sur la plage
+Bronzer | 33
+Se baigner | 27 | nager, baignade
+Lire | 12
+Jouer au ballon | 11 | ballon, volley
+Faire un château de sable | 10 | chateau de sable
+Manger une glace | 4 | glace
+
+? Un parfum de glace
+Chocolat | 30
+Vanille | 26
+Fraise | 18
+Pistache | 12
+Citron | 7
+Caramel | 5
+
+? Une chose qui prend beaucoup de place dans un appartement
+Lit | 25
+Canapé | 22 | canape
+Armoire | 18
+Table | 14
+Télé | 10 | television
+Vélo | 7 | velo
+
+? Une chose qu'on fait à un barbecue
+Griller des saucisses | 34 | saucisses, griller, cuire
+Boire une bière | 22 | biere, boire
+Allumer le feu | 16 | feu
+Discuter | 12 | parler
+Chasser les guêpes | 8 | guepes
+Brûler la viande | 5 | bruler

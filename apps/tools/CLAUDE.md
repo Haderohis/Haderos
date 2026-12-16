@@ -312,7 +312,7 @@ Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (
   - Setup : 2 à 6 équipes (joueurs optionnels), nombre de manches, gestion des questions.
   - Manche : tableau des réponses triées par points (tap pour révéler), saisie avec correspondance souple (`matchAnswer` : accents, articles, pluriel, alias), 3 erreurs → l'autre équipe tente un vol, la cagnotte va au gagnant. L'équipe qui commence tourne à chaque manche.
   - Tout est en localStorage (pas de table) : `survey_game` (partie en cours), `survey_game_teams`, `survey_questions` (questions importées), `survey_questions_samples` (exemples on/off).
-- `lib/surveyQuestions.js` : `SAMPLE_QUESTIONS` (8 questions inventées pour tester, chiffres fictifs), `parseQuestions(text)` (format `? Question` puis une ligne par réponse `Réponse | points | alias1, alias2`, ou JSON), `questionsToText`.
+- `lib/surveyQuestions.js` : `SAMPLE_QUESTIONS` = 8 questions de base + `lib/surveyBank.txt` (98 questions originales écrites pour l'app, chiffres plausibles mais inventés, importées en `?raw`) ; les questions déjà jouées sont évitées (`survey_played`) jusqu'à épuisement, `parseQuestions(text)` (format `? Question` puis une ligne par réponse `Réponse | points | alias1, alias2`, ou JSON), `questionsToText`.
 
 ## Page Checklist (`/checklist`)
 

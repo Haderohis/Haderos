@@ -38,6 +38,18 @@ function shuffle(arr) {
   return a
 }
 
+// Pioche en évitant les questions déjà jouées (mémorisées sur l'appareil) ; on repart de zéro quand tout a été joué.
+const LS_PLAYED = 'survey_played'
+function pickQuestions(pool, n) {
+  const played = new Set(loadJSON(LS_PLAYED, []))
+  let fresh = pool.filter(q => !played.has(q.q))
+  if (fresh.length < n) { played.clear(); fresh = pool }
+  const qs = shuffle(fresh).slice(0, n)
+  qs.forEach(q => played.add(q.q))
+  saveJSON(LS_PLAYED, [...played])
+  return qs
+}
+
 function loadJSON(key, fallback) {
   try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback } catch { return fallback }
 }
@@ -80,12 +92,12 @@ export default function SurveyGame() {
             <Setup pool={pool} customCount={custom.length} useSamples={useSamples}
               onQuestions={() => setQuestionsOpen(true)}
               onStart={(teams, rounds) => {
-                const qs = shuffle(pool).slice(0, rounds)
+                const qs = pickQuestions(pool, rounds)
                 setGame({ teams: teams.map((t, i) => ({ ...t, score: 0, color: TEAM_COLORS[i % TEAM_COLORS.length] })), questions: qs, round: 0, ...newRound(0, teams.length) })
               }} />
           ) : game.round >= game.questions.length ? (
             <EndScreen game={game} onReplay={() => {
-              const qs = shuffle(pool).slice(0, game.questions.length)
+              const qs = pickQuestions(pool, game.questions.length)
               setGame({ ...game, teams: game.teams.map(t => ({ ...t, score: 0 })), questions: qs, round: 0, ...newRound(0, game.teams.length) })
             }} onQuit={quit} />
           ) : (
@@ -165,11 +177,11 @@ function Setup({ pool, customCount, useSamples, onStart, onQuestions }) {
         </div>
         <button onClick={onQuestions} style={NOMIN} className="h-11 rounded-[14px] bg-soft border border-line px-4 flex items-center justify-between text-left">
           <span className="text-[13px] text-dark font-medium">Questions</span>
-          <span className="text-[12px] text-muted">{pool.length} dispo · {customCount} à toi{useSamples ? ' + exemples' : ''} ›</span>
+          <span className="text-[12px] text-muted">{pool.length} dispo · {customCount} à toi{useSamples ? ' + intégrées' : ''} ›</span>
         </button>
       </section>
 
-      {pool.length === 0 && <EmptyState size="sm" kicker="Questions" title="Aucune question" subtitle="Ajoute tes questions ou réactive les exemples." />}
+      {pool.length === 0 && <EmptyState size="sm" kicker="Questions" title="Aucune question" subtitle="Ajoute tes questions ou réactive les questions intégrées." />}
 
       <button disabled={!valid} onClick={() => { saveJSON(LS_GAME + '_teams', teams); onStart(teams.map(t => ({ name: t.name.trim(), players: t.players.trim() })), Math.min(rounds, maxRounds)) }}
         className="h-12 rounded-full bg-primary text-on-primary text-[15px] font-semibold disabled:opacity-40">Lancer la partie</button>
@@ -367,7 +379,7 @@ function QuestionsSheet({ custom, setCustom, useSamples, setUseSamples, onClose 
       </div>
 
       <button onClick={() => setUseSamples(v => !v)} className="h-12 rounded-[14px] bg-soft border border-line px-4 flex items-center justify-between">
-        <span className="text-[14px] text-dark">Utiliser les {SAMPLE_QUESTIONS.length} questions d’exemple</span>
+        <span className="text-[14px] text-dark">Utiliser les {SAMPLE_QUESTIONS.length} questions intégrées</span>
         <span className={`w-11 h-6 rounded-full p-0.5 transition-colors ${useSamples ? 'bg-primary' : 'bg-elevated border border-line-strong'}`}>
           <span className={`block w-5 h-5 rounded-full transition-transform ${useSamples ? 'translate-x-5 bg-[rgb(var(--color-on-primary))]' : 'bg-muted'}`} />
         </span>

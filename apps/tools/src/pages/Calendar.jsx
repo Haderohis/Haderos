@@ -946,13 +946,12 @@ export default function Calendar() {
             {timelineDays[selectedDay]?.length > 0 && (
               <button onClick={() => navigate('/timeline')} style={{ minWidth: 0, minHeight: 0 }}
                 className="mt-3 w-full flex items-center gap-2 px-1 text-left text-[12px] text-muted">
-                <span className="shrink-0 uppercase tracking-[0.12em] text-[10px] font-medium">Timeline</span>
-                <span className="flex-1 min-w-0 truncate">
-                  {timelineDays[selectedDay].map((m, i) => (
-                    <span key={m.id}>
-                      {i > 0 && ' · '}
-                      <span className="inline-block w-[5px] h-[5px] rounded-full mr-1 align-middle" style={{ background: TL_COLOR[m.kind] }} />
-                      {m.title}
+                <span className="shrink-0 uppercase tracking-[0.12em] text-[10px] font-medium leading-none">Timeline</span>
+                <span className="flex-1 min-w-0 flex items-center gap-x-2 overflow-hidden">
+                  {timelineDays[selectedDay].map(m => (
+                    <span key={m.id} className="flex items-center gap-1.5 min-w-0 shrink-0 last:shrink">
+                      <span className="w-[6px] h-[6px] rounded-full shrink-0" style={{ background: TL_COLOR[m.kind] }} />
+                      <span className="truncate leading-none">{m.title}</span>
                     </span>
                   ))}
                 </span>

@@ -383,6 +383,39 @@ function EventCard({ e, color, partnerFirstName, onEdit, onDelete }) {
   )
 }
 
+// Choix rapide d'un mois et d'une année (toucher « Mois Année » en haut)
+function MonthPicker({ month, year, onClose, onPick, onToday }) {
+  const [y, setY] = useState(year)
+  const now = new Date()
+  const NOMIN = { minWidth: 0, minHeight: 0 }
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex items-center justify-between">
+        <button onClick={() => setY(y - 1)} style={NOMIN} className="w-10 h-10 rounded-full bg-soft flex items-center justify-center" aria-label="Année précédente">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-dark))" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
+        <p className="text-[22px] font-semibold tracking-tight text-dark">{y}</p>
+        <button onClick={() => setY(y + 1)} style={NOMIN} className="w-10 h-10 rounded-full bg-soft flex items-center justify-center" aria-label="Année suivante">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-dark))" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
+        </button>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {MONTHS_FR.map((label, i) => {
+          const selected = y === year && i === month
+          const current = y === now.getFullYear() && i === now.getMonth()
+          return (
+            <button key={label} onClick={() => onPick(y, i)} style={NOMIN}
+              className={`h-12 rounded-full text-[14px] font-semibold border ${selected ? 'bg-primary text-on-primary border-transparent' : current ? 'bg-soft text-dark border-line-strong' : 'bg-soft text-muted border-transparent'}`}>
+              {label}
+            </button>
+          )
+        })}
+      </div>
+      <button onClick={onToday} className="h-12 rounded-full bg-elevated border border-line-strong text-dark text-[14px] font-semibold">Aujourd’hui</button>
+    </BottomSheet>
+  )
+}
+
 export default function Calendar() {
   const { user } = useAuth()
   const profile = useProfile(user)
@@ -622,6 +655,7 @@ export default function Calendar() {
     })
   }, [events, weeks, year, month])
 
+  const [showMonthPicker, setShowMonthPicker] = useState(false)
   const prevMonth = () => setCurrentMonth(new Date(year, month - 1, 1))
   const nextMonth = () => setCurrentMonth(new Date(year, month + 1, 1))
 
@@ -755,6 +789,12 @@ export default function Calendar() {
 
       <AppHeader title="Calendrier" titleExtra={shareChip} />
 
+      {showMonthPicker && (
+        <MonthPicker month={month} year={year} onClose={() => setShowMonthPicker(false)}
+          onPick={(y, m) => { setCurrentMonth(new Date(y, m, 1)); setShowMonthPicker(false) }}
+          onToday={() => { const t = new Date(); setCurrentMonth(new Date(t.getFullYear(), t.getMonth(), 1)); setSelectedDay(today); setShowMonthPicker(false) }} />
+      )}
+
       <div className="pt-[76px]">
         {/* Navigation mois */}
         <div className="sticky top-[76px] z-20 bg-base/90 backdrop-blur-sm px-4 py-2 flex items-center justify-between border-b border-line">
@@ -763,9 +803,11 @@ export default function Calendar() {
               <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6z"/>
             </svg>
           </button>
-          <p className="text-[15px] font-semibold text-dark capitalize">
+          <button onClick={() => setShowMonthPicker(true)} style={{ minWidth: 0, minHeight: 0 }}
+            className="h-8 px-3 rounded-full flex items-center gap-1.5 text-[15px] font-semibold text-dark capitalize active:bg-soft">
             {MONTHS_FR[month]} {year}
-          </p>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
           <button onClick={nextMonth} className="w-8 h-8 flex items-center justify-center" style={{ minWidth:0, minHeight:0 }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
               <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z"/>

@@ -496,7 +496,7 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 ## Page Calendrier (`/calendar`)
 
 ### Vue mensuelle
-- Navigation `< Mois Année >` sticky sous le header (`top-[76px]`) — flèches simples sans fond rond
+- Navigation `< Mois Année >` sticky sous le header (`top-[76px]`) — flèches simples sans fond rond ; toucher « Mois Année » ouvre `MonthPicker` (feuille : année ± + grille des 12 mois + « Aujourd’hui »)
 - Grille `grid-cols-7`, en-têtes L M M J V S D
 - Jour sélectionné : `bg-primary rounded-full text-white` · Aujourd'hui : `border border-primary rounded-full`
 - Barres d'événements sous les numéros (pas de dots) — span multi-jours entre colonnes

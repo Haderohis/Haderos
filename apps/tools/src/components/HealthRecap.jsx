@@ -133,7 +133,7 @@ function buildBuckets(logs, today, range, field) {
       days.push(toDateStr(day))
     }
     const values = days.map(ds => byDate[ds]?.[field]).filter(v => v != null).map(Number)
-    out.push({ date: new Date(d), value: avg(values), count: values.length })
+    out.push({ date: new Date(d), value: avg(values), count: values.length, rows: days.map(ds => byDate[ds]).filter(Boolean) })
   }
   return out
 }
@@ -220,6 +220,7 @@ function SleepRecap({ logs, buckets, range, today }) {
     value: selB.value == null
       ? 'Pas de donnée'
       : `${range.weekly ? 'Moy. ' : ''}${durText(Math.round(selB.value))}${range.weekly ? ` · ${selB.count} nuit${selB.count > 1 ? 's' : ''}` : ''}`,
+    extra: sleepTimes(selB.rows, range.weekly),
   }
   const padX = n > 40 ? 'px-[1px]' : n > 10 ? 'px-[1.5px]' : 'px-1'
 
@@ -235,7 +236,7 @@ function SleepRecap({ logs, buckets, range, today }) {
           <p className="text-[40px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
         )}
 
-        <TipRow tip={tip} className="mt-3 mr-7" />
+        <TipRow tip={tip} className="mt-3 mr-7" tall />
         <div className="relative h-[150px]">
           {[8, 6].map(h => (
             <div key={h} className="absolute left-0 right-0 border-t border-dashed border-line-strong/70" style={{ bottom: `${(h * 60 / MAX_SLEEP) * 100}%` }}>
@@ -279,6 +280,23 @@ function SleepRecap({ logs, buckets, range, today }) {
       </div>
     </>
   )
+}
+
+// Détail d'un point : heures de coucher / réveil (moyennes si semaine)
+function sleepTimes(rows, weekly) {
+  const r = rows.filter(l => l.sleep_minutes != null)
+  const bed = avg(r.map(l => minutesOfDay(l.bed_time)).filter(v => v != null))
+  const wake = avg(r.map(l => l.wake_time && minutesOfDay(l.wake_time) - 24 * 60).filter(v => v != null))
+  if (bed == null && wake == null) return null
+  return `${weekly ? 'Moy. ' : ''}Couché ${fmtClock(bed)} · Réveil ${fmtClock(wake)}`
+}
+
+// Détail d'un point : masse grasse / musculaire (moyennes si semaine)
+function bodyComp(rows) {
+  const m = avg(rows.map(l => l.muscle_kg).filter(v => v != null).map(Number))
+  const f = avg(rows.map(l => l.fat_kg).filter(v => v != null).map(Number))
+  if (m == null && f == null) return null
+  return [m != null && `Muscle ${fmtKg(m)} kg`, f != null && `Graisse ${fmtKg(f)} kg`].filter(Boolean).join(' · ')
 }
 
 function durText(min) {
@@ -334,6 +352,7 @@ function WeightRecap({ logs, buckets, range, today }) {
     pct: pctOf(selP.i),
     label: bucketDate(buckets[selP.i], range),
     value: `${range.weekly ? 'Moy. ' : ''}${fmtKg(selP.v)} kg${range.weekly ? ` · ${buckets[selP.i].count} pesée${buckets[selP.i].count > 1 ? 's' : ''}` : ''}`,
+    extra: bodyComp(buckets[selP.i].rows),
   }
 
   return (
@@ -348,7 +367,7 @@ function WeightRecap({ logs, buckets, range, today }) {
         </div>
 
         <div className="mt-3">
-          {pts.length > 0 && <TipRow tip={tip} />}
+          {pts.length > 0 && <TipRow tip={tip} tall />}
           {pts.length ? (
             <div className="relative h-[150px]">
             <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[150px] overflow-visible" preserveAspectRatio="none">

@@ -6,9 +6,9 @@
 //
 // Les positions sont en % de la largeur de la zone du graphique.
 
-export function TipRow({ tip, hint = 'Touche une barre ou un point pour le détail', className = '' }) {
+export function TipRow({ tip, hint = 'Touche une barre ou un point pour le détail', className = '', tall = false }) {
   return (
-    <div className={`relative h-12 ${className}`}>
+    <div className={`relative ${tall ? 'h-[66px]' : 'h-12'} ${className}`}>
       {tip ? (
         <div
           className="absolute top-0 flex flex-col items-start px-3 py-1.5 rounded-[12px] bg-elevated border border-line-strong shadow-lg whitespace-nowrap pointer-events-none"
@@ -16,6 +16,7 @@ export function TipRow({ tip, hint = 'Touche une barre ou un point pour le déta
         >
           <span className="text-[11px] text-muted leading-tight">{tip.label}</span>
           <span className="text-[14px] font-semibold text-dark leading-tight">{tip.value}</span>
+          {tip.extra && <span className="text-[12px] text-muted leading-tight mt-0.5">{tip.extra}</span>}
         </div>
       ) : (
         <p className="absolute bottom-1 left-0 text-[11px] text-accent">{hint}</p>

@@ -315,6 +315,10 @@ Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (
   - Tout est en localStorage (pas de table) : `survey_game` (partie en cours), `survey_game_teams`, `survey_questions` (questions importées), `survey_questions_samples` (exemples on/off).
 - `lib/surveyQuestions.js` : `SAMPLE_QUESTIONS` = 8 questions de base + `lib/surveyBank.txt` (98 questions originales écrites pour l'app, chiffres plausibles mais inventés, importées en `?raw`) ; les questions déjà jouées sont évitées (`survey_played`) jusqu'à épuisement, `parseQuestions(text)` (format `? Question` puis une ligne par réponse `Réponse | points | alias1, alias2`, ou JSON), `questionsToText`.
 
+- `/games/flags` → `pages/FlagGame.jsx` : « Red flag ou Green flag ? », jeu de groupe sur un téléphone. Une situation s'affiche, le groupe vote en même temps (pouce bas/haut), l'animateur compte avec −/+1, « Révéler le verdict » (red / green / divisé, barre de répartition), carte suivante ; bilan final (nb de red/green, carte la plus débattue, plus gros red flag). Thèmes filtrables, nombre de cartes réglable.
+  - Cartes : `lib/flagCards.txt` (125 situations originales, 5 thèmes : Amour, Amitié, Quotidien, Soirée, Travail ; format « # Thème » puis une ligne par carte) parsé par `lib/flagCards.js`. localStorage : `flags_game`, `flags_game_cats`, `flags_played` (pas de répétition jusqu'à épuisement).
+  - Carte de la liste Jeux : fond chrome teinté rouge/vert (`tint`, mix-blend-color) pour la distinguer du Grand Sondage.
+
 ## Page Checklist (`/checklist`)
 
 ### Switch Checklist / Worklist

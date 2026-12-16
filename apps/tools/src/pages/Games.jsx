@@ -10,6 +10,13 @@ const GAMES = [
     kicker: 'Jeu en équipes',
     desc: 'On a demandé à 100 personnes… À vous de trouver leurs réponses les plus fréquentes.',
   },
+  {
+    slug: 'flags',
+    title: 'Red flag ou Green flag ?',
+    kicker: 'Jeu de groupe',
+    tint: 'linear-gradient(120deg, rgba(255,90,95,0.9), transparent 50%, rgba(63,214,138,0.85))',
+    desc: '125 situations à juger ensemble : amour, amitié, quotidien, soirée, travail.',
+  },
 ]
 
 export default function Games() {
@@ -23,6 +30,7 @@ export default function Games() {
             <button key={g.slug} onClick={() => navigate(`/games/${g.slug}`)}
               className="relative overflow-hidden text-left rounded-[24px] border border-line bg-surface min-h-[190px] p-5 flex flex-col justify-end">
               <div className="absolute inset-0 bg-cover bg-center opacity-80" style={{ backgroundImage: `url(${chromeLiquide})` }} />
+              {g.tint && <div className="absolute inset-0 mix-blend-color" style={{ background: g.tint }} />}
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
               <div className="relative">
                 <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{g.kicker}</p>

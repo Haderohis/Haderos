@@ -37,6 +37,7 @@ const Kitchen = lazy(() => import('./pages/Kitchen'))
 const Timeline = lazy(() => import('./pages/Timeline'))
 const Games = lazy(() => import('./pages/Games'))
 const SurveyGame = lazy(() => import('./pages/SurveyGame'))
+const FlagGame = lazy(() => import('./pages/FlagGame'))
 const Goal = lazy(() => import('./pages/Goal'))
 const Goals = lazy(() => import('./pages/Goals'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="/timeline" element={<ProtectedRoute><Timeline /></ProtectedRoute>} />
           <Route path="/games" element={<ProtectedRoute><Games /></ProtectedRoute>} />
           <Route path="/games/sondage" element={<ProtectedRoute><SurveyGame /></ProtectedRoute>} />
+          <Route path="/games/flags" element={<ProtectedRoute><FlagGame /></ProtectedRoute>} />
           <Route path="/goals" element={<ProtectedRoute><Goals /></ProtectedRoute>} />
           <Route path="/goals/:id" element={<ProtectedRoute><Goal /></ProtectedRoute>} />
           <Route

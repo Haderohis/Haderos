@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import BottomSheet from './BottomSheet'
-import { TIERS, DIVISIONS, TIER_COLORS, isApex, ladder, rankLabel } from '../lib/tft'
+import { TIERS, DIVISIONS, TIER_COLORS, isApex, rankLabel } from '../lib/tft'
 import { champName } from '../lib/tftChampions'
 
 const CORAL = '#FF5A5F'
@@ -216,8 +216,8 @@ export function ChampionIcon({ unit, champions, size = 34 }) {
 // un segment par tier (couleur du tier), traits pour les divisions, point = rang actuel.
 export function RankProgressBar({ value, start }) {
   if (value == null) return null
-  const base = ladder(start) ?? value
-  const first = Math.max(0, Math.min(6, Math.floor(Math.min(base, value) / 400)))
+  // Toujours depuis le plus bas niveau (Fer) jusqu'à Master (demande utilisateur)
+  const first = 0
   const tiers = TIERS.slice(first, 7)
   const showDivisions = tiers.length <= 3
   return (
@@ -243,8 +243,8 @@ export function RankProgressBar({ value, start }) {
       <div className="flex gap-2 mt-1.5">
         <div className="flex-1 flex gap-[3px]">
           {tiers.map(t => (
-            <div key={t.key} className="flex-1 min-w-0 flex flex-col items-center">
-              <span className="text-[10px] font-medium truncate max-w-full" style={{ color: TIER_COLORS[t.key][0] }}>{t.label}</span>
+            <div key={t.key} className="flex-1 min-w-0 flex flex-col items-center overflow-visible">
+              <span className="text-[9px] font-medium whitespace-nowrap tracking-tight" style={{ color: TIER_COLORS[t.key][0] }}>{t.label}</span>
               {showDivisions && (
                 <div className="w-full flex text-[9px] text-muted">
                   {DIVISIONS.map(d => <span key={d} className="flex-1 text-center">{d}</span>)}

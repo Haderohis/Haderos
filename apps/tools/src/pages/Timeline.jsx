@@ -223,6 +223,7 @@ export default function Timeline() {
 
 // ─── Encart de l'année : compteurs par type + heatmap ───────────────────────
 
+const MONTHS_SHORT = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc']
 const MONTHS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc']
 const HEAT = ['rgb(var(--color-dark) / 0.06)', 'rgba(127,212,240,0.35)', 'rgba(127,212,240,0.6)', 'rgba(183,169,247,0.85)', '#FF8A4C']
 
@@ -352,8 +353,13 @@ function MomentCard({ m, mine, profiles, onOpen }) {
         )}
         <button onClick={onOpen} className="relative w-full text-left p-4 pl-5 flex flex-col gap-2.5" style={NOMIN}>
           <div className="flex items-start gap-3">
+            {/* Date bien visible : jour en grand + mois */}
+            <div className="w-12 shrink-0 rounded-[14px] bg-elevated border border-line-strong flex flex-col items-center justify-center py-1.5">
+              <span className="text-[20px] font-semibold leading-none tracking-tight text-dark">{Number(m.moment_date.slice(8, 10))}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted mt-0.5">{MONTHS_SHORT[Number(m.moment_date.slice(5, 7)) - 1]}</span>
+            </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: k.color }}>{k.label} · {fmtDay(m.moment_date)}</p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: k.color }}>{k.label}</p>
               <p className="text-[17px] font-semibold tracking-tight text-dark leading-snug mt-0.5">
                 {m.title}
                 {m.detail && <span className="ml-2 align-middle inline-flex h-6 px-2 items-center rounded-full bg-soft border border-line text-[11px] font-medium text-muted">{m.detail}</span>}

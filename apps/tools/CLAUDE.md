@@ -299,7 +299,7 @@ Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (
 - Table `timeline_moments` (`kind` film|serie|activite|jeu|livre, `title`, `moment_date`, `rating` 0–10 nullable, `detail` ex. « Saison 2 », `platform`, `location`, `comment`, `loved`, `shared_with uuid[]`). RLS : lecture si créateur ou dans `shared_with`, écriture créateur seul. Migration `supabase/timeline_migration.sql` ; si absente, carte « Table à créer ».
 - Encart de l'année : nombre de moments, compteurs par type (touche = filtre), heatmap façon GitHub (semaines en colonnes, toucher un jour = filtre par jour), flèches d'année.
 - Recherche collante (titre, précision, plateforme, lieu, commentaire, type, personnes) + chips de type. Frise groupée par année (pilule année + trait vertical + point couleur du type).
-- `MomentCard` : bord + kicker à la couleur du type (`KINDS`), chips note / Love / plateforme / lieu / « avec X » ou « par X », bouton « Commentaire » qui déplie. Toucher = édition (moment d'un autre = lecture seule).
+- `MomentCard` : bloc date à gauche (jour en grand + mois, demandé : la date doit être bien visible), bord + kicker (type seul) à la couleur du type (`KINDS`), chips note / Love / plateforme / lieu / « avec X » ou « par X », bouton « Commentaire » qui déplie. Toucher = édition (moment d'un autre = lecture seule).
 - Partage : recherche dans `profiles`, notification `timeline_shared` aux nouvelles personnes.
 - Calendrier : repère très discret (point 5 px en haut à droite du numéro, couleur du type) les jours avec un moment, et une ligne grise « TIMELINE · titres » sous le jour sélectionné (→ /timeline). Types/couleurs partagés dans `lib/timeline.js`.
 

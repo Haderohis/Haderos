@@ -100,9 +100,6 @@ export default function Timeline() {
   const [kind, setKind] = useState('all')
   const [day, setDay] = useState(null)
   const [year, setYear] = useState(new Date().getFullYear())
-  // Frise : 'ruler' (test, règle graduée façon Figma) ou 'classic' (version d'avant), mémorisé sur l'appareil
-  const [frise, setFriseState] = useState(() => localStorage.getItem('timeline_frise') || 'ruler')
-  const setFrise = (v) => { setFriseState(v); try { localStorage.setItem('timeline_frise', v) } catch { /* quota */ } }
   const [sheet, setSheet] = useState(null) // null | { mode: 'detail'|'edit', moment? }
 
   const load = useCallback(async () => {
@@ -198,23 +195,8 @@ export default function Timeline() {
                     <div className="flex items-center gap-3">
                       <span className="h-9 px-4 rounded-full border border-line-strong bg-surface text-[17px] font-semibold tracking-tight text-dark flex items-center">{g.year}</span>
                       <span className="flex-1 h-px bg-line" />
-                      <FriseSwitch value={frise} onChange={setFrise} />
+                      <span className="text-[12px] text-muted">{g.items.length} moment{g.items.length > 1 ? 's' : ''}</span>
                     </div>
-                    {frise === 'ruler' ? (
-                      // Version test : règle graduée à gauche (maquette Figma), relié à chaque moment
-                      <div className="relative flex flex-col gap-3 pl-12">
-                        <span className="absolute left-0 top-0 bottom-0 w-[30px] pointer-events-none"
-                          style={{
-                            background: 'repeating-linear-gradient(to bottom, rgb(var(--color-dark) / 0.22) 0 1px, transparent 1px 6px)',
-                            maskImage: 'linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent)',
-                            WebkitMaskImage: 'linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent)',
-                          }} />
-                        {g.items.map(m => (
-                          <MomentCard key={m.id} variant="ruler" m={m} mine={m.user_id === user.id} profiles={profiles}
-                            onOpen={() => setSheet({ mode: 'detail', moment: m })} />
-                        ))}
-                      </div>
-                    ) : (
                       <div className="relative flex flex-col gap-3 pl-4">
                         <span className="absolute left-[5px] top-2 bottom-2 w-px bg-line-strong" />
                         {g.items.map(m => (
@@ -222,7 +204,6 @@ export default function Timeline() {
                             onOpen={() => setSheet({ mode: 'detail', moment: m })} />
                         ))}
                       </div>
-                    )}
                   </section>
                 ))
               )}
@@ -352,35 +333,13 @@ function Chip({ children, style, className = '' }) {
   return <span style={style} className={`h-7 px-2.5 rounded-full bg-soft border border-line text-[12px] text-dark flex items-center gap-1.5 shrink-0 ${className}`}>{children}</span>
 }
 
-function FriseSwitch({ value, onChange }) {
-  return (
-    <div className="flex p-1 rounded-full bg-elevated border border-line">
-      {[['ruler', 'Graduée'], ['classic', 'Classique']].map(([k, l]) => (
-        <button key={k} onClick={() => onChange(k)} style={NOMIN}
-          className={`h-7 px-3 rounded-full text-[11px] font-semibold ${value === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{l}</button>
-      ))}
-    </div>
-  )
-}
-
-function MomentCard({ m, mine, profiles, onOpen, variant = 'classic' }) {
+function MomentCard({ m, mine, profiles, onOpen }) {
   const k = KIND[m.kind] ?? KIND.activite
   const others = mine ? (m.shared_with ?? []).map(id => profiles[id]).filter(Boolean) : [profiles[m.user_id]].filter(Boolean)
   return (
     <div className="relative">
-      {variant === 'ruler' ? (
-        <>
-          {/* repère coloré sur la règle + trait jusqu'à la carte */}
-          {/* un seul bloc centré : le fond masque les graduations grises sous le repère, et repère + trait sont sur la même ligne */}
-          <span className="absolute -left-12 top-1/2 -translate-y-1/2 w-12 h-[10px] flex items-center bg-base pointer-events-none">
-            <span className="w-[30px] h-[3px] rounded-l-full shrink-0" style={{ background: k.color }} />
-            <span className="flex-1 h-[3px]" style={{ background: k.color + '80' }} />
-          </span>
-        </>
-      ) : (
-        /* point sur la frise */
-        <span className="absolute -left-[15px] top-1/2 -mt-[4.5px] w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: k.color }} />
-      )}
+      {/* point sur la frise */}
+      <span className="absolute -left-[15px] top-1/2 -mt-[4.5px] w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: k.color }} />
       <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface">
         {m.photo ? (
           <img src={m.photo} alt="" className="absolute inset-y-0 right-0 w-[48%] h-full object-cover pointer-events-none"

@@ -46,7 +46,7 @@ src/
 │   ├── Dashboard.jsx
 │   ├── Collection.jsx       # Collection perso (mangas + comics) avec partage
 │   ├── Sport.jsx            # Suivi sport : calendrier semaine, exercices, séries
-│   ├── Calendar.jsx         # Calendrier partagé : événements perso/partagés, vues mois
+│   ├── Calendar.jsx         # Calendrier partagé : événements perso/partagés, vues mois ; sous le jour sélectionné, encart « Séance de sport faite » (SportDayCard : nom, exercices, séries, → /sport) si une séance terminée existe ce jour-là
 │   └── Kitchen.jsx          # Cuisine : frigo (stock), liste de courses, repas
 ├── components/
 │   ├── AppHeader.jsx        # Header partagé (menu + notifications) — prop titleExtra

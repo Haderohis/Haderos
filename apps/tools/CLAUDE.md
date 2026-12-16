@@ -300,6 +300,7 @@ Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (
 - Recherche collante (titre, précision, plateforme, lieu, commentaire, type, personnes) + chips de type. Frise groupée par année (pilule année + trait vertical + point couleur du type).
 - `MomentCard` : bord + kicker à la couleur du type (`KINDS`), chips note / Love / plateforme / lieu / « avec X » ou « par X », bouton « Commentaire » qui déplie. Toucher = édition (moment d'un autre = lecture seule).
 - Partage : recherche dans `profiles`, notification `timeline_shared` aux nouvelles personnes.
+- Calendrier : repère très discret (point 5 px en haut à droite du numéro, couleur du type) les jours avec un moment, et une ligne grise « TIMELINE · titres » sous le jour sélectionné (→ /timeline). Types/couleurs partagés dans `lib/timeline.js`.
 
 ## Page Checklist (`/checklist`)
 

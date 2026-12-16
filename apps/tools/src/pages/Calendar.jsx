@@ -10,7 +10,9 @@ import BottomSheet from '../components/BottomSheet'
 import { TextField, DateField, SubmitButton } from '../components/FormFields'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import { toDateStr } from '../lib/date'
+import { KINDS as TL_KINDS } from '../lib/timeline'
 
+const TL_COLOR = Object.fromEntries(TL_KINDS.map(k => [k.key, k.color]))
 const DAYS_FR = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 const MONTHS_FR = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre']
 
@@ -397,6 +399,7 @@ export default function Calendar() {
   const [events, setEvents] = useState([])
   const [sportDays, setSportDays] = useState({})
   const [sportDetails, setSportDetails] = useState({})
+  const [timelineDays, setTimelineDays] = useState({}) // { date: [{ title, kind }] } moments de la Timeline
   const navigate = useNavigate()
   const [presentielDays, setPresentielDays] = useState(new Set())
   const [partnerProfiles, setPartnerProfiles] = useState([])
@@ -480,6 +483,24 @@ export default function Calendar() {
     setPresentielDays(new Set((data ?? []).map(d => d.day_date)))
   }, [user, currentMonth])
 
+  // Moments de la Timeline (les miens + partagés avec moi) : petit repère discret sur le jour
+  const fetchTimeline = useCallback(async () => {
+    if (!user) return
+    const year = currentMonth.getFullYear()
+    const month = currentMonth.getMonth()
+    const first = `${year}-${String(month + 1).padStart(2, '0')}-01`
+    const last = `${year}-${String(month + 1).padStart(2, '0')}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, '0')}`
+    const { data, error } = await supabase
+      .from('timeline_moments')
+      .select('id, title, kind, moment_date')
+      .gte('moment_date', first)
+      .lte('moment_date', last)
+    if (error) { setTimelineDays({}); return } // table pas encore créée
+    const by = {}
+    for (const m of data ?? []) (by[m.moment_date] ??= []).push(m)
+    setTimelineDays(by)
+  }, [user, currentMonth])
+
   const togglePresentiel = async (ds) => {
     if (presentielDays.has(ds)) {
       setPresentielDays(prev => { const s = new Set(prev); s.delete(ds); return s })
@@ -530,7 +551,8 @@ export default function Calendar() {
     fetchEvents()
     fetchSportDates()
     fetchPresentiel()
-  }, [fetchPartners, fetchEvents, fetchSportDates, fetchPresentiel])
+    fetchTimeline()
+  }, [fetchPartners, fetchEvents, fetchSportDates, fetchPresentiel, fetchTimeline])
 
   useEffect(() => {
     if (!user) return
@@ -776,6 +798,7 @@ export default function Calendar() {
                     const isToday = ds === today
                     const sportType = sportDays[ds]
                     const isPresent = presentielDays.has(ds)
+                    const tlKind = timelineDays[ds]?.[0]?.kind
                     return (
                       <div key={di} className="flex flex-col items-center py-1 cursor-pointer" onClick={() => handleDayTap(d)}>
                         <div className={`relative w-8 h-8 flex items-center justify-center rounded-full transition-colors
@@ -797,6 +820,11 @@ export default function Calendar() {
                           <span className={`relative text-[13px] font-medium leading-none ${isSelected ? 'text-on-primary' : 'text-dark'}`}>
                             {d}
                           </span>
+                          {tlKind && (
+                            <div className="absolute top-0.5 right-0.5 w-[5px] h-[5px] rounded-full pointer-events-none"
+                              style={{ background: isSelected ? 'rgb(var(--color-on-primary) / 0.8)' : TL_COLOR[tlKind] ?? 'rgb(var(--color-muted))', opacity: isSelected ? 1 : 0.8 }}
+                            />
+                          )}
                           {isPresent && (
                             <div className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full pointer-events-none"
                               style={{ background: isSelected ? 'rgb(var(--color-on-primary) / 0.7)' : isCottagecore ? 'rgba(163,98,82,0.5)' : 'rgb(var(--color-primary) / 0.45)' }}
@@ -871,6 +899,22 @@ export default function Calendar() {
 
             {selectedEvents.length === 0 && (
               <EmptyState kicker="Journée libre" title="Aucun événement" className="mt-2" />
+            )}
+
+            {timelineDays[selectedDay]?.length > 0 && (
+              <button onClick={() => navigate('/timeline')} style={{ minWidth: 0, minHeight: 0 }}
+                className="mt-3 w-full flex items-center gap-2 px-1 text-left text-[12px] text-muted">
+                <span className="shrink-0 uppercase tracking-[0.12em] text-[10px] font-medium">Timeline</span>
+                <span className="flex-1 min-w-0 truncate">
+                  {timelineDays[selectedDay].map((m, i) => (
+                    <span key={m.id}>
+                      {i > 0 && ' · '}
+                      <span className="inline-block w-[5px] h-[5px] rounded-full mr-1 align-middle" style={{ background: TL_COLOR[m.kind] }} />
+                      {m.title}
+                    </span>
+                  ))}
+                </span>
+              </button>
             )}
 
             {sportDetails[selectedDay] && (

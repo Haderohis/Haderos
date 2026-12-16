@@ -8,6 +8,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
+import { KINDS } from '../lib/timeline'
 
 // Timeline : moments de vie (film, série, activité, jeu vidéo, livre), partageables.
 // Inspiré de la maquette Figma « timelife » (heatmap de l'année, compteurs par type,
@@ -16,13 +17,6 @@ import { toDateStr } from '../lib/date'
 const NOMIN = { minWidth: 0, minHeight: 0 }
 const CORAL = '#FF5A5F'
 
-export const KINDS = [
-  { key: 'film', label: 'Film', color: '#F0508C' },
-  { key: 'serie', label: 'Série', color: '#A35BF5' },
-  { key: 'activite', label: 'Activité', color: '#2EC4B6' },
-  { key: 'jeu', label: 'Jeu vidéo', color: '#FF6B3D' },
-  { key: 'livre', label: 'Livre', color: '#3DBE5C' },
-]
 const KIND = Object.fromEntries(KINDS.map(k => [k.key, k]))
 
 const DETAIL_HINT = { film: 'Version, cinéma…', serie: 'Saison 2', activite: 'Avec qui, quoi…', jeu: 'Platine, 100 %…', livre: 'Tome 3' }

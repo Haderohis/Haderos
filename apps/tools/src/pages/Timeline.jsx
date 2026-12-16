@@ -246,10 +246,6 @@ function YearCard({ year, onYear, moments, counts, day, onDay, kind, onKind }) {
     }
     weeks.push(col)
   }
-  const monthCols = MONTHS.map((label, mi) => {
-    const first = new Date(year, mi, 1)
-    return { label, col: Math.floor((first - start) / (7 * 864e5)) }
-  })
 
   return (
     <section className="rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-4">
@@ -283,10 +279,9 @@ function YearCard({ year, onYear, moments, counts, day, onDay, kind, onKind }) {
 
       {/* Heatmap de l'année */}
       <div>
-        <div className="relative h-4 ml-3">
-          {monthCols.map(m => (
-            <span key={m.label} className="absolute text-[9px] text-muted" style={{ left: `${(m.col / weeks.length) * 100}%` }}>{m.label}</span>
-          ))}
+        {/* Mois à positions fixes (ne bougent pas d'une année à l'autre) */}
+        <div className="grid grid-cols-12 h-4 ml-3">
+          {MONTHS.map(m => <span key={m} className="text-[9px] text-muted">{m}</span>)}
         </div>
         <div className="flex gap-1">
           <div className="flex flex-col justify-between py-[1px] text-[8px] text-muted w-2">
@@ -344,7 +339,6 @@ function MomentCard({ m, mine, profiles, onOpen }) {
       {/* point sur la frise */}
       <span className="absolute -left-[15px] top-5 w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: k.color }} />
       <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface">
-        <div className="absolute inset-y-0 left-0 w-[3px]" style={{ background: k.color }} />
         {m.photo ? (
           <img src={m.photo} alt="" className="absolute inset-y-0 right-0 w-[48%] h-full object-cover pointer-events-none"
             style={{ maskImage: 'linear-gradient(to left, rgba(0,0,0,.75), transparent)', WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,.75), transparent)' }} />

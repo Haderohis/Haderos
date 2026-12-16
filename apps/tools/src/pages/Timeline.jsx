@@ -19,7 +19,10 @@ const CORAL = '#FF5A5F'
 
 const KIND = Object.fromEntries(KINDS.map(k => [k.key, k]))
 
-const DETAIL_HINT = { film: 'Version, cinéma…', serie: 'Saison 2', activite: 'Avec qui, quoi…', jeu: 'Platine, 100 %…', livre: 'Tome 3' }
+// Note 0 → 10 : rouge → orange → jaune → vert
+const ratingColor = (n) => `hsl(${Math.round((n / 10) * 135)} 80% 56%)`
+const isPlatinum = (m) => m.kind === 'jeu' && /^platin/i.test(m.detail ?? '')
+
 const PLATFORM_HINT = { film: 'Cinéma, Netflix…', serie: 'Netflix, Prime…', activite: '', jeu: 'PlayStation, Switch…', livre: 'Papier, Kindle…' }
 
 const displayName = (p) => p?.display_name || `${p?.first_name ?? ''} ${p?.last_name ?? ''}`.trim() || 'Utilisateur'
@@ -74,6 +77,7 @@ const Heart = ({ size = 13, filled }) => <svg width={size} height={size} viewBox
 const Pin = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
 const Bubble = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z" /></svg>
 const Photo = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><rect x="3" y="4.5" width="18" height="15" rx="2.5" /><path d="M3 15.5l5-4.5 4 3.5 3-2.5 6 5" /><circle cx="15.5" cy="9" r="1.5" /></svg>
+const Trophy = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M9.5 17h5" /></svg>
 const People = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5" /><path d="M16 4.8a3.2 3.2 0 0 1 0 6.4M18.5 14.8c1.4.8 2.3 2.6 2.5 5.2" /></svg>
 
 // ─── Page ───────────────────────────────────────────────────────────────────
@@ -89,7 +93,7 @@ export default function Timeline() {
   const [kind, setKind] = useState('all')
   const [day, setDay] = useState(null)
   const [year, setYear] = useState(new Date().getFullYear())
-  const [sheet, setSheet] = useState(null) // null | { moment? }
+  const [sheet, setSheet] = useState(null) // null | { mode: 'detail'|'edit', moment? }
 
   const load = useCallback(async () => {
     if (!user) return
@@ -193,7 +197,7 @@ export default function Timeline() {
                       <span className="absolute left-[5px] top-2 bottom-2 w-px bg-line-strong" />
                       {g.items.map(m => (
                         <MomentCard key={m.id} m={m} mine={m.user_id === user.id} profiles={profiles}
-                          onOpen={() => setSheet({ moment: m })} />
+                          onOpen={() => setSheet({ mode: 'detail', moment: m })} />
                       ))}
                     </div>
                   </section>
@@ -206,14 +210,18 @@ export default function Timeline() {
 
       {!missing && (
         <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
-          <button onClick={() => setSheet({})} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2">
+          <button onClick={() => setSheet({ mode: 'edit' })} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2">
             <svg width="16" height="16" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.4}><path d="M12 5v14M5 12h14" /></svg>
             Ajouter un moment
           </button>
         </div>
       )}
 
-      {sheet && (
+      {sheet?.mode === 'detail' && (
+        <MomentDetail m={sheet.moment} mine={sheet.moment.user_id === user.id} profiles={profiles}
+          onClose={() => setSheet(null)} onEdit={() => setSheet({ mode: 'edit', moment: sheet.moment })} />
+      )}
+      {sheet?.mode === 'edit' && (
         <MomentSheet user={user} me={me} moment={sheet.moment} profiles={profiles}
           onClose={() => setSheet(null)} onSaved={() => { setSheet(null); load() }} />
       )}
@@ -332,7 +340,6 @@ function Chip({ children, style, className = '' }) {
 
 function MomentCard({ m, mine, profiles, onOpen }) {
   const k = KIND[m.kind] ?? KIND.activite
-  const [showComment, setShowComment] = useState(false)
   const others = mine ? (m.shared_with ?? []).map(id => profiles[id]).filter(Boolean) : [profiles[m.user_id]].filter(Boolean)
   return (
     <div className="relative">
@@ -356,7 +363,6 @@ function MomentCard({ m, mine, profiles, onOpen }) {
               <p className="text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: k.color }}>{k.label}</p>
               <p className="text-[17px] font-semibold tracking-tight text-dark leading-snug mt-0.5">
                 {m.title}
-                {m.detail && <span className="ml-2 align-middle inline-flex h-6 px-2 items-center rounded-full bg-soft border border-line text-[11px] font-medium text-muted">{m.detail}</span>}
               </p>
             </div>
             {!m.photo && (
@@ -366,7 +372,8 @@ function MomentCard({ m, mine, profiles, onOpen }) {
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {m.rating != null && <Chip><Star />{m.rating}/10</Chip>}
+            {m.rating != null && <Chip><Star /><span className="font-semibold" style={{ color: ratingColor(m.rating) }}>{m.rating}</span>/10</Chip>}
+            {isPlatinum(m) && <Chip style={{ color: '#9FD8F0', borderColor: '#9FD8F055', background: '#9FD8F014' }}><Trophy />Platine</Chip>}
             {m.loved && <Chip style={{ color: '#F0508C', borderColor: '#F0508C55', background: '#F0508C14' }}><Heart filled />Love</Chip>}
             {m.platform && <Chip>{m.platform}</Chip>}
             {m.location && <Chip><span className="text-muted"><Pin /></span>{m.location}</Chip>}
@@ -374,18 +381,60 @@ function MomentCard({ m, mine, profiles, onOpen }) {
             {others.length > 0 && <Chip><span className="text-muted"><People /></span>{mine ? 'avec ' : 'par '}{others.map(firstName).join(', ')}</Chip>}
           </div>
         </button>
-        {m.comment && (
-          <div className="relative px-5 pb-4 -mt-1">
-            <button onClick={() => setShowComment(s => !s)} style={NOMIN}
-              className="h-7 px-2.5 rounded-full bg-elevated border border-line-strong text-[12px] text-dark flex items-center gap-1.5">
-              <Bubble />Commentaire
-              <span className="w-1.5 h-1.5 rounded-full bg-[#3FD68A]" />
-            </button>
-            {showComment && <p className="mt-2 text-[13px] text-muted leading-relaxed whitespace-pre-line">{m.comment}</p>}
-          </div>
-        )}
       </div>
     </div>
+  )
+}
+
+// ─── Détail d'un moment (toucher une carte) ───────────────────────────────
+
+function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
+  const k = KIND[m.kind] ?? KIND.activite
+  const others = mine ? (m.shared_with ?? []).map(id => profiles[id]).filter(Boolean) : []
+  const owner = profiles[m.user_id]
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: k.color }}>{k.label} · {fmtDay(m.moment_date)} {m.moment_date.slice(0, 4)}</p>
+          <p className="text-[22px] font-semibold tracking-tight text-dark leading-tight mt-1">{m.title}</p>
+          {!mine && <p className="text-[12px] text-muted mt-0.5">Partagé par {displayName(owner)}</p>}
+        </div>
+        <button onClick={onClose} className="w-9 h-9 rounded-full bg-soft flex items-center justify-center text-muted shrink-0" style={NOMIN} aria-label="Fermer">
+          <svg width="16" height="16" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.2}><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+
+      {m.photo && <img src={m.photo} alt="" className="w-full max-h-[50dvh] object-cover rounded-[20px] border border-line" />}
+
+      {m.rating != null && (
+        <div className="flex items-center gap-3">
+          <p className="text-[34px] font-semibold leading-none tracking-tight" style={{ color: ratingColor(m.rating) }}>{m.rating}<span className="text-[16px] text-muted font-medium">/10</span></p>
+          <div className="flex-1 h-2 rounded-full bg-soft overflow-hidden">
+            <div className="bar-fill h-full rounded-full" style={{ width: `${m.rating * 10}%`, background: `linear-gradient(90deg, ${ratingColor(0)}, ${ratingColor(m.rating)})` }} />
+          </div>
+        </div>
+      )}
+
+      {(m.loved || isPlatinum(m) || m.platform || m.location || others.length > 0) && (
+        <div className="flex flex-wrap gap-1.5">
+          {m.loved && <Chip style={{ color: '#F0508C', borderColor: '#F0508C55', background: '#F0508C14' }}><Heart filled />Coup de cœur</Chip>}
+          {isPlatinum(m) && <Chip style={{ color: '#9FD8F0', borderColor: '#9FD8F055', background: '#9FD8F014' }}><Trophy />Platine</Chip>}
+          {m.platform && <Chip>{m.platform}</Chip>}
+          {m.location && <Chip><span className="text-muted"><Pin /></span>{m.location}</Chip>}
+          {others.length > 0 && <Chip><span className="text-muted"><People /></span>avec {others.map(firstName).join(', ')}</Chip>}
+        </div>
+      )}
+
+      <div className="rounded-[20px] bg-surface border border-line p-4">
+        <p className="text-[12px] text-muted flex items-center gap-1.5 mb-1.5"><Bubble />Commentaire</p>
+        <p className={`text-[14px] leading-relaxed whitespace-pre-line ${m.comment ? 'text-dark' : 'text-accent'}`}>{m.comment || 'Pas de commentaire.'}</p>
+      </div>
+
+      {mine && (
+        <button onClick={onEdit} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold">Modifier</button>
+      )}
+    </BottomSheet>
   )
 }
 
@@ -398,7 +447,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
   const [title, setTitle] = useState(moment?.title ?? '')
   const [date, setDate] = useState(moment?.moment_date ?? toDateStr(new Date()))
   const [rating, setRating] = useState(moment?.rating ?? null)
-  const [detail, setDetail] = useState(moment?.detail ?? '')
+  const [platinum, setPlatinum] = useState(moment ? isPlatinum(moment) : false)
   const [platform, setPlatform] = useState(moment?.platform ?? '')
   const [location, setLocation] = useState(moment?.location ?? '')
   const [comment, setComment] = useState(moment?.comment ?? '')
@@ -427,7 +476,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
     setSaving(true)
     const row = {
       kind, title: title.trim(), moment_date: date, rating,
-      detail: detail.trim() || null, platform: platform.trim() || null, location: location.trim() || null,
+      detail: kind === 'jeu' && platinum ? 'Platine' : null, platform: platform.trim() || null, location: location.trim() || null,
       comment: comment.trim() || null, loved, shared_with: shared.map(p => p.id), updated_at: new Date().toISOString(),
     }
     // Photo seulement pour une activité ; la colonne n'est envoyée que si besoin (migration timeline_photo.sql)
@@ -474,17 +523,26 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
 
       <TextField label="Titre" required value={title} onChange={e => { setTitle(e.target.value); setError('') }} placeholder={kind === 'activite' ? 'Astérix avec Minou' : 'Blue Eye Samurai'} />
 
-      <div className="grid grid-cols-2 gap-3">
-        <DateField label="Date" value={date} onChange={e => setDate(e.target.value)} />
-        <TextField label="Précision" value={detail} onChange={e => setDetail(e.target.value)} placeholder={DETAIL_HINT[kind]} />
-      </div>
+      <DateField label="Date" value={date} onChange={e => setDate(e.target.value)} />
+
+      {kind === 'jeu' && (
+        <button onClick={() => setPlatinum(p => !p)} style={{ color: platinum ? '#9FD8F0' : undefined, borderColor: platinum ? '#9FD8F088' : undefined, background: platinum ? '#9FD8F014' : undefined }}
+          className={`h-12 rounded-[14px] border px-4 flex items-center gap-3 text-[14px] font-semibold ${platinum ? '' : 'bg-soft border-line text-muted'}`}>
+          <Trophy size={18} />
+          <span className="flex-1 text-left">Platiné</span>
+          <span className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${platinum ? 'border-current bg-current' : 'border-line-strong'}`}>
+            {platinum && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+          </span>
+        </button>
+      )}
 
       <div className="flex flex-col gap-1">
         <FieldLabel>Note</FieldLabel>
         <div className="flex gap-1">
           {Array.from({ length: 11 }, (_, n) => (
-            <button key={n} onClick={() => setRating(rating === n ? null : n)} style={NOMIN}
-              className={`flex-1 h-10 rounded-[10px] text-[13px] font-semibold ${rating != null && n <= rating ? 'bg-[#FFC23D] text-black' : 'bg-soft text-muted'}`}>{n}</button>
+            <button key={n} onClick={() => setRating(rating === n ? null : n)}
+              className={`flex-1 h-10 rounded-[10px] text-[13px] font-semibold ${rating != null && n <= rating ? 'text-black' : 'bg-soft text-muted'} ${rating === n ? 'ring-2 ring-dark/80' : ''}`}
+              style={{ ...NOMIN, background: rating != null && n <= rating ? ratingColor(n) : undefined }}>{n}</button>
           ))}
         </div>
         <p className="text-[11px] text-accent">{rating == null ? 'Pas de note (touche un chiffre)' : `${rating}/10 · retouche pour enlever`}</p>

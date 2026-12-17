@@ -9,7 +9,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices } from '../components/ChartKit'
-import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TierEmblem, ChampionIcon, RankProgressBar } from '../components/TftParts'
+import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TierEmblem, ChampionIcon, RankProgressBar, IncidentChip } from '../components/TftParts'
 import { useChampions } from '../lib/tftChampions'
 import { TftIcon } from '../components/GoalsCard'
 import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, ladder, pastSets, rankLabel, tacticsUrl, tftStats, tierAt } from '../lib/tft'
@@ -122,8 +122,10 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
 
   const saveGame = async (values) => {
     const g = sheet?.game
-    if (g?.id) await supabase.from('tft_games').update(values).eq('id', g.id)
-    else await supabase.from('tft_games').insert({ ...values, goal_id: goal.id, user_id: user.id })
+    const { error } = g?.id
+      ? await supabase.from('tft_games').update(values).eq('id', g.id)
+      : await supabase.from('tft_games').insert({ ...values, goal_id: goal.id, user_id: user.id })
+    if (error) return error
     setSheet(null)
     load()
   }
@@ -250,7 +252,10 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
               <div className="flex items-center gap-3">
                 <PlacementBadge placement={g.placement} />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[15px] font-semibold text-dark truncate">{g.comp || `${g.placement}${g.placement === 1 ? 're' : 'e'} place`}</p>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <p className="text-[15px] font-semibold text-dark truncate">{g.comp || `${g.placement}${g.placement === 1 ? 're' : 'e'} place`}</p>
+                    <IncidentChip incident={g.incident} />
+                  </div>
                   <p className="text-[12px] text-muted truncate">{shortDate(g.played_at)} · {g.tier ? rankLabel(g) : 'importée de Riot'}</p>
                 </div>
                 {g.delta != null || g.tier ? <DeltaLp delta={g.delta} className="text-[14px] shrink-0" /> : null}

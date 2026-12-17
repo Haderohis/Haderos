@@ -4,6 +4,26 @@ import { TIERS, DIVISIONS, TIER_COLORS, isApex, rankLabel } from '../lib/tft'
 import { champName } from '../lib/tftChampions'
 
 const CORAL = '#FF5A5F'
+
+// Problème pendant une partie (colonne tft_games.incident, migration tft_games_incident.sql)
+export const INCIDENTS = [
+  { key: 'crash', label: 'Crash / déco', short: 'Crash' },
+  { key: 'afk', label: 'AFK', short: 'AFK' },
+  { key: 'other', label: 'Autre souci', short: 'Souci' },
+]
+export const incidentLabel = (k) => INCIDENTS.find(i => i.key === k)?.short ?? null
+
+// Petit indicateur affiché dans la liste des parties
+export function IncidentChip({ incident }) {
+  if (!incident) return null
+  return (
+    <span className="shrink-0 inline-flex items-center gap-1 h-5 px-1.5 rounded-full border text-[10px] font-semibold"
+      style={{ color: CORAL, borderColor: CORAL + '55', background: CORAL + '14' }}>
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.5L2.5 20h19z" /><path d="M12 10v4.5M12 17.5v.01" /></svg>
+      {incidentLabel(incident)}
+    </span>
+  )
+}
 const NOMIN = { minWidth: 0, minHeight: 0 }
 
 // Pastille de place : 1 = aurore, 2-4 = clair, 5-6 = neutre, 7-8 = corail
@@ -83,6 +103,8 @@ export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
   const [rank, setRank] = useState(game ? { tier: game.tier, division: game.division, lp: game.lp } : (lastRank ?? { tier: 'GOLD', division: 'IV', lp: 0 }))
   const [comp, setComp] = useState(game?.comp ?? '')
   const [comment, setComment] = useState(game?.comment ?? '')
+  const [incident, setIncident] = useState(game?.incident ?? null)
+  const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
   const ok = placement && comment.trim().length > 0 && (imported || rank?.tier)
@@ -90,7 +112,11 @@ export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
   const submit = async () => {
     if (!ok) return
     setSaving(true)
-    await onSave(imported ? { comp: comp.trim() || null, comment: comment.trim() } : {
+    setSaveError('')
+    // La colonne incident n'est envoyée que si besoin : sans la migration, les parties normales s'enregistrent quand même
+    const extra = incident || game?.incident ? { incident } : {}
+    const err = await onSave(imported ? { comp: comp.trim() || null, comment: comment.trim(), ...extra } : {
+      ...extra,
       placement,
       tier: rank.tier,
       division: isApex(rank.tier) ? null : (rank.division ?? 'IV'),
@@ -99,6 +125,7 @@ export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
       comment: comment.trim(),
     })
     setSaving(false)
+    if (err) setSaveError(incident ? 'Impossible d’enregistrer le problème : lance d’abord le SQL tft_games_incident.sql dans Supabase.' : 'Impossible d’enregistrer la partie.')
   }
 
   return (
@@ -144,6 +171,23 @@ export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
           className="w-full rounded-[14px] bg-soft border border-line px-3 py-2.5 text-[15px] text-dark placeholder:text-muted/60 outline-none resize-none"
         />
       </label>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[12px] font-medium text-muted">Un problème pendant la partie ?</span>
+        <div className="flex flex-wrap gap-1.5">
+          {[{ key: null, label: 'Aucun' }, ...INCIDENTS].map(o => {
+            const on = incident === o.key
+            return (
+              <button key={o.key ?? 'none'} type="button" onClick={() => setIncident(o.key)} style={{ ...NOMIN, ...(on && o.key ? { color: CORAL, borderColor: CORAL + '88', background: CORAL + '1A' } : null) }}
+                className={`h-9 px-3.5 rounded-full border text-[13px] font-semibold ${on ? (o.key ? '' : 'bg-primary text-on-primary border-transparent') : 'bg-soft text-muted border-line'}`}>
+                {o.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {saveError && <p className="text-[12px]" style={{ color: CORAL }}>{saveError}</p>}
 
       <button onClick={submit} disabled={!ok || saving} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
         {saving ? 'Enregistrement…' : !placement ? 'Choisis ta place' : !comment.trim() ? 'Écris ta review pour valider' : isNew ? 'Ajouter la partie' : 'Enregistrer'}

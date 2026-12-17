@@ -458,37 +458,17 @@ function Guide({ data, slots, rate, live, manualRate, onRate, onSlot, onOpen }) 
     .map(([dex, s]) => ({ dex: Number(dex), slot: s, card: slotCard(s, data) }))
     .filter(x => x.card)
   const prices = usePrices(wanted.map(w => w.card.id))
-  const todo = Array.from({ length: MAX_DEX }, (_, i) => i + 1).filter(d => data.byDex[d] && !slots[d]?.card).length
 
   // Recherche : nom, numéro, extension ou lieu où la carte a été vue
   const query = q.trim().toLowerCase()
   const rows = [...wanted].sort((a, b) => a.dex - b.dex).filter(w => !query
     || String(w.dex).includes(query.replace('#', ''))
     || [data.names[w.dex], w.card.setName, w.slot.place].some(t => (t ?? '').toLowerCase().includes(query)))
-  const baseTotal = wanted.reduce((n, w) => n + (prices[w.card.id]?.trend ?? 0), 0)
-  const offerTotal = wanted.reduce((n, w) => n + (toEur(w.slot.offer?.price, w.slot.offer?.currency, rate) ?? 0), 0)
-  const withOffer = wanted.filter(w => w.slot.offer?.price != null && w.slot.offer.price !== '').length
 
   return (
     <>
-      <section className="rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-3">
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-[18px] bg-soft/60 border border-line p-3">
-            <p className="text-[20px] font-semibold text-dark leading-none"><AnimatedNumber value={baseTotal} format={v => fmtEur(v)} /></p>
-            <p className="text-[11px] text-muted mt-1.5">prix de base des {wanted.length} cartes à acheter</p>
-          </div>
-          <div className="rounded-[18px] bg-soft/60 border border-line p-3">
-            <p className="text-[20px] font-semibold text-dark leading-none">{withOffer ? fmtEur(offerTotal) : '–'}</p>
-            <p className="text-[11px] text-muted mt-1.5">{withOffer} prix trouvé{withOffer > 1 ? 's' : ''} {withOffer > 0 && withOffer < wanted.length ? '(partiel)' : ''}</p>
-          </div>
-        </div>
-        <RateRow rate={rate} live={live} manual={manualRate} onRate={onRate} />
-        <p className="text-[11px] text-muted leading-snug">Prix de base = prix tendance Cardmarket (version japonaise), mis à jour chaque jour.</p>
-      </section>
-
-      {todo > 0 && (
-        <p className="text-[12px] text-muted px-1">{todo} Pokémon ont une carte possible mais pas encore de carte choisie : choisis-la dans le classeur pour qu’elle arrive ici.</p>
-      )}
+      {/* Entre le sélecteur et la recherche : uniquement le taux de change (demande utilisateur) */}
+      <div className="px-1"><RateRow rate={rate} live={live} manual={manualRate} onRate={onRate} /></div>
 
       {wanted.length > 0 && (
         <div className="sticky top-[84px] z-20 flex items-center gap-2 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]">

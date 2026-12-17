@@ -10,3 +10,19 @@
 <IfModule !mod_rewrite.c>
   ErrorDocument 404 /index.html
 </IfModule>
+
+# Performance (s'applique aussi à /tools/ et /party/, qui héritent de ce fichier)
+# Compression gzip des fichiers texte
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml application/manifest+json
+</IfModule>
+<IfModule mod_headers.c>
+  # Fichiers de build au nom hashé (ex. index-CXqCWfM3.js) : leur contenu ne change jamais, cache 1 an
+  <FilesMatch "-[A-Za-z0-9_-]{8}\.(js|css|woff2|jpg|png|svg)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  # Pages : toujours revérifier pour récupérer la dernière version après une mise en prod
+  <FilesMatch "^index\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

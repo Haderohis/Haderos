@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { useProfile } from '../hooks/useProfile'
+import { useProfile, setCachedProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import AppHeader from '../components/AppHeader'
 import { TextField } from '../components/FormFields'
@@ -37,12 +37,13 @@ export default function Settings() {
   async function handleSaveProfile() {
     if (!user) return
     setSaving(true)
-    await supabase.from('profiles').upsert({
-      id: user.id,
+    const next = {
       first_name: firstName.trim(),
       last_name: lastName.trim(),
       display_name: displayName.trim(),
-    }, { onConflict: 'id' })
+    }
+    const { error } = await supabase.from('profiles').upsert({ id: user.id, ...next }, { onConflict: 'id' })
+    if (!error) setCachedProfile(user.id, next)
     setSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)

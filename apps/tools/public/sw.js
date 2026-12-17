@@ -4,7 +4,7 @@
 // - Rien d'autre n'est mis en cache (Supabase, API externes passent direct).
 // - Gère aussi les notifications push et le clic dessus.
 
-const CACHE = 'hadetools-v2'
+const CACHE = 'hadetools-v3'
 const SCOPE = new URL(self.registration.scope).pathname // '/tools/' en prod, '/' en dev
 const SHELL = SCOPE + 'index.html'
 
@@ -63,8 +63,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'HadeTools', {
       body: data.body || '',
-      icon: SCOPE + 'icons/icon-192.png',
-      badge: SCOPE + 'icons/icon-192.png',
+      icon: SCOPE + 'icons/icon-192-v2.png',
+      badge: SCOPE + 'icons/icon-192-v2.png',
       tag: data.tag,
       data: { url: data.url || SCOPE },
     })

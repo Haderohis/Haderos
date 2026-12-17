@@ -4,7 +4,7 @@
 // - Rien d'autre n'est mis en cache (Supabase, API externes passent direct).
 // - Gère aussi les notifications push et le clic dessus.
 
-const CACHE = 'hadetools-v1'
+const CACHE = 'hadetools-v2'
 const SCOPE = new URL(self.registration.scope).pathname // '/tools/' en prod, '/' en dev
 const SHELL = SCOPE + 'index.html'
 

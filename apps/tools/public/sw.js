@@ -4,7 +4,7 @@
 // - Rien d'autre n'est mis en cache (Supabase, API externes passent direct).
 // - Gère aussi les notifications push et le clic dessus.
 
-const CACHE = 'hadetools-v3'
+const CACHE = 'hadetools-v4'
 const SCOPE = new URL(self.registration.scope).pathname // '/tools/' en prod, '/' en dev
 const SHELL = SCOPE + 'index.html'
 
@@ -56,19 +56,28 @@ self.addEventListener('fetch', (event) => {
   }
 })
 
-// Notifications push : payload JSON { title, body, url, tag }
+// Notifications push : payload JSON { title, body, url, tag, kind }
+// kind 'rest' (fin du minuteur de repos) : si l'app est déjà à l'écran, elle bipe elle-même → pas de notification.
 self.addEventListener('push', (event) => {
   let data = {}
   try { data = event.data ? event.data.json() : {} } catch { data = { body: event.data?.text() } }
-  event.waitUntil(
-    self.registration.showNotification(data.title || 'HadeTools', {
+  event.waitUntil((async () => {
+    if (data.kind === 'rest') {
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const visible = list.filter((c) => c.visibilityState === 'visible')
+      if (visible.length) { visible.forEach((c) => c.postMessage({ type: 'rest-done' })); return }
+    }
+    await self.registration.showNotification(data.title || 'HadeTools', {
       body: data.body || '',
       icon: SCOPE + 'icons/icon-192-v2.png',
       badge: SCOPE + 'icons/icon-192-v2.png',
       tag: data.tag,
+      renotify: !!data.tag,
+      vibrate: data.kind === 'rest' ? [400, 150, 400, 150, 700] : undefined,
+      requireInteraction: false,
       data: { url: data.url || SCOPE },
     })
-  )
+  })())
 })
 
 self.addEventListener('notificationclick', (event) => {

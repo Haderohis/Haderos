@@ -336,9 +336,7 @@ function WeightRecap({ logs, buckets, range, today }) {
   const muscle = comp('muscle_kg')
   const fat = comp('fat_kg')
 
-  // Trois courbes sur le même graphique (poids, muscle, graisse), masquables une à une.
-  // Échelles indépendantes (sinon 76 kg / 31 kg / 15 kg écraseraient les courbes) : on compare les tendances,
-  // les valeurs exactes sont dans la bulle.
+  // Trois courbes sur le même graphique (poids, muscle, graisse), masquables une à une, sur une échelle commune.
   const avail = Object.fromEntries(SERIES.map(sr => [sr.key, logs.some(l => l[sr.key] != null)]))
   const [shown, setShown] = useState(() => { try { return JSON.parse(localStorage.getItem('weight_series')) ?? ['weight_kg'] } catch { return ['weight_kg'] } })
   useEffect(() => { try { localStorage.setItem('weight_series', JSON.stringify(shown)) } catch { /* quota */ } }, [shown])
@@ -348,17 +346,16 @@ function WeightRecap({ logs, buckets, range, today }) {
 
   const W = 320; const H = 150; const PAD = 10
   const x = (i) => buckets.length > 1 ? PAD + (i / (buckets.length - 1)) * (W - 2 * PAD) : W / 2
-  const lines = visible.map(sr => {
-    const p = buckets.map((bk, i) => ({ i, v: avg(bk.rows.map(r => r[sr.key]).filter(v => v != null).map(Number)) })).filter(q => q.v != null)
-    const lo0 = p.length ? Math.min(...p.map(q => q.v)) : 0
-    const hi0 = p.length ? Math.max(...p.map(q => q.v)) : 1
-    // Écart minimal (centré) pour ne pas amplifier des variations de quelques grammes
-    const span = Math.max(hi0 - lo0, sr.key === 'weight_kg' ? 1 : 0.6)
-    const lo = (lo0 + hi0) / 2 - span / 2
-    const y = (v) => PAD + (1 - (v - (lo - span * 0.15)) / (span * 1.3)) * (H - 2 * PAD)
-    const path = p.map((q, k) => `${k ? 'L' : 'M'}${x(q.i).toFixed(1)},${y(q.v).toFixed(1)}`).join(' ')
-    return { ...sr, pts: p, y, path }
-  })
+  // Une seule échelle pour toutes les courbes (demande utilisateur : une valeur plus haute est plus haut)
+  const series = visible.map(sr => ({ ...sr, pts: buckets.map((bk, i) => ({ i, v: avg(bk.rows.map(r => r[sr.key]).filter(v => v != null).map(Number)) })).filter(q => q.v != null) }))
+  const allV = series.flatMap(sr => sr.pts.map(q => q.v))
+  const lo0 = allV.length ? Math.min(...allV) : 0
+  const hi0 = allV.length ? Math.max(...allV) : 1
+  const span = Math.max(hi0 - lo0, 1)
+  const lo = (lo0 + hi0) / 2 - span / 2
+  const yOf = (v) => PAD + (1 - (v - (lo - span * 0.15)) / (span * 1.3)) * (H - 2 * PAD)
+  const vAt = (py) => (lo - span * 0.15) + (1 - (py - PAD) / (H - 2 * PAD)) * span * 1.3
+  const lines = series.map(sr => ({ ...sr, y: yOf, path: sr.pts.map((q, k) => `${k ? 'L' : 'M'}${x(q.i).toFixed(1)},${yOf(q.v).toFixed(1)}`).join(' ') }))
   const idxs = [...new Set(lines.flatMap(l => l.pts.map(q => q.i)))].sort((m, n) => m - n)
   const [sel, setSel] = useState(null) // index dans idxs
   useEffect(() => setSel(null), [range.id, visible.length])
@@ -405,7 +402,7 @@ function WeightRecap({ logs, buckets, range, today }) {
               })}
             </div>
           )}
-          {pts.length > 0 && <TipRow tip={tip} tall={single} hint={lines.length > 1 ? 'Échelles séparées : touche un point pour les valeurs' : undefined} />}
+          {pts.length > 0 && <TipRow tip={tip} tall={single}  />}
           {pts.length ? (
             <div className="relative h-[150px]">
             <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[150px] overflow-visible" preserveAspectRatio="none">
@@ -426,6 +423,9 @@ function WeightRecap({ logs, buckets, range, today }) {
                 <path key={l.key} d={l.path} fill="none" stroke={single ? 'url(#wr-line)' : l.color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
               ))}
             </svg>
+            {lines.length > 1 && [0.25, 0.5, 0.75].map(f => (
+              <span key={f} className="absolute left-0 -translate-y-full text-[9px] text-accent pointer-events-none tabular-nums" style={{ top: `${f * 100}%` }}>{Math.round(vAt(H * f))} kg</span>
+            ))}
             {lines.map(l => l.pts.length <= 31 && l.pts.map(q => (
               <span key={l.key + q.i} className="absolute w-[5px] h-[5px] -ml-[2.5px] -mt-[2.5px] rounded-full pointer-events-none" style={{ left: `${pctOf(q.i)}%`, top: `${(l.y(q.v) / H) * 100}%`, background: single ? 'rgb(var(--color-dark))' : l.color }} />
             )))}

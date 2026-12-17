@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
+import { supabase } from '../lib/supabase'
+import { askPushPermission, ensurePushSubscription } from '../lib/push'
 
 // Minuteur de récupération GLOBAL : monté une fois dans App.jsx (hors des pages), il reste affiché
 // quand on change d'onglet. L'heure de fin est dans localStorage (rest_timer_end), donc il survit aussi
@@ -7,82 +9,50 @@ const DEFAULT_SECONDS = 90
 const KEY = 'rest_timer_end'
 const EVENT = 'rest-timer-change'
 
-// ── Alarme qui sonne même app en arrière-plan / écran verrouillé ──────────────
-// Les minuteurs JS sont gelés quand on quitte l'app : on lance donc tout de suite un fichier audio
-// « silence pendant N secondes puis bip » dans un <audio>. La lecture média continue en arrière-plan
-// (Android et iPhone), et le bip arrive pile à la fin du repos.
-// Le navigateur exige un geste de l'utilisateur pour jouer du son : primeRestAudio() doit être appelé
-// directement dans le gestionnaire du toucher (avant tout await), startRest() peut venir après.
-let alarm = null // HTMLAudioElement réutilisé (débloqué par le premier toucher)
-let alarmUrl = null
-let alarmArmed = false
-let alarmDone = false // le bip de l'alarme a été joué jusqu'au bout
+// ── Fin de repos quand l'app est en arrière-plan ──────────────────────────────
+// Les minuteurs JS sont gelés hors de l'app : on programme une notification push côté serveur
+// (fonction Supabase rest-alarm + table rest_alarms). Son et vibration = ceux des notifications du
+// téléphone, et la musique n'est pas coupée. « Passer » supprime l'alarme, donc pas de notification.
+// App à l'écran : c'est le bip ci-dessous qui sonne (le service worker n'affiche alors rien).
+const ALARM_KEY = 'rest_alarm_id'
 
-function makeAlarmWav(seconds, withBeep = true) {
-  const rate = 8000
-  const beeps = [[880, 0, 0.15], [880, 0.2, 0.15], [1100, 0.4, 0.3]]
-  const total = Math.ceil((seconds + 1) * rate)
-  const start = Math.floor(seconds * rate)
-  const data = new Uint8Array(total).fill(128) // 8 bits non signé : 128 = silence
-  for (const [f, t0, d] of withBeep ? beeps : []) {
-    const a = start + Math.floor(t0 * rate), n = Math.floor(d * rate)
-    for (let i = 0; i < n && a + i < total; i++) {
-      const env = Math.exp(-4 * i / n)
-      data[a + i] = 128 + Math.round(90 * env * Math.sin(2 * Math.PI * f * i / rate))
-    }
-  }
-  const buf = new ArrayBuffer(44 + total)
-  const v = new DataView(buf)
-  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)) }
-  w(0, 'RIFF'); v.setUint32(4, 36 + total, true); w(8, 'WAVE'); w(12, 'fmt ')
-  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
-  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true)
-  w(36, 'data'); v.setUint32(40, total, true)
-  new Uint8Array(buf, 44).set(data)
-  return new Blob([buf], { type: 'audio/wav' })
+async function scheduleRemote(seconds) {
+  try {
+    if (!(await ensurePushSubscription())) return
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return
+    await cancelRemote()
+    const { data, error } = await supabase.from('rest_alarms')
+      .insert({ user_id: user.id, fire_at: new Date(Date.now() + seconds * 1000).toISOString() }).select('id').single()
+    if (error || !data) return
+    localStorage.setItem(ALARM_KEY, data.id)
+    await supabase.functions.invoke('rest-alarm', { body: { alarm_id: data.id } })
+  } catch { /* pas de push : le bip in-app reste */ }
+}
+async function cancelRemote() {
+  const id = localStorage.getItem(ALARM_KEY)
+  if (!id) return
+  localStorage.removeItem(ALARM_KEY)
+  try { await supabase.from('rest_alarms').delete().eq('id', id) } catch { /* rien */ }
 }
 
+// Débloque le son (et demande l'autorisation de notifier) pendant le toucher, avant tout await
+let audioCtx = null
 export function primeRestAudio() {
   try {
-    if (!alarm) { alarm = new Audio(); alarm.preload = 'auto' }
-    if (alarmArmed) return
-    // Lecture d'un court silence pendant le geste : débloque l'élément pour plus tard
-    if (alarmUrl) URL.revokeObjectURL(alarmUrl)
-    alarmUrl = URL.createObjectURL(makeAlarmWav(0.05, false))
-    alarm.src = alarmUrl
-    alarm.play().catch(() => {})
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)()
+    if (audioCtx.state === 'suspended') audioCtx.resume()
   } catch { /* pas d'audio */ }
-}
-
-function armAlarm(seconds) {
-  try {
-    if (!alarm) alarm = new Audio()
-    if (alarmUrl) URL.revokeObjectURL(alarmUrl)
-    alarmUrl = URL.createObjectURL(makeAlarmWav(seconds))
-    alarm.src = alarmUrl
-    alarm.currentTime = 0
-    alarmArmed = true
-    alarmDone = false
-    alarm.onended = () => { alarmArmed = false; alarmDone = true }
-    alarm.play().catch(() => { alarmArmed = false })
-    if ('mediaSession' in navigator && window.MediaMetadata) {
-      navigator.mediaSession.metadata = new window.MediaMetadata({ title: 'Récupération', artist: 'Tools · Sport' })
-    }
-  } catch { alarmArmed = false }
-}
-
-function disarmAlarm() {
-  try { if (alarm) { alarm.pause(); alarm.onended = null } } catch { /* rien */ }
-  alarmArmed = false
+  askPushPermission()
 }
 
 export function startRest(seconds = DEFAULT_SECONDS) {
   try { localStorage.setItem(KEY, String(Date.now() + seconds * 1000)) } catch { /* quota */ }
-  armAlarm(seconds)
+  scheduleRemote(seconds)
   window.dispatchEvent(new Event(EVENT))
 }
 function stopRest() {
-  disarmAlarm()
+  cancelRemote()
   try { localStorage.removeItem(KEY) } catch { /* rien */ }
   window.dispatchEvent(new Event(EVENT))
 }
@@ -104,24 +74,35 @@ function RestTimer({ endAt: end, onClose }) {
   const [remaining, setRemaining] = useState(() => Math.max(0, Math.ceil((end - Date.now()) / 1000)))
   const intervalRef = useRef(null)
 
+  // Bip plus fort : signal carré + compresseur, 3 salves
   const playBeep = () => {
     try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)()
+      const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)()
+      audioCtx = ctx
+      if (ctx.state === 'suspended') ctx.resume()
+      const comp = ctx.createDynamicsCompressor()
+      comp.connect(ctx.destination)
       const beep = (freq, start, duration) => {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()
         osc.connect(gain)
-        gain.connect(ctx.destination)
+        gain.connect(comp)
         osc.frequency.value = freq
-        osc.type = 'sine'
-        gain.gain.setValueAtTime(0.3, ctx.currentTime + start)
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + start + duration)
-        osc.start(ctx.currentTime + start)
-        osc.stop(ctx.currentTime + start + duration)
+        osc.type = 'square'
+        const t = ctx.currentTime + start
+        gain.gain.setValueAtTime(0.0001, t)
+        gain.gain.exponentialRampToValueAtTime(0.9, t + 0.01)
+        gain.gain.setValueAtTime(0.9, t + duration * 0.7)
+        gain.gain.exponentialRampToValueAtTime(0.001, t + duration)
+        osc.start(t)
+        osc.stop(t + duration + 0.02)
       }
-      beep(880, 0, 0.15)
-      beep(880, 0.2, 0.15)
-      beep(1100, 0.4, 0.3)
+      for (let r = 0; r < 3; r++) {
+        beep(880, r * 0.9, 0.18)
+        beep(880, r * 0.9 + 0.24, 0.18)
+        beep(1320, r * 0.9 + 0.48, 0.3)
+      }
+      navigator.vibrate?.([300, 120, 300])
     } catch {}
   }
 
@@ -135,9 +116,9 @@ function RestTimer({ endAt: end, onClose }) {
       if (left === 0 && !done) {
         done = true
         clearInterval(intervalRef.current)
-        // L'alarme audio sonne déjà d'elle-même ; bip de secours seulement si elle n'a pas pu démarrer
-        if (!alarmDone && (!alarmArmed || alarm?.paused)) playBeep()
-        setTimeout(() => { alarmArmed = false; onClose() }, 1500)
+        // Bip seulement si on est dans l'app pile à la fin (sinon la notification a déjà prévenu)
+        if (document.visibilityState === 'visible' && Date.now() - endAt.current < 2500) playBeep()
+        setTimeout(onClose, 2800)
       }
     }
     intervalRef.current = setInterval(tick, 250)

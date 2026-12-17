@@ -195,8 +195,12 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
 
       {keyModal && <RiotKeyModal onClose={() => setKeyModal(false)} onRetry={async () => { setKeyModal(false); await runSync() }} />}
 
+      {/* Message de synchro : bulle flottante qui disparaît seule (demande utilisateur) */}
       {sync?.text && (
-        <div className="rounded-[16px] border px-4 py-3 text-[13px] flex items-start gap-3" style={sync.error ? { color: CORAL, borderColor: CORAL + '55' } : undefined}>
+        <div key={sync.text} className="sync-toast fixed left-4 right-4 bottom-[76px] z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
+          style={sync.error ? { color: CORAL, borderColor: CORAL + '55', animationDuration: '7s' } : { borderColor: 'var(--c-line-strong, rgba(255,255,255,0.12))' }}
+          onAnimationEnd={() => setSync(null)} role="status">
+          <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${sync.error ? '' : 'bg-aurora'}`} style={sync.error ? { background: CORAL } : undefined} />
           <span className={`flex-1 ${sync.error ? '' : 'text-dark'}`}>{sync.text}</span>
           <button onClick={() => setSync(null)} className="text-muted" style={NOMIN} aria-label="Fermer">×</button>
         </div>

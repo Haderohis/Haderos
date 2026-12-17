@@ -22,7 +22,7 @@ export const REGIONS = [
 ]
 export const MASTER_VALUE = 7 * 400
 
-const tierIndex = (t) => Math.max(0, TIERS.findIndex(x => x.key === t))
+export const tierIndex = (t) => Math.max(0, TIERS.findIndex(x => x.key === t))
 export const isApex = (t) => tierIndex(t) >= 7
 
 export function ladder(r) {

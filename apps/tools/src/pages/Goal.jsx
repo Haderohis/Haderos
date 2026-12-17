@@ -1,4 +1,5 @@
 import RiotKeyModal from '../components/RiotKeyModal'
+import RankUpModal from '../components/RankUpModal'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import AnimatedNumber from '../components/AnimatedNumber'
 import PokemonMasterSet from '../components/PokemonSet'
@@ -12,7 +13,7 @@ import { TipRow, AxisRow, HitZones, Marker, labelIndices } from '../components/C
 import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TierEmblem, ChampionIcon, RankProgressBar, IncidentChip } from '../components/TftParts'
 import { useChampions } from '../lib/tftChampions'
 import { TftIcon } from '../components/GoalsCard'
-import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, ladder, pastSets, rankLabel, tacticsUrl, tftStats, tierAt } from '../lib/tft'
+import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, ladder, pastSets, rankLabel, tacticsUrl, tftStats, tierAt, tierIndex } from '../lib/tft'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 const CORAL = '#FF5A5F'
@@ -90,6 +91,21 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
   useEffect(() => { load() }, [load])
 
   const s = useMemo(() => tftStats(goal, games ?? []), [goal, games])
+
+  // Passage de palier : on compare au dernier palier vu sur cet appareil (localStorage) → célébration.
+  // Aperçu : ?demo=rankup ou ?demo=master dans l'URL.
+  const [rankUp, setRankUp] = useState(null) // { from, to }
+  useEffect(() => {
+    const demo = new URLSearchParams(window.location.search).get('demo')
+    if (demo === 'rankup') { setRankUp({ from: 'PLATINUM', to: 'EMERALD' }); return }
+    if (demo === 'master') { setRankUp({ from: 'DIAMOND', to: 'MASTER' }); return }
+    if (games == null || !s.current?.tier) return
+    const key = `tft_seen_tier_${goal.id}`
+    const now = tierIndex(s.current.tier)
+    const seen = localStorage.getItem(key)
+    if (seen != null && now > Number(seen)) setRankUp({ from: TIERS[Number(seen)].key, to: s.current.tier })
+    localStorage.setItem(key, String(now))
+  }, [games, s.current?.tier, goal.id])
   const champions = useChampions((games ?? []).some(g => g.units?.length))
   const [sync, setSync] = useState(null) // { running } | { ok, text } | { error, text }
   const [keyModal, setKeyModal] = useState(false) // clé Riot expirée → modale (une fois par session à l'ouverture)
@@ -193,6 +209,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         </div>
       </section>
 
+      {rankUp && <RankUpModal from={rankUp.from} to={rankUp.to} onClose={() => setRankUp(null)} />}
       {keyModal && <RiotKeyModal onClose={() => setKeyModal(false)} onRetry={async () => { setKeyModal(false); await runSync() }} />}
 
       {/* Message de synchro : bulle flottante qui disparaît seule (demande utilisateur) */}
@@ -293,7 +310,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         />
       )}
       {sheet?.kind === 'settings' && (
-        <GoalSettings goal={goal} current={s.current} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange(); load() }} onDeleted={onDeleted} />
+        <GoalSettings goal={goal} current={s.current} onPreview={(r) => { setSheet(null); setRankUp(r) }} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange(); load() }} onDeleted={onDeleted} />
       )}
     </>
   )
@@ -371,7 +388,7 @@ function LadderChart({ list, start }) {
   )
 }
 
-function GoalSettings({ goal, current, onClose, onSaved, onDeleted }) {
+function GoalSettings({ goal, current, onPreview, onClose, onSaved, onDeleted }) {
   const [title, setTitle] = useState(goal.title)
   const [riotName, setRiotName] = useState(goal.config?.riot_name ?? '')
   const [riotTag, setRiotTag] = useState(goal.config?.riot_tag ?? '')
@@ -470,6 +487,13 @@ function GoalSettings({ goal, current, onClose, onSaved, onDeleted }) {
         ) : (
           <button onClick={() => setConfirmReset(true)} className="h-10 rounded-full bg-surface border border-line-strong text-dark text-[13px] font-semibold">Effacer l’historique</button>
         )}
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className="text-[12px] font-medium text-muted">Aperçu des animations</span>
+        <div className="flex gap-2">
+          <button onClick={() => onPreview({ from: 'PLATINUM', to: 'EMERALD' })} className="flex-1 h-10 rounded-full bg-surface border border-line-strong text-dark text-[13px] font-semibold">Nouveau palier</button>
+          <button onClick={() => onPreview({ from: 'DIAMOND', to: 'MASTER' })} className="flex-1 h-10 rounded-full bg-surface border border-line-strong text-dark text-[13px] font-semibold">Passage Master</button>
+        </div>
       </div>
       {confirmDel ? (
         <div className="flex gap-2">

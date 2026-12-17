@@ -313,3 +313,17 @@
 @keyframes sync-toast { 0% { opacity: 0; transform: translateY(12px); } 6% { opacity: 1; transform: none; } 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(8px); } }
 .sync-toast { animation: sync-toast 4.5s ease both; }
 @media (prefers-reduced-motion: reduce) { .sync-toast { animation: sync-toast 4.5s step-end both; } }
+
+/* Passage de palier Master TFT (RankUpModal) */
+@keyframes rankup-in { 0% { opacity: 0; transform: scale(.3) rotate(25deg); } 60% { opacity: 1; transform: scale(1.15) rotate(-4deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes rankup-in-master { 0% { opacity: 0; transform: scale(.2) rotate(-180deg); } 55% { opacity: 1; transform: scale(1.25) rotate(8deg); } 75% { transform: scale(.95) rotate(-3deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes rankup-ring { from { opacity: .9; transform: scale(.6); } to { opacity: 0; transform: scale(1.8); } }
+@keyframes rankup-bit { 0% { opacity: 1; transform: translate(-50%, -50%) rotate(0); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 40px)) rotate(var(--r)); } }
+@keyframes rankup-rays { to { transform: rotate(360deg); } }
+@keyframes rankup-shimmer { to { background-position: -200% 0; } }
+.rankup-in { animation: rankup-in .6s cubic-bezier(.2,.9,.25,1.1) both; }
+.rankup-in-master { animation: rankup-in-master .9s cubic-bezier(.2,.9,.25,1.1) both; }
+.rankup-ring { animation: rankup-ring 1.1s ease-out both; }
+.rankup-bit { animation: rankup-bit 1.3s cubic-bezier(.15,.7,.3,1) both; }
+.rankup-rays { animation: rankup-rays 18s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .rankup-in, .rankup-in-master, .rankup-ring, .rankup-bit, .rankup-rays { animation: none; } }

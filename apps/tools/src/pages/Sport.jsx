@@ -2,7 +2,7 @@
 import EmptyState from '../components/EmptyState'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
-import { startRest } from '../components/RestTimer'
+import { startRest, primeRestAudio } from '../components/RestTimer'
 import StreakModal from '../components/StreakModal'
 import { fetchStreakChange } from '../lib/streak'
 import { useAuth } from '../hooks/useAuth'
@@ -539,6 +539,8 @@ export default function Sport() {
   }
 
   const handleAddSet = async (exo, pendingIndex) => {
+    // Débloque le son de fin de repos pendant le toucher (le navigateur l'exige), avant tout await
+    if (exo.type === 'strength') primeRestAudio()
     const rows = addingSet[exo.id] ?? []
     const inputs = rows[pendingIndex] ?? {}
     const setNumber = (exo.sport_sets?.length ?? 0) + 1

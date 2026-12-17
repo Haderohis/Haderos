@@ -438,6 +438,8 @@ Liste de souhaits sans notion de tomes ni de partage.
 
 ## Page Sport
 
+- Minuteur de repos qui sonne app en arrière-plan / écran verrouillé (demande utilisateur) : `RestTimer.jsx` génère un WAV « silence N s puis 3 bips » (8 kHz, 8 bits) et le joue dans un `<audio>` dès le lancement du repos (lecture média = continue en arrière-plan). `primeRestAudio()` doit être appelé dans le toucher (avant tout `await`, cf. `handleAddSet`) pour débloquer le son ; `startRest()` arme l'alarme ; « Passer » la coupe. Bip Web Audio de secours si l'alarme n'a pas pu jouer. Media Session « Récupération » sur l'écran verrouillé.
+
 - Fiche d'aide d'exercice (demande utilisateur) : toucher l'icône ou le nom d'un exercice (sous-titre « Muscle · Conseils › ») ouvre `ExerciseInfoSheet` : « Bien l'exécuter » (étapes numérotées), « Erreurs à éviter », « Équipement adapté ». Contenu dans `lib/exerciseGuide.js` (~35 exercices courants écrits pour l'app, recherche par mots-clés dans le nom libre, le plus long gagne ; sinon fiche générique selon le muscle ou cardio). Pour enrichir : ajouter une entrée dans `EXERCISES`.
 - La mention « Terminé · N séries » sous le nom d'exercice a été retirée (jugée inutile).
 

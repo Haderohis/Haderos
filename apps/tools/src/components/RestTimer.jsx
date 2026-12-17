@@ -7,11 +7,82 @@ const DEFAULT_SECONDS = 90
 const KEY = 'rest_timer_end'
 const EVENT = 'rest-timer-change'
 
+// ── Alarme qui sonne même app en arrière-plan / écran verrouillé ──────────────
+// Les minuteurs JS sont gelés quand on quitte l'app : on lance donc tout de suite un fichier audio
+// « silence pendant N secondes puis bip » dans un <audio>. La lecture média continue en arrière-plan
+// (Android et iPhone), et le bip arrive pile à la fin du repos.
+// Le navigateur exige un geste de l'utilisateur pour jouer du son : primeRestAudio() doit être appelé
+// directement dans le gestionnaire du toucher (avant tout await), startRest() peut venir après.
+let alarm = null // HTMLAudioElement réutilisé (débloqué par le premier toucher)
+let alarmUrl = null
+let alarmArmed = false
+let alarmDone = false // le bip de l'alarme a été joué jusqu'au bout
+
+function makeAlarmWav(seconds, withBeep = true) {
+  const rate = 8000
+  const beeps = [[880, 0, 0.15], [880, 0.2, 0.15], [1100, 0.4, 0.3]]
+  const total = Math.ceil((seconds + 1) * rate)
+  const start = Math.floor(seconds * rate)
+  const data = new Uint8Array(total).fill(128) // 8 bits non signé : 128 = silence
+  for (const [f, t0, d] of withBeep ? beeps : []) {
+    const a = start + Math.floor(t0 * rate), n = Math.floor(d * rate)
+    for (let i = 0; i < n && a + i < total; i++) {
+      const env = Math.exp(-4 * i / n)
+      data[a + i] = 128 + Math.round(90 * env * Math.sin(2 * Math.PI * f * i / rate))
+    }
+  }
+  const buf = new ArrayBuffer(44 + total)
+  const v = new DataView(buf)
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)) }
+  w(0, 'RIFF'); v.setUint32(4, 36 + total, true); w(8, 'WAVE'); w(12, 'fmt ')
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true)
+  w(36, 'data'); v.setUint32(40, total, true)
+  new Uint8Array(buf, 44).set(data)
+  return new Blob([buf], { type: 'audio/wav' })
+}
+
+export function primeRestAudio() {
+  try {
+    if (!alarm) { alarm = new Audio(); alarm.preload = 'auto' }
+    if (alarmArmed) return
+    // Lecture d'un court silence pendant le geste : débloque l'élément pour plus tard
+    if (alarmUrl) URL.revokeObjectURL(alarmUrl)
+    alarmUrl = URL.createObjectURL(makeAlarmWav(0.05, false))
+    alarm.src = alarmUrl
+    alarm.play().catch(() => {})
+  } catch { /* pas d'audio */ }
+}
+
+function armAlarm(seconds) {
+  try {
+    if (!alarm) alarm = new Audio()
+    if (alarmUrl) URL.revokeObjectURL(alarmUrl)
+    alarmUrl = URL.createObjectURL(makeAlarmWav(seconds))
+    alarm.src = alarmUrl
+    alarm.currentTime = 0
+    alarmArmed = true
+    alarmDone = false
+    alarm.onended = () => { alarmArmed = false; alarmDone = true }
+    alarm.play().catch(() => { alarmArmed = false })
+    if ('mediaSession' in navigator && window.MediaMetadata) {
+      navigator.mediaSession.metadata = new window.MediaMetadata({ title: 'Récupération', artist: 'Tools · Sport' })
+    }
+  } catch { alarmArmed = false }
+}
+
+function disarmAlarm() {
+  try { if (alarm) { alarm.pause(); alarm.onended = null } } catch { /* rien */ }
+  alarmArmed = false
+}
+
 export function startRest(seconds = DEFAULT_SECONDS) {
   try { localStorage.setItem(KEY, String(Date.now() + seconds * 1000)) } catch { /* quota */ }
+  armAlarm(seconds)
   window.dispatchEvent(new Event(EVENT))
 }
 function stopRest() {
+  disarmAlarm()
   try { localStorage.removeItem(KEY) } catch { /* rien */ }
   window.dispatchEvent(new Event(EVENT))
 }
@@ -64,8 +135,9 @@ function RestTimer({ endAt: end, onClose }) {
       if (left === 0 && !done) {
         done = true
         clearInterval(intervalRef.current)
-        playBeep()
-        setTimeout(onClose, 1200)
+        // L'alarme audio sonne déjà d'elle-même ; bip de secours seulement si elle n'a pas pu démarrer
+        if (!alarmDone && (!alarmArmed || alarm?.paused)) playBeep()
+        setTimeout(() => { alarmArmed = false; onClose() }, 1500)
       }
     }
     intervalRef.current = setInterval(tick, 250)

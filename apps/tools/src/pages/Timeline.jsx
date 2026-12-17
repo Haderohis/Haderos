@@ -72,7 +72,7 @@ export function KindIcon({ kind, size = 16 }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', ...STROKE }
   switch (kind) {
     case 'film': return <svg {...p}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 3v18M16 3v18M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4" /></svg>
-    case 'serie': return <svg {...p}><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M3 11h18M7 7l2-4M12 7l2-4M17 7l2-4" /></svg>
+    case 'serie': return <svg {...p}><rect x="3" y="7" width="18" height="13" rx="2.5" /><path d="M8.5 3L12 7l3.5-4" /><path d="M10.5 11v5l4-2.5z" /></svg>
     case 'activite': return <svg {...p}><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 16l5-5 4 4 3-3 6 6" /><circle cx="15.5" cy="8.5" r="1.5" /></svg>
     case 'jeu': return <svg {...p}><path d="M7 8h10a4 4 0 0 1 4 4l.6 4.2a2 2 0 0 1-3.5 1.6L16 15H8l-2.1 2.8a2 2 0 0 1-3.5-1.6L3 12a4 4 0 0 1 4-4z" /><path d="M8 10.5v3M6.5 12h3M15.5 11.5h.01M17.5 13h.01" /></svg>
     case 'livre': return <svg {...p}><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" /><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3" /><path d="M9 7h6" /></svg>

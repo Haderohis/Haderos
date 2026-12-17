@@ -1128,7 +1128,7 @@ export default function Calendar() {
 
             {timelineDays[selectedDay]?.length > 0 && (
               <button onClick={() => navigate('/timeline')} style={{ minWidth: 0, minHeight: 0 }}
-                className="mt-3 w-full flex items-center gap-2 px-1 text-left text-[12px] text-muted">
+                className={`${birthdayDays[selectedDay]?.length ? '' : 'mt-3'} w-full flex items-center gap-2 px-1 text-left text-[12px] text-muted`}>
                 <span className="shrink-0 uppercase tracking-[0.12em] text-[10px] font-medium leading-none">Timeline</span>
                 <span className="flex-1 min-w-0 flex items-center gap-x-2 overflow-hidden">
                   {timelineDays[selectedDay].map(m => (
@@ -1146,7 +1146,7 @@ export default function Calendar() {
             )}
 
             {selectedEvents.length > 0 && (
-              <div className="flex flex-col gap-3">
+              <div className={`flex flex-col gap-3 ${timelineDays[selectedDay]?.length || sportDetails[selectedDay] ? 'mt-3' : ''}`}>
                 {selectedEvents.map((e) => {
                   if (!isCottagecore) return (
                     <EventCard key={e.id} e={e} color={getEventColor(e.color, e.isMine, false).bar} partnerFirstName={partnerFirstName}

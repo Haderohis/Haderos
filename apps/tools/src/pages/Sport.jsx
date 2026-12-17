@@ -14,6 +14,7 @@ import MuscleFigure from '../components/MuscleFigure'
 import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES, templatesFromHistory, defaultPlan } from '../components/SportTemplates'
 import ExerciseSuggestions from '../components/ExerciseSuggestions'
 import SportProgress from '../components/SportProgress'
+import { exerciseGuide } from '../lib/exerciseGuide'
 
 function getWeekStart(date) {
   const d = new Date(date)
@@ -193,6 +194,7 @@ export default function Sport() {
   const [newExerciseMuscle, setNewExerciseMuscle] = useState(null)
   const [filterMuscle, setFilterMuscle] = useState(null)
   const [editingExercise, setEditingExercise] = useState(null) // { id, name, muscle }
+  const [infoExercise, setInfoExercise] = useState(null) // fiche d'aide de l'exercice (toucher l'icône ou le nom)
   const [lastPerfs, setLastPerfs] = useState({})
   const [addingSet, setAddingSet] = useState({}) // { [exoId]: Array<{weight, reps, duration}> }
   const [editingSet, setEditingSet] = useState({}) // { [setId]: {weight, reps, duration} }
@@ -737,7 +739,8 @@ export default function Sport() {
 
               {/* Exercise header */}
               <div className="flex items-center justify-between gap-3 p-4">
-                <div className="flex items-center gap-3 min-w-0">
+                <button type="button" onClick={() => setInfoExercise(exo)} aria-label={`Conseils pour ${exo.name}`} style={{ minWidth: 0, minHeight: 0 }}
+                  className="flex items-center gap-3 min-w-0 text-left">
                   <div className="relative w-11 h-11 shrink-0">
                     <div className="absolute inset-0 bg-soft rounded-full" />
                     <div className="absolute inset-0 flex items-center justify-center">
@@ -748,10 +751,10 @@ export default function Sport() {
                     <p className="text-[16px] font-semibold tracking-tight text-dark leading-tight break-words">{exo.name}</p>
                     <p className="text-[12px] text-muted">
                       {exo.muscle ? MUSCLES.find(m => m.key === exo.muscle)?.label : (exo.type === 'strength' ? 'Musculation' : 'Cardio')}
-                      {isDone && <> · <span className="font-semibold text-aurora">Terminé · {exo.sport_sets.length} série{exo.sport_sets.length > 1 ? 's' : ''}</span></>}
+                      <span className="text-accent"> · Conseils ›</span>
                     </p>
                   </div>
-                </div>
+                </button>
                 <div className="flex items-center gap-2 shrink-0">
                   <button aria-label="Modifier l'exercice" onClick={() => setEditingExercise({ id: exo.id, name: exo.name, muscle: exo.muscle ?? null })} className="shrink-0 w-9 h-9 rounded-full bg-soft flex items-center justify-center min-w-0 min-h-0">
                     <svg width="16" height="17" viewBox="0 0 24 24" fill="rgb(var(--color-accent))">
@@ -993,6 +996,7 @@ export default function Sport() {
         </>}
       </div>
 
+      {infoExercise && <ExerciseInfoSheet exo={infoExercise} onClose={() => setInfoExercise(null)} />}
       {streakModal && <StreakModal before={streakModal.before} after={streakModal.after} onClose={() => setStreakModal(null)} />}
       {showTemplates && !editingTemplate && (
         <TemplatesSheet
@@ -1166,5 +1170,45 @@ function MoonIcon({ size = 12, color = 'currentColor' }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill={color} aria-label="Jour de récup">
       <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
     </svg>
+  )
+}
+
+// Fiche d'aide d'un exercice : bien l'exécuter, erreurs courantes, équipement adapté (lib/exerciseGuide.js)
+function ExerciseInfoSheet({ exo, onClose }) {
+  const g = exerciseGuide(exo.name, exo.muscle, exo.type)
+  const label = exo.muscle ? MUSCLES.find(m => m.key === exo.muscle)?.label : (exo.type === 'cardio' ? 'Cardio' : 'Musculation')
+  const Section = ({ title, items, color, numbered }) => (
+    <section className="rounded-[20px] bg-soft/60 border border-line p-4 flex flex-col gap-2.5">
+      <p className="text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color }}>{title}</p>
+      {items.map((t, i) => (
+        <div key={i} className="flex gap-2.5">
+          {numbered
+            ? <span className="w-5 h-5 shrink-0 rounded-full bg-aurora text-black text-[11px] font-semibold flex items-center justify-center mt-px">{i + 1}</span>
+            : <span className="w-1.5 h-1.5 shrink-0 rounded-full mt-[7px]" style={{ background: color }} />}
+          <p className="text-[14px] text-dark leading-snug">{t}</p>
+        </div>
+      ))}
+    </section>
+  )
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex items-start gap-3">
+        <div className="w-12 h-12 shrink-0 rounded-full bg-aurora flex items-center justify-center">
+          <MuscleIcon muscleKey={exo.muscle} type={exo.type} size={22} color="#000" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{label}</p>
+          <p className="text-[20px] font-semibold tracking-tight text-dark leading-tight">{exo.name}</p>
+          {!g.generic && g.name !== exo.name && <p className="text-[12px] text-muted mt-0.5">Fiche : {g.name}</p>}
+        </div>
+        <button onClick={onClose} style={{ minWidth: 0, minHeight: 0 }} className="w-9 h-9 rounded-full bg-soft flex items-center justify-center text-muted shrink-0" aria-label="Fermer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      {g.generic && <p className="text-[12px] text-accent -mt-1">Pas de fiche précise pour cet exercice : voici les conseils généraux pour {exo.type === 'cardio' ? 'le cardio' : (label ?? 'la musculation').toLowerCase()}.</p>}
+      <Section title="Bien l’exécuter" items={g.steps} color="rgb(var(--color-dark))" numbered />
+      <Section title="Erreurs à éviter" items={g.mistakes} color="#FF5A5F" />
+      <Section title="Équipement adapté" items={g.gear} color="#7FD4F0" />
+    </BottomSheet>
   )
 }

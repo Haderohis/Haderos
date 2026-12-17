@@ -435,6 +435,9 @@ Liste de souhaits sans notion de tomes ni de partage.
 
 ## Page Sport
 
+- Fiche d'aide d'exercice (demande utilisateur) : toucher l'icône ou le nom d'un exercice (sous-titre « Muscle · Conseils › ») ouvre `ExerciseInfoSheet` : « Bien l'exécuter » (étapes numérotées), « Erreurs à éviter », « Équipement adapté ». Contenu dans `lib/exerciseGuide.js` (~35 exercices courants écrits pour l'app, recherche par mots-clés dans le nom libre, le plus long gagne ; sinon fiche générique selon le muscle ou cardio). Pour enrichir : ajouter une entrée dans `EXERCISES`.
+- La mention « Terminé · N séries » sous le nom d'exercice a été retirée (jugée inutile).
+
 Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est plus sticky ; boutons jours `min-w-0` sinon la semaine déborde sur petits écrans), cartes exercice `rounded-[24px]` avec boutons ronds, champs de séries plus grands (h-9, sans flèches), « Ajouter une série » en pilule pointillée. L'encart résumé du haut a été retiré (jugé inutile). Jours de récup (`health_logs.is_recovery`) : petite lune dans la semaine si pas de séance ce jour-là.
 
 ### Séances types (`components/SportTemplates.jsx`, table `sport_templates`)

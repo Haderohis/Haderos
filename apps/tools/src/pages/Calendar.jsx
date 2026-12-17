@@ -1031,7 +1031,7 @@ export default function Calendar() {
                           </span>
                           {tlKind && (
                             <div className="absolute top-0.5 right-0.5 w-[5px] h-[5px] rounded-full pointer-events-none"
-                              style={{ background: isSelected ? 'rgb(var(--color-on-primary) / 0.8)' : TL_COLOR[tlKind] ?? 'rgb(var(--color-muted))', opacity: isSelected ? 1 : 0.8 }}
+                              style={{ background: TL_COLOR[tlKind] ?? 'rgb(var(--color-muted))', opacity: isSelected ? 1 : 0.8, boxShadow: isSelected ? '0 0 0 1.5px rgb(var(--color-base))' : undefined }}
                             />
                           )}
                           {hasBday && (

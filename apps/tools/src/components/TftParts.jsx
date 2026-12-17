@@ -293,9 +293,12 @@ export function RankProgressBar({ value, start }) {
       </div>
       <div className="flex gap-2 mt-1.5">
         <div className="flex-1 flex gap-[3px]">
-          {tiers.map(t => (
+          {tiers.map((t, i) => (
             <div key={t.key} className="flex-1 min-w-0 flex flex-col items-center overflow-visible">
-              <span className="text-[9px] font-medium whitespace-nowrap tracking-tight" style={{ color: TIER_COLORS[t.key][0] }}>{t.label}</span>
+              {/* Seul le palier actuel est nommé : les 7 noms côte à côte se chevauchaient (demande utilisateur) */}
+              <span className="text-[10px] font-semibold whitespace-nowrap tracking-tight h-3.5 leading-[14px]" style={{ color: TIER_COLORS[t.key][0] }}>
+                {value >= (first + i) * 400 && value < (first + i + 1) * 400 ? t.label : ''}
+              </span>
               {showDivisions && (
                 <div className="w-full flex text-[9px] text-muted">
                   {DIVISIONS.map(d => <span key={d} className="flex-1 text-center">{d}</span>)}
@@ -304,7 +307,7 @@ export function RankProgressBar({ value, start }) {
             </div>
           ))}
         </div>
-        <span className="w-[22px] text-[10px] font-semibold text-dark flex justify-center"><span className="-mx-3">Master</span></span>
+        <span className="w-[22px]" />
       </div>
     </div>
   )

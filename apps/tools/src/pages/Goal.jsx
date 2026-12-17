@@ -326,6 +326,9 @@ function LadderChart({ list, start }) {
   // Lignes de tier (tous les 400) visibles dans la plage
   const tierLines = []
   for (let v = Math.ceil(lo / 400) * 400; v <= hi; v += 400) tierLines.push(v)
+  // Rangs intermédiaires (III, II, I) en pointillés fins, sous Master (demande utilisateur)
+  const divLines = []
+  for (let v = Math.ceil(lo / 100) * 100; v <= hi; v += 100) if (v % 400 !== 0 && v < MASTER_VALUE) divLines.push(v)
   const selG = sel != null ? list[sel] : null
   const tip = selG && { pct: pctX(sel), label: dateTime(selG.played_at), value: `${selG.placement}${selG.placement === 1 ? 're' : 'e'} · ${rankLabel(selG)}` }
   const labels = labelIndices(nPts, 4).map(i => ({ pct: pctX(i), text: shortDate(list[i].played_at) }))
@@ -335,8 +338,13 @@ function LadderChart({ list, start }) {
       <p className="text-[12px] text-muted">Progression du rang</p>
       <TipRow tip={tip} hint="Touche un point pour le détail" className="mt-1" />
       <div className="relative h-[150px]">
+        {divLines.map(v => (
+          <div key={'d' + v} className="absolute left-0 right-0 border-t border-dashed border-line-strong/60" style={{ top: `${pctY(v)}%` }}>
+            <span className="absolute left-0 -top-[14px] text-[10px] text-accent">{DIVISIONS[Math.floor((v % 400) / 100)]}</span>
+          </div>
+        ))}
         {tierLines.map(v => (
-          <div key={v} className="absolute left-0 right-0 border-t border-dashed border-line-strong/70" style={{ top: `${pctY(v)}%` }}>
+          <div key={v} className="absolute left-0 right-0 border-t border-line-strong/80" style={{ top: `${pctY(v)}%` }}>
             <span className={`absolute right-0 text-[10px] text-accent ${pctY(v) < 12 ? 'top-[3px] left-0 right-auto' : '-top-[15px]'}`}>{v >= MASTER_VALUE ? 'Master' : tierAt(v)}</span>
           </div>
         ))}

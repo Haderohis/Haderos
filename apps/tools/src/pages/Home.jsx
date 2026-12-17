@@ -804,6 +804,7 @@ export function WeightSheet({ user, todayStr, current, last, onClose, onSaved, e
   const toStr = (v) => (v == null ? '' : String(v).replace('.', ','))
   const [muscle, setMuscle] = useState(toStr(current?.muscle_kg))
   const [fat, setFat] = useState(toStr(current?.fat_kg))
+  const [showComp, setShowComp] = useState(current?.muscle_kg != null || current?.fat_kg != null)
   const num = (v) => parseFloat(String(v).replace(',', '.'))
   const value = num(kg)
   const valid = Number.isFinite(value) && value > 20 && value < 400
@@ -841,23 +842,30 @@ export function WeightSheet({ user, todayStr, current, last, onClose, onSaved, e
         />
         <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[14px] text-muted">kg</span>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1 min-w-0">
-          <span className="text-[12px] text-muted">Masse musculaire</span>
-          <div className="relative">
-            <input inputMode="decimal" placeholder="32,1" value={muscle} onChange={e => setMuscle(e.target.value)} className={`${inputCls} pr-10`} />
-            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-muted">kg</span>
-          </div>
-        </label>
-        <label className="flex flex-col gap-1 min-w-0">
-          <span className="text-[12px] text-muted">Masse grasse</span>
-          <div className="relative">
-            <input inputMode="decimal" placeholder="13,5" value={fat} onChange={e => setFat(e.target.value)} className={`${inputCls} pr-10`} />
-            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-muted">kg</span>
-          </div>
-        </label>
-      </div>
-      <p className="text-[11px] text-accent -mt-2">Optionnel, si ta balance les donne.</p>
+      {/* Muscle / graisse : optionnels, repliés par défaut (sauf s'ils sont déjà remplis) */}
+      {showComp ? (
+        <div className="grid grid-cols-2 gap-3">
+          <label className="flex flex-col gap-1 min-w-0">
+            <span className="text-[12px] text-muted">Masse musculaire</span>
+            <div className="relative">
+              <input inputMode="decimal" placeholder="32,1" value={muscle} onChange={e => setMuscle(e.target.value)} className={`${inputCls} pr-10`} />
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-muted">kg</span>
+            </div>
+          </label>
+          <label className="flex flex-col gap-1 min-w-0">
+            <span className="text-[12px] text-muted">Masse grasse</span>
+            <div className="relative">
+              <input inputMode="decimal" placeholder="13,5" value={fat} onChange={e => setFat(e.target.value)} className={`${inputCls} pr-10`} />
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[13px] text-muted">kg</span>
+            </div>
+          </label>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setShowComp(true)} style={{ minWidth: 0, minHeight: 0 }}
+          className="h-10 rounded-full border border-dashed border-line-strong text-[13px] font-medium text-muted">
+          + Masse musculaire / grasse (optionnel)
+        </button>
+      )}
       {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
       <SaveButton disabled={!valid || !muscleOk || !fatOk} saving={saving} onClick={save} />
     </SheetWrap>

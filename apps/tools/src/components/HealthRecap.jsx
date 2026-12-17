@@ -310,6 +310,12 @@ function dayText(ds) {
 
 // ── Poids ───────────────────────────────────────────────────────────────
 
+const SERIES = [
+  { key: 'weight_kg', label: 'Poids', short: 'Poids', color: '#B7A9F7' },
+  { key: 'muscle_kg', label: 'Masse musculaire', short: 'Muscle', color: '#7FD4F0' },
+  { key: 'fat_kg', label: 'Masse grasse', short: 'Graisse', color: '#FF8A4C' },
+]
+
 function WeightRecap({ logs, buckets, range, today }) {
   const { theme } = useTheme()
   const rows = inRange(logs, today, range).filter(l => l.weight_kg != null)
@@ -330,30 +336,47 @@ function WeightRecap({ logs, buckets, range, today }) {
   const muscle = comp('muscle_kg')
   const fat = comp('fat_kg')
 
-  const pts = buckets.map((b, i) => ({ i, v: b.value })).filter(p => p.v != null)
-  const [sel, setSel] = useState(null) // index dans pts
-  useEffect(() => setSel(null), [range.id])
+  // Trois courbes sur le même graphique (poids, muscle, graisse), masquables une à une.
+  // Échelles indépendantes (sinon 76 kg / 31 kg / 15 kg écraseraient les courbes) : on compare les tendances,
+  // les valeurs exactes sont dans la bulle.
+  const avail = Object.fromEntries(SERIES.map(sr => [sr.key, logs.some(l => l[sr.key] != null)]))
+  const [shown, setShown] = useState(() => { try { return JSON.parse(localStorage.getItem('weight_series')) ?? ['weight_kg'] } catch { return ['weight_kg'] } })
+  useEffect(() => { try { localStorage.setItem('weight_series', JSON.stringify(shown)) } catch { /* quota */ } }, [shown])
+  const visible = SERIES.filter(sr => shown.includes(sr.key) && avail[sr.key])
+  const toggle = (k) => setShown(cur => cur.includes(k) ? (cur.filter(x => avail[x]).length > 1 ? cur.filter(x => x !== k) : cur) : [...cur, k])
+  const single = visible.length === 1 && visible[0].key === 'weight_kg'
+
   const W = 320; const H = 150; const PAD = 10
-  const lo = pts.length ? Math.min(...pts.map(p => p.v)) : 0
-  const hi = pts.length ? Math.max(...pts.map(p => p.v)) : 1
-  const span = Math.max(hi - lo, 1)
   const x = (i) => buckets.length > 1 ? PAD + (i / (buckets.length - 1)) * (W - 2 * PAD) : W / 2
-  const y = (v) => PAD + (1 - (v - (lo - span * 0.15)) / (span * 1.3)) * (H - 2 * PAD)
-  const path = pts.map((p, k) => `${k ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')
-  const area = pts.length > 1 ? `${path} L${x(pts[pts.length - 1].i).toFixed(1)},${H} L${x(pts[0].i).toFixed(1)},${H} Z` : null
+  const lines = visible.map(sr => {
+    const p = buckets.map((bk, i) => ({ i, v: avg(bk.rows.map(r => r[sr.key]).filter(v => v != null).map(Number)) })).filter(q => q.v != null)
+    const lo0 = p.length ? Math.min(...p.map(q => q.v)) : 0
+    const hi0 = p.length ? Math.max(...p.map(q => q.v)) : 1
+    // Écart minimal (centré) pour ne pas amplifier des variations de quelques grammes
+    const span = Math.max(hi0 - lo0, sr.key === 'weight_kg' ? 1 : 0.6)
+    const lo = (lo0 + hi0) / 2 - span / 2
+    const y = (v) => PAD + (1 - (v - (lo - span * 0.15)) / (span * 1.3)) * (H - 2 * PAD)
+    const path = p.map((q, k) => `${k ? 'L' : 'M'}${x(q.i).toFixed(1)},${y(q.v).toFixed(1)}`).join(' ')
+    return { ...sr, pts: p, y, path }
+  })
+  const idxs = [...new Set(lines.flatMap(l => l.pts.map(q => q.i)))].sort((m, n) => m - n)
+  const [sel, setSel] = useState(null) // index dans idxs
+  useEffect(() => setSel(null), [range.id, visible.length])
+  const main = lines[0]
+  const area = single && main.pts.length > 1 ? `${main.path} L${x(main.pts[main.pts.length - 1].i).toFixed(1)},${H} L${x(main.pts[0].i).toFixed(1)},${H} Z` : null
   const stops = theme === 'kaizen'
     ? ['#7FD4F0', '#B7A9F7', '#F3A6C8', '#FF8A4C']
     : ['rgb(var(--color-primary))', 'rgb(var(--color-primary))']
-  const lastPt = pts[pts.length - 1]
   const pctOf = (i) => (x(i) / W) * 100
   const labels = axisLabels(buckets, range, pctOf)
-  const selP = sel != null ? pts[sel] : null
-  const tip = selP && {
-    pct: pctOf(selP.i),
-    label: bucketDate(buckets[selP.i], range),
-    value: `${range.weekly ? 'Moy. ' : ''}${fmtKg(selP.v)} kg${range.weekly ? ` · ${buckets[selP.i].count} pesée${buckets[selP.i].count > 1 ? 's' : ''}` : ''}`,
-    extra: bodyComp(buckets[selP.i].rows),
+  const selI = sel != null ? idxs[sel] : null
+  const tip = selI != null && {
+    pct: pctOf(selI),
+    label: bucketDate(buckets[selI], range) + (range.weekly ? ' · moyenne' : ''),
+    value: lines.map(l => { const q = l.pts.find(q => q.i === selI); return q ? `${lines.length > 1 ? l.short + ' ' : ''}${fmtKg(q.v)} kg` : null }).filter(Boolean).join(' · '),
+    extra: lines.length === 1 && single ? bodyComp(buckets[selI].rows) : null,
   }
+  const pts = idxs
 
   return (
     <>
@@ -367,7 +390,22 @@ function WeightRecap({ logs, buckets, range, today }) {
         </div>
 
         <div className="mt-3">
-          {pts.length > 0 && <TipRow tip={tip} tall />}
+          {SERIES.some(sr => sr.key !== 'weight_kg' && avail[sr.key]) && (
+            <div className="flex flex-wrap gap-1.5 mb-1">
+              {SERIES.filter(sr => avail[sr.key]).map(sr => {
+                const on = shown.includes(sr.key)
+                return (
+                  <button key={sr.key} type="button" onClick={() => toggle(sr.key)} aria-pressed={on}
+                    style={{ minWidth: 0, minHeight: 0, ...(on ? { borderColor: sr.color + '88', background: sr.color + '1A' } : null) }}
+                    className={`h-8 px-3 rounded-full border text-[12px] font-semibold flex items-center gap-1.5 transition-colors ${on ? 'text-dark' : 'border-line text-muted'}`}>
+                    <span className="w-2 h-2 rounded-full" style={{ background: on ? sr.color : 'rgb(var(--color-muted) / 0.5)' }} />
+                    {sr.short}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          {pts.length > 0 && <TipRow tip={tip} tall={single} hint={lines.length > 1 ? 'Échelles séparées : touche un point pour les valeurs' : undefined} />}
           {pts.length ? (
             <div className="relative h-[150px]">
             <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[150px] overflow-visible" preserveAspectRatio="none">
@@ -384,18 +422,21 @@ function WeightRecap({ logs, buckets, range, today }) {
                 <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="var(--c-line)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />
               ))}
               {area && <path d={area} fill="url(#wr-area)" />}
-              <path d={path} fill="none" stroke="url(#wr-line)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              {lines.map(l => (
+                <path key={l.key} d={l.path} fill="none" stroke={single ? 'url(#wr-line)' : l.color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              ))}
             </svg>
-            {pts.length <= 31 && pts.map(p => (
-              <span key={p.i} className="absolute w-[5px] h-[5px] -ml-[2.5px] -mt-[2.5px] rounded-full bg-[rgb(var(--color-dark))] pointer-events-none" style={{ left: `${pctOf(p.i)}%`, top: `${(y(p.v) / H) * 100}%` }} />
-            ))}
-            {lastPt && sel == null && <Marker pctX={pctOf(lastPt.i)} pctY={(y(lastPt.v) / H) * 100} hideLine />}
-            {selP && <Marker pctX={pctOf(selP.i)} pctY={(y(selP.v) / H) * 100} />}
+            {lines.map(l => l.pts.length <= 31 && l.pts.map(q => (
+              <span key={l.key + q.i} className="absolute w-[5px] h-[5px] -ml-[2.5px] -mt-[2.5px] rounded-full pointer-events-none" style={{ left: `${pctOf(q.i)}%`, top: `${(l.y(q.v) / H) * 100}%`, background: single ? 'rgb(var(--color-dark))' : l.color }} />
+            )))}
+            {sel == null && lines.map(l => { const q = l.pts[l.pts.length - 1]; return q && <Marker key={l.key} pctX={pctOf(q.i)} pctY={(l.y(q.v) / H) * 100} hideLine /> })}
+            {selI != null && <Marker pctX={pctOf(selI)} pctY={null} />}
+            {selI != null && lines.map(l => { const q = l.pts.find(q => q.i === selI); return q && <Marker key={l.key} pctX={pctOf(selI)} pctY={(l.y(q.v) / H) * 100} hideLine /> })}
             <HitZones
-              points={pts.map(p => ({ pct: pctOf(p.i) }))}
+              points={idxs.map(i => ({ pct: pctOf(i) }))}
               selected={sel}
               onSelect={setSel}
-              label={(k) => `${bucketDate(buckets[pts[k].i], range)} : ${fmtKg(pts[k].v)} kg`}
+              label={(k) => bucketDate(buckets[idxs[k]], range)}
             />
             </div>
           ) : (
@@ -410,8 +451,8 @@ function WeightRecap({ logs, buckets, range, today }) {
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Plus bas" value={min != null ? `${fmtKg(min)} kg` : '–'} />
         <Stat label="Plus haut" value={max != null ? `${fmtKg(max)} kg` : '–'} />
-        <Stat label="Masse musculaire" value={muscle ? `${fmtKg(muscle.value)} kg` : '–'} chip={muscle?.delta != null ? <DeltaChip delta={muscle.delta} good="up" /> : null} />
-        <Stat label="Masse grasse" value={fat ? `${fmtKg(fat.value)} kg` : '–'} chip={fat?.delta != null ? <DeltaChip delta={fat.delta} good="down" /> : null} />
+        {avail.muscle_kg && <Stat label="Masse musculaire" value={muscle ? `${fmtKg(muscle.value)} kg` : '–'} chip={muscle?.delta != null ? <DeltaChip delta={muscle.delta} good="up" /> : null} />}
+        {avail.fat_kg && <Stat label="Masse grasse" value={fat ? `${fmtKg(fat.value)} kg` : '–'} chip={fat?.delta != null ? <DeltaChip delta={fat.delta} good="down" /> : null} />}
         <Stat label="Pesées" value={`${rows.length}`} sub={last ? `dernière ${dayText(last.log_date)}` : null} />
         <Stat label="Écart sur la période" value={delta != null ? `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${fmtKg(Math.abs(delta))} kg` : '–'} />
       </div>

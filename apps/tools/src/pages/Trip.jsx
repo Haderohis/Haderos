@@ -157,6 +157,8 @@ export default function Trip() {
           </section>
 
           <FlightsCard trip={trip} canEdit={mine} onEdit={() => setFlightsOpen(true)} />
+          <LodgingsCard trip={trip} days={days} items={items} onOpen={(l) => setItemSheet({ kind: 'logement', item: l })}
+            onAdd={(firstFree) => setItemSheet({ kind: 'logement', day: firstFree })} onPhoto={setViewer} />
 
           {/* Bande des jours */}
           <div className="sticky top-[76px] z-10 -mx-4 px-4 py-2 bg-base/90 backdrop-blur-md">
@@ -185,16 +187,13 @@ export default function Trip() {
                 <p className="text-[20px] font-semibold tracking-tight text-dark first-letter:uppercase mt-0.5">{fmtDayLong(day)}</p>
               </div>
 
-              {lodging.length ? lodging.map(l => (
-                <LodgingCard key={l.id} item={l} day={day} onOpen={() => setItemSheet({ kind: 'logement', item: l })} onPhoto={setViewer} />
-              )) : (
-                <button onClick={() => setItemSheet({ kind: 'logement' })} style={NOMIN}
-                  className="h-14 rounded-[20px] border border-dashed border-line-strong bg-soft flex items-center gap-3 px-4 text-muted">
-                  <span className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: ITEM_KINDS.logement.color + '22', color: ITEM_KINDS.logement.color }}><Icon name="bed" size={17} /></span>
-                  <span className="text-[14px] font-medium">Où dors-tu ce soir ?</span>
-                  <span className="ml-auto"><Icon name="plus" size={16} /></span>
+              {/* Logement de la nuit : rappel discret (la saisie est dans l'étape 2) */}
+              {lodging.map(l => (
+                <button key={l.id} onClick={() => setItemSheet({ kind: 'logement', item: l })} style={NOMIN}
+                  className="self-start h-8 pl-2 pr-3 rounded-full bg-soft border border-line text-[12px] text-dark flex items-center gap-1.5">
+                  <span style={{ color: ITEM_KINDS.logement.color }}><Icon name="bed" size={14} /></span>Nuit à {l.title}
                 </button>
-              )}
+              ))}
 
               {rest.length === 0 ? (
                 <EmptyState size="sm" kicker={`Jour ${dayIndex + 1}`} title="Journée libre" subtitle="Ajoute des activités et les trajets entre elles." />
@@ -224,7 +223,7 @@ export default function Trip() {
           onSaved={() => { setEditTrip(false); load() }} onDeleted={() => navigate('/travel', { replace: true })} />
       )}
       {itemSheet && (
-        <ItemSheet user={user} trip={trip} days={days} day={day} kind={itemSheet.kind} item={itemSheet.item} defaultFrom={itemSheet.from}
+        <ItemSheet user={user} trip={trip} days={days} day={itemSheet.day ?? day} kind={itemSheet.kind} item={itemSheet.item} defaultFrom={itemSheet.from}
           nextPosition={Math.max(0, ...items.filter(i => i.day === day).map(i => i.position)) + 1}
           onClose={() => setItemSheet(null)} onSaved={() => { setItemSheet(null); load() }} onPhoto={setViewer} />
       )}
@@ -262,25 +261,58 @@ function PhotoStrip({ photos, name, onPhoto }) {
   )
 }
 
-function LodgingCard({ item, day, onOpen, onPhoto }) {
+// Étape 2 : les logements du voyage (chacun sur une ou plusieurs nuits)
+function LodgingsCard({ trip, days, items, onOpen, onAdd, onPhoto }) {
   const c = ITEM_KINDS.logement.color
-  const nights = daysBetween(item.day, item.end_day ?? item.day) + 1
-  const night = daysBetween(item.day, day) + 1
+  const lodgings = items.filter(i => i.kind === 'logement').sort((a, b) => a.day.localeCompare(b.day))
+  // Nuits = tous les jours sauf le dernier (on rentre) ; celles qui n'ont pas de logement
+  const nights = days.slice(0, -1)
+  const free = nights.filter(ds => !lodgings.some(l => l.day <= ds && (l.end_day ?? l.day) >= ds))
+  const short = (ds) => new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+  if (!lodgings.length) {
+    return (
+      <button onClick={() => onAdd(days[0])} style={NOMIN} className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3 text-left">
+        <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(100% 140% at 100% 0%, ${c}22, transparent 60%)` }} />
+        <span className="relative w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ background: c + '22', color: c }}><Icon name="bed" size={20} /></span>
+        <span className="relative flex-1 min-w-0">
+          <span className="block text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: c }}>Étape 2</span>
+          <span className="block text-[16px] font-semibold tracking-tight text-dark">Ajoute tes logements</span>
+          <span className="block text-[12px] text-muted">{nights.length} nuit{nights.length > 1 ? 's' : ''} à couvrir</span>
+        </span>
+        <span className="relative text-muted"><Icon name="plus" size={18} /></span>
+      </button>
+    )
+  }
   return (
-    <div role="button" tabIndex={0} onClick={onOpen} className="rounded-[20px] border bg-surface p-4 flex flex-col gap-2.5 text-left cursor-pointer" style={{ borderColor: c + '44' }}>
-      <div className="flex items-start gap-3">
-        <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: c + '22', color: c }}><Icon name="bed" size={18} /></span>
-        <div className="flex-1 min-w-0">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: c }}>Logement{nights > 1 ? ` · nuit ${night}/${nights}` : ''}</p>
-          <p className="text-[16px] font-semibold tracking-tight text-dark leading-snug mt-0.5">{item.title}</p>
-          {item.place && <p className="text-[13px] text-muted mt-0.5">{item.place}</p>}
-        </div>
-      </div>
-      {item.note && <p className="text-[13px] text-dark/80 whitespace-pre-line">{item.note}</p>}
-      <PhotoStrip photos={item.photos} name={item.title} onPhoto={onPhoto} />
-    </div>
+    <section className="rounded-[24px] border border-line bg-surface p-4 flex flex-col gap-3">
+      <p className="text-[11px] font-medium uppercase tracking-[0.12em] flex items-center gap-1.5" style={{ color: c }}><Icon name="bed" size={13} />Logements</p>
+      {lodgings.map(l => {
+        const n = daysBetween(l.day, l.end_day ?? l.day) + 1
+        return (
+          <div key={l.id} role="button" tabIndex={0} onClick={() => onOpen(l)} className="rounded-[16px] bg-soft border border-line p-3 flex flex-col gap-2 cursor-pointer">
+            <div className="flex items-start gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-[15px] font-semibold tracking-tight text-dark leading-snug">{l.title}</p>
+                {l.place && <p className="text-[12px] text-muted mt-0.5">{l.place}</p>}
+              </div>
+              <div className="text-right shrink-0">
+                <p className="text-[12px] font-semibold text-dark">{short(l.day)} → {short(addDay(l.end_day ?? l.day))}</p>
+                <p className="text-[11px] text-muted">{n} nuit{n > 1 ? 's' : ''}</p>
+              </div>
+            </div>
+            <PhotoStrip photos={l.photos} name={l.title} onPhoto={onPhoto} />
+          </div>
+        )
+      })}
+      {free.length > 0 && <p className="text-[12px] text-muted">{free.length} nuit{free.length > 1 ? 's' : ''} sans logement : {free.slice(0, 4).map(short).join(', ')}{free.length > 4 ? '…' : ''}</p>}
+      <button onClick={() => onAdd(free[0] ?? days[0])} className="h-10 rounded-full border border-dashed border-line-strong text-[13px] font-semibold text-muted flex items-center justify-center gap-1.5">
+        <Icon name="plus" size={14} />Ajouter un logement
+      </button>
+    </section>
   )
 }
+
+function addDay(ds) { const d = new Date(ds + 'T12:00:00'); d.setDate(d.getDate() + 1); return toDateStr(d) }
 
 function ActivityCard({ item, onOpen, onPhoto }) {
   const c = ITEM_KINDS.activite.color

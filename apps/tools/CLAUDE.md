@@ -208,6 +208,10 @@ Demande de l'utilisateur (2026-12-15) : l'app était trop statique ; tout ce qui
 - Grands chiffres : `<AnimatedNumber value format? />` (`components/AnimatedNumber.jsx`) les fait défiler (streak, LP restants, tomes, stats de l'objectif). À utiliser pour tout nouveau grand chiffre.
 - Tout est coupé si le téléphone demande « réduire les animations ». Les animations se terminent sans laisser de `transform` (fill `backwards`).
 
+## Bouton retour du téléphone (`hooks/useBackClose.js`)
+
+Tout écran plein ou fenêtre ouvert par un état local (pas une route) doit appeler `useBackClose(open, () => setOpen(false))` : il ajoute une entrée d'historique à l'ouverture, le retour Android ferme l'écran au lieu de quitter l'onglet, et une fermeture par bouton retire l'entrée. Utilisé par l'écran détail d'un manga (Collection).
+
 ## Composants réutilisables
 
 ### Graphiques (`src/components/ChartKit.jsx`)

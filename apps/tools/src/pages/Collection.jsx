@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useBackClose } from '../hooks/useBackClose'
 import AnimatedNumber from '../components/AnimatedNumber'
 import { scrollToTop } from '../lib/scroll'
 import EmptyState from '../components/EmptyState'
@@ -57,6 +58,7 @@ function ConfirmSheet({ title, message, confirmLabel = 'Supprimer', onConfirm, o
 function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCottagecore = false }) {
   const [open, setOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+  useBackClose(open, () => setOpen(false))
   const [confirm, setConfirm] = useState(null) // { type: 'volume', n } | { type: 'series' }
   const [editTitle, setEditTitle] = useState(item.title)
   const [myOwned, setMyOwned] = useState(item.myOwned ?? [])

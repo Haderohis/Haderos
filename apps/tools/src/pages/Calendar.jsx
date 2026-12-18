@@ -12,6 +12,7 @@ import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor
 import { toDateStr } from '../lib/date'
 import { KINDS as TL_KINDS, momentKey, isPastEvent } from '../lib/timeline'
 import AgendaSwitch from '../components/AgendaSwitch'
+import { MomentSheet } from './Timeline'
 
 const TL_COLOR = Object.fromEntries(TL_KINDS.map(k => [k.key, k.color]))
 const DAYS_FR = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
@@ -497,8 +498,8 @@ function BirthdayForm({ initial, defaultDate, userId, onDone }) {
 
 function KindSwitch({ value, onChange }) {
   return (
-    <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-soft border border-line">
-      {[['event', 'Événement'], ['birthday', 'Anniversaire']].map(([k, label]) => (
+    <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-soft border border-line">
+      {[['event', 'Événement'], ['moment', 'Moment'], ['birthday', 'Anniversaire']].map(([k, label]) => (
         <button key={k} onClick={() => onChange(k)} style={{ minWidth: 0, minHeight: 0 }}
           className={`h-9 rounded-full text-[13px] font-semibold transition-colors ${value === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>
           {label}
@@ -941,18 +942,14 @@ export default function Calendar() {
   }, [partnerUserId, myName])
 
   const shareChip = (
-    <div
-      onClick={() => setShowShare(true)}
-      className="flex items-center gap-[5px] bg-soft rounded-full px-2.5 h-6 cursor-pointer"
+    <button
+      onClick={() => setShowShare(true)} aria-label="Partager le calendrier" style={{ minWidth: 0, minHeight: 0 }}
+      className="w-9 h-9 rounded-full bg-surface border border-line-strong flex items-center justify-center"
     >
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="rgb(var(--color-primary))">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="rgb(var(--color-dark))">
         <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
       </svg>
-      <span className="text-[10px] font-medium leading-none text-primary">Partager</span>
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="rgb(var(--color-primary))">
-        <path d="M7 10l5 5 5-5H7z" />
-      </svg>
-    </div>
+    </button>
   )
 
   const selectedDayLabel = selectedDay
@@ -965,7 +962,7 @@ export default function Calendar() {
       <div className="absolute -top-10 -left-10 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-20 blur-3xl blob pointer-events-none" />
       <div className="absolute top-40 -right-16 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-15 blur-3xl blob pointer-events-none" />
 
-      <AppHeader title={<AgendaSwitch current="/calendar" />} titleExtra={shareChip} />
+      <AppHeader title={<AgendaSwitch current="/calendar" />} right={shareChip} />
 
       {showMonthPicker && (
         <MonthPicker month={month} year={year} onClose={() => setShowMonthPicker(false)}
@@ -1259,12 +1256,17 @@ export default function Calendar() {
       {showAddEvent && (
         <BottomSheet onClose={() => setShowAddEvent(false)}>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[17px] tracking-tight font-semibold text-dark">{addKind === 'birthday' ? 'Nouvel anniversaire' : 'Nouvel événement'}</h2>
+            <h2 className="text-[17px] tracking-tight font-semibold text-dark">{addKind === 'birthday' ? 'Nouvel anniversaire' : addKind === 'moment' ? 'Nouveau moment' : 'Nouvel événement'}</h2>
           </div>
 
           <KindSwitch value={addKind} onChange={setAddKind} />
 
-          {addKind === 'birthday' ? (
+          {addKind === 'moment' ? (
+            // Film, série, jeu, livre → Timeline. Une activité se crée comme événement (avec son thème).
+            <MomentSheet embedded user={user} me={profile} moment={{ moment_date: selectedDay ?? today, user_id: user?.id }}
+              kinds={TL_KINDS.filter(k => k.key !== 'activite')}
+              onClose={() => setShowAddEvent(false)} onSaved={() => { setShowAddEvent(false); fetchTimeline() }} />
+          ) : addKind === 'birthday' ? (
             <BirthdayForm defaultDate={selectedDay ?? today} userId={user?.id}
               onDone={() => { setShowAddEvent(false); fetchBirthdays() }} />
           ) : <>

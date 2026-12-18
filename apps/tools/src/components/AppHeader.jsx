@@ -4,7 +4,7 @@ import { useNotifications } from '../hooks/useNotifications'
 import Drawer from './Drawer'
 import NotificationBell from './NotificationBell'
 
-export default function AppHeader({ title, titleExtra }) {
+export default function AppHeader({ title, titleExtra, right }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { user } = useAuth()
   const { notifications, unreadCount, markAllRead, acceptShare, declineShare, deleteNotification, deleteAll } = useNotifications(user?.id)
@@ -27,7 +27,8 @@ export default function AppHeader({ title, titleExtra }) {
             : title}
           {titleExtra}
         </div>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-1">
+          {right}
           <NotificationBell notifications={notifications} unreadCount={unreadCount} onOpen={markAllRead} onAcceptShare={acceptShare} onDeclineShare={declineShare} onDelete={deleteNotification} onDeleteAll={deleteAll} />
         </div>
       </header>

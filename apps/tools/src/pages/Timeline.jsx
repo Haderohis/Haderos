@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, Fragment } from 'react'
 import { createPortal } from 'react-dom'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
@@ -512,7 +512,8 @@ function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
 
 // ─── Ajout / édition ───────────────────────────────────────────────────────
 
-function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
+// embedded : contenu seul (sans feuille ni titre), pour le formulaire d'ajout du Calendrier ; kinds : types proposés
+export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved, embedded = false, kinds = KINDS }) {
   const editing = !!moment?.id && !moment.fromEvent
   const mine = !moment || moment.user_id === user.id
   const [kind, setKind] = useState(moment?.kind ?? 'film')
@@ -580,12 +581,13 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
     onSaved()
   }
 
+  const Wrap = embedded ? Fragment : BottomSheet
   return (
-    <BottomSheet onClose={onClose}>
-      <SheetTitle title={editing ? 'Modifier le moment' : moment?.fromEvent ? 'Compléter l’activité' : 'Nouveau moment'} subtitle={moment?.fromEvent ? 'Événement passé du calendrier' : undefined} onClose={onClose} />
+    <Wrap {...(embedded ? {} : { onClose })}>
+      {!embedded && <SheetTitle title={editing ? 'Modifier le moment' : moment?.fromEvent ? 'Compléter l’activité' : 'Nouveau moment'} subtitle={moment?.fromEvent ? 'Événement passé du calendrier' : undefined} onClose={onClose} />}
 
-      <div className="grid grid-cols-5 gap-1.5">
-        {KINDS.map(k => (
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${kinds.length}, minmax(0, 1fr))` }}>
+        {kinds.map(k => (
           <button key={k.key} onClick={() => setKind(k.key)} style={{ ...NOMIN, color: kind === k.key ? k.color : undefined, background: kind === k.key ? k.color + '22' : undefined, borderColor: kind === k.key ? k.color + '99' : undefined }}
             className={`h-[60px] rounded-[16px] border flex flex-col items-center justify-center gap-1 ${kind === k.key ? '' : 'bg-soft border-line text-muted'}`}>
             <KindIcon kind={k.key} size={18} />
@@ -681,7 +683,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
       ) : (
         <button onClick={() => setConfirmDel(true)} className="h-11 rounded-full border text-[13px] font-semibold" style={{ color: CORAL, borderColor: CORAL + '55' }}>Supprimer le moment</button>
       ))}
-    </BottomSheet>
+    </Wrap>
   )
 }
 

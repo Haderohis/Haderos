@@ -32,6 +32,7 @@ export default function Trip() {
   const [itemSheet, setItemSheet] = useState(null) // { kind, item? }
   const [viewer, setViewer] = useState(null)
   const [flightsOpen, setFlightsOpen] = useState(false)
+  const [lodgingsOpen, setLodgingsOpen] = useState(null) // null | { add? }
   const [params, setParams] = useSearchParams()
   const stripRef = useRef(null)
 
@@ -157,8 +158,7 @@ export default function Trip() {
           </section>
 
           <FlightsCard trip={trip} canEdit={mine} onEdit={() => setFlightsOpen(true)} />
-          <LodgingsCard trip={trip} days={days} items={items} onOpen={(l) => setItemSheet({ kind: 'logement', item: l })}
-            onAdd={(firstFree) => setItemSheet({ kind: 'logement', day: firstFree })} onPhoto={setViewer} />
+          <LodgingsCard trip={trip} days={days} items={items} onOpen={() => setLodgingsOpen({})} onAdd={() => setLodgingsOpen({ add: true })} onPhoto={setViewer} />
 
           {/* Bande des jours */}
           <div className="sticky top-[76px] z-10 -mx-4 px-4 py-2 bg-base/90 backdrop-blur-md">
@@ -189,7 +189,7 @@ export default function Trip() {
 
               {/* Logement de la nuit : rappel discret (la saisie est dans l'étape 2) */}
               {lodging.map(l => (
-                <button key={l.id} onClick={() => setItemSheet({ kind: 'logement', item: l })} style={NOMIN}
+                <button key={l.id} onClick={() => setLodgingsOpen({})} style={NOMIN}
                   className="self-start h-8 pl-2 pr-3 rounded-full bg-soft border border-line text-[12px] text-dark flex items-center gap-1.5">
                   <span style={{ color: ITEM_KINDS.logement.color }}><Icon name="bed" size={14} /></span>Nuit à {l.title}
                 </button>
@@ -227,6 +227,8 @@ export default function Trip() {
           nextPosition={Math.max(0, ...items.filter(i => i.day === day).map(i => i.position)) + 1}
           onClose={() => setItemSheet(null)} onSaved={() => { setItemSheet(null); load() }} onPhoto={setViewer} />
       )}
+      {lodgingsOpen && <LodgingsSheet user={user} trip={trip} days={days} items={items} addOne={!!lodgingsOpen.add}
+        onClose={() => setLodgingsOpen(null)} onSaved={() => { setLodgingsOpen(null); load() }} onPhoto={setViewer} />}
       {flightsOpen && <FlightsSheet trip={trip} onClose={() => setFlightsOpen(false)} onSaved={() => { setFlightsOpen(false); load() }} />}
       {viewer && <PhotoViewer src={viewer.src} name={viewer.name} onClose={() => setViewer(null)} />}
     </div>
@@ -271,7 +273,7 @@ function LodgingsCard({ trip, days, items, onOpen, onAdd, onPhoto }) {
   const short = (ds) => new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
   if (!lodgings.length) {
     return (
-      <button onClick={() => onAdd(days[0])} style={NOMIN} className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3 text-left">
+      <button onClick={() => onAdd()} style={NOMIN} className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3 text-left">
         <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(100% 140% at 100% 0%, ${c}22, transparent 60%)` }} />
         <span className="relative w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ background: c + '22', color: c }}><Icon name="bed" size={20} /></span>
         <span className="relative flex-1 min-w-0">
@@ -289,7 +291,7 @@ function LodgingsCard({ trip, days, items, onOpen, onAdd, onPhoto }) {
       {lodgings.map(l => {
         const n = daysBetween(l.day, l.end_day ?? l.day) + 1
         return (
-          <div key={l.id} role="button" tabIndex={0} onClick={() => onOpen(l)} className="rounded-[16px] bg-soft border border-line p-3 flex flex-col gap-2 cursor-pointer">
+          <div key={l.id} role="button" tabIndex={0} onClick={() => onOpen()} className="rounded-[16px] bg-soft border border-line p-3 flex flex-col gap-2 cursor-pointer">
             <div className="flex items-start gap-3">
               <div className="flex-1 min-w-0">
                 <p className="text-[15px] font-semibold tracking-tight text-dark leading-snug">{l.title}</p>
@@ -305,7 +307,7 @@ function LodgingsCard({ trip, days, items, onOpen, onAdd, onPhoto }) {
         )
       })}
       {free.length > 0 && <p className="text-[12px] text-muted">{free.length} nuit{free.length > 1 ? 's' : ''} sans logement : {free.slice(0, 4).map(short).join(', ')}{free.length > 4 ? '…' : ''}</p>}
-      <button onClick={() => onAdd(free[0] ?? days[0])} className="h-10 rounded-full border border-dashed border-line-strong text-[13px] font-semibold text-muted flex items-center justify-center gap-1.5">
+      <button onClick={() => onAdd()} className="h-10 rounded-full border border-dashed border-line-strong text-[13px] font-semibold text-muted flex items-center justify-center gap-1.5">
         <Icon name="plus" size={14} />Ajouter un logement
       </button>
     </section>
@@ -682,6 +684,105 @@ function FlightsSheet({ trip, onClose, onSaved }) {
       {error && <p className="text-[13px]" style={{ color: CORAL }}>{error}</p>}
       <button onClick={save} disabled={saving} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
         {saving ? 'Enregistrement…' : 'Enregistrer les vols'}
+      </button>
+    </BottomSheet>
+  )
+}
+
+// ─── Logements : plusieurs dans la même fenêtre (comme les vols) ───────────
+
+function LodgingsSheet({ user, trip, days, items, addOne, onClose, onSaved, onPhoto }) {
+  const nights = days.length > 1 ? days.slice(0, -1) : days
+  const blank = (from) => ({ key: Math.random().toString(36).slice(2), title: '', place: '', note: '', photos: [], day: from, end_day: nights[nights.length - 1] })
+  const [list, setList] = useState(() => {
+    const ex = items.filter(i => i.kind === 'logement').sort((a, b) => a.day.localeCompare(b.day))
+      .map(i => ({ key: i.id, id: i.id, title: i.title, place: i.place ?? '', note: i.note ?? '', photos: i.photos ?? [], day: i.day, end_day: i.end_day ?? i.day }))
+    if (!ex.length) return [blank(nights[0])]
+    return addOne ? [...ex, blank(nextNight(ex))] : ex
+  })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  // 1re nuit après le dernier logement (sinon la 1re du voyage)
+  function nextNight(ls) {
+    const last = ls.reduce((m, l) => (l.end_day > m ? l.end_day : m), '')
+    return nights.find(ds => ds > last) ?? nights[0]
+  }
+  const set = (k, patch) => setList(ls => ls.map(l => (l.key === k ? { ...l, ...patch } : l)))
+  const dayOptions = days.map((ds, i) => ({ value: ds, label: `${new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}` }))
+
+  const save = async () => {
+    const keep = list.filter(l => l.title.trim())
+    if (list.some(l => !l.title.trim() && (l.place.trim() || l.photos.length || l.note.trim()))) { setError('Donne un nom à chaque logement.'); return }
+    setSaving(true)
+    const before = items.filter(i => i.kind === 'logement')
+    const removed = before.filter(b => !keep.some(l => l.id === b.id))
+    const row = (l) => ({ kind: 'logement', title: l.title.trim(), place: l.place.trim() || null, note: l.note.trim() || null, photos: l.photos,
+      day: l.day, end_day: l.end_day > l.day ? l.end_day : null, updated_at: new Date().toISOString() })
+    const ops = [
+      ...keep.filter(l => l.id).map(l => supabase.from('trip_items').update(row(l)).eq('id', l.id)),
+      ...(keep.some(l => !l.id) ? [supabase.from('trip_items').insert(keep.filter(l => !l.id).map(l => ({ ...row(l), trip_id: trip.id, user_id: user.id, position: 0 })))] : []),
+      ...(removed.length ? [supabase.from('trip_items').delete().in('id', removed.map(r => r.id))] : []),
+    ]
+    const res = await Promise.all(ops)
+    const err = res.find(r => r.error)?.error
+    if (err) { setSaving(false); setError('Enregistrement impossible : ' + err.message); return }
+    onSaved()
+  }
+
+  const c = ITEM_KINDS.logement.color
+  const input = 'bg-elevated border border-line rounded-[10px] h-10 px-3 text-[13px] text-dark outline-none w-full min-w-0 placeholder:text-accent'
+  return (
+    <BottomSheet onClose={onClose}>
+      <SheetTitle title="Logements" subtitle="Un logement par endroit où tu dors, avec ses nuits" onClose={onClose} />
+      {list.map((l, i) => {
+        const n = daysBetween(l.day, l.end_day) + 1
+        return (
+          <div key={l.key} className="rounded-[20px] border border-line bg-surface p-3 flex flex-col gap-2.5">
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: c + '22', color: c }}><Icon name="bed" size={15} /></span>
+              <p className="text-[15px] font-semibold tracking-tight text-dark">Logement {i + 1}</p>
+              <span className="text-[12px] text-muted">{n} nuit{n > 1 ? 's' : ''}</span>
+              {list.length > 1 && (
+                <button onClick={() => setList(ls => ls.filter(x => x.key !== l.key))} style={NOMIN}
+                  className="ml-auto h-8 px-3 rounded-full bg-soft text-[12px] font-semibold"><span style={{ color: CORAL }}>Retirer</span></button>
+              )}
+            </div>
+            <input value={l.title} onChange={e => { set(l.key, { title: e.target.value }); setError('') }} placeholder="Hôtel, Airbnb, camping…" className={input} />
+            <input value={l.place} onChange={e => set(l.key, { place: e.target.value })} placeholder="Adresse (optionnel)" className={input} />
+            <div className="grid grid-cols-2 gap-2">
+              {[['day', 'Première nuit'], ['end_day', 'Dernière nuit']].map(([k, lab]) => (
+                <label key={k} className="flex flex-col gap-0.5 min-w-0"><span className="text-[11px] text-muted">{lab}</span>
+                  <select value={l[k]} onChange={e => set(l.key, k === 'day' ? { day: e.target.value, end_day: l.end_day < e.target.value ? e.target.value : l.end_day } : { end_day: e.target.value })}
+                    className={`field-picker field-picker-sm appearance-none ${input}`}>
+                    {dayOptions.filter(o => k === 'day' || o.value >= l.day).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </label>
+              ))}
+            </div>
+            {l.photos.length > 0 ? (
+              <div className="grid grid-cols-4 gap-1.5">
+                {l.photos.map((p, pi) => (
+                  <div key={pi} className="relative aspect-square">
+                    <button onClick={() => onPhoto({ src: p, name: `${l.title || 'logement'}-${pi + 1}` })} style={NOMIN} className="block w-full h-full">
+                      <img src={p} alt="" className="w-full h-full object-cover rounded-[12px] border border-line" />
+                    </button>
+                    <button onClick={() => set(l.key, { photos: l.photos.filter((_, j) => j !== pi) })} style={NOMIN} aria-label="Retirer la photo"
+                      className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center"><Icon name="close" size={10} /></button>
+                  </div>
+                ))}
+                <PhotoInput compact multiple onAdd={(ps) => set(l.key, { photos: [...l.photos, ...ps] })} onError={setError} />
+              </div>
+            ) : <PhotoInput label="Ajouter des photos" multiple onAdd={(ps) => set(l.key, { photos: ps })} onError={setError} />}
+          </div>
+        )
+      })}
+      <button onClick={() => setList(ls => [...ls, blank(nextNight(ls))])}
+        className="h-11 rounded-full border border-dashed border-line-strong text-[13px] font-semibold text-muted flex items-center justify-center gap-1.5">
+        <Icon name="plus" size={14} />Ajouter un logement
+      </button>
+      {error && <p className="text-[13px]" style={{ color: CORAL }}>{error}</p>}
+      <button onClick={save} disabled={saving} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
+        {saving ? 'Enregistrement…' : 'Enregistrer les logements'}
       </button>
     </BottomSheet>
   )

@@ -9,7 +9,9 @@ import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
-import { KINDS } from '../lib/timeline'
+import { KINDS, momentKey, isPastEvent } from '../lib/timeline'
+import { useSearchParams } from 'react-router-dom'
+import AgendaSwitch from '../components/AgendaSwitch'
 
 // Timeline : moments de vie (film, série, activité, jeu vidéo, livre), partageables.
 // Inspiré de la maquette Figma « timelife » (heatmap de l'année, compteurs par type,
@@ -102,6 +104,8 @@ export default function Timeline() {
   const [day, setDay] = useState(null)
   const [year, setYear] = useState(new Date().getFullYear())
   const [sheet, setSheet] = useState(null) // null | { mode: 'detail'|'edit', moment? }
+  const [pastEvents, setPastEvents] = useState([]) // événements passés du calendrier (deviennent des activités)
+  const [params, setParams] = useSearchParams()
 
   const load = useCallback(async () => {
     if (!user) return
@@ -114,6 +118,13 @@ export default function Timeline() {
     setMissing(false)
     const list = data ?? []
     setMoments(list)
+    // Calendrier fusionné : mes événements passés (ou ceux où je participe) deviennent des activités
+    const today = toDateStr(new Date())
+    const { data: evs } = await supabase
+      .from('calendar_events')
+      .select('id, user_id, title, event_date, end_date, start_time, is_shared, color')
+      .lt('event_date', today)
+    setPastEvents((evs ?? []).filter(e => isPastEvent(e, today) && (e.user_id === user.id || e.is_shared)))
     const ids = [...new Set(list.flatMap(m => [m.user_id, ...(m.shared_with ?? [])]).filter(id => id !== user.id))]
     if (ids.length) {
       const { data: ps } = await supabase.from('profiles').select('id, first_name, last_name, display_name').in('id', ids)
@@ -124,9 +135,27 @@ export default function Timeline() {
 
   useEffect(() => { load() }, [load])
 
+  // Activités « à compléter » : événements passés qui n'ont pas encore leur moment (même titre + même date)
+  const allMoments = useMemo(() => {
+    const done = new Set(moments.map(m => momentKey(m.title, m.moment_date)))
+    const virtual = pastEvents
+      .filter(e => !done.has(momentKey(e.title, e.event_date)))
+      .map(e => ({ id: 'ev-' + e.id, fromEvent: e, kind: 'activite', title: e.title, moment_date: e.event_date, user_id: user?.id, shared_with: [], created_at: '' }))
+    return [...moments, ...virtual].sort((a, b) => b.moment_date.localeCompare(a.moment_date) || String(b.created_at).localeCompare(String(a.created_at)))
+  }, [moments, pastEvents, user])
+
+  // Ouverture directe depuis le calendrier : /timeline?from=<id de l'événement>
+  useEffect(() => {
+    const from = params.get('from')
+    if (!from || loading) return
+    const v = allMoments.find(m => m.fromEvent?.id === from)
+    if (v) setSheet({ mode: 'edit', moment: v })
+    setParams({}, { replace: true })
+  }, [params, loading, allMoments, setParams])
+
   const filtered = useMemo(() => {
     const q = norm(query.trim())
-    return moments.filter(m => {
+    return allMoments.filter(m => {
       if (!m.moment_date.startsWith(String(year))) return false // seulement l'année affichée
       if (kind !== 'all' && m.kind !== kind) return false
       if (day && m.moment_date !== day) return false
@@ -134,7 +163,7 @@ export default function Timeline() {
       const who = [m.user_id, ...(m.shared_with ?? [])].map(id => profiles[id]).filter(Boolean).map(displayName)
       return [m.title, m.detail, m.platform, m.location, m.comment, KIND[m.kind]?.label, ...who].some(t => norm(t).includes(q))
     })
-  }, [moments, kind, day, query, profiles, year])
+  }, [allMoments, kind, day, query, profiles, year])
 
   const byYear = useMemo(() => {
     const groups = []
@@ -146,12 +175,12 @@ export default function Timeline() {
     return groups
   }, [filtered])
 
-  const yearMoments = moments.filter(m => m.moment_date.startsWith(String(year)))
+  const yearMoments = allMoments.filter(m => m.moment_date.startsWith(String(year)))
   const counts = Object.fromEntries(KINDS.map(k => [k.key, yearMoments.filter(m => m.kind === k.key).length]))
 
   return (
     <div className="min-h-dvh bg-base overflow-x-clip">
-      <AppHeader title="Timeline" />
+      <AppHeader title={<AgendaSwitch current="/timeline" />} />
 
       <main className="relative pt-[92px] pb-28 px-4">
         <div className="max-w-xl mx-auto flex flex-col gap-4">
@@ -186,7 +215,7 @@ export default function Timeline() {
                 )}
               </div>
 
-              {moments.length === 0 ? (
+              {allMoments.length === 0 ? (
                 <EmptyState kicker="Timeline" title="Aucun moment" subtitle="Ajoute un film, une série, une activité… ils s’aligneront ici, année par année." />
               ) : filtered.length === 0 ? (
                 <EmptyState kicker={String(year)} title="Aucun moment" subtitle={query || kind !== 'all' || day ? 'Rien ne correspond à ta recherche ou à ce filtre.' : 'Rien cette année. Change d’année avec les flèches.'} />
@@ -202,7 +231,7 @@ export default function Timeline() {
                         <span className="absolute left-[5px] top-2 bottom-2 w-px bg-line-strong" />
                         {g.items.map(m => (
                           <MomentCard key={m.id} m={m} mine={m.user_id === user.id} profiles={profiles}
-                            onOpen={() => setSheet({ mode: 'detail', moment: m })} />
+                            onOpen={() => setSheet({ mode: m.fromEvent ? 'edit' : 'detail', moment: m })} />
                         ))}
                       </div>
                   </section>
@@ -330,6 +359,10 @@ function YearCard({ year, onYear, moments, counts, day, onDay, kind, onKind }) {
 
 // ─── Carte d'un moment ─────────────────────────────────────────────────────
 
+function CalIcon() {
+  return <svg width="12" height="12" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.2}><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+}
+
 function Chip({ children, style, className = '' }) {
   return <span style={style} className={`h-7 px-2.5 rounded-full bg-soft border border-line text-[12px] text-dark flex items-center gap-1.5 shrink-0 ${className}`}>{children}</span>
 }
@@ -368,6 +401,7 @@ function MomentCard({ m, mine, profiles, onOpen }) {
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
+            {m.fromEvent && <Chip style={{ color: k.color, borderColor: k.color + '55', background: k.color + '14' }}><CalIcon />Du calendrier · à compléter</Chip>}
             {m.rating != null && m.kind !== 'activite' && <Chip><Star /><span className="font-semibold" style={{ color: ratingColor(m.rating) }}>{m.rating}</span>/10</Chip>}
             {isPlatinum(m) && <Chip style={{ color: '#9FD8F0', borderColor: '#9FD8F055', background: '#9FD8F014' }}><Trophy />Platine</Chip>}
             {m.loved && <Chip style={{ color: '#F0508C', borderColor: '#F0508C55', background: '#F0508C14' }}><Heart filled />Love</Chip>}
@@ -479,7 +513,7 @@ function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
 // ─── Ajout / édition ───────────────────────────────────────────────────────
 
 function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
-  const editing = !!moment
+  const editing = !!moment?.id && !moment.fromEvent
   const mine = !moment || moment.user_id === user.id
   const [kind, setKind] = useState(moment?.kind ?? 'film')
   const [title, setTitle] = useState(moment?.title ?? '')
@@ -548,7 +582,7 @@ function MomentSheet({ user, me, moment, profiles, onClose, onSaved }) {
 
   return (
     <BottomSheet onClose={onClose}>
-      <SheetTitle title={editing ? 'Modifier le moment' : 'Nouveau moment'} onClose={onClose} />
+      <SheetTitle title={editing ? 'Modifier le moment' : moment?.fromEvent ? 'Compléter l’activité' : 'Nouveau moment'} subtitle={moment?.fromEvent ? 'Événement passé du calendrier' : undefined} onClose={onClose} />
 
       <div className="grid grid-cols-5 gap-1.5">
         {KINDS.map(k => (

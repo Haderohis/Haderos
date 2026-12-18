@@ -300,6 +300,13 @@ Ajoutée 2026-12. Tables `pantry_items` (stock du frigo : `name`, `quantity` num
 - **Portions par repas** (carte repliable en haut de Repas, `PORTIONS`) : repères féculents / protéines, déplacés depuis Sport (le « i » du header Sport a été retiré).
 - **Repas** : groupés par jour (30 derniers jours). Feuille « Nouveau repas » : nom, date, type, ingrédients du frigo (pas selon l'unité, plafonnés au stock, triés par péremption). Enregistrer retire les quantités du stock ; un produit qui tombe à 0 est ajouté automatiquement à la liste de courses. Supprimer un repas : « remettre au frigo » (restaure les quantités) ou non.
 
+## Fusion Calendrier + Timeline (test du 2026-12-18)
+
+Version d'avant sauvegardée sur la branche `claude/avant-fusion-calendrier-timeline` (pour revenir en arrière).
+- Un seul onglet dans le menu (« Calendrier », actif aussi sur /timeline). Les routes /calendar et /timeline restent ; le titre du header est un sélecteur `AgendaSwitch` « Calendrier | Timeline » (navigate replace).
+- Un événement passé (`isPastEvent` : fin ou jour unique avant aujourd'hui), à moi ou où je participe, **devient une activité** : dans le panneau du jour, kicker « Activité · thème » + bouton « Compléter l'activité » → `/timeline?from=<id>` ouvre `MomentSheet` pré-rempli (activité, titre, date). Dans la Timeline il apparaît comme activité virtuelle (chip « Du calendrier · à compléter », toucher = compléter).
+- Une fois le moment enregistré (même titre + même date, `momentKey`), l'événement ne s'affiche plus comme carte dans le panneau du jour (seulement dans la ligne Timeline) ni comme virtuel dans la Timeline. Les barres de la grille restent. Pas de SQL, rien n'est supprimé.
+
 ## Page Timeline (`/timeline`)
 
 Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (fichier XAKaUmVpNmLPE4bcTP8ETn, nœud 8:102), **adaptée au style Kaizen** (consigne : s'inspirer du Figma mais garder le design actuel de l'app). Photo : seulement pour une **activité** (`photo` text = JPEG base64 réduit à 1000 px, `resizePhoto`) ; `<input type=file accept=image/*>` (galerie ou appareil photo du téléphone). Affichée en fondu à droite de la carte + en grand dans la vue partagée. Colonne ajoutée par `supabase/timeline_photo.sql` ; le front n'envoie `photo` que si nécessaire.

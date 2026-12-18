@@ -8,7 +8,7 @@ import BottomSheet from './BottomSheet'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
-const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/timeline', '/games', '/collection', '/sport', '/kitchen']
+const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/games', '/collection', '/sport', '/kitchen']
 
 const NAV_ITEMS = [
   {
@@ -183,7 +183,7 @@ export default function Drawer({ open, onClose }) {
           {/* Navigation — scrollable */}
           <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-4 flex flex-col gap-1 min-h-0">
             {NAV_ITEMS.filter(({ path }) => VISIBLE_PATHS.includes(path) && !isHidden(path)).map(({ path, label, icon }) => {
-              const active = location.pathname === path
+              const active = location.pathname === path || (path === '/calendar' && location.pathname === '/timeline')
               return (
                 <button
                   key={path}

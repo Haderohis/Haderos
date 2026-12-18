@@ -10,7 +10,8 @@ import BottomSheet from '../components/BottomSheet'
 import { TextField, DateField, SubmitButton } from '../components/FormFields'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import { toDateStr } from '../lib/date'
-import { KINDS as TL_KINDS } from '../lib/timeline'
+import { KINDS as TL_KINDS, momentKey, isPastEvent } from '../lib/timeline'
+import AgendaSwitch from '../components/AgendaSwitch'
 
 const TL_COLOR = Object.fromEntries(TL_KINDS.map(k => [k.key, k.color]))
 const DAYS_FR = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
@@ -360,10 +361,10 @@ function SportDayCard({ muscles, onOpen }) {
 
 // Carte d'un événement (thème Kaizen) : même famille que les cartes de l'accueil.
 // Pastille ronde à la couleur de l'événement, kicker heure/période, titre, actions discrètes.
-function EventCard({ e, color, partnerFirstName, onEdit, onDelete }) {
+function EventCard({ e, color, partnerFirstName, onEdit, onDelete, onComplete }) {
   const theme = EVENT_COLORS.find(c => c.key === e.color)
   const themeLabel = theme && !['violet', 'green'].includes(theme.key) ? theme.label : null
-  const when = [themeLabel, e.start_time && e.start_time.slice(0, 5), e.end_date && fmtDateRange(e.event_date, e.end_date)].filter(Boolean).join(' · ')
+  const when = [onComplete && 'Activité', themeLabel, e.start_time && e.start_time.slice(0, 5), e.end_date && fmtDateRange(e.event_date, e.end_date)].filter(Boolean).join(' · ')
   const badge = e.isMine && e.is_shared ? (partnerFirstName ? `${partnerFirstName} participe` : "Partagé") : !e.isMine && e.is_shared ? 'Je participe' : !e.isMine ? e.partnerName : null
   return (
     <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5">
@@ -372,9 +373,16 @@ function EventCard({ e, color, partnerFirstName, onEdit, onDelete }) {
         <ThemeIcon icon={theme?.icon} size={20} />
       </div>
       <div className="relative flex-1 min-w-0">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted truncate">{when || 'Toute la journée'}</p>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted truncate" style={onComplete ? { color: TL_COLOR.activite } : undefined}>{when || 'Toute la journée'}</p>
         <p className="mt-0.5 text-[15px] font-semibold tracking-tight text-dark leading-snug">{e.title}</p>
         {badge && <span className="inline-flex mt-1.5 h-6 px-2.5 items-center rounded-full bg-soft border border-line text-[11px] font-medium text-dark">{badge}</span>}
+        {onComplete && (
+          <button onClick={onComplete} style={{ minWidth: 0, minHeight: 0, color: TL_COLOR.activite, borderColor: TL_COLOR.activite + '66', background: TL_COLOR.activite + '18' }}
+            className="mt-2 h-8 px-3 rounded-full border text-[12px] font-semibold inline-flex items-center gap-1.5">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            Compléter l’activité
+          </button>
+        )}
       </div>
       {e.isMine && (
         <div className="relative flex items-center gap-1 shrink-0">
@@ -833,9 +841,14 @@ export default function Calendar() {
     return events.filter(e => eventCoversDay(e, ds))
   }
 
+  // Fusion avec la Timeline : un événement passé devient une activité.
+  // S'il a déjà son moment (même titre + même date), il n'apparaît plus que dans la ligne Timeline.
+  const doneMoments = new Set(Object.values(timelineDays).flat().map(m => momentKey(m.title, m.moment_date)))
+  const isActivity = (e) => isPastEvent(e, today) && (e.isMine || e.is_shared)
   const selectedEvents = selectedDay
     ? events
         .filter(e => eventCoversDay(e, selectedDay))
+        .filter(e => !(isActivity(e) && doneMoments.has(momentKey(e.title, e.event_date))))
         .sort((a, b) => (a.start_time ?? '99:99').localeCompare(b.start_time ?? '99:99'))
     : []
 
@@ -952,7 +965,7 @@ export default function Calendar() {
       <div className="absolute -top-10 -left-10 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-20 blur-3xl blob pointer-events-none" />
       <div className="absolute top-40 -right-16 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-15 blur-3xl blob pointer-events-none" />
 
-      <AppHeader title="Calendrier" titleExtra={shareChip} />
+      <AppHeader title={<AgendaSwitch current="/calendar" />} titleExtra={shareChip} />
 
       {showMonthPicker && (
         <MonthPicker month={month} year={year} onClose={() => setShowMonthPicker(false)}
@@ -1150,7 +1163,8 @@ export default function Calendar() {
                 {selectedEvents.map((e) => {
                   if (!isCottagecore) return (
                     <EventCard key={e.id} e={e} color={getEventColor(e.color, e.isMine, false).bar} partnerFirstName={partnerFirstName}
-                      onEdit={() => openEditEvent(e)} onDelete={() => handleDeleteEvent(e.id)} />
+                      onEdit={() => openEditEvent(e)} onDelete={() => handleDeleteEvent(e.id)}
+                      onComplete={isActivity(e) ? () => navigate(`/timeline?from=${e.id}`) : undefined} />
                   )
                   const decoIdx = parseInt(String(e.id).replace(/-/g, '').slice(-2), 16) % 4
                   return (

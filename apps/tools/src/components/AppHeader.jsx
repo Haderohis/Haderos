@@ -22,7 +22,9 @@ export default function AppHeader({ title, titleExtra }) {
           <span className="block w-[20px] h-[2px] rounded-full bg-dark/90" />
         </button>
         <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2">
-          <h1 className="text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap">{title}</h1>
+          {typeof title === 'string'
+            ? <h1 className="text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap">{title}</h1>
+            : title}
           {titleExtra}
         </div>
         <div className="ml-auto">

@@ -6,3 +6,14 @@ export const KINDS = [
   { key: 'jeu', label: 'Jeu vidéo', color: '#FF6B3D' },
   { key: 'livre', label: 'Livre', color: '#3DBE5C' },
 ]
+
+// Fusion Calendrier / Timeline : un événement du calendrier passé devient une activité.
+// Clé pour savoir si une activité a déjà été créée depuis cet événement (même titre + même date).
+export function momentKey(title, date) {
+  return `${String(title ?? '').trim().toLowerCase()}|${date}`
+}
+
+// Passé = la journée de fin (ou l'unique journée) est avant aujourd'hui
+export function isPastEvent(e, today) {
+  return (e.end_date ?? e.event_date) < today
+}

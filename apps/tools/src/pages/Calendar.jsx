@@ -1019,7 +1019,6 @@ export default function Calendar() {
                     const isToday = ds === today
                     const sportType = sportDays[ds]
                     const isPresent = presentielDays.has(ds)
-                    const tlKind = timelineDays[ds]?.[0]?.kind
                     const hasBday = !!birthdayDays[ds]
                     return (
                       <div key={di} className="flex flex-col items-center py-1 cursor-pointer" onClick={() => handleDayTap(d)}>
@@ -1042,11 +1041,6 @@ export default function Calendar() {
                           <span className={`relative text-[13px] font-medium leading-none ${isSelected ? 'text-on-primary' : 'text-dark'}`}>
                             {d}
                           </span>
-                          {tlKind && (
-                            <div className="absolute top-0.5 right-0.5 w-[5px] h-[5px] rounded-full pointer-events-none"
-                              style={{ background: TL_COLOR[tlKind] ?? 'rgb(var(--color-muted))', opacity: isSelected ? 1 : 0.8, boxShadow: isSelected ? '0 0 0 1.5px rgb(var(--color-base))' : undefined }}
-                            />
-                          )}
                           {hasBday && (
                             <div className="absolute -top-1 -left-1 w-[13px] h-[13px] rounded-full flex items-center justify-center pointer-events-none"
                               style={{ background: isCottagecore ? BDAY_COLOR_CC : BDAY_COLOR, boxShadow: '0 0 0 1.5px rgb(var(--color-base))' }}>

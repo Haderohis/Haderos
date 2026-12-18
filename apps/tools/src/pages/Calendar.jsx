@@ -937,7 +937,8 @@ export default function Calendar() {
       <div className="absolute -top-10 -left-10 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-20 blur-3xl blob pointer-events-none" />
       <div className="absolute top-40 -right-16 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-15 blur-3xl blob pointer-events-none" />
 
-      <AppHeader title={<AgendaSwitch current="/calendar" />} right={shareChip} />
+      <AppHeader title="Agenda" right={shareChip} />
+      <AgendaSwitch current="/calendar" />
 
       {showMonthPicker && (
         <MonthPicker month={month} year={year} onClose={() => setShowMonthPicker(false)}
@@ -945,9 +946,9 @@ export default function Calendar() {
           onToday={() => { const t = new Date(); setCurrentMonth(new Date(t.getFullYear(), t.getMonth(), 1)); setSelectedDay(today); setShowMonthPicker(false) }} />
       )}
 
-      <div className="pt-[76px]">
+      <div className="pt-[124px]">
         {/* Navigation mois */}
-        <div className="sticky top-[76px] z-20 bg-base/90 backdrop-blur-sm px-4 py-2 flex items-center justify-between border-b border-line">
+        <div className="sticky top-[124px] z-10 bg-base/90 backdrop-blur-sm px-4 py-2 flex items-center justify-between border-b border-line">
           <button onClick={prevMonth} className="w-8 h-8 flex items-center justify-center" style={{ minWidth:0, minHeight:0 }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
               <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6z"/>

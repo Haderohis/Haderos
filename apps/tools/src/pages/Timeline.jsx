@@ -184,9 +184,10 @@ export default function Timeline() {
 
   return (
     <div className="min-h-dvh bg-base overflow-x-clip">
-      <AppHeader title={<AgendaSwitch current="/timeline" />} />
+      <AppHeader title="Agenda" />
+      <AgendaSwitch current="/timeline" />
 
-      <main className="relative pt-[92px] pb-28 px-4">
+      <main className="relative pt-[140px] pb-28 px-4">
         <div className="max-w-xl mx-auto flex flex-col gap-4">
           {missing ? (
             <EmptyState kicker="Configuration" title="Table à créer"
@@ -199,7 +200,7 @@ export default function Timeline() {
                 onDay={(d) => setDay(d === day ? null : d)} onKind={(k) => setKind(kind === k ? 'all' : k)} kind={kind} />
 
               {/* Recherche + filtre par type, collants */}
-              <div className="sticky top-[84px] z-20 flex flex-col gap-2">
+              <div className="sticky top-[132px] z-10 flex flex-col gap-2">
                 <div className="flex items-center gap-2 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))" className="shrink-0"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
                   <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Titre, lieu, personne…"
@@ -363,10 +364,6 @@ function YearCard({ year, onYear, moments, counts, day, onDay, kind, onKind }) {
 
 // ─── Carte d'un moment ─────────────────────────────────────────────────────
 
-function CalIcon() {
-  return <svg width="12" height="12" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.2}><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
-}
-
 function Chip({ children, style, className = '' }) {
   return <span style={style} className={`h-7 px-2.5 rounded-full bg-soft border border-line text-[12px] text-dark flex items-center gap-1.5 shrink-0 ${className}`}>{children}</span>
 }
@@ -405,7 +402,7 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {m.fromEvent && <Chip style={{ color: k.color, borderColor: k.color + '55', background: k.color + '14' }}><CalIcon />Du calendrier · à compléter</Chip>}
+            {m.fromEvent && <Chip style={{ color: k.color, borderColor: k.color + '55', background: k.color + '14' }}>À compléter</Chip>}
             {m.rating != null && m.kind !== 'activite' && <Chip><Star /><span className="font-semibold" style={{ color: ratingColor(m.rating) }}>{m.rating}</span>/10</Chip>}
             {isPlatinum(m) && <Chip style={{ color: '#9FD8F0', borderColor: '#9FD8F055', background: '#9FD8F014' }}><Trophy />Platine</Chip>}
             {m.loved && <Chip style={{ color: '#F0508C', borderColor: '#F0508C55', background: '#F0508C14' }}><Heart filled />Love</Chip>}
@@ -590,7 +587,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
   const Wrap = embedded ? Fragment : BottomSheet
   return (
     <Wrap {...(embedded ? {} : { onClose })}>
-      {!embedded && <SheetTitle title={editing ? 'Modifier le moment' : moment?.fromEvent ? 'Compléter l’activité' : 'Nouveau moment'} subtitle={moment?.fromEvent ? 'Événement passé du calendrier' : undefined} onClose={onClose} />}
+      {!embedded && <SheetTitle title={editing ? 'Modifier le moment' : moment?.fromEvent ? 'Compléter l’activité' : 'Nouveau moment'} onClose={onClose} />}
 
       {kinds.length > 1 && <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${kinds.length}, minmax(0, 1fr))` }}>
         {kinds.map(k => (

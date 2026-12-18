@@ -46,7 +46,7 @@ function isMissingTable(error) {
 }
 
 // Photo réduite (côté le plus long 1000 px, JPEG) stockée en base64 dans timeline_moments.photo
-function resizePhoto(file) {
+export function resizePhoto(file) {
   return new Promise((resolve, reject) => {
     const img = new Image()
     const url = URL.createObjectURL(file)
@@ -420,7 +420,7 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
 // ─── Détail d'un moment (toucher une carte) ───────────────────────────────
 
 // Photo plein écran (au-dessus de la feuille) + téléchargement du fichier JPEG.
-function PhotoViewer({ src, name, onClose }) {
+export function PhotoViewer({ src, name, onClose }) {
   const fileName = `${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'photo'}.jpg`
   const download = () => {
     const a = document.createElement('a')
@@ -707,7 +707,7 @@ function SheetTitle({ title, subtitle, onClose }) {
 }
 
 // Partage avec d'autres utilisateurs (recherche par nom dans profiles)
-function SharePicker({ user, shared, onChange }) {
+export function SharePicker({ user, shared, onChange }) {
   const [q, setQ] = useState('')
   const [results, setResults] = useState([])
   useEffect(() => {

@@ -55,25 +55,27 @@ const MAX_ZOOM = 8
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-export default function Globe({ colors = {}, selected = null, focus = null, onPick, height = 300, autoSpin = true }) {
+export default function Globe({ colors = {}, selected = null, focus = null, routes = [], onPick, height = 300, autoSpin = true }) {
   const wrapRef = useRef(null)
   const canvasRef = useRef(null)
   const [world, setWorld] = useState(null)
   // État mutable (pas de rendu React à chaque image)
   const s = useRef({ rot: [-10, -25, 0], zoom: 1, vel: [0, 0], pointers: new Map(), pinch: null, lastInput: 0, anim: null, dirty: true, w: 0, h: 0 })
   const props = useRef({})
-  props.current = { colors, selected, onPick, autoSpin }
+  props.current = { colors, selected, onPick, autoSpin, routes }
 
   useEffect(() => { let on = true; loadWorld().then(w => on && setWorld(w)); return () => { on = false } }, [])
 
   // Redessine quand les couleurs / la sélection changent
-  useEffect(() => { s.current.dirty = true }, [colors, selected, world])
+  useEffect(() => { s.current.dirty = true }, [colors, selected, world, routes])
 
   // Pivote vers les pays « focus »
-  const focusKey = (focus ?? []).join(',')
+  // (les trajets tracés comptent aussi : Paris → Lisbonne montre Paris et le Portugal)
+  const focusKey = (focus ?? []).join(',') + '|' + routes.length
   useEffect(() => {
-    if (!world || !focusKey) return
+    if (!world || !focus?.length) return
     const feats = world.filter(f => focus.includes(f.code))
+    if (routes.length) feats.push({ type: 'Feature', geometry: { type: 'MultiLineString', coordinates: routes } })
     if (!feats.length) return
     const fc = { type: 'FeatureCollection', features: feats }
     const [lon, lat] = geoCentroid(fc)
@@ -200,6 +202,30 @@ export default function Globe({ colors = {}, selected = null, focus = null, onPi
         ctx.fillStyle = rgb(0.04); ctx.fill()
         ctx.strokeStyle = rgb(0.18); ctx.lineWidth = 0.5; ctx.stroke()
         ctx.globalAlpha = 1
+      }
+
+      // Déplacements : arcs en pointillé (grand cercle) du départ à l'arrivée, avec un point à chaque bout
+      const rts = props.current.routes
+      if (rts?.length) {
+        ctx.save()
+        ctx.setLineDash([3, 4]); ctx.lineCap = 'round'
+        ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,255,255,0.9)'
+        ctx.shadowColor = 'rgba(127,212,240,0.9)'; ctx.shadowBlur = 6
+        ctx.beginPath(); path({ type: 'MultiLineString', coordinates: rts }); ctx.stroke()
+        ctx.setLineDash([]); ctx.shadowBlur = 0
+        const seen = new Set()
+        for (const pt of rts.flat()) {
+          const key = pt.join(',')
+          if (seen.has(key)) continue
+          seen.add(key)
+          const λ = pt[0] * Math.PI / 180, φ = pt[1] * Math.PI / 180
+          if (Math.cos(φ) * Math.cos(λ) * vx + Math.cos(φ) * Math.sin(λ) * vy + Math.sin(φ) * vz < 0.02) continue
+          const p = projection(pt)
+          if (!p) continue
+          ctx.beginPath(); ctx.arc(p[0], p[1], 3.2, 0, Math.PI * 2); ctx.fillStyle = '#0B0B0D'; ctx.fill()
+          ctx.lineWidth = 1.6; ctx.strokeStyle = '#7FD4F0'; ctx.stroke()
+        }
+        ctx.restore()
       }
 
       // Reflet + contour en dégradé aurore

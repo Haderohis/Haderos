@@ -304,6 +304,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         <GameSheet
           game={sheet.game}
           lastRank={s.current}
+          pastComps={pastComps(games)}
           onClose={() => setSheet(null)}
           onSave={saveGame}
           onDelete={deleteGame}
@@ -548,4 +549,18 @@ function ReviewDot({ done }) {
       )}
     </span>
   )
+}
+
+// Compos déjà jouées, de la plus fréquente à la moins fréquente (autocomplétion du champ « Compo »)
+function pastComps(games) {
+  const count = new Map()
+  for (const g of games ?? []) {
+    const c = g.comp?.trim()
+    if (!c) continue
+    const k = c.toLowerCase()
+    const cur = count.get(k) ?? { name: c, n: 0 }
+    cur.n++
+    count.set(k, cur)
+  }
+  return [...count.values()].sort((a, b) => b.n - a.n).map(x => x.name)
 }

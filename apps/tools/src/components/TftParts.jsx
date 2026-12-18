@@ -96,7 +96,7 @@ export function RankPicker({ value, onChange }) {
 }
 
 // Ajout / modification d'une partie. La review est obligatoire.
-export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
+export function GameSheet({ game, lastRank, pastComps = [], onClose, onSave, onDelete }) {
   const isNew = !game?.id
   const imported = !!game?.match_id
   const [placement, setPlacement] = useState(game?.placement ?? null)
@@ -158,8 +158,24 @@ export function GameSheet({ game, lastRank, onClose, onSave, onDelete }) {
 
       <label className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Compo jouée (facultatif)</span>
-        <input value={comp} onChange={e => setComp(e.target.value)} placeholder="Ex. Reroll Jinx, Fast 9…" className="h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark placeholder:text-muted/60 outline-none" />
+        <input value={comp} onChange={e => setComp(e.target.value)} placeholder="Ex. Reroll Jinx, Fast 9…" autoComplete="off" className="h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark placeholder:text-muted/60 outline-none" />
       </label>
+      {/* Autocomplétion : compos déjà jouées qui correspondent à la saisie (les plus jouées d'abord) */}
+      {(() => {
+        const q = comp.trim().toLowerCase()
+        const list = pastComps.filter(c => c.toLowerCase() !== q && (!q || c.toLowerCase().includes(q))).slice(0, 6)
+        if (!list.length) return null
+        return (
+          <div className="-mt-2 flex flex-wrap gap-1.5">
+            {list.map(c => (
+              <button key={c} type="button" onPointerDown={e => e.preventDefault()} onClick={() => setComp(c)} style={{ minWidth: 0, minHeight: 0 }}
+                className="h-8 px-3 rounded-full bg-surface border border-line-strong text-[12px] font-medium text-dark">
+                {c}
+              </button>
+            ))}
+          </div>
+        )
+      })()}
 
       <label className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Review de la partie <span className="text-aurora">· obligatoire</span></span>

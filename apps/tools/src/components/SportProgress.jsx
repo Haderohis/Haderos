@@ -4,6 +4,7 @@ import { TipRow, AxisRow, HitZones, Marker, labelIndices, longDay } from './Char
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
+import { averageLoad, loadSportProfile, LEVELS } from '../lib/strengthStandards'
 
 // Progression des exercices.
 // - Petite carte sous la semaine (résumé sur 1 mois)
@@ -52,7 +53,7 @@ function useStops() {
     : ['rgb(var(--color-primary))', 'rgb(var(--color-primary))']
 }
 
-export default function SportProgress({ user, dayExercises, selectedDate, refreshKey, renderIcon, embedded = false }) {
+export default function SportProgress({ user, dayExercises, selectedDate, refreshKey, renderIcon, bodyWeight = null, embedded = false }) {
   const [history, setHistory] = useState(null) // [{ name, type, muscle, points: [{date, value, unit}] }]
   const [open, setOpen] = useState(false)
   const stops = useStops()
@@ -133,6 +134,7 @@ export default function SportProgress({ user, dayExercises, selectedDate, refres
           dayNames={dayExercises.map(e => e.name)}
           selectedDate={selectedDate}
           renderIcon={renderIcon}
+          bodyWeight={bodyWeight}
           onClose={() => setOpen(false)}
         />
       )}
@@ -140,7 +142,8 @@ export default function SportProgress({ user, dayExercises, selectedDate, refres
   )
 }
 
-function ProgressScreen({ history, dayNames, selectedDate, renderIcon, onClose }) {
+function ProgressScreen({ history, dayNames, selectedDate, renderIcon, bodyWeight, onClose }) {
+  const profile = useMemo(loadSportProfile, [])
   const [rangeId, setRangeId] = useState('1m')
   const range = RANGES.find(r => r.id === rangeId)
   const from = addDays(selectedDate, -(range.days - 1))
@@ -196,15 +199,23 @@ function ProgressScreen({ history, dayNames, selectedDate, renderIcon, onClose }
             </div>
           </div>
 
+          {bodyWeight ? (
+            <p className="text-[12px] text-muted px-1 -mt-1">
+              Charges moyennes pour <span className="text-dark font-medium">{fmt(bodyWeight)} kg</span> · niveau {(LEVELS.find(l => l.id === profile.level) ?? LEVELS[1]).label.toLowerCase()} (réglable dans « Générer une séance »)
+            </p>
+          ) : (
+            <p className="text-[12px] text-muted px-1 -mt-1">Pèse-toi sur l'accueil pour voir les charges moyennes de chaque exercice.</p>
+          )}
+
           {rows.length === 0 && (
             <EmptyState kicker="Progression" title="Aucune séance" subtitle="sur cette période" />
           )}
 
           {today.length > 0 && <SectionTitle>Séance du jour</SectionTitle>}
-          {today.map(r => <ExerciseCard key={r.name} ex={r} renderIcon={renderIcon} />)}
+          {today.map(r => <ExerciseCard key={r.name} ex={r} renderIcon={renderIcon} bodyWeight={bodyWeight} profile={profile} />)}
 
           {others.length > 0 && <SectionTitle>{today.length ? 'Autres exercices' : 'Exercices'}</SectionTitle>}
-          {others.map(r => <ExerciseCard key={r.name} ex={r} renderIcon={renderIcon} />)}
+          {others.map(r => <ExerciseCard key={r.name} ex={r} renderIcon={renderIcon} bodyWeight={bodyWeight} profile={profile} />)}
         </div>
       </div>
     </div>
@@ -215,15 +226,19 @@ function SectionTitle({ children }) {
   return <h2 className="text-[12px] text-muted px-1 -mb-1">{children}</h2>
 }
 
-function ExerciseCard({ ex, renderIcon }) {
+function ExerciseCard({ ex, renderIcon, bodyWeight, profile }) {
   const stops = useStops()
   const pts = ex.pts
   const last = pts.at(-1)
   const delta = deltaOf(pts)
   const best = Math.max(...pts.map(p => p.value))
+  // Charge moyenne pour le poids de corps (même unité que la courbe : kg ou reps)
+  const a = averageLoad(ex.name, ex.muscle, ex.type, bodyWeight, profile)
+  const avg = a && ((a.kind === 'kg' && last.unit === 'kg') || (a.kind === 'reps' && last.unit === 'reps')) ? a : null
+  const gap = avg ? last.value - avg.value : null
 
   const W = 320, H = 110, PAD = 8
-  const lo = Math.min(...pts.map(p => p.value)), hi = best
+  const lo = Math.min(...pts.map(p => p.value), avg?.value ?? Infinity), hi = Math.max(best, avg?.value ?? -Infinity)
   const span = Math.max(hi - lo, 1)
   const x = (i) => pts.length > 1 ? PAD + (i / (pts.length - 1)) * (W - 2 * PAD) : W / 2
   const y = (v) => PAD + (1 - (v - (lo - span * 0.15)) / (span * 1.3)) * (H - 2 * PAD)
@@ -253,6 +268,19 @@ function ExerciseCard({ ex, renderIcon }) {
         </div>
       </div>
 
+      {avg && (
+        <div className="mt-3 flex items-center gap-2 rounded-[14px] bg-soft px-3 py-2">
+          <span className="w-4 border-t-2 border-dashed border-accent shrink-0" aria-hidden="true" />
+          <p className="flex-1 min-w-0 text-[12px] text-muted">
+            Moyenne : <span className="text-dark font-medium">{fmt(avg.value)} {avg.kind === 'kg' ? 'kg' : 'reps'}</span>
+            {avg.kind === 'kg' && <> × {avg.reps}{avg.perHand ? ' · par haltère' : ''}</>}
+          </p>
+          <p className={`text-[12px] font-medium shrink-0 ${gap > 0 ? 'text-aurora' : gap < 0 ? 'text-[#FF5A5F]' : 'text-dark'}`}>
+            {gap === 0 ? 'Dans la moyenne' : `${gap > 0 ? '+' : '−'}${fmt(Math.abs(gap))} ${last.unit}`}
+          </p>
+        </div>
+      )}
+
       <TipRow tip={tip} className="mt-2" hint="Touche un point pour le détail" />
       <div className="relative h-[110px]">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-[110px] overflow-visible" aria-hidden="true">
@@ -266,6 +294,7 @@ function ExerciseCard({ ex, renderIcon }) {
           </linearGradient>
         </defs>
         {[0.33, 0.66].map(f => <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="var(--c-line)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />)}
+        {avg && <line x1="0" x2={W} y1={y(avg.value)} y2={y(avg.value)} stroke="rgb(var(--color-accent))" strokeWidth="1.5" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />}
         {area && <path d={area} fill={`url(#${gid}-a)`} />}
         {pts.length > 1 && <path d={path} fill="none" stroke={`url(#${gid})`} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
       </svg>

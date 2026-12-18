@@ -362,11 +362,11 @@ function SportDayCard({ muscles, onOpen }) {
 
 // Carte d'un événement (thème Kaizen) : même famille que les cartes de l'accueil.
 // Pastille ronde à la couleur de l'événement, kicker heure/période, titre, actions discrètes.
-function EventCard({ e, color, partnerFirstName, onEdit, onDelete, onComplete }) {
+function EventCard({ e, color, partnerFirstName, onEdit, onDelete, activity, action }) {
   const theme = EVENT_COLORS.find(c => c.key === e.color)
   const themeLabel = theme && !['violet', 'green'].includes(theme.key) ? theme.label : null
-  const when = [onComplete && 'Activité', themeLabel, e.start_time && e.start_time.slice(0, 5), e.end_date && fmtDateRange(e.event_date, e.end_date)].filter(Boolean).join(' · ')
-  const badge = e.isMine && e.is_shared ? (partnerFirstName ? `${partnerFirstName} participe` : "Partagé") : !e.isMine && e.is_shared ? 'Je participe' : !e.isMine ? e.partnerName : null
+  const when = [activity && 'Activité', themeLabel, e.start_time && e.start_time.slice(0, 5), e.end_date && fmtDateRange(e.event_date, e.end_date)].filter(Boolean).join(' · ')
+  const badge = e.isMoment ? null : e.isMine && e.is_shared ? (partnerFirstName ? `${partnerFirstName} participe` : "Partagé") : !e.isMine && e.is_shared ? 'Je participe' : !e.isMine ? e.partnerName : null
   return (
     <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5">
       <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${color.replace(/[\d.]+\)$/, '0.16)')}, transparent 60%)` }} />
@@ -374,18 +374,18 @@ function EventCard({ e, color, partnerFirstName, onEdit, onDelete, onComplete })
         <ThemeIcon icon={theme?.icon} size={20} />
       </div>
       <div className="relative flex-1 min-w-0">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted truncate" style={onComplete ? { color: TL_COLOR.activite } : undefined}>{when || 'Toute la journée'}</p>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted truncate" style={activity ? { color: TL_COLOR.activite } : undefined}>{when || 'Toute la journée'}</p>
         <p className="mt-0.5 text-[15px] font-semibold tracking-tight text-dark leading-snug">{e.title}</p>
         {badge && <span className="inline-flex mt-1.5 h-6 px-2.5 items-center rounded-full bg-soft border border-line text-[11px] font-medium text-dark">{badge}</span>}
-        {onComplete && (
-          <button onClick={onComplete} style={{ minWidth: 0, minHeight: 0, color: TL_COLOR.activite, borderColor: TL_COLOR.activite + '66', background: TL_COLOR.activite + '18' }}
+        {action && (
+          <button onClick={action.onClick} style={{ minWidth: 0, minHeight: 0, color: TL_COLOR.activite, borderColor: TL_COLOR.activite + '66', background: TL_COLOR.activite + '18' }}
             className="mt-2 h-8 px-3 rounded-full border text-[12px] font-semibold inline-flex items-center gap-1.5">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-            Compléter l’activité
+            {action.plus && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>}
+            {action.label}
           </button>
         )}
       </div>
-      {e.isMine && (
+      {e.isMine && !e.isMoment && (
         <div className="relative flex items-center gap-1 shrink-0">
           <button onClick={onEdit} aria-label="Modifier" style={{ minWidth: 0, minHeight: 0 }} className="w-9 h-9 rounded-full bg-elevated border border-line flex items-center justify-center">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
@@ -670,7 +670,7 @@ export default function Calendar() {
     const last = `${year}-${String(month + 1).padStart(2, '0')}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, '0')}`
     const { data, error } = await supabase
       .from('timeline_moments')
-      .select('id, title, kind, moment_date')
+      .select('id, user_id, title, kind, moment_date')
       .gte('moment_date', first)
       .lte('moment_date', last)
     if (error) { setTimelineDays({}); return } // table pas encore créée
@@ -782,6 +782,16 @@ export default function Calendar() {
   }, [cells.length, year, month, firstWeekday, daysInMonth]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Barres d'événements pré-calculées par semaine
+  // Fusion Timeline : les activités de la Timeline s'affichent comme des événements (barre sous la date).
+  // Une activité créée depuis un événement passé (même titre + même date) n'est pas doublée : l'événement suffit.
+  const calEvents = useMemo(() => {
+    const evKeys = new Set(events.map(e => momentKey(e.title, e.event_date)))
+    const acts = Object.values(timelineDays).flat()
+      .filter(m => m.kind === 'activite' && !evKeys.has(momentKey(m.title, m.moment_date)))
+      .map(m => ({ id: 'tl-' + m.id, momentId: m.id, isMoment: true, title: m.title, event_date: m.moment_date, end_date: null, start_time: null, color: 'violet', isMine: true, is_shared: false }))
+    return [...events, ...acts]
+  }, [events, timelineDays])
+
   const allBarsPerWeek = useMemo(() => {
     const ds = (d) => `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
     return weeks.map(week => {
@@ -791,7 +801,7 @@ export default function Calendar() {
       const weekFirstDs = ds(week[firstNonNullIdx])
       const weekLastDs = lastNonNullIdx <= 6 ? ds(week[lastNonNullIdx]) : null
       if (!weekLastDs) return []
-      return events
+      return calEvents
         .filter(e => {
           const endDs = e.end_date ?? e.event_date
           return e.event_date <= weekLastDs && endDs >= weekFirstDs
@@ -818,7 +828,7 @@ export default function Calendar() {
           return acc
         }, [])
     })
-  }, [events, weeks, year, month])
+  }, [calEvents, weeks, year, month])
 
   const [showMonthPicker, setShowMonthPicker] = useState(false)
   const [slideDir, setSlideDir] = useState(0) // -1 mois précédent, 1 mois suivant : sens de l'animation de la grille
@@ -855,19 +865,27 @@ export default function Calendar() {
 
   const eventsForDay = (d) => {
     const ds = dayStr(d)
-    return events.filter(e => eventCoversDay(e, ds))
+    return calEvents.filter(e => eventCoversDay(e, ds))
   }
 
-  // Fusion avec la Timeline : un événement passé devient une activité.
-  // S'il a déjà son moment (même titre + même date), il n'apparaît plus que dans la ligne Timeline.
-  const doneMoments = new Set(Object.values(timelineDays).flat().map(m => momentKey(m.title, m.moment_date)))
-  const isActivity = (e) => isPastEvent(e, today) && (e.isMine || e.is_shared)
+  // Fusion avec la Timeline : un événement passé devient une activité (à compléter, ou déjà complétée → voir).
+  const momentByKey = Object.fromEntries(Object.values(timelineDays).flat().map(m => [momentKey(m.title, m.moment_date), m]))
+  const isActivity = (e) => e.isMoment || (isPastEvent(e, today) && (e.isMine || e.is_shared))
+  const activityAction = (e) => {
+    if (!isActivity(e)) return undefined
+    const m = e.isMoment ? { id: e.momentId } : momentByKey[momentKey(e.title, e.event_date)]
+    return m
+      ? { label: 'Voir dans la Timeline', onClick: () => navigate(`/timeline?moment=${m.id}`) }
+      : { label: 'Compléter l’activité', plus: true, onClick: () => navigate(`/timeline?from=${e.id}`) }
+  }
   const selectedEvents = selectedDay
-    ? events
+    ? calEvents
         .filter(e => eventCoversDay(e, selectedDay))
-        .filter(e => !(isActivity(e) && doneMoments.has(momentKey(e.title, e.event_date))))
         .sort((a, b) => (a.start_time ?? '99:99').localeCompare(b.start_time ?? '99:99'))
     : []
+
+  // Ligne « Timeline » du jour : films, séries, jeux, livres (les activités sont des cartes)
+  const tlLine = (selectedDay && timelineDays[selectedDay]?.filter(m => m.kind !== 'activite')) || []
 
   const handleDayTap = (d) => {
     const ds = dayStr(d)
@@ -1146,12 +1164,12 @@ export default function Calendar() {
               <EmptyState kicker="Journée libre" title="Aucun événement" className="mt-2" />
             )}
 
-            {timelineDays[selectedDay]?.length > 0 && (
+            {tlLine?.length > 0 && (
               <button onClick={() => navigate('/timeline')} style={{ minWidth: 0, minHeight: 0 }}
                 className={`${birthdayDays[selectedDay]?.length ? '' : 'mt-3'} w-full flex items-center gap-2 px-1 text-left text-[12px] text-muted`}>
                 <span className="shrink-0 uppercase tracking-[0.12em] text-[10px] font-medium leading-none">Timeline</span>
                 <span className="flex-1 min-w-0 flex items-center gap-x-2 overflow-hidden">
-                  {timelineDays[selectedDay].map(m => (
+                  {tlLine.map(m => (
                     <span key={m.id} className="flex items-center gap-1.5 min-w-0 shrink-0 last:shrink">
                       <span className="w-[6px] h-[6px] rounded-full shrink-0" style={{ background: TL_COLOR[m.kind] }} />
                       <span className="truncate leading-none">{m.title}</span>
@@ -1166,12 +1184,12 @@ export default function Calendar() {
             )}
 
             {selectedEvents.length > 0 && (
-              <div className={`flex flex-col gap-3 ${timelineDays[selectedDay]?.length || sportDetails[selectedDay] ? 'mt-3' : ''}`}>
+              <div className={`flex flex-col gap-3 ${tlLine?.length || sportDetails[selectedDay] ? 'mt-3' : ''}`}>
                 {selectedEvents.map((e) => {
                   if (!isCottagecore) return (
                     <EventCard key={e.id} e={e} color={getEventColor(e.color, e.isMine, false).bar} partnerFirstName={partnerFirstName}
                       onEdit={() => openEditEvent(e)} onDelete={() => handleDeleteEvent(e.id)}
-                      onComplete={isActivity(e) ? () => navigate(`/timeline?from=${e.id}`) : undefined} />
+                      activity={isActivity(e)} action={activityAction(e)} />
                   )
                   const decoIdx = parseInt(String(e.id).replace(/-/g, '').slice(-2), 16) % 4
                   return (
@@ -1218,7 +1236,7 @@ export default function Calendar() {
                             </p>
                           )}
                         </div>
-                        {e.isMine && (
+                        {e.isMine && !e.isMoment && (
                           <div className="flex items-center gap-2 shrink-0">
                             <button
                               onClick={() => openEditEvent(e)}

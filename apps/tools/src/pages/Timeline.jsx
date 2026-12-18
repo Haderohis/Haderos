@@ -146,10 +146,13 @@ export default function Timeline() {
 
   // Ouverture directe depuis le calendrier : /timeline?from=<id de l'événement>
   useEffect(() => {
-    const from = params.get('from')
-    if (!from || loading) return
-    const v = allMoments.find(m => m.fromEvent?.id === from)
-    if (v) setSheet({ mode: 'edit', moment: v })
+    const from = params.get('from'), mid = params.get('moment')
+    if ((!from && !mid) || loading) return
+    const v = from ? allMoments.find(m => m.fromEvent?.id === from) : allMoments.find(m => m.id === mid)
+    if (v) {
+      setSheet({ mode: from ? 'edit' : 'detail', moment: v })
+      setYear(Number(v.moment_date.slice(0, 4)))
+    }
     setParams({}, { replace: true })
   }, [params, loading, allMoments, setParams])
 

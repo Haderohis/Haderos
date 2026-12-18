@@ -14,6 +14,7 @@ import { useBackClose } from '../hooks/useBackClose'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { parseTicket } from '../lib/ticketParse'
+import { loadPlaces, tripRoutes } from '../lib/geoPlaces'
 import { pdfLines, uploadDoc, deleteDocs, getDoc, openPdf, closePdf, syncOfflineDocs } from '../lib/tripDocs'
 import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, countryName, MODES, MODE, ITEM_KINDS, daysBetween, countriesOfDay, flightItemsOfDay, journeyLabel, journeyTitle, journeyMode, JOURNEY_MODES, emptySegment, segmentDuration, layoverMinutes, fmtMinutes } from '../lib/travel'
 
@@ -60,6 +61,15 @@ export default function Trip() {
   useEffect(() => { load() }, [load])
 
   const days = useMemo(() => (trip ? tripDays(trip) : []), [trip])
+
+  // Déplacements tracés en pointillé sur le globe (lieux reconnus : codes aéroport, villes)
+  const [routes, setRoutes] = useState([])
+  useEffect(() => {
+    if (!trip?.flights?.length) { setRoutes([]); return }
+    let on = true
+    loadPlaces().then(pl => on && setRoutes(tripRoutes(pl, trip))).catch(() => {})
+    return () => { on = false }
+  }, [trip])
   const today = toDateStr(new Date())
 
   // Jour sélectionné par défaut : aujourd'hui pendant le voyage, sinon le 1er jour
@@ -159,7 +169,7 @@ export default function Trip() {
               </div>
             </div>
             <div className="border-t border-line">
-              <Globe colors={Object.fromEntries(trip.countries.map(c => [c, tripStatus(trip) === 'past' ? 'aurora' : st.color]))} focus={trip.countries} height={220} autoSpin={false} />
+              <Globe colors={Object.fromEntries(trip.countries.map(c => [c, tripStatus(trip) === 'past' ? 'aurora' : st.color]))} focus={trip.countries} routes={routes} height={220} autoSpin={false} />
             </div>
           </section>
 
@@ -602,7 +612,7 @@ function JourneySlide({ j, ji, n, onDoc }) {
               <p className="text-[12px] text-muted mt-1 truncate">{sg.from || '…'}</p>
             </div>
             <div className="flex flex-col items-center gap-0.5 shrink-0" style={{ color: c }}>
-              <span className="flex items-center gap-1"><span className="w-6 h-px" style={{ background: c + '88' }} /><Icon name={m.key} size={14} /><span className="w-6 h-px" style={{ background: c + '88' }} /></span>
+              <span className="flex items-center gap-1"><span className="w-6 border-t-[1.5px] border-dashed" style={{ borderColor: c + 'aa' }} /><Icon name={m.key} size={14} /><span className="w-6 border-t-[1.5px] border-dashed" style={{ borderColor: c + 'aa' }} /></span>
               <span className="text-[10px] text-muted">{[sg.number, fmtMinutes(segmentDuration(sg))].filter(Boolean).join(' · ')}</span>
             </div>
             <div className="min-w-0 flex-1 text-right">

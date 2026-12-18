@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile, setCachedProfile } from '../hooks/useProfile'
@@ -8,6 +8,7 @@ import { TextField } from '../components/FormFields'
 import { useTheme, THEMES } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import { REQUIRED_TABS, OPTIONAL_TABS, useHiddenTabs } from '../lib/tabs'
+import { migrateInlinePhotos, findUnusedPhotos, deletePhotos } from '../lib/photos'
 
 export default function Settings() {
   const { user, loading } = useAuth()
@@ -107,6 +108,9 @@ export default function Settings() {
         {/* Section Onglets : afficher / masquer (Accueil et Calendrier obligatoires) */}
         <TabsSection />
 
+        {/* Section Stockage : place utilisée (base + fichiers) et déplacement des photos */}
+        <StorageSection />
+
         {/* Section Thème */}
         <div className={`bg-surface border backdrop-blur-md rounded-[24px] p-5 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
           {isCottagecore && <>
@@ -201,6 +205,97 @@ function TabsSection() {
           )
         })}
       </div>
+    </div>
+  )
+}
+
+// ─── Stockage ───────────────────────────────────────────────────────────────
+// Limites de l'offre gratuite Supabase : base 500 Mo, fichiers 1 Go (à changer si l'offre change).
+const DB_LIMIT = 500 * 1024 * 1024
+const FILES_LIMIT = 1024 * 1024 * 1024
+const fmtBytes = (b) => b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2).replace('.', ',')} Go` : b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(1).replace('.', ',')} Mo` : `${Math.max(0, Math.round(b / 1024))} Ko`
+
+function Gauge({ label, used, limit, detail }) {
+  const pct = Math.min(100, (used / limit) * 100)
+  const warn = pct >= 80
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[14px] font-medium text-dark">{label}</span>
+        <span className="text-[12px] text-muted"><span className="text-dark font-semibold">{fmtBytes(used)}</span> / {fmtBytes(limit)}</span>
+      </div>
+      <div className="h-2 rounded-full bg-elevated overflow-hidden">
+        <div className={`h-full rounded-full ${warn ? '' : 'bg-aurora'}`} style={{ width: `${Math.max(pct, 1.5)}%`, ...(warn ? { background: '#FF6B5E' } : {}) }} />
+      </div>
+      {detail && <span className="text-[12px] text-muted">{detail}</span>}
+    </div>
+  )
+}
+
+function StorageSection() {
+  const { user } = useAuth()
+  const [usage, setUsage] = useState(null)
+  const [state, setState] = useState('loading') // loading | ok | missing
+  const [moving, setMoving] = useState(null) // { done, total }
+  const [unused, setUnused] = useState(null) // [{ ref, size }]
+  const [msg, setMsg] = useState('')
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.rpc('app_storage_usage')
+    if (error) { setState('missing'); return }
+    setUsage(data); setState('ok')
+    if (data.inline_count === 0 && user) findUnusedPhotos(user.id).then(setUnused).catch(() => setUnused(null))
+  }, [user])
+  useEffect(() => { load() }, [load])
+
+  const move = async () => {
+    setMsg(''); setMoving({ done: 0, total: 0 })
+    try {
+      const n = await migrateInlinePhotos(user.id, (done, total) => setMoving({ done, total }))
+      setMsg(n ? `${n} photo${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''} dans le stockage.` : 'Aucune photo à déplacer.')
+    } catch (e) {
+      setMsg('Déplacement interrompu : ' + (e.message ?? 'erreur') + '. Relance-le, il reprend où il s’est arrêté.')
+    }
+    setMoving(null); load()
+  }
+
+  const clean = async () => {
+    setMsg('')
+    await deletePhotos(unused.map(u => u.ref))
+    setMsg(`${unused.length} photo${unused.length > 1 ? 's' : ''} inutilisée${unused.length > 1 ? 's' : ''} supprimée${unused.length > 1 ? 's' : ''}.`)
+    setUnused([]); load()
+  }
+
+  return (
+    <div className="bg-surface border border-line rounded-[24px] p-5 flex flex-col gap-4">
+      <div>
+        <p className="text-[11px] font-medium text-muted uppercase tracking-[0.12em]">Stockage</p>
+        <p className="text-[12px] text-muted mt-1">Place utilisée par toute l’app (tous les comptes), sur l’offre gratuite Supabase.</p>
+      </div>
+      {state === 'loading' && <div className="h-[88px] rounded-[16px] bg-elevated animate-pulse" />}
+      {state === 'missing' && (
+        <p className="text-[13px] text-muted">Lance <span className="text-dark font-semibold">supabase/photos_storage.sql</span> dans Supabase (SQL Editor) pour activer la jauge et le stockage des photos.</p>
+      )}
+      {state === 'ok' && usage && (
+        <>
+          <Gauge label="Base de données" used={usage.db_bytes} limit={DB_LIMIT}
+            detail={usage.inline_count > 0 ? `Dont ${fmtBytes(usage.inline_bytes)} pour ${usage.inline_count} de tes photos encore dans la base.` : 'Textes, événements, séances… (plus aucune de tes photos).'} />
+          <Gauge label="Fichiers" used={usage.files_bytes} limit={FILES_LIMIT}
+            detail={`Photos ${fmtBytes(usage.photos_bytes)} (dont les tiennes ${fmtBytes(usage.my_photos_bytes)}) · billets ${fmtBytes(usage.docs_bytes)}`} />
+          {usage.inline_count > 0 && (
+            <button onClick={move} disabled={!!moving}
+              className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-60">
+              {moving ? `Déplacement… ${moving.done} / ${moving.total}` : `Déplacer mes ${usage.inline_count} photo${usage.inline_count > 1 ? 's' : ''} vers le stockage`}
+            </button>
+          )}
+          {unused?.length > 0 && (
+            <button onClick={clean} className="h-11 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark">
+              Supprimer {unused.length} photo{unused.length > 1 ? 's' : ''} inutilisée{unused.length > 1 ? 's' : ''} ({fmtBytes(unused.reduce((n, u) => n + u.size, 0))})
+            </button>
+          )}
+        </>
+      )}
+      {msg && <p className="text-[12px] text-muted">{msg}</p>}
     </div>
   )
 }

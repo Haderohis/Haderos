@@ -4,7 +4,8 @@ import BottomSheet from './BottomSheet'
 import { TextField, DateField, FieldLabel } from './FormFields'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
-import { resizePhoto, SharePicker } from '../pages/Timeline'
+import { SharePicker } from '../pages/Timeline'
+import { Img, storePhoto } from '../lib/photos'
 import { STATUS, tripStatus, flag, countryName, searchCountries, fmtRange, daysBetween, splitDates } from '../lib/travel'
 
 export const NOMIN = { minWidth: 0, minHeight: 0 }
@@ -89,7 +90,7 @@ export function TripCard({ t, mine, profiles, onOpen }) {
       <span className="absolute -left-[15px] top-1/2 -mt-[4.5px] w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: st.color }} />
       <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface">
         {t.cover ? (
-          <img src={t.cover} alt="" className="absolute inset-y-0 right-0 w-[55%] h-full object-cover pointer-events-none"
+          <Img src={t.cover} alt="" className="absolute inset-y-0 right-0 w-[55%] h-full object-cover pointer-events-none"
             style={{ maskImage: 'linear-gradient(to left, rgba(0,0,0,.8), transparent)', WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,.8), transparent)' }} />
         ) : (
           <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${st.color}24, transparent 55%)` }} />
@@ -188,7 +189,7 @@ export function PhotoInput({ label = 'Ajouter une photo', multiple = false, onAd
         if (!files.length) return
         setBusy(true)
         const out = []
-        for (const f of files) { try { out.push(await resizePhoto(f)) } catch { onError?.('Impossible de lire une des images.') } }
+        for (const f of files) { try { out.push(await storePhoto(f)) } catch { onError?.('Impossible de lire une des images.') } }
         setBusy(false)
         if (out.length) onAdd(out)
       }} />
@@ -289,7 +290,7 @@ export function TripSheet({ user, me, trip, profiles = {}, onClose, onSaved, onD
         <FieldLabel>Photo de couverture</FieldLabel>
         {cover ? (
           <div className="relative">
-            <img src={cover} alt="" className="w-full max-h-[200px] object-cover rounded-[16px] border border-line" />
+            <Img src={cover} alt="" className="w-full max-h-[200px] object-cover rounded-[16px] border border-line" />
             <button onClick={() => setCover(null)} style={NOMIN} aria-label="Retirer la photo"
               className="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center"><Icon name="close" size={14} /></button>
           </div>

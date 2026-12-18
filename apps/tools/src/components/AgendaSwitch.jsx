@@ -15,7 +15,7 @@ export default function AgendaSwitch({ current }) {
           <button key={it.path} role="tab" aria-selected={active}
             onClick={() => !active && navigate(it.path, { replace: true })}
             style={{ minWidth: 0, minHeight: 0 }}
-            className={`h-full px-3 rounded-full text-[13px] font-semibold tracking-tight transition-colors ${active ? 'bg-primary text-on-primary' : 'text-muted'}`}>
+            className={`h-full px-2.5 rounded-full text-[12.5px] font-semibold tracking-tight transition-colors ${active ? 'bg-primary text-on-primary' : 'text-muted'}`}>
             {it.label}
           </button>
         )

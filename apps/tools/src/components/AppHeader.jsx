@@ -27,13 +27,13 @@ export default function AppHeader({ title, titleExtra, right }) {
             {titleExtra}
           </div>
         ) : (
-          // Titre composant (ex. sélecteur Calendrier | Timeline) : centré dans l'espace libre, sans chevaucher les boutons
-          <div className="flex-1 min-w-0 flex items-center justify-center gap-2 px-1">
+          // Titre composant (ex. sélecteur Calendrier | Timeline) : centré sur l'écran comme les titres texte
+          <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2">
             {title}
             {titleExtra}
           </div>
         )}
-        <div className={`${typeof title === 'string' ? 'ml-auto ' : ''}shrink-0 flex items-center gap-1`}>
+        <div className="ml-auto shrink-0 flex items-center gap-1">
           {right}
           <NotificationBell notifications={notifications} unreadCount={unreadCount} onOpen={markAllRead} onAcceptShare={acceptShare} onDeclineShare={declineShare} onDelete={deleteNotification} onDeleteAll={deleteAll} />
         </div>

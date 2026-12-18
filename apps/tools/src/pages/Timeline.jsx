@@ -184,7 +184,7 @@ export default function Timeline() {
 
   return (
     <div className="min-h-dvh bg-base overflow-x-clip">
-      <AppHeader title={<AgendaSwitch current="/timeline" />} right={<span className="w-9 h-9" aria-hidden="true" />} />
+      <AppHeader title={<AgendaSwitch current="/timeline" />} />
 
       <main className="relative pt-[92px] pb-28 px-4">
         <div className="max-w-xl mx-auto flex flex-col gap-4">

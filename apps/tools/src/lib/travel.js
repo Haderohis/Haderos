@@ -89,3 +89,61 @@ export function itemsOfDay(items, ds) {
   })
   return { lodging, rest }
 }
+
+// ─── Dates par pays (voyage dans plusieurs pays) ───────────────────────────
+
+// Pays du jour : ceux dont les dates couvrent ce jour (tous si un seul pays ou dates non renseignées)
+export function countriesOfDay(t, ds) {
+  const cd = t.country_dates ?? {}
+  if ((t.countries?.length ?? 0) < 2 || !Object.keys(cd).length) return t.countries ?? []
+  return t.countries.filter(c => cd[c] && cd[c].start <= ds && cd[c].end >= ds)
+}
+
+// Répartit les jours du voyage entre les pays, dans l'ordre (proposition de départ)
+export function splitDates(countries, start, end, existing = {}) {
+  const days = tripDays({ start_date: start, end_date: end })
+  const out = {}
+  const n = countries.length
+  countries.forEach((c, i) => {
+    const e = existing[c]
+    if (e && e.start >= start && e.end <= end && e.start <= e.end) { out[c] = e; return }
+    const a = Math.floor(i * days.length / n), b = Math.max(a, Math.floor((i + 1) * days.length / n) - 1)
+    out[c] = { start: days[Math.min(a, days.length - 1)], end: days[Math.min(b, days.length - 1)] }
+  })
+  return out
+}
+
+// ─── Vols ──────────────────────────────────────────────────────────────────
+
+export const FLIGHT_LABELS = [
+  { key: 'aller', label: 'Aller' },
+  { key: 'retour', label: 'Retour' },
+  { key: 'autre', label: 'Vol' },
+]
+export const flightLabel = (k) => FLIGHT_LABELS.find(f => f.key === k)?.label ?? 'Vol'
+
+export const emptySegment = (date, from = '') => ({ from, to: '', date, dep: '', arr_date: date, arr: '', number: '' })
+
+const toMin = (date, time) => (date && time ? Math.round(new Date(`${date}T${time}:00`).getTime() / 60000) : null)
+export function fmtMinutes(m) {
+  if (m == null || m < 0) return ''
+  const h = Math.floor(m / 60), mm = m % 60
+  return h ? `${h} h${mm ? ' ' + String(mm).padStart(2, '0') : ''}` : `${mm} min`
+}
+export const segmentDuration = (s) => { const a = toMin(s.date, s.dep), b = toMin(s.arr_date || s.date, s.arr); return a != null && b != null ? b - a : null }
+export const layoverMinutes = (a, b) => { const x = toMin(a.arr_date || a.date, a.arr), y = toMin(b.date, b.dep); return x != null && y != null ? y - x : null }
+
+// Segments de vol d'un jour, présentés comme des trajets en avion dans la journée
+export function flightItemsOfDay(t, ds) {
+  const out = []
+  ;(t.flights ?? []).forEach((j, ji) => j.segments.forEach((s, si) => {
+    if (s.date !== ds) return
+    const d = segmentDuration(s)
+    out.push({
+      id: `flight-${ji}-${si}`, flight: true, kind: 'trajet', mode: 'avion', day: ds, time: s.dep || null,
+      title: [s.from, s.to].filter(Boolean).join(' → '), place: s.from, to_place: s.to,
+      duration: fmtMinutes(d), note: [flightLabel(j.label), s.number].filter(Boolean).join(' · '), photos: [], position: -1,
+    })
+  }))
+  return out
+}

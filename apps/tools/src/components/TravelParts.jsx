@@ -5,7 +5,7 @@ import { TextField, DateField, FieldLabel } from './FormFields'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { resizePhoto, SharePicker } from '../pages/Timeline'
-import { STATUS, tripStatus, flag, countryName, searchCountries, fmtRange, daysBetween } from '../lib/travel'
+import { STATUS, tripStatus, flag, countryName, searchCountries, fmtRange, daysBetween, splitDates } from '../lib/travel'
 
 export const NOMIN = { minWidth: 0, minHeight: 0 }
 export const CORAL = '#FF5A5F'
@@ -200,6 +200,11 @@ export function TripSheet({ user, me, trip, profiles = {}, onClose, onSaved, onD
   const [start, setStart] = useState(trip?.start_date ?? today)
   const [end, setEnd] = useState(trip?.end_date ?? today)
   const [cover, setCover] = useState(trip?.cover ?? null)
+  const [countryDates, setCountryDates] = useState(trip?.country_dates ?? {})
+  const multi = countries.length > 1
+  // Chaque pays a ses dates (proposées en répartissant le voyage, à ajuster)
+  const dates = multi ? splitDates(countries, start, end, countryDates) : {}
+  const setCountryDate = (c, key, v) => setCountryDates({ ...dates, [c]: { ...dates[c], [key]: v } })
   const [shared, setShared] = useState(() => (trip?.shared_with ?? []).map(id => profiles[id] ?? { id }))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -208,16 +213,26 @@ export function TripSheet({ user, me, trip, profiles = {}, onClose, onSaved, onD
   const save = async () => {
     if (!countries.length) { setError('Choisis au moins un pays.'); return }
     if (end < start) { setError('La date de fin est avant la date de début.'); return }
+    if (multi) {
+      const bad = countries.find(c => !dates[c]?.start || !dates[c]?.end || dates[c].end < dates[c].start || dates[c].start < start || dates[c].end > end)
+      if (bad) { setError(`Vérifie les dates de ${countryName(bad)} : elles doivent être dans celles du voyage.`); return }
+    }
     setSaving(true)
     const row = {
       title: title.trim() || countries.map(countryName).join(' · '),
       countries, start_date: start, end_date: end, cover,
       shared_with: shared.map(p => p.id), updated_at: new Date().toISOString(),
     }
+    // Colonne ajoutée par travel_flights.sql : envoyée seulement si utile
+    if (multi || Object.keys(trip?.country_dates ?? {}).length) row.country_dates = multi ? dates : {}
     const res = editing
       ? await supabase.from('trips').update(row).eq('id', trip.id).select('id').single()
       : await supabase.from('trips').insert({ ...row, user_id: user.id }).select('id').single()
-    if (res.error) { setSaving(false); setError('Enregistrement impossible : ' + res.error.message); return }
+    if (res.error) {
+      setSaving(false)
+      setError(/country_dates/.test(res.error.message ?? '') ? 'Les dates par pays ne sont pas encore activées : lance supabase/travel_flights.sql dans Supabase.' : 'Enregistrement impossible : ' + res.error.message)
+      return
+    }
     const before = new Set(trip?.shared_with ?? [])
     const added = shared.filter(p => !before.has(p.id))
     if (added.length) {
@@ -227,7 +242,8 @@ export function TripSheet({ user, me, trip, profiles = {}, onClose, onSaved, onD
       })))
     }
     onSaved?.()
-    if (!editing) navigate(`/travel/${res.data.id}`)
+    // Juste après la création : on commence par les vols
+    if (!editing) navigate(`/travel/${res.data.id}?vols=1`)
   }
 
   const del = async () => {
@@ -245,6 +261,25 @@ export function TripSheet({ user, me, trip, profiles = {}, onClose, onSaved, onD
         <DateField label="Début" value={start} onChange={e => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value) }} />
         <DateField label="Fin" value={end} onChange={e => setEnd(e.target.value)} />
       </div>
+      {multi && (
+        <div className="flex flex-col gap-2">
+          <FieldLabel required>Dates dans chaque pays</FieldLabel>
+          {countries.map(c => (
+            <div key={c} className="rounded-[16px] bg-soft p-3 flex flex-col gap-2">
+              <p className="text-[13px] font-semibold text-dark flex items-center gap-2"><span className="text-[16px] leading-none">{flag(c)}</span>{countryName(c)}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {['start', 'end'].map(k => (
+                  <label key={k} className="flex flex-col gap-0.5 min-w-0">
+                    <span className="text-[11px] text-muted">{k === 'start' ? 'Arrivée' : 'Départ'}</span>
+                    <input type="date" value={dates[c]?.[k] ?? ''} min={start} max={end} onChange={e => { setCountryDate(c, k, e.target.value); setError('') }}
+                      className="field-picker field-picker-sm bg-elevated border border-line rounded-[10px] h-10 px-3 text-[13px] text-dark outline-none w-full min-w-0" />
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <FieldLabel>Photo de couverture</FieldLabel>
         {cover ? (

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
@@ -11,7 +11,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
-import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, countryName, MODES, MODE, ITEM_KINDS, daysBetween } from '../lib/travel'
+import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, countryName, MODES, MODE, ITEM_KINDS, daysBetween, countriesOfDay, flightItemsOfDay, FLIGHT_LABELS, flightLabel, emptySegment, segmentDuration, layoverMinutes, fmtMinutes } from '../lib/travel'
 
 // Détail d'un voyage : en-tête (pays, dates, statut), globe centré sur ses pays,
 // puis jour par jour : logement de la nuit, activités et trajets (avec photos).
@@ -31,6 +31,8 @@ export default function Trip() {
   const [editTrip, setEditTrip] = useState(false)
   const [itemSheet, setItemSheet] = useState(null) // { kind, item? }
   const [viewer, setViewer] = useState(null)
+  const [flightsOpen, setFlightsOpen] = useState(false)
+  const [params, setParams] = useSearchParams()
   const stripRef = useRef(null)
 
   const load = useCallback(async () => {
@@ -58,6 +60,13 @@ export default function Trip() {
     if (!days.length) return
     if (!day || !days.includes(day)) setDay(days.includes(today) ? today : days[0])
   }, [days]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Juste après la création du voyage (?vols=1) : on ouvre la saisie des vols
+  useEffect(() => {
+    if (state !== 'ok' || !params.get('vols')) return
+    if (trip.user_id === user.id) setFlightsOpen(true)
+    setParams({}, { replace: true })
+  }, [state, params]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Garde le jour sélectionné visible dans la bande
   useEffect(() => {
@@ -87,7 +96,8 @@ export default function Trip() {
   const st = STATUS[tripStatus(trip)]
   const others = mine ? (trip.shared_with ?? []).map(i => profiles[i]).filter(Boolean) : []
   const owner = profiles[trip.user_id]
-  const { lodging, rest } = day ? itemsOfDay(items, day) : { lodging: [], rest: [] }
+  // Les segments de vol du jour s'intercalent avec les activités et trajets (par heure)
+  const { lodging, rest } = day ? itemsOfDay([...items, ...flightItemsOfDay(trip, day)], day) : { lodging: [], rest: [] }
   const dayIndex = days.indexOf(day)
   const photoCount = items.reduce((n, i) => n + (i.photos?.length ?? 0), 0)
 
@@ -146,6 +156,8 @@ export default function Trip() {
             </div>
           </section>
 
+          <FlightsCard trip={trip} canEdit={mine} onEdit={() => setFlightsOpen(true)} />
+
           {/* Bande des jours */}
           <div className="sticky top-[76px] z-10 -mx-4 px-4 py-2 bg-base/90 backdrop-blur-md">
             <div ref={stripRef} className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -155,7 +167,7 @@ export default function Trip() {
                 return (
                   <button key={ds} data-day={ds} onClick={() => setDay(ds)} style={NOMIN}
                     className={`shrink-0 w-[54px] h-[62px] rounded-[16px] border flex flex-col items-center justify-center gap-0.5 ${active ? 'bg-primary text-on-primary border-transparent' : 'bg-surface border-line text-dark'}`}>
-                    <span className={`text-[10px] font-semibold uppercase tracking-[0.06em] ${active ? '' : 'text-muted'}`}>J{i + 1}</span>
+                    <span className={`text-[10px] font-semibold uppercase tracking-[0.06em] ${active ? '' : 'text-muted'}`}>J{i + 1}{trip.countries.length > 1 && <span className="ml-0.5 normal-case">{countriesOfDay(trip, ds).map(flag).join('')}</span>}</span>
                     <span className="text-[17px] font-semibold leading-none">{Number(ds.slice(8, 10))}</span>
                     <span className={`text-[9px] ${active ? '' : 'text-muted'}`}>{MONTHS_SHORT[Number(ds.slice(5, 7)) - 1]}</span>
                     <span className="h-1 flex gap-0.5">{Array.from({ length: Math.min(n, 3) }, (_, k) => <span key={k} className={`w-1 h-1 rounded-full ${active ? 'bg-on-primary' : 'bg-aurora'}`} style={active ? { background: 'currentColor' } : undefined} />)}</span>
@@ -169,7 +181,7 @@ export default function Trip() {
           {day && (
             <section className="flex flex-col gap-3">
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Jour {dayIndex + 1}{ds2Today(day, today)}</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Jour {dayIndex + 1}{ds2Today(day, today)}{trip.countries.length > 1 && countriesOfDay(trip, day).length > 0 && ` · ${countriesOfDay(trip, day).map(countryName).join(' / ')}`}</p>
                 <p className="text-[20px] font-semibold tracking-tight text-dark first-letter:uppercase mt-0.5">{fmtDayLong(day)}</p>
               </div>
 
@@ -189,7 +201,7 @@ export default function Trip() {
               ) : (
                 <div className="flex flex-col">
                   {rest.map(it => it.kind === 'trajet'
-                    ? <TransferRow key={it.id} item={it} onOpen={() => setItemSheet({ kind: 'trajet', item: it })} onPhoto={setViewer} />
+                    ? <TransferRow key={it.id} item={it} onOpen={() => it.flight ? (mine && setFlightsOpen(true)) : setItemSheet({ kind: 'trajet', item: it })} onPhoto={setViewer} />
                     : <div key={it.id} className="py-1"><ActivityCard item={it} onOpen={() => setItemSheet({ kind: 'activite', item: it })} onPhoto={setViewer} /></div>)}
                 </div>
               )}
@@ -216,6 +228,7 @@ export default function Trip() {
           nextPosition={Math.max(0, ...items.filter(i => i.day === day).map(i => i.position)) + 1}
           onClose={() => setItemSheet(null)} onSaved={() => { setItemSheet(null); load() }} onPhoto={setViewer} />
       )}
+      {flightsOpen && <FlightsSheet trip={trip} onClose={() => setFlightsOpen(false)} onSaved={() => { setFlightsOpen(false); load() }} />}
       {viewer && <PhotoViewer src={viewer.src} name={viewer.name} onClose={() => setViewer(null)} />}
     </div>
   )
@@ -463,5 +476,169 @@ function DaySelect({ label, value, options, onChange }) {
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </div>
+  )
+}
+
+// ─── Vols (avec escales) ───────────────────────────────────────────────────
+
+function FlightsCard({ trip, canEdit, onEdit }) {
+  const flights = trip.flights ?? []
+  const c = ITEM_KINDS.trajet.color
+  if (!flights.length) {
+    if (!canEdit) return null
+    return (
+      <button onClick={onEdit} style={NOMIN} className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3 text-left">
+        <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(100% 140% at 100% 0%, ${c}22, transparent 60%)` }} />
+        <span className="relative w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ background: c + '22', color: c }}><Icon name="avion" size={20} /></span>
+        <span className="relative flex-1 min-w-0">
+          <span className="block text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: c }}>Étape 1</span>
+          <span className="block text-[16px] font-semibold tracking-tight text-dark">Ajoute tes vols</span>
+          <span className="block text-[12px] text-muted">Aller, retour et escales</span>
+        </span>
+        <span className="relative text-muted"><Icon name="plus" size={18} /></span>
+      </button>
+    )
+  }
+  return (
+    <section className="rounded-[24px] border border-line bg-surface p-4 flex flex-col gap-3">
+      <div className="flex items-center justify-between">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] flex items-center gap-1.5" style={{ color: c }}><Icon name="avion" size={13} />Vols</p>
+        {canEdit && <button onClick={onEdit} style={NOMIN} aria-label="Modifier les vols" className="w-8 h-8 rounded-full bg-elevated border border-line flex items-center justify-center text-dark"><Icon name="edit" size={14} /></button>}
+      </div>
+      {flights.map((j, ji) => {
+        const segs = j.segments
+        const total = segs.length && segs[0].dep && segs[segs.length - 1].arr
+          ? fmtMinutes(segmentDuration({ date: segs[0].date, dep: segs[0].dep, arr_date: segs[segs.length - 1].arr_date || segs[segs.length - 1].date, arr: segs[segs.length - 1].arr })) : ''
+        return (
+          <div key={ji} className="flex flex-col gap-2">
+            <div className="flex items-baseline gap-2">
+              <p className="text-[15px] font-semibold tracking-tight text-dark">{flightLabel(j.label)}</p>
+              <p className="text-[12px] text-muted">
+                {new Date(segs[0].date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}
+                {segs.length > 1 ? ` · ${segs.length - 1} escale${segs.length > 2 ? 's' : ''}` : ' · direct'}{total && ` · ${total}`}
+              </p>
+            </div>
+            {segs.map((sg, si) => (
+              <div key={si} className="flex flex-col gap-2">
+                {si > 0 && (
+                  <p className="text-[12px] text-muted flex items-center gap-1.5 pl-1">
+                    <Icon name="clock" size={12} />Escale à {segs[si - 1].to || '…'}{fmtMinutes(layoverMinutes(segs[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(segs[si - 1], sg))}`}
+                  </p>
+                )}
+                <div className="rounded-[16px] bg-soft border border-line p-3 flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[18px] font-semibold tracking-tight text-dark leading-none">{sg.dep || '--:--'}</p>
+                    <p className="text-[12px] text-muted mt-1 truncate">{sg.from || '…'}</p>
+                  </div>
+                  <div className="flex flex-col items-center gap-0.5 shrink-0" style={{ color: c }}>
+                    <span className="flex items-center gap-1"><span className="w-6 h-px" style={{ background: c + '88' }} /><Icon name="avion" size={14} /><span className="w-6 h-px" style={{ background: c + '88' }} /></span>
+                    <span className="text-[10px] text-muted">{[sg.number, fmtMinutes(segmentDuration(sg))].filter(Boolean).join(' · ')}</span>
+                  </div>
+                  <div className="min-w-0 flex-1 text-right">
+                    <p className="text-[18px] font-semibold tracking-tight text-dark leading-none">{sg.arr || '--:--'}{sg.arr_date && sg.arr_date > sg.date && <sup className="text-[10px] text-muted ml-0.5">+{daysBetween(sg.date, sg.arr_date)}</sup>}</p>
+                    <p className="text-[12px] text-muted mt-1 truncate">{sg.to || '…'}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+function FlightsSheet({ trip, onClose, onSaved }) {
+  const [journeys, setJourneys] = useState(() => trip.flights?.length
+    ? JSON.parse(JSON.stringify(trip.flights))
+    : [{ label: 'aller', segments: [emptySegment(trip.start_date)] }, { label: 'retour', segments: [emptySegment(trip.end_date)] }])
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const update = (ji, fn) => setJourneys(js => js.map((j, i) => (i === ji ? fn(JSON.parse(JSON.stringify(j))) : j)))
+  const setSeg = (ji, si, key, v) => update(ji, j => {
+    const sg = j.segments[si]
+    if (key === 'date' && (!sg.arr_date || sg.arr_date === sg.date || sg.arr_date < v)) sg.arr_date = v
+    sg[key] = v
+    return j
+  })
+
+  const save = async () => {
+    const clean = journeys
+      .map(j => ({ ...j, segments: j.segments.filter(s => s.from.trim() || s.to.trim() || s.number.trim()).map(s => ({ ...s, from: s.from.trim(), to: s.to.trim(), number: s.number.trim() })) }))
+      .filter(j => j.segments.length)
+    setSaving(true)
+    const { error: err } = await supabase.from('trips').update({ flights: clean, updated_at: new Date().toISOString() }).eq('id', trip.id)
+    if (err) {
+      setSaving(false)
+      setError(/flights/.test(err.message ?? '') ? 'Les vols ne sont pas encore activés : lance supabase/travel_flights.sql dans Supabase.' : 'Enregistrement impossible : ' + err.message)
+      return
+    }
+    onSaved()
+  }
+
+  const input = 'bg-elevated border border-line rounded-[10px] h-10 px-3 text-[13px] text-dark outline-none w-full min-w-0 placeholder:text-accent'
+  return (
+    <BottomSheet onClose={onClose}>
+      <SheetTitle title="Vols" subtitle="Ajoute chaque vol ; une escale = un vol de plus dans le même trajet." onClose={onClose} />
+      {journeys.map((j, ji) => (
+        <div key={ji} className="rounded-[20px] border border-line bg-surface p-3 flex flex-col gap-3">
+          <div className="flex items-center gap-1.5">
+            {FLIGHT_LABELS.map(l => (
+              <button key={l.key} onClick={() => update(ji, x => ({ ...x, label: l.key }))} style={NOMIN}
+                className={`h-8 px-3 rounded-full text-[12px] font-semibold ${j.label === l.key ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}>{l.label}</button>
+            ))}
+            <button onClick={() => setJourneys(js => js.filter((_, i) => i !== ji))} style={NOMIN} aria-label="Retirer ce trajet"
+              className="ml-auto w-8 h-8 rounded-full bg-soft flex items-center justify-center text-muted"><Icon name="close" size={12} /></button>
+          </div>
+          {j.segments.map((sg, si) => (
+            <div key={si} className="flex flex-col gap-2">
+              {si > 0 && (
+                <p className="text-[12px] font-medium flex items-center gap-1.5" style={{ color: ITEM_KINDS.trajet.color }}>
+                  <Icon name="clock" size={12} />Escale à {j.segments[si - 1].to || '…'}{fmtMinutes(layoverMinutes(j.segments[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(j.segments[si - 1], sg))}`}
+                </p>
+              )}
+              <div className="rounded-[16px] bg-soft p-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-[12px] font-semibold text-dark">Vol {si + 1}</p>
+                  {j.segments.length > 1 && (
+                    <button onClick={() => update(ji, x => { x.segments.splice(si, 1); return x })} style={NOMIN} className="text-[12px] font-semibold" >
+                      <span style={{ color: CORAL }}>Retirer</span>
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={sg.from} onChange={e => setSeg(ji, si, 'from', e.target.value)} placeholder="Départ (CDG, Paris)" className={input} />
+                  <input value={sg.to} onChange={e => setSeg(ji, si, 'to', e.target.value)} placeholder="Arrivée (LIS…)" className={input} />
+                </div>
+                <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
+                  <label className="flex flex-col gap-0.5 min-w-0"><span className="text-[11px] text-muted">Départ le</span>
+                    <input type="date" value={sg.date} onChange={e => setSeg(ji, si, 'date', e.target.value)} className={`field-picker field-picker-sm ${input}`} /></label>
+                  <input type="time" value={sg.dep} onChange={e => setSeg(ji, si, 'dep', e.target.value)} aria-label="Heure de départ" className={`field-picker field-picker-sm ${input} w-[110px]`} />
+                </div>
+                <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
+                  <label className="flex flex-col gap-0.5 min-w-0"><span className="text-[11px] text-muted">Arrivée le</span>
+                    <input type="date" value={sg.arr_date} onChange={e => setSeg(ji, si, 'arr_date', e.target.value)} className={`field-picker field-picker-sm ${input}`} /></label>
+                  <input type="time" value={sg.arr} onChange={e => setSeg(ji, si, 'arr', e.target.value)} aria-label="Heure d'arrivée" className={`field-picker field-picker-sm ${input} w-[110px]`} />
+                </div>
+                <input value={sg.number} onChange={e => setSeg(ji, si, 'number', e.target.value)} placeholder="N° de vol (TP 433)" className={input} />
+              </div>
+            </div>
+          ))}
+          <button onClick={() => update(ji, x => { const last = x.segments[x.segments.length - 1]; x.segments.push(emptySegment(last.arr_date || last.date, last.to)); return x })}
+            className="h-10 rounded-full border border-dashed border-line-strong text-[13px] font-semibold text-muted flex items-center justify-center gap-1.5">
+            <Icon name="plus" size={14} />Ajouter une escale
+          </button>
+        </div>
+      ))}
+      <button onClick={() => setJourneys(js => [...js, { label: js.length ? 'autre' : 'aller', segments: [emptySegment(trip.start_date)] }])}
+        className="h-11 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark flex items-center justify-center gap-1.5">
+        <Icon name="avion" size={15} />Ajouter un autre vol
+      </button>
+      {error && <p className="text-[13px]" style={{ color: CORAL }}>{error}</p>}
+      <button onClick={save} disabled={saving} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
+        {saving ? 'Enregistrement…' : 'Enregistrer les vols'}
+      </button>
+    </BottomSheet>
   )
 }

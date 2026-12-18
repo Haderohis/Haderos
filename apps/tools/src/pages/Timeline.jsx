@@ -12,6 +12,7 @@ import { toDateStr } from '../lib/date'
 import { KINDS, momentKey, isPastEvent } from '../lib/timeline'
 import { useSearchParams } from 'react-router-dom'
 import AgendaSwitch from '../components/AgendaSwitch'
+import { ThemePicker, themeKey } from '../lib/eventThemes'
 
 // Timeline : moments de vie (film, série, activité, jeu vidéo, livre), partageables.
 // Inspiré de la maquette Figma « timelife » (heatmap de l'année, compteurs par type,
@@ -521,6 +522,8 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
   const mine = !moment || moment.user_id === user.id
   const [kind, setKind] = useState(moment?.kind ?? 'film')
   const [title, setTitle] = useState(moment?.title ?? '')
+  // Thème (couleur dans le calendrier) : activités seulement, stocké dans detail
+  const [theme, setTheme] = useState(() => themeKey(moment?.fromEvent?.color ?? (moment?.kind === 'activite' ? moment?.detail : null)))
   const [date, setDate] = useState(moment?.moment_date ?? toDateStr(new Date()))
   const [rating, setRating] = useState(moment?.rating ?? null)
   const [platinum, setPlatinum] = useState(moment ? isPlatinum(moment) : false)
@@ -553,7 +556,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
     setSaving(true)
     const row = {
       kind, title: title.trim(), moment_date: date, rating: kind === 'activite' ? null : rating, // pas de note pour une activité
-      detail: kind === 'jeu' && platinum ? 'Platine' : null, platform: lockPlatform ? 'PlayStation' : platform.trim() || null, location: location.trim() || null,
+      detail: kind === 'jeu' && platinum ? 'Platine' : kind === 'activite' ? theme : null, platform: lockPlatform ? 'PlayStation' : platform.trim() || null, location: location.trim() || null,
       comment: comment.trim() || null, loved, shared_with: shared.map(p => p.id), updated_at: new Date().toISOString(),
     }
     // Photo seulement pour une activité ; la colonne n'est envoyée que si besoin (migration timeline_photo.sql)
@@ -600,6 +603,8 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
       </div>}
 
       <TextField label="Titre" required value={title} onChange={e => { setTitle(e.target.value); setError('') }} placeholder={kind === 'activite' ? 'Astérix avec Minou' : 'Blue Eye Samurai'} />
+
+      {kind === 'activite' && <ThemePicker value={theme} onChange={setTheme} />}
 
       <DateField label="Date" value={date} onChange={e => setDate(e.target.value)} />
 

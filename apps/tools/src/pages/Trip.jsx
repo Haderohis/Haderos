@@ -511,7 +511,7 @@ function DaySelect({ label, value, options, onChange }) {
   )
 }
 
-// ─── Vols (avec correspondances) ───────────────────────────────────────────────────
+// ─── Vols (aller, retour, correspondances ; escales dans chaque vol) ───────────────────────────────────────────────────
 
 const filled = (j) => j.segments.some(sg => sg.from || sg.to || sg.number)
 
@@ -551,14 +551,14 @@ function FlightsCard({ trip, canEdit, onEdit }) {
               <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, all.length)}</p>
               <p className="text-[12px] text-muted">
                 {new Date(segs[0].date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}
-                {segs.length > 1 ? ` · ${segs.length - 1} correspondance${segs.length > 2 ? "s" : ""}` : ' · direct'}{total && ` · ${total}`}
+                {segs.length > 1 ? ` · ${segs.length - 1} escale${segs.length > 2 ? "s" : ""}` : ' · direct'}{total && ` · ${total}`}
               </p>
             </div>
             {segs.map((sg, si) => (
               <div key={si} className="flex flex-col gap-2">
                 {si > 0 && (
                   <p className="text-[12px] text-muted flex items-center gap-1.5 pl-1">
-                    <Icon name="clock" size={12} />Correspondance à {segs[si - 1].to || '…'}{fmtMinutes(layoverMinutes(segs[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(segs[si - 1], sg))}`}
+                    <Icon name="clock" size={12} />Escale à {segs[si - 1].to || '…'}{fmtMinutes(layoverMinutes(segs[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(segs[si - 1], sg))}`}
                   </p>
                 )}
                 <div className="rounded-[16px] bg-soft border border-line p-3 flex items-center gap-3">
@@ -637,7 +637,7 @@ function FlightsSheet({ trip, onClose, onSaved }) {
             <div key={si} className="flex flex-col gap-2">
               {si > 0 && (
                 <p className="text-[12px] font-medium flex items-center gap-1.5" style={{ color: ITEM_KINDS.trajet.color }}>
-                  <Icon name="clock" size={12} />Correspondance à {j.segments[si - 1].to || '…'}{fmtMinutes(layoverMinutes(j.segments[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(j.segments[si - 1], sg))}`}
+                  <Icon name="clock" size={12} />Escale à {j.segments[si - 1].to || '…'}{fmtMinutes(layoverMinutes(j.segments[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(j.segments[si - 1], sg))}`}
                 </p>
               )}
               <div className="rounded-[16px] bg-soft p-3 flex flex-col gap-2">
@@ -669,14 +669,15 @@ function FlightsSheet({ trip, onClose, onSaved }) {
           ))}
           <button onClick={() => update(ji, x => { const last = x.segments[x.segments.length - 1]; x.segments.push(emptySegment(last.arr_date || last.date, last.to)); return x })}
             className="h-10 rounded-full border border-dashed border-line-strong text-[13px] font-semibold text-muted flex items-center justify-center gap-1.5">
-            <Icon name="plus" size={14} />Ajouter une correspondance
+            <Icon name="plus" size={14} />Ajouter une escale
           </button>
         </div>
       ))}
       <button onClick={() => setJourneys(js => js.length < 2 ? [...js, { label: 'autre', segments: [emptySegment(trip.end_date)] }]
-          : [...js.slice(0, -1), { label: 'autre', segments: [emptySegment(js[js.length - 2].segments.at(-1).arr_date || trip.start_date)] }, js[js.length - 1]])}
+          // date proposée : départ du pays quitté (dates par pays), sinon la date du vol précédent
+          : [...js.slice(0, -1), { label: 'autre', segments: [emptySegment(trip.country_dates?.[trip.countries[js.length - 2]]?.end || js[js.length - 2].segments.at(-1).arr_date || trip.start_date)] }, js[js.length - 1]])}
         className="h-11 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark flex items-center justify-center gap-1.5">
-        <Icon name="avion" size={15} />Ajouter un autre vol
+        <Icon name="avion" size={15} />Ajouter une correspondance
       </button>
       {error && <p className="text-[13px]" style={{ color: CORAL }}>{error}</p>}
       <button onClick={save} disabled={saving} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">

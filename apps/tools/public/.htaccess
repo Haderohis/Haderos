@@ -19,4 +19,6 @@
 </IfModule>
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
+  # Lecteur de billets PDF (pdf.js) : le worker est un module .mjs
+  AddType text/javascript .mjs
 </IfModule>

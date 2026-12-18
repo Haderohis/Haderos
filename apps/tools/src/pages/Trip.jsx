@@ -11,7 +11,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
-import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, countryName, MODES, MODE, ITEM_KINDS, daysBetween, countriesOfDay, flightItemsOfDay, FLIGHT_LABELS, flightLabel, emptySegment, segmentDuration, layoverMinutes, fmtMinutes } from '../lib/travel'
+import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, countryName, MODES, MODE, ITEM_KINDS, daysBetween, countriesOfDay, flightItemsOfDay, journeyLabel, journeyTitle, emptySegment, segmentDuration, layoverMinutes, fmtMinutes } from '../lib/travel'
 
 // Détail d'un voyage : en-tête (pays, dates, statut), globe centré sur ses pays,
 // puis jour par jour : logement de la nuit, activités et trajets (avec photos).
@@ -512,7 +512,7 @@ function FlightsCard({ trip, canEdit, onEdit }) {
         return (
           <div key={ji} className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2">
-              <p className="text-[15px] font-semibold tracking-tight text-dark">{flightLabel(j.label)}</p>
+              <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, flights.length)}</p>
               <p className="text-[12px] text-muted">
                 {new Date(segs[0].date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}
                 {segs.length > 1 ? ` · ${segs.length - 1} escale${segs.length > 2 ? 's' : ''}` : ' · direct'}{total && ` · ${total}`}
@@ -567,6 +567,7 @@ function FlightsSheet({ trip, onClose, onSaved }) {
     const clean = journeys
       .map(j => ({ ...j, segments: j.segments.filter(s => s.from.trim() || s.to.trim() || s.number.trim()).map(s => ({ ...s, from: s.from.trim(), to: s.to.trim(), number: s.number.trim() })) }))
       .filter(j => j.segments.length)
+      .map((j, i, all) => ({ ...j, label: journeyLabel(i, all.length) }))
     setSaving(true)
     const { error: err } = await supabase.from('trips').update({ flights: clean, updated_at: new Date().toISOString() }).eq('id', trip.id)
     if (err) {
@@ -583,13 +584,13 @@ function FlightsSheet({ trip, onClose, onSaved }) {
       <SheetTitle title="Vols" subtitle="Ajoute chaque vol ; une escale = un vol de plus dans le même trajet." onClose={onClose} />
       {journeys.map((j, ji) => (
         <div key={ji} className="rounded-[20px] border border-line bg-surface p-3 flex flex-col gap-3">
-          <div className="flex items-center gap-1.5">
-            {FLIGHT_LABELS.map(l => (
-              <button key={l.key} onClick={() => update(ji, x => ({ ...x, label: l.key }))} style={NOMIN}
-                className={`h-8 px-3 rounded-full text-[12px] font-semibold ${j.label === l.key ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}>{l.label}</button>
-            ))}
-            <button onClick={() => setJourneys(js => js.filter((_, i) => i !== ji))} style={NOMIN} aria-label="Retirer ce trajet"
-              className="ml-auto w-8 h-8 rounded-full bg-soft flex items-center justify-center text-muted"><Icon name="close" size={12} /></button>
+          <div className="flex items-center gap-2">
+            <span className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: ITEM_KINDS.trajet.color + '22', color: ITEM_KINDS.trajet.color }}><Icon name="avion" size={15} /></span>
+            <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, journeys.length)}</p>
+            {journeys.length > 1 && (
+              <button onClick={() => setJourneys(js => js.filter((_, i) => i !== ji))} style={NOMIN} aria-label="Retirer ce trajet"
+                className="ml-auto h-8 px-3 rounded-full bg-soft text-[12px] font-semibold" ><span style={{ color: CORAL }}>Retirer</span></button>
+            )}
           </div>
           {j.segments.map((sg, si) => (
             <div key={si} className="flex flex-col gap-2">
@@ -631,7 +632,8 @@ function FlightsSheet({ trip, onClose, onSaved }) {
           </button>
         </div>
       ))}
-      <button onClick={() => setJourneys(js => [...js, { label: js.length ? 'autre' : 'aller', segments: [emptySegment(trip.start_date)] }])}
+      <button onClick={() => setJourneys(js => js.length < 2 ? [...js, { label: 'autre', segments: [emptySegment(trip.end_date)] }]
+          : [...js.slice(0, -1), { label: 'autre', segments: [emptySegment(js[js.length - 2].segments.at(-1).arr_date || trip.start_date)] }, js[js.length - 1]])}
         className="h-11 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark flex items-center justify-center gap-1.5">
         <Icon name="avion" size={15} />Ajouter un autre vol
       </button>

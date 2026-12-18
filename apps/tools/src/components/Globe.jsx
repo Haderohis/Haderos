@@ -55,33 +55,37 @@ const MAX_ZOOM = 8
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-export default function Globe({ colors = {}, selected = null, focus = null, routes = [], onPick, height = 300, autoSpin = true }) {
+export default function Globe({ colors = {}, selected = null, focus = null, routes = [], points = [], onPick, height = 300, autoSpin = true }) {
   const wrapRef = useRef(null)
   const canvasRef = useRef(null)
   const [world, setWorld] = useState(null)
   // État mutable (pas de rendu React à chaque image)
   const s = useRef({ rot: [-10, -25, 0], zoom: 1, vel: [0, 0], pointers: new Map(), pinch: null, lastInput: 0, anim: null, dirty: true, w: 0, h: 0 })
   const props = useRef({})
-  props.current = { colors, selected, onPick, autoSpin, routes }
+  props.current = { colors, selected, onPick, autoSpin, routes, points }
 
   useEffect(() => { let on = true; loadWorld().then(w => on && setWorld(w)); return () => { on = false } }, [])
 
   // Redessine quand les couleurs / la sélection changent
-  useEffect(() => { s.current.dirty = true }, [colors, selected, world, routes])
+  useEffect(() => { s.current.dirty = true }, [colors, selected, world, routes, points])
 
   // Pivote vers les pays « focus »
   // (les trajets tracés comptent aussi : Paris → Lisbonne montre Paris et le Portugal)
-  const focusKey = (focus ?? []).join(',') + '|' + routes.length
+  const focusKey = (focus ?? []).join(',') + '|' + routes.flat(2).join(',') + '|' + points.flat().join(',')
   useEffect(() => {
-    if (!world || !focus?.length) return
-    const feats = world.filter(f => focus.includes(f.code))
-    if (routes.length) feats.push({ type: 'Feature', geometry: { type: 'MultiLineString', coordinates: routes } })
+    if (!world || (!focus?.length && !routes.length && !points.length)) return
+    const feats = world.filter(f => (focus ?? []).includes(f.code))
+    const geo = []
+    if (routes.length) geo.push({ type: 'Feature', geometry: { type: 'MultiLineString', coordinates: routes } })
+    if (points.length) geo.push({ type: 'Feature', geometry: { type: 'MultiPoint', coordinates: points } })
+    feats.push(...geo)
     if (!feats.length) return
     const fc = { type: 'FeatureCollection', features: feats }
     const [lon, lat] = geoCentroid(fc)
     const [[x0, y0], [x1, y1]] = geoBounds(fc)
     const span = Math.max(Math.abs(((x1 - x0) + 360) % 360) || 1, Math.abs(y1 - y0), 6)
-    flyTo([-lon, -lat], clamp(70 / span, 1, 3.2))
+    // sans pays à montrer (un jour précis), on peut zoomer plus près sur ses trajets
+    flyTo([-lon, -lat], clamp(70 / span, 1, focus?.length ? 3.2 : 5))
   }, [world, focusKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function flyTo(rot, zoom) {
@@ -226,6 +230,15 @@ export default function Globe({ colors = {}, selected = null, focus = null, rout
           ctx.lineWidth = 1.6; ctx.strokeStyle = '#7FD4F0'; ctx.stroke()
         }
         ctx.restore()
+      }
+      // Activités du jour : points turquoise
+      for (const pt of props.current.points ?? []) {
+        const λ = pt[0] * Math.PI / 180, φ = pt[1] * Math.PI / 180
+        if (Math.cos(φ) * Math.cos(λ) * vx + Math.cos(φ) * Math.sin(λ) * vy + Math.sin(φ) * vz < 0.02) continue
+        const p = projection(pt)
+        if (!p) continue
+        ctx.save(); ctx.shadowColor = '#2EC4B6'; ctx.shadowBlur = 8
+        ctx.beginPath(); ctx.arc(p[0], p[1], 3.6, 0, Math.PI * 2); ctx.fillStyle = '#2EC4B6'; ctx.fill(); ctx.restore()
       }
 
       // Reflet + contour en dégradé aurore

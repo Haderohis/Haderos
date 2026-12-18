@@ -14,7 +14,7 @@ import { useBackClose } from '../hooks/useBackClose'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { parseTicket } from '../lib/ticketParse'
-import { loadPlaces, tripRoutes } from '../lib/geoPlaces'
+import { loadPlaces, tripGeo } from '../lib/geoPlaces'
 import { pdfLines, uploadDoc, deleteDocs, getDoc, openPdf, closePdf, syncOfflineDocs } from '../lib/tripDocs'
 import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, countryName, MODES, MODE, ITEM_KINDS, daysBetween, countriesOfDay, flightItemsOfDay, journeyLabel, journeyTitle, journeyMode, JOURNEY_MODES, emptySegment, segmentDuration, layoverMinutes, fmtMinutes } from '../lib/travel'
 
@@ -63,20 +63,14 @@ export default function Trip() {
   const days = useMemo(() => (trip ? tripDays(trip) : []), [trip])
 
   // Déplacements tracés en pointillé sur le globe (lieux reconnus : codes aéroport, villes)
-  const [routes, setRoutes] = useState([])
-  useEffect(() => {
-    if (!trip?.flights?.length) { setRoutes([]); return }
-    let on = true
-    loadPlaces().then(pl => on && setRoutes(tripRoutes(pl, trip))).catch(() => {})
-    return () => { on = false }
-  }, [trip])
+  // « Tout » : tous les déplacements ; un jour : ses déplacements, trajets et activités seulement
+  const [places, setPlaces] = useState(null)
+  useEffect(() => { let on = true; loadPlaces().then(pl => on && setPlaces(pl)).catch(() => {}); return () => { on = false } }, [])
+  const geo = useMemo(() => (places && trip ? tripGeo(places, trip, items, day) : { routes: [], points: [] }), [places, trip, items, day])
   const today = toDateStr(new Date())
 
-  // Jour sélectionné par défaut : aujourd'hui pendant le voyage, sinon le 1er jour
-  useEffect(() => {
-    if (!days.length) return
-    if (!day || !days.includes(day)) setDay(days.includes(today) ? today : days[0])
-  }, [days]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Par défaut « Tout » (day = null) : tous les jours ; un jour choisi filtre le globe et la liste
+  useEffect(() => { if (day && !days.includes(day)) setDay(null) }, [days]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Juste après la création du voyage (?vols=1) : on ouvre la saisie des vols
   useEffect(() => {
@@ -87,7 +81,7 @@ export default function Trip() {
 
   // Garde le jour sélectionné visible dans la bande
   useEffect(() => {
-    const el = stripRef.current?.querySelector(`[data-day="${day}"]`)
+    const el = stripRef.current?.querySelector(`[data-day="${day ?? 'all'}"]`)
     el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }, [day])
 
@@ -114,8 +108,8 @@ export default function Trip() {
   const others = mine ? (trip.shared_with ?? []).map(i => profiles[i]).filter(Boolean) : []
   const owner = profiles[trip.user_id]
   // Les segments de vol du jour s'intercalent avec les activités et trajets (par heure)
-  const { lodging, rest } = day ? itemsOfDay([...items, ...flightItemsOfDay(trip, day)], day) : { lodging: [], rest: [] }
-  const dayIndex = days.indexOf(day)
+  const dayData = (ds) => itemsOfDay([...items, ...flightItemsOfDay(trip, ds)], ds)
+  const { lodging, rest } = day ? dayData(day) : { lodging: [], rest: [] }
   const photoCount = items.reduce((n, i) => n + (i.photos?.length ?? 0), 0)
 
   // Point de départ proposé pour un nouveau trajet : dernier lieu connu du jour
@@ -131,7 +125,7 @@ export default function Trip() {
   return (
     <div className="min-h-dvh bg-base overflow-x-clip">
       {header}
-      <main className="relative pt-[92px] pb-28 px-4">
+      <main className="relative pt-[92px] pb-[120px] px-4">
         <div className="max-w-xl mx-auto flex flex-col gap-4">
           <BackLink onClick={() => navigate('/travel')} />
 
@@ -169,70 +163,83 @@ export default function Trip() {
               </div>
             </div>
             <div className="border-t border-line">
-              <Globe colors={Object.fromEntries(trip.countries.map(c => [c, tripStatus(trip) === 'past' ? 'aurora' : st.color]))} focus={trip.countries} routes={routes} height={220} autoSpin={false} />
+              <Globe colors={Object.fromEntries(trip.countries.map(c => [c, tripStatus(trip) === 'past' ? 'aurora' : st.color]))} focus={!day ? trip.countries : (geo.routes.length || geo.points.length) ? [] : (countriesOfDay(trip, day).length ? countriesOfDay(trip, day) : trip.countries)} routes={geo.routes} points={geo.points} height={220} autoSpin={false} />
             </div>
           </section>
 
           <FlightsCard key={trip.updated_at} trip={trip} canEdit={mine} onEdit={() => setFlightsOpen(true)} onDoc={setDocView} today={today} />
           <LodgingsCard trip={trip} days={days} items={items} onOpen={() => setLodgingsOpen({})} onAdd={() => setLodgingsOpen({ add: true })} onPhoto={setViewer} />
 
-          {/* Bande des jours */}
-          <div className="sticky top-[76px] z-10 -mx-4 px-4 py-2 bg-base/90 backdrop-blur-md">
-            <div ref={stripRef} className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {days.map((ds, i) => {
-                const active = ds === day
-                const n = items.filter(it => it.kind !== 'logement' && it.day === ds).length
-                return (
-                  <button key={ds} data-day={ds} onClick={() => setDay(ds)} style={NOMIN}
-                    className={`shrink-0 w-[54px] h-[62px] rounded-[16px] border flex flex-col items-center justify-center gap-0.5 ${active ? 'bg-primary text-on-primary border-transparent' : 'bg-surface border-line text-dark'}`}>
-                    <span className={`text-[10px] font-semibold uppercase tracking-[0.06em] ${active ? '' : 'text-muted'}`}>J{i + 1}{trip.countries.length > 1 && <span className="ml-0.5 normal-case">{countriesOfDay(trip, ds).map(flag).join('')}</span>}</span>
-                    <span className="text-[17px] font-semibold leading-none">{Number(ds.slice(8, 10))}</span>
-                    <span className={`text-[9px] ${active ? '' : 'text-muted'}`}>{MONTHS_SHORT[Number(ds.slice(5, 7)) - 1]}</span>
-                    <span className="h-1 flex gap-0.5">{Array.from({ length: Math.min(n, 3) }, (_, k) => <span key={k} className={`w-1 h-1 rounded-full ${active ? 'bg-on-primary' : 'bg-aurora'}`} style={active ? { background: 'currentColor' } : undefined} />)}</span>
+          {/* Jour choisi, ou tous les jours (« Tout ») */}
+          {(day ? [day] : days).map(ds => {
+            const i = days.indexOf(ds)
+            const d = ds === day ? { lodging, rest } : dayData(ds)
+            const cs = trip.countries.length > 1 ? countriesOfDay(trip, ds) : []
+            return (
+              <section key={ds} className="flex flex-col gap-3">
+                <button onClick={() => setDay(ds)} disabled={!!day} style={NOMIN} className="text-left">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Jour {i + 1}{ds2Today(ds, today)}{cs.length > 0 && ` · ${cs.map(countryName).join(' / ')}`}</p>
+                  <p className="text-[20px] font-semibold tracking-tight text-dark first-letter:uppercase mt-0.5">{fmtDayLong(ds)}</p>
+                </button>
+
+                {/* Logement de la nuit : rappel discret (la saisie est dans l'étape 2) */}
+                {d.lodging.map(l => (
+                  <button key={l.id} onClick={() => setLodgingsOpen({})} style={NOMIN}
+                    className="self-start h-8 pl-2 pr-3 rounded-full bg-soft border border-line text-[12px] text-dark flex items-center gap-1.5">
+                    <span style={{ color: ITEM_KINDS.logement.color }}><Icon name="bed" size={14} /></span>Nuit à {l.title}
                   </button>
-                )
-              })}
-            </div>
-          </div>
+                ))}
 
-          {/* Jour sélectionné */}
-          {day && (
-            <section className="flex flex-col gap-3">
-              <div>
-                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Jour {dayIndex + 1}{ds2Today(day, today)}{trip.countries.length > 1 && countriesOfDay(trip, day).length > 0 && ` · ${countriesOfDay(trip, day).map(countryName).join(' / ')}`}</p>
-                <p className="text-[20px] font-semibold tracking-tight text-dark first-letter:uppercase mt-0.5">{fmtDayLong(day)}</p>
-              </div>
+                {d.rest.length === 0 ? (
+                  day ? <EmptyState size="sm" kicker={`Jour ${i + 1}`} title="Journée libre" subtitle="Ajoute des activités et les trajets entre elles." />
+                    : <p className="text-[13px] text-muted -mt-1">Journée libre</p>
+                ) : (
+                  <div className="flex flex-col">
+                    {d.rest.map(it => it.kind === 'trajet'
+                      ? <TransferRow key={it.id} item={it} onDoc={setDocView} onOpen={() => it.flight ? (mine && setFlightsOpen(true)) : setItemSheet({ kind: 'trajet', item: it, day: ds })} onPhoto={setViewer} />
+                      : <div key={it.id} className="py-1"><ActivityCard item={it} onOpen={() => setItemSheet({ kind: 'activite', item: it, day: ds })} onPhoto={setViewer} /></div>)}
+                  </div>
+                )}
 
-              {/* Logement de la nuit : rappel discret (la saisie est dans l'étape 2) */}
-              {lodging.map(l => (
-                <button key={l.id} onClick={() => setLodgingsOpen({})} style={NOMIN}
-                  className="self-start h-8 pl-2 pr-3 rounded-full bg-soft border border-line text-[12px] text-dark flex items-center gap-1.5">
-                  <span style={{ color: ITEM_KINDS.logement.color }}><Icon name="bed" size={14} /></span>Nuit à {l.title}
-                </button>
-              ))}
-
-              {rest.length === 0 ? (
-                <EmptyState size="sm" kicker={`Jour ${dayIndex + 1}`} title="Journée libre" subtitle="Ajoute des activités et les trajets entre elles." />
-              ) : (
-                <div className="flex flex-col">
-                  {rest.map(it => it.kind === 'trajet'
-                    ? <TransferRow key={it.id} item={it} onDoc={setDocView} onOpen={() => it.flight ? (mine && setFlightsOpen(true)) : setItemSheet({ kind: 'trajet', item: it })} onPhoto={setViewer} />
-                    : <div key={it.id} className="py-1"><ActivityCard item={it} onOpen={() => setItemSheet({ kind: 'activite', item: it })} onPhoto={setViewer} /></div>)}
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => setItemSheet({ kind: 'activite' })} className="h-12 rounded-full bg-surface border border-line text-dark text-[14px] font-semibold flex items-center justify-center gap-2">
-                  <span style={{ color: ITEM_KINDS.activite.color }}><Icon name="activite" size={16} /></span>Activité
-                </button>
-                <button onClick={() => setItemSheet({ kind: 'trajet', from: lastPlace() })} className="h-12 rounded-full bg-surface border border-line text-dark text-[14px] font-semibold flex items-center justify-center gap-2">
-                  <span style={{ color: ITEM_KINDS.trajet.color }}><Icon name="train" size={16} /></span>Trajet
-                </button>
-              </div>
-            </section>
-          )}
+                {day && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button onClick={() => setItemSheet({ kind: 'activite' })} className="h-12 rounded-full bg-surface border border-line text-dark text-[14px] font-semibold flex items-center justify-center gap-2">
+                      <span style={{ color: ITEM_KINDS.activite.color }}><Icon name="activite" size={16} /></span>Activité
+                    </button>
+                    <button onClick={() => setItemSheet({ kind: 'trajet', from: lastPlace() })} className="h-12 rounded-full bg-surface border border-line text-dark text-[14px] font-semibold flex items-center justify-center gap-2">
+                      <span style={{ color: ITEM_KINDS.trajet.color }}><Icon name="train" size={16} /></span>Trajet
+                    </button>
+                  </div>
+                )}
+              </section>
+            )
+          })}
         </div>
       </main>
+
+      {/* Bande des jours, fixée en bas : « Tout » puis J1…Jn */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-base/90 backdrop-blur-md border-t border-line" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="Jours du voyage">
+        <div ref={stripRef} className="max-w-xl mx-auto flex gap-1.5 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button data-day="all" onClick={() => setDay(null)} style={NOMIN}
+            className={`shrink-0 w-[58px] h-[62px] rounded-[16px] border flex flex-col items-center justify-center gap-1 ${!day ? 'bg-primary text-on-primary border-transparent' : 'bg-surface border-line text-dark'}`}>
+            <span className={`text-[10px] font-semibold uppercase tracking-[0.06em] ${!day ? '' : 'text-muted'}`}>{days.length} j</span>
+            <span className="text-[14px] font-semibold leading-none">Tout</span>
+          </button>
+          {days.map((ds, i) => {
+            const active = ds === day
+            const n = items.filter(it => it.kind !== 'logement' && it.day === ds).length
+            return (
+              <button key={ds} data-day={ds} onClick={() => setDay(active ? null : ds)} style={NOMIN}
+                className={`shrink-0 w-[54px] h-[62px] rounded-[16px] border flex flex-col items-center justify-center gap-0.5 ${active ? 'bg-primary text-on-primary border-transparent' : 'bg-surface border-line text-dark'}`}>
+                <span className={`text-[10px] font-semibold uppercase tracking-[0.06em] ${active ? '' : 'text-muted'}`}>J{i + 1}{trip.countries.length > 1 && <span className="ml-0.5 normal-case">{countriesOfDay(trip, ds).map(flag).join('')}</span>}</span>
+                <span className="text-[17px] font-semibold leading-none">{Number(ds.slice(8, 10))}</span>
+                <span className={`text-[9px] ${active ? '' : 'text-muted'}`}>{MONTHS_SHORT[Number(ds.slice(5, 7)) - 1]}</span>
+                <span className="h-1 flex gap-0.5">{Array.from({ length: Math.min(n, 3) }, (_, k) => <span key={k} className={`w-1 h-1 rounded-full ${active ? 'bg-on-primary' : 'bg-aurora'}`} style={active ? { background: 'currentColor' } : undefined} />)}</span>
+              </button>
+            )
+          })}
+        </div>
+      </nav>
 
       {editTrip && (
         <TripSheet user={user} me={me} trip={trip} profiles={profiles} onClose={() => setEditTrip(false)}
@@ -240,7 +247,7 @@ export default function Trip() {
       )}
       {itemSheet && (
         <ItemSheet user={user} trip={trip} days={days} day={itemSheet.day ?? day} kind={itemSheet.kind} item={itemSheet.item} defaultFrom={itemSheet.from}
-          nextPosition={Math.max(0, ...items.filter(i => i.day === day).map(i => i.position)) + 1}
+          nextPosition={Math.max(0, ...items.filter(i => i.day === (itemSheet.day ?? day)).map(i => i.position)) + 1}
           onClose={() => setItemSheet(null)} onSaved={() => { setItemSheet(null); load() }} onPhoto={setViewer} />
       )}
       {lodgingsOpen && <LodgingsSheet user={user} trip={trip} days={days} items={items} addOne={!!lodgingsOpen.add}

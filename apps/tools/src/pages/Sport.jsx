@@ -179,6 +179,40 @@ function CheckCircleOutline({ onClick, disabled }) {
   )
 }
 
+// Ligne de série : glisser vers la gauche pour la supprimer (remplace la croix)
+function SwipeToDelete({ children, onDelete, disabled = false }) {
+  const [dx, setDx] = useState(0)
+  const [gone, setGone] = useState(false)
+  const start = useRef(null)
+  if (disabled) return children
+  const onStart = (e) => { const t = e.touches[0]; start.current = { x: t.clientX, y: t.clientY, lock: null } }
+  const onMove = (e) => {
+    const s0 = start.current; if (!s0) return
+    const t = e.touches[0], mx = t.clientX - s0.x, my = t.clientY - s0.y
+    if (s0.lock === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) s0.lock = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'
+    if (s0.lock === 'x') { e.stopPropagation(); setDx(Math.max(-160, Math.min(0, mx))) }
+  }
+  const onEnd = (e) => {
+    const s0 = start.current; start.current = null
+    if (s0?.lock === 'x') e.stopPropagation()
+    if (dx < -90) { setGone(true); setDx(-480); setTimeout(onDelete, 180) } else setDx(0)
+  }
+  return (
+    <div className="relative overflow-hidden" style={gone ? { maxHeight: 0, transition: 'max-height .18s ease .1s' } : { maxHeight: 80 }}>
+      <div className="absolute inset-0 flex items-center justify-end pr-5 bg-[#FF5A5F]" style={{ opacity: Math.min(1, -dx / 60) }}>
+        <span className="flex items-center gap-1.5 text-white text-[12px] font-semibold">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" /></svg>
+          Supprimer
+        </span>
+      </div>
+      <div onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd}
+        style={{ transform: `translateX(${dx}px)`, transition: start.current ? 'none' : 'transform .2s ease', touchAction: 'pan-y' }}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 // Jour de récupération déclaré (health_logs.is_recovery) : différent d'une journée vide
 function RecoveryCard() {
   return (
@@ -561,7 +595,7 @@ export default function Sport() {
     if (exo.type === 'strength') primeRestAudio()
     const rows = addingSet[exo.id] ?? []
     const inputs = rows[pendingIndex] ?? {}
-    const setNumber = (exo.sport_sets?.length ?? 0) + 1
+    const setNumber = Math.max(0, ...(exo.sport_sets ?? []).map(s => s.set_number ?? 0)) + 1
     const payload = { exercise_id: exo.id, set_number: setNumber }
     if (exo.type === 'strength') {
       payload.reps = parseInt(inputs.reps) || null
@@ -822,8 +856,7 @@ export default function Sport() {
                   <span className="flex-1 text-center text-[11px] text-muted font-medium tracking-wide">PREC</span>
                   <span className="flex-1 text-center text-[11px] text-muted font-medium tracking-wide">{col2Label}</span>
                   <span className="flex-1 text-center text-[11px] text-muted font-medium tracking-wide">{col3Label}</span>
-                  <span className="w-[22px] shrink-0" />
-                  <span className="w-6 shrink-0" />
+                  {!sessionDone && <span className="w-[22px] shrink-0" />}
                 </div>
               )}
 
@@ -832,8 +865,9 @@ export default function Sport() {
                 const precText = getPrecText(perf, set.set_number, exo.type)
                 const editing = editingSet[set.id]
                 return (
-                  <div key={set.id} className="flex items-center gap-1 px-4 py-[6px] bg-primary/[0.08]">
-                    <span className="w-6 text-[14px] font-semibold text-dark shrink-0">{set.set_number}</span>
+                  <SwipeToDelete key={set.id} disabled={sessionDone} onDelete={() => handleDeleteSet(exo, set.id)}>
+                  <div className="flex items-center gap-1 px-4 py-[6px] bg-surface" style={{ backgroundImage: 'linear-gradient(rgb(var(--color-primary) / 0.08), rgb(var(--color-primary) / 0.08))' }}>
+                    <span className="w-6 text-[14px] font-semibold text-dark shrink-0">{idx + 1}</span>
                     <div className="flex-1 flex justify-center">
                       <div className="bg-surface border border-line cc-border rounded-[10px] px-1 h-9 w-[60px] flex items-center justify-center">
                         <span className="text-[12px] text-muted">{precText}</span>
@@ -889,14 +923,16 @@ export default function Sport() {
                         </div>
                       )}
                     </div>
-                    <div className="w-[22px] shrink-0 flex justify-center">
-                      {editing
-                        ? <CheckCircleOutline onClick={() => handleUpdateSet(exo, set)} disabled={false} />
-                        : <CheckCircleFilled onClick={sessionDone ? undefined : () => handleUncheckSet(exo, set)} />
-                      }
-                    </div>
-                    <span className="w-6 shrink-0" />
+                    {!sessionDone && (
+                      <div className="w-[22px] shrink-0 flex justify-center">
+                        {editing
+                          ? <CheckCircleOutline onClick={() => handleUpdateSet(exo, set)} disabled={false} />
+                          : <CheckCircleFilled onClick={() => handleUncheckSet(exo, set)} />
+                        }
+                      </div>
+                    )}
                   </div>
+                  </SwipeToDelete>
                 )
               })}
 
@@ -904,7 +940,8 @@ export default function Sport() {
               {pendingRows.map((pending, pi) => {
                 const displayNum = exo.sport_sets.length + pi + 1
                 return (
-                  <div key={pi} className="flex items-center gap-1 px-4 py-[6px]">
+                  <SwipeToDelete key={pi} onDelete={() => setAddingSet(prev => ({ ...prev, [exo.id]: (prev[exo.id] ?? []).filter((_, j) => j !== pi) }))}>
+                  <div className="flex items-center gap-1 px-4 py-[6px] bg-surface">
                     <span className="w-6 text-[14px] font-semibold text-dark shrink-0">{displayNum}</span>
                     <div className="flex-1 flex justify-center">
                       <div className="bg-surface border border-line cc-border rounded-[10px] px-1 h-9 w-[60px] flex items-center justify-center">
@@ -979,15 +1016,8 @@ export default function Sport() {
                           : !pending.duration}
                       />
                     </div>
-                    <button
-                      onClick={() => setAddingSet(prev => ({ ...prev, [exo.id]: (prev[exo.id] ?? []).filter((_, j) => j !== pi) }))}
-                      className="w-6 h-9 shrink-0 flex items-center justify-center"
-                      style={{ minWidth: 0, minHeight: 0 }}
-                      aria-label={`Retirer la série ${displayNum}`}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="rgb(var(--color-muted))"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" /></svg>
-                    </button>
                   </div>
+                  </SwipeToDelete>
                 )
               })}
 

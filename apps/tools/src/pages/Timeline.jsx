@@ -180,7 +180,7 @@ export default function Timeline() {
 
   return (
     <div className="min-h-dvh bg-base overflow-x-clip">
-      <AppHeader title={<AgendaSwitch current="/timeline" />} />
+      <AppHeader title={<AgendaSwitch current="/timeline" />} right={<span className="w-9 h-9" aria-hidden="true" />} />
 
       <main className="relative pt-[92px] pb-28 px-4">
         <div className="max-w-xl mx-auto flex flex-col gap-4">
@@ -586,7 +586,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
     <Wrap {...(embedded ? {} : { onClose })}>
       {!embedded && <SheetTitle title={editing ? 'Modifier le moment' : moment?.fromEvent ? 'Compléter l’activité' : 'Nouveau moment'} subtitle={moment?.fromEvent ? 'Événement passé du calendrier' : undefined} onClose={onClose} />}
 
-      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${kinds.length}, minmax(0, 1fr))` }}>
+      {kinds.length > 1 && <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${kinds.length}, minmax(0, 1fr))` }}>
         {kinds.map(k => (
           <button key={k.key} onClick={() => setKind(k.key)} style={{ ...NOMIN, color: kind === k.key ? k.color : undefined, background: kind === k.key ? k.color + '22' : undefined, borderColor: kind === k.key ? k.color + '99' : undefined }}
             className={`h-[60px] rounded-[16px] border flex flex-col items-center justify-center gap-1 ${kind === k.key ? '' : 'bg-soft border-line text-muted'}`}>
@@ -594,7 +594,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
             <span className={`text-[10px] font-semibold ${kind === k.key ? 'text-dark' : ''}`}>{k.label}</span>
           </button>
         ))}
-      </div>
+      </div>}
 
       <TextField label="Titre" required value={title} onChange={e => { setTitle(e.target.value); setError('') }} placeholder={kind === 'activite' ? 'Astérix avec Minou' : 'Blue Eye Samurai'} />
 

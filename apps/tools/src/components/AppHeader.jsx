@@ -21,13 +21,19 @@ export default function AppHeader({ title, titleExtra, right }) {
           <span className="block w-[14px] h-[2px] rounded-full bg-dark/90" />
           <span className="block w-[20px] h-[2px] rounded-full bg-dark/90" />
         </button>
-        <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2">
-          {typeof title === 'string'
-            ? <h1 className="text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap">{title}</h1>
-            : title}
-          {titleExtra}
-        </div>
-        <div className="ml-auto flex items-center gap-1">
+        {typeof title === 'string' ? (
+          <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2">
+            <h1 className="text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap">{title}</h1>
+            {titleExtra}
+          </div>
+        ) : (
+          // Titre composant (ex. sélecteur Calendrier | Timeline) : centré dans l'espace libre, sans chevaucher les boutons
+          <div className="flex-1 min-w-0 flex items-center justify-center gap-2 px-1">
+            {title}
+            {titleExtra}
+          </div>
+        )}
+        <div className={`${typeof title === 'string' ? 'ml-auto ' : ''}shrink-0 flex items-center gap-1`}>
           {right}
           <NotificationBell notifications={notifications} unreadCount={unreadCount} onOpen={markAllRead} onAcceptShare={acceptShare} onDeclineShare={declineShare} onDelete={deleteNotification} onDeleteAll={deleteAll} />
         </div>

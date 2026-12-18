@@ -12,7 +12,7 @@ import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor
 import { toDateStr } from '../lib/date'
 import { KINDS as TL_KINDS, momentKey, isPastEvent } from '../lib/timeline'
 import AgendaSwitch from '../components/AgendaSwitch'
-import { MomentSheet } from './Timeline'
+import { MomentSheet, KindIcon } from './Timeline'
 
 const TL_COLOR = Object.fromEntries(TL_KINDS.map(k => [k.key, k.color]))
 const DAYS_FR = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
@@ -496,15 +496,31 @@ function BirthdayForm({ initial, defaultDate, userId, onDone }) {
   )
 }
 
+// Type à ajouter : Activité (= événement du calendrier, avec thème), moments de la Timeline, anniversaire
+const ADD_KINDS = [
+  { key: 'event', tl: 'activite', label: 'Activité' },
+  { key: 'film', tl: 'film', label: 'Film' },
+  { key: 'serie', tl: 'serie', label: 'Série' },
+  { key: 'jeu', tl: 'jeu', label: 'Jeu vidéo' },
+  { key: 'livre', tl: 'livre', label: 'Livre' },
+  { key: 'birthday', label: 'Anniversaire' },
+]
+
 function KindSwitch({ value, onChange }) {
   return (
-    <div className="grid grid-cols-3 gap-1 p-1 rounded-full bg-soft border border-line">
-      {[['event', 'Événement'], ['moment', 'Moment'], ['birthday', 'Anniversaire']].map(([k, label]) => (
-        <button key={k} onClick={() => onChange(k)} style={{ minWidth: 0, minHeight: 0 }}
-          className={`h-9 rounded-full text-[13px] font-semibold transition-colors ${value === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>
-          {label}
-        </button>
-      ))}
+    <div className="grid grid-cols-3 gap-1.5">
+      {ADD_KINDS.map(k => {
+        const color = k.tl ? TL_COLOR[k.tl] : BDAY_COLOR
+        const on = value === k.key
+        return (
+          <button key={k.key} onClick={() => onChange(k.key)}
+            style={{ minWidth: 0, minHeight: 0, color: on ? color : undefined, background: on ? color + '22' : undefined, borderColor: on ? color + '99' : undefined }}
+            className={`h-[56px] rounded-[16px] border flex flex-col items-center justify-center gap-1 ${on ? '' : 'bg-soft border-line text-muted'}`}>
+            {k.tl ? <KindIcon kind={k.tl} size={18} /> : <CakeIcon size={18} color="currentColor" strokeWidth={1.9} />}
+            <span className={`text-[11px] font-semibold ${on ? 'text-dark' : ''}`}>{k.label}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -1240,7 +1256,7 @@ export default function Calendar() {
           onClick={openAddEvent}
           className={`w-full h-full bg-primary text-on-primary font-semibold text-[15px] rounded-full ${isCottagecore ? 'cc-border border-2' : ''}`}
         >
-          Ajouter un événement
+          Ajouter
         </button>
         {isCottagecore && <>
           <Mushroom width={26} rotate={-15} style={{ position:'absolute', left:-7, top:-12, zIndex:11, pointerEvents:'none' }} />
@@ -1256,15 +1272,15 @@ export default function Calendar() {
       {showAddEvent && (
         <BottomSheet onClose={() => setShowAddEvent(false)}>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[17px] tracking-tight font-semibold text-dark">{addKind === 'birthday' ? 'Nouvel anniversaire' : addKind === 'moment' ? 'Nouveau moment' : 'Nouvel événement'}</h2>
+            <h2 className="text-[17px] tracking-tight font-semibold text-dark">Ajouter</h2>
           </div>
 
           <KindSwitch value={addKind} onChange={setAddKind} />
 
-          {addKind === 'moment' ? (
+          {['film', 'serie', 'jeu', 'livre'].includes(addKind) ? (
             // Film, série, jeu, livre → Timeline. Une activité se crée comme événement (avec son thème).
-            <MomentSheet embedded user={user} me={profile} moment={{ moment_date: selectedDay ?? today, user_id: user?.id }}
-              kinds={TL_KINDS.filter(k => k.key !== 'activite')}
+            <MomentSheet key={addKind} embedded user={user} me={profile} moment={{ kind: addKind, moment_date: selectedDay ?? today, user_id: user?.id }}
+              kinds={TL_KINDS.filter(k => k.key === addKind)}
               onClose={() => setShowAddEvent(false)} onSaved={() => { setShowAddEvent(false); fetchTimeline() }} />
           ) : addKind === 'birthday' ? (
             <BirthdayForm defaultDate={selectedDay ?? today} userId={user?.id}
@@ -1276,7 +1292,7 @@ export default function Calendar() {
             required
             value={newTitle}
             onChange={e => { setNewTitle(e.target.value); if (titleError) setTitleError('') }}
-            placeholder="Ex : Anniversaire, RDV médecin..."
+            placeholder="Ex : Concert, RDV médecin…"
             error={titleError}
           />
 
@@ -1343,7 +1359,7 @@ export default function Calendar() {
             required
             value={newTitle}
             onChange={e => { setNewTitle(e.target.value); if (titleError) setTitleError('') }}
-            placeholder="Ex : Anniversaire, RDV médecin..."
+            placeholder="Ex : Concert, RDV médecin…"
             error={titleError}
           />
 

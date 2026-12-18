@@ -305,8 +305,8 @@ Ajoutée 2026-12. Tables `pantry_items` (stock du frigo : `name`, `quantity` num
 Version d'avant sauvegardée sur la branche `claude/avant-fusion-calendrier-timeline` (pour revenir en arrière).
 - Un seul onglet dans le menu (« Calendrier », actif aussi sur /timeline). Les routes /calendar et /timeline restent ; le titre du header est un sélecteur `AgendaSwitch` « Calendrier | Timeline » (navigate replace).
 - Un événement passé (`isPastEvent` : fin ou jour unique avant aujourd'hui), à moi ou où je participe, **devient une activité** : dans le panneau du jour, kicker « Activité · thème » + bouton « Compléter l'activité » → `/timeline?from=<id>` ouvre `MomentSheet` pré-rempli (activité, titre, date). Dans la Timeline il apparaît comme activité virtuelle (chip « Du calendrier · à compléter », toucher = compléter).
-- Header : sélecteur au centre, bouton Partager (icône seule) à droite à côté de la cloche (prop `right` d'`AppHeader`).
-- Feuille « Ajouter un événement » du calendrier : Événement / Moment / Anniversaire. « Moment » = `MomentSheet` de Timeline.jsx en mode `embedded`, types Film/Série/Jeu vidéo/Livre seulement (une activité se crée comme événement, avec son thème de couleur).
+- Header : sélecteur centré dans l'espace libre (flex, plus en absolu quand `title` n'est pas une chaîne), bouton Partager (icône seule) à droite via la prop `right` d'`AppHeader` ; la Timeline met un espace vide de même taille pour que le sélecteur ne bouge pas.
+- Ajout fusionné (bouton « Ajouter ») : une grille de 6 types, Activité / Film / Série / Jeu vidéo / Livre / Anniversaire (`ADD_KINDS`). Activité = événement du calendrier, **seul type avec thème de couleur et seul affiché en barre sous les dates**. Film/Série/Jeu/Livre = `MomentSheet` (Timeline.jsx) en mode `embedded` avec un seul type (grille de types masquée).
 - Une fois le moment enregistré (même titre + même date, `momentKey`), l'événement ne s'affiche plus comme carte dans le panneau du jour (seulement dans la ligne Timeline) ni comme virtuel dans la Timeline. Les barres de la grille restent. Pas de SQL, rien n'est supprimé.
 
 ## Page Timeline (`/timeline`)

@@ -781,7 +781,7 @@ export default function Sport() {
                     </p>
                   </div>
                 </button>
-                <div className="flex items-center gap-2 shrink-0">
+                {!sessionDone && <div className="flex items-center gap-2 shrink-0">
                   <button aria-label="Modifier l'exercice" onClick={() => setEditingExercise({ id: exo.id, name: exo.name, muscle: exo.muscle ?? null })} className="shrink-0 w-9 h-9 rounded-full bg-soft flex items-center justify-center min-w-0 min-h-0">
                     <svg width="16" height="17" viewBox="0 0 24 24" fill="rgb(var(--color-accent))">
                       <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
@@ -792,7 +792,7 @@ export default function Sport() {
                       <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
                     </svg>
                   </button>
-                </div>
+                </div>}
               </div>
 
               {/* Visuel de l'exercice (toucher = conseils) */}
@@ -805,14 +805,14 @@ export default function Sport() {
                 <span className="absolute bottom-2.5 right-3 text-[11px] text-muted">{exoIdx + 1} / {dayExercises.length}</span>
               </button>
 
-              {/* Repos : lance le minuteur de récupération */}
-              <div className="px-4 pt-3 pb-2">
+              {/* Repos : lance le minuteur de récupération (pas sur une séance terminée) */}
+              {sessionDone ? <div className="h-3" /> : <div className="px-4 pt-3 pb-2">
                 <button type="button" onClick={() => { primeRestAudio(); startRest() }}
                   className="w-full h-11 rounded-full bg-soft border border-line-strong text-dark text-[14px] font-semibold flex items-center justify-center gap-2" style={{ minWidth: 0, minHeight: 0 }}>
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9.5 2.5h5" /></svg>
                   Lancer le repos
                 </button>
-              </div>
+              </div>}
 
               {/* Column headers */}
               {showHeaders && (
@@ -891,7 +891,7 @@ export default function Sport() {
                     <div className="w-[22px] shrink-0 flex justify-center">
                       {editing
                         ? <CheckCircleOutline onClick={() => handleUpdateSet(exo, set)} disabled={false} />
-                        : <CheckCircleFilled onClick={() => handleUncheckSet(exo, set)} />
+                        : <CheckCircleFilled onClick={sessionDone ? undefined : () => handleUncheckSet(exo, set)} />
                       }
                     </div>
                     <span className="w-6 shrink-0" />
@@ -990,8 +990,8 @@ export default function Sport() {
                 )
               })}
 
-              {/* Ajouter une serie — toujours visible */}
-              <button
+              {/* Ajouter une serie — sauf séance terminée */}
+              {sessionDone ? <div className="h-3" /> : <button
                 onClick={() => setAddingSet(prev => ({
                   ...prev,
                   [exo.id]: [...(prev[exo.id] ?? []), { weight: '', reps: '', duration: '' }]
@@ -1000,7 +1000,7 @@ export default function Sport() {
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-dark))"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" /></svg>
                 Ajouter une série
-              </button>
+              </button>}
             </div>
             </div>
           )
@@ -1020,7 +1020,7 @@ export default function Sport() {
       </main>
 
       {/* Bouton ajouter exercice (pas sur un jour passé) */}
-      {selectedDate >= TODAY && (
+      {selectedDate >= TODAY && !sessionDone && (
       <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
         <div className="flex gap-2 h-full">
           <button

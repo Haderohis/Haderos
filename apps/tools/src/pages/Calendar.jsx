@@ -517,6 +517,7 @@ export default function Calendar() {
   const navigate = useNavigate()
   const [presentielDays, setPresentielDays] = useState(new Set())
   const [birthdays, setBirthdays] = useState([]) // anniversaires (tous, récurrence annuelle)
+  const [trips, setTrips] = useState([]) // voyages du mois (onglet Voyage) : une barre par voyage, sans ses activités
   const [addKind, setAddKind] = useState('event') // 'event' | 'birthday' dans la feuille d'ajout
   const [editingBirthday, setEditingBirthday] = useState(null)
   const [partnerProfiles, setPartnerProfiles] = useState([])
@@ -619,6 +620,18 @@ export default function Calendar() {
     setTimelineDays(by)
   }, [user, currentMonth])
 
+  // Voyages qui touchent le mois affiché (les miens + partagés avec moi, via RLS)
+  const fetchTrips = useCallback(async () => {
+    if (!user) return
+    const year = currentMonth.getFullYear()
+    const month = currentMonth.getMonth()
+    const first = `${year}-${String(month + 1).padStart(2, '0')}-01`
+    const last = `${year}-${String(month + 1).padStart(2, '0')}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, '0')}`
+    const { data, error } = await supabase.from('trips').select('id, user_id, title, countries, start_date, end_date')
+      .lte('start_date', last).gte('end_date', first)
+    setTrips(error ? [] : data ?? []) // table pas encore créée : pas de voyages
+  }, [user, currentMonth])
+
   const fetchBirthdays = useCallback(async () => {
     if (!user) return
     const { data, error } = await supabase.from('calendar_birthdays').select('id, user_id, name, day, month, birth_year')
@@ -689,7 +702,8 @@ export default function Calendar() {
     fetchPresentiel()
     fetchTimeline()
     fetchBirthdays()
-  }, [fetchPartners, fetchEvents, fetchSportDates, fetchPresentiel, fetchTimeline, fetchBirthdays])
+    fetchTrips()
+  }, [fetchPartners, fetchEvents, fetchSportDates, fetchPresentiel, fetchTimeline, fetchBirthdays, fetchTrips])
 
   useEffect(() => {
     if (!user) return
@@ -729,8 +743,10 @@ export default function Calendar() {
     const acts = Object.values(timelineDays).flat()
       .filter(m => m.kind === 'activite' && !evKeys.has(momentKey(m.title, m.moment_date)))
       .map(m => ({ id: 'tl-' + m.id, momentId: m.id, isMoment: true, title: m.title, event_date: m.moment_date, end_date: null, start_time: null, color: themeKey(m.detail), isMine: true, is_shared: false }))
-    return [...events, ...acts]
-  }, [events, timelineDays])
+    // Voyages : une seule barre « Voyage » du départ au retour (les activités du voyage restent dans l'onglet Voyage)
+    const tr = trips.map(t => ({ id: 'trip-' + t.id, tripId: t.id, isTrip: true, title: t.title, countries: t.countries, event_date: t.start_date, end_date: t.end_date > t.start_date ? t.end_date : null, start_time: null, color: 'teal', isMine: true, is_shared: false }))
+    return [...tr, ...events, ...acts]
+  }, [events, timelineDays, trips])
 
   const allBarsPerWeek = useMemo(() => {
     const ds = (d) => `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
@@ -810,7 +826,7 @@ export default function Calendar() {
 
   // Fusion avec la Timeline : un événement passé devient une activité (à compléter, ou déjà complétée → voir).
   const momentByKey = Object.fromEntries(Object.values(timelineDays).flat().map(m => [momentKey(m.title, m.moment_date), m]))
-  const isActivity = (e) => e.isMoment || (isPastEvent(e, today) && (e.isMine || e.is_shared))
+  const isActivity = (e) => !e.isTrip && (e.isMoment || (isPastEvent(e, today) && (e.isMine || e.is_shared)))
   // Moment affiché pour une activité : le vrai moment de la Timeline, sinon un moment « à compléter » tiré de l'événement
   const momentFor = (e) => {
     const m = e.isMoment
@@ -1128,6 +1144,21 @@ export default function Calendar() {
             {selectedEvents.length > 0 && (
               <div className={`flex flex-col gap-3 ${tlLine?.length || sportDetails[selectedDay] ? 'mt-3' : ''}`}>
                 {selectedEvents.map((e) => {
+                  // Voyage : un bloc qui ouvre le voyage
+                  if (e.isTrip) return (
+                    <button key={e.id} onClick={() => navigate(`/travel/${e.tripId}`)} style={{ minWidth: 0, minHeight: 0 }}
+                      className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5 text-left">
+                      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${getEventColor('teal', true, isCottagecore).bar.replace(/[\d.]+\)$/, '0.16)')}, transparent 60%)` }} />
+                      <div className="relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center" style={{ background: getEventColor('teal', true, isCottagecore).bar }}>
+                        <ThemeIcon icon="travel" size={20} />
+                      </div>
+                      <div className="relative flex-1 min-w-0">
+                        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted truncate">Voyage{e.end_date ? ` · ${fmtDateRange(e.event_date, e.end_date)}` : ''}</p>
+                        <p className="mt-0.5 text-[15px] font-semibold tracking-tight text-dark leading-snug">{e.title}</p>
+                      </div>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="relative shrink-0"><path d="M9 18l6-6-6-6" /></svg>
+                    </button>
+                  )
                   // Activité (événement passé ou activité de la Timeline) : même carte que dans la Timeline
                   if (isActivity(e)) {
                     const m = momentFor(e)

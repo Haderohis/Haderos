@@ -672,10 +672,17 @@ function groupSegments(segs) {
 }
 
 function FlightsSheet({ trip, onClose, onSaved, onDoc }) {
+  const needed = Math.max(0, (trip.countries?.length ?? 0) - 1)
   const [journeys, setJourneys] = useState(() => {
     const js = JSON.parse(JSON.stringify(trip.flights ?? []))
     if (!js.length) js.push({ label: 'aller', segments: [emptySegment(trip.start_date)] })
     if (js.length < 2) js.push({ label: 'retour', segments: [emptySegment(trip.end_date)] })
+    // Une correspondance par changement de pays (demande utilisateur), datée avec les dates du pays quitté
+    while (js.length - 2 < needed) {
+      const k = js.length - 1
+      const date = trip.country_dates?.[trip.countries[k - 1]]?.end || trip.country_dates?.[trip.countries[k]]?.start || trip.start_date
+      js.splice(k, 0, { label: 'autre', segments: [emptySegment(date)] })
+    }
     return js.map(j => ({ ...j, mode: j.mode || 'avion', docs: j.docs ?? [], pending: [] }))
   })
   const [active, setActive] = useState(0)
@@ -743,12 +750,15 @@ function FlightsSheet({ trip, onClose, onSaved, onDoc }) {
     const clean = journeys
       .map(({ pending, ...j }) => ({
         ...j,
+        firstDate: j.segments[0]?.date,
         docs: [...j.docs, ...pending.map(p => ({ path: uploaded[p.key], name: p.name }))],
         segments: j.segments.filter(s => s.from.trim() || s.to.trim() || s.number.trim()).map(s => ({ ...s, from: s.from.trim(), to: s.to.trim(), number: s.number.trim() })),
       }))
       // trajets du milieu vides retirés ; l'aller et le retour sont toujours gardés
-      .filter((j, i, all) => j.segments.length || j.docs.length || i === 0 || i === all.length - 1)
-      .map((j, i, all) => ({ ...j, label: journeyLabel(i, all.length), segments: j.segments.length ? j.segments : [emptySegment(i === 0 ? trip.start_date : trip.end_date)] }))
+      // (les correspondances entre pays restent, même vides, pour garder leur place)
+      .filter((j, i, all) => j.segments.length || j.docs.length || i === 0 || i === all.length - 1 || i <= needed)
+      .map((j, i, all) => ({ ...j, label: journeyLabel(i, all.length), segments: j.segments.length ? j.segments : [emptySegment(j.firstDate || (i === 0 ? trip.start_date : trip.end_date))] }))
+      .map(({ firstDate, ...j }) => j)
     const { error: err } = await supabase.from('trips').update({ flights: clean, updated_at: new Date().toISOString() }).eq('id', trip.id)
     if (err) {
       await deleteDocs(Object.values(uploaded))
@@ -781,8 +791,11 @@ function FlightsSheet({ trip, onClose, onSaved, onDoc }) {
         <div className="flex items-center gap-2">
           <span className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: c + '22', color: c }}><Icon name={m.key} size={15} /></span>
           <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, journeys.length)}</p>
-          {/* Aller et retour restent toujours ; seuls les trajets du milieu se retirent */}
-          {ji > 0 && ji < journeys.length - 1 && (
+          {/* Aller, retour et correspondances entre pays restent toujours ; seules les correspondances en plus se retirent */}
+          {ji > 0 && ji <= needed && ji < journeys.length - 1 && (
+            <span className="ml-auto text-[12px] text-muted truncate">{flag(trip.countries[ji - 1])} {countryName(trip.countries[ji - 1])} → {flag(trip.countries[ji])} {countryName(trip.countries[ji])}</span>
+          )}
+          {ji > needed && ji < journeys.length - 1 && (
             <button onClick={() => { setJourneys(js => js.filter((_, i) => i !== ji)); setRemoved(r => [...r, ...j.docs.map(d => d.path)]); setActive(Math.max(0, ji - 1)) }} style={NOMIN} aria-label="Retirer ce trajet"
               className="ml-auto h-8 px-3 rounded-full bg-soft text-[12px] font-semibold"><span style={{ color: CORAL }}>Retirer</span></button>
           )}

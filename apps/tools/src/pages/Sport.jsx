@@ -10,7 +10,7 @@ import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
-import MuscleFigure from '../components/MuscleFigure'
+import MuscleFigure, { MUSCLE_FIGURES } from '../components/MuscleFigure'
 import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES, templatesFromHistory, defaultPlan } from '../components/SportTemplates'
 import ExerciseSuggestions from '../components/ExerciseSuggestions'
 import SportProgress from '../components/SportProgress'
@@ -175,6 +175,23 @@ function CheckCircleOutline({ onClick, disabled }) {
         />
       </svg>
     </button>
+  )
+}
+
+// Jour de récupération déclaré (health_logs.is_recovery) : différent d'une journée vide
+function RecoveryCard() {
+  return (
+    <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-5 flex items-center gap-4">
+      <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(90% 120% at 100% 0%, rgba(127,212,240,0.20), transparent 60%), radial-gradient(80% 100% at 0% 100%, rgba(183,169,247,0.16), transparent 60%)' }} />
+      <div className="relative w-14 h-14 shrink-0 rounded-full flex items-center justify-center" style={{ background: 'rgba(127,212,240,0.16)', color: '#7FD4F0' }}>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
+      </div>
+      <div className="relative flex-1 min-w-0">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: '#7FD4F0' }}>Récupération</p>
+        <p className="text-[20px] font-semibold tracking-tight text-dark leading-tight mt-0.5">Jour de repos</p>
+        <p className="text-[13px] text-muted mt-1">Le corps se reconstruit. Ce jour compte dans ta série.</p>
+      </div>
+    </div>
   )
 }
 
@@ -584,6 +601,13 @@ export default function Sport() {
     ? 'Cette semaine'
     : `${weekStart.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – ${addDays(weekStart, 6).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`
 
+  const carouselRef = useRef(null)
+  const [activeExo, setActiveExo] = useState(0)
+  useEffect(() => { carouselRef.current?.scrollTo({ left: 0 }); setActiveExo(0) }, [selectedDate])
+  const onCarouselScroll = (ev) => {
+    const el = ev.currentTarget
+    setActiveExo(Math.round(el.scrollLeft / (el.clientWidth - 20)))
+  }
   const sessionDone = dayExercises.length > 0 && dayExercises.every(e => e.sport_sets.length > 0 && !(addingSet[e.id]?.length))
 
   return (
@@ -661,8 +685,9 @@ export default function Sport() {
           <div className="h-[120px] rounded-[24px] bg-surface border border-line animate-pulse" />
         )}
 
-        {!loading && dayExercises.length === 0 && (
-          <EmptyState kicker="Jour de repos" title="Aucun exercice" />
+        {!loading && dayExercises.length === 0 && (weekRecovery.has(selectedDate)
+          ? <RecoveryCard />
+          : <EmptyState kicker="Rien de prévu" title="Aucun exercice" />
         )}
 
         {!loading && sessionDone && (
@@ -681,7 +706,12 @@ export default function Sport() {
           </SessionDoneCard>
         )}
 
-        {!loading && dayExercises.map((exo, exoIdx) => {
+        {!loading && dayExercises.length > 0 && (
+        <div className="flex flex-col gap-3">
+        {/* Carrousel : un exercice par écran, glisser pour passer au suivant */}
+        <div ref={carouselRef} onScroll={onCarouselScroll}
+          className="flex items-start overflow-x-auto snap-x snap-mandatory -mx-4 px-4 gap-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {dayExercises.map((exo, exoIdx) => {
           const perf = lastPerfs[exo.name]
           const pendingRows = addingSet[exo.id] ?? []
           const hasSets = exo.sport_sets.length > 0
@@ -735,7 +765,7 @@ export default function Sport() {
           ]
 
           return (
-            <div key={exo.id} className="relative" style={{ zIndex: dayExercises.length - exoIdx }}>
+            <div key={exo.id} className="relative snap-center shrink-0 basis-full" style={{ zIndex: dayExercises.length - exoIdx }}>
               {isCottagecore && DECO[exoIdx % DECO.length]}
             <div className="bg-surface border border-line cc-border rounded-[24px] overflow-hidden">
 
@@ -743,12 +773,6 @@ export default function Sport() {
               <div className="flex items-center justify-between gap-3 p-4">
                 <button type="button" onClick={() => setInfoExercise(exo)} aria-label={`Conseils pour ${exo.name}`} style={{ minWidth: 0, minHeight: 0 }}
                   className="flex items-center gap-3 min-w-0 text-left">
-                  <div className="relative w-11 h-11 shrink-0">
-                    <div className="absolute inset-0 bg-soft rounded-full" />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <MuscleIcon muscleKey={exo.muscle} type={exo.type} size={20} color="rgb(var(--color-dark))" />
-                    </div>
-                  </div>
                   <div className="flex flex-col gap-[3px] min-w-0">
                     <p className="text-[16px] font-semibold tracking-tight text-dark leading-tight break-words">{exo.name}</p>
                     <p className="text-[12px] text-muted">
@@ -769,6 +793,25 @@ export default function Sport() {
                     </svg>
                   </button>
                 </div>
+              </div>
+
+              {/* Visuel de l'exercice (toucher = conseils) */}
+              <button type="button" onClick={() => setInfoExercise(exo)} aria-label={`Conseils pour ${exo.name}`} style={{ minWidth: 0, minHeight: 0 }}
+                className="relative mx-4 h-[190px] w-[calc(100%-2rem)] rounded-[20px] bg-elevated border border-line overflow-hidden flex items-center justify-center">
+                <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(60% 70% at 50% 45%, rgba(183,169,247,0.18), transparent 70%)' }} />
+                {exo.type === 'cardio' || MUSCLE_FIGURES[exo.muscle]
+                  ? <MuscleFigure muscle={exo.type === 'cardio' ? 'cardio' : exo.muscle} full size={176} className="relative" />
+                  : <DumbbellIcon size={64} color="rgb(var(--color-muted))" />}
+                <span className="absolute bottom-2.5 right-3 text-[11px] text-muted">{exoIdx + 1} / {dayExercises.length}</span>
+              </button>
+
+              {/* Repos : lance le minuteur de récupération */}
+              <div className="px-4 pt-3 pb-2">
+                <button type="button" onClick={() => { primeRestAudio(); startRest() }}
+                  className="w-full h-11 rounded-full bg-soft border border-line-strong text-dark text-[14px] font-semibold flex items-center justify-center gap-2" style={{ minWidth: 0, minHeight: 0 }}>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9.5 2.5h5" /></svg>
+                  Lancer le repos
+                </button>
               </div>
 
               {/* Column headers */}
@@ -962,6 +1005,16 @@ export default function Sport() {
             </div>
           )
         })}
+        </div>
+        {dayExercises.length > 1 && (
+          <div className="flex items-center justify-center gap-1.5" aria-hidden="true">
+            {dayExercises.map((e, i) => (
+              <span key={e.id} className={`h-1.5 rounded-full transition-all ${i === activeExo ? 'w-5 bg-dark' : 'w-1.5 bg-line-strong'}`} />
+            ))}
+          </div>
+        )}
+        </div>
+        )}
       </div>
       </div>
       </main>

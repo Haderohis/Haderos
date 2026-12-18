@@ -452,6 +452,9 @@ Liste de souhaits sans notion de tomes ni de partage.
 
 ## Page Sport
 
+- Exercices en **carrousel** (scroll-snap horizontal, un exercice par écran, points sous le carrousel, `activeExo`) : en-tête (nom + Conseils, modifier/supprimer), **visuel** au milieu (`MuscleFigure full`, corps entier avec le muscle en aurore, cœur pour le cardio ; toucher = conseils), bouton **« Lancer le repos »** (`startRest`), puis les séries (modifier/ajouter). Demande utilisateur 2026-12-18.
+- Jour de récupération déclaré (`health_logs.is_recovery`) sans exercice → `RecoveryCard` (lune, « Récupération · Jour de repos »), différent de la journée vide (état vide chrome « Rien de prévu · Aucun exercice »).
+
 - Jour passé sélectionné : les boutons « Ajouter une séance » et « Exercice » sont masqués (on ne peut plus ajouter de séance type ni d'exercice dans le passé ; les séries restent modifiables).
 
 - Fin du minuteur de repos app en arrière-plan (demande utilisateur, Android) : **notification push** programmée côté serveur. `startRest()` → `scheduleRemote()` insère une ligne `rest_alarms` (fire_at) puis appelle la fonction `supabase/functions/rest-alarm` qui attend en tâche de fond (`EdgeRuntime.waitUntil`, max 140 s) puis envoie un push à tous les `push_subscriptions` de l'utilisateur (`npm:web-push`, secrets VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT). « Passer » supprime la ligne = pas de notification. `sw.js` : push `kind: 'rest'` → si l'app est à l'écran, pas de notification (l'app bipe elle-même), sinon notification avec vibration. Autorisation demandée au 1er toucher de validation de série (`primeRestAudio` → `askPushPermission`, `lib/push.js`, clé VAPID publique dans le code). Bip in-app plus fort (carré + compresseur, 3 salves) seulement si l'app est à l'écran à la fin. L'ancienne piste audio silencieuse a été retirée (elle coupait la musique). SQL : `supabase/push_rest_alarm.sql`.

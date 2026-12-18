@@ -121,9 +121,10 @@ export const FLIGHT_LABELS = [
   { key: 'autre', label: 'Vol' },
 ]
 export const flightLabel = (k) => FLIGHT_LABELS.find(f => f.key === k)?.label ?? 'Vol'
-// Nom d'un trajet selon sa place (plus de choix manuel) : 1er = Aller, dernier = Retour, entre les deux = Vol 2, Vol 3…
+// Nom d'un trajet selon sa place (plus de choix manuel) : 1er = Aller, dernier = Retour, entre les deux = Correspondance
 export const journeyLabel = (i, n) => (i === 0 ? 'aller' : i === n - 1 ? 'retour' : 'autre')
-export const journeyTitle = (i, n) => (i === 0 ? 'Aller' : i === n - 1 ? 'Retour' : `Vol ${i + 1}`)
+// Vols du milieu = correspondances entre les pays du voyage (les escales restent à l'intérieur d'un vol)
+export const journeyTitle = (i, n) => (i === 0 ? 'Aller' : i === n - 1 ? 'Retour' : n > 3 ? `Correspondance ${i}` : 'Correspondance')
 
 export const emptySegment = (date, from = '') => ({ from, to: '', date, dep: '', arr_date: date, arr: '', number: '' })
 

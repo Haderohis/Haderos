@@ -186,3 +186,18 @@ export function exerciseGuide(name, muscle, type) {
   const g = GENERIC[type === 'cardio' ? 'cardio' : muscle] ?? GENERIC[type === 'cardio' ? 'cardio' : 'strength']
   return { name, ...g, generic: true }
 }
+
+// Catalogue d'exercices proposés dans l'éditeur de séance type (en plus de ceux déjà faits)
+const CATALOG_MUSCLE = {
+  pectoraux: ['Développé couché', 'Développé incliné', 'Écarté', 'Pompes', 'Dips'],
+  dos: ['Tractions', 'Tirage vertical', 'Rowing barre', 'Rowing haltère', 'Tirage horizontal', 'Soulevé de terre'],
+  epaules: ['Développé militaire', 'Élévations latérales', 'Oiseau', 'Face pull', 'Shrugs'],
+  biceps: ['Curl biceps', 'Curl marteau'],
+  triceps: ['Extension triceps'],
+  jambes: ['Squat', 'Presse à cuisses', 'Fentes', 'Leg curl', 'Leg extension', 'Hip thrust', 'Mollets'],
+  abdos: ['Gainage', 'Crunch', 'Relevé de jambes'],
+}
+export const CATALOG = [
+  ...Object.entries(CATALOG_MUSCLE).flatMap(([muscle, names]) => names.map(name => ({ name, type: 'strength', muscle }))),
+  ...['Course', 'Vélo', 'Rameur', 'Corde à sauter', 'Natation', 'Marche'].map(name => ({ name, type: 'cardio', muscle: null })),
+]

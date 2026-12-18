@@ -1,7 +1,7 @@
 // Liste visible des exercices déjà faits, filtrée par le texte tapé (et un muscle).
 // Remplace les <datalist> / menus flottants, qui ne s'affichent pas bien sur iPhone.
 // Un toucher sélectionne l'exercice (surligné) ; on l'ajoute ensuite avec le bouton « Ajouter ».
-export default function ExerciseSuggestions({ items, query = '', selected = null, muscle = null, onPick, renderIcon, muscleLabel, exclude = [], max = 30 }) {
+export default function ExerciseSuggestions({ items, query = '', selected = null, muscle = null, onPick, renderIcon, muscleLabel, exclude = [], max = 30, fill = false, title = 'Exercices déjà faits' }) {
   const sel = selected?.toLowerCase() ?? null
   // Quand le champ contient l'exercice sélectionné, on garde toute la liste visible
   const q = sel && query.trim().toLowerCase() === sel ? '' : query.trim().toLowerCase()
@@ -17,12 +17,12 @@ export default function ExerciseSuggestions({ items, query = '', selected = null
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-        {q ? 'Exercices correspondants' : 'Exercices déjà faits'}
+        {q ? 'Exercices correspondants' : title}
       </p>
       {list.length === 0 ? (
         <p className="text-[12px] text-muted py-2">{q ? 'Aucun exercice déjà fait ne correspond : il sera créé.' : 'Tous tes exercices sont déjà dans la liste.'}</p>
       ) : (
-        <div className="max-h-[38dvh] overflow-y-auto overscroll-contain -mx-1 px-1 flex flex-col gap-2">
+        <div className={`${fill ? '' : 'max-h-[38dvh] overflow-y-auto overscroll-contain '}-mx-1 px-1 flex flex-col gap-2`}>
           {list.map(e => {
             const on = sel === e.name.toLowerCase()
             return (

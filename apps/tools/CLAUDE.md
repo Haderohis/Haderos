@@ -454,6 +454,7 @@ Liste de souhaits sans notion de tomes ni de partage.
 
 - Exercices en **carrousel** (scroll-snap horizontal, un exercice par écran, points sous le carrousel, `activeExo`) : en-tête (nom + Conseils, modifier/supprimer), **visuel** au milieu (`MuscleFigure full`, corps entier avec le muscle en aurore, cœur pour le cardio ; toucher = conseils), bouton **« Lancer le repos »** (`startRest`), puis les séries (modifier/ajouter). Demande utilisateur 2026-12-18.
 - Séance terminée (`sessionDone` : chaque exercice a au moins une série, rien en attente) = **verrouillée** : pas de modifier/supprimer d'exercice, pas de « Lancer le repos », pas d'« Ajouter une série », séries non modifiables, boutons d'ajout du bas masqués (demande utilisateur).
+- Création/modification de séance type = **page plein écran** (`TemplateEditor`, retour du téléphone = fermer via `useBackClose`, bouton Enregistrer fixé en bas). Filtre par muscle (chips Tous / muscles / Cardio, seulement ceux qui ont des exercices). Liste = exercices déjà faits + catalogue `CATALOG` de `lib/exerciseGuide.js`.
 - Jour de récupération déclaré (`health_logs.is_recovery`) sans exercice → `RecoveryCard` (lune, « Récupération · Jour de repos »), différent de la journée vide (état vide chrome « Rien de prévu · Aucun exercice »).
 
 - Jour passé sélectionné : les boutons « Ajouter une séance » et « Exercice » sont masqués (on ne peut plus ajouter de séance type ni d'exercice dans le passé ; les séries restent modifiables).

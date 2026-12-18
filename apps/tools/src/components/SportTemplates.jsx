@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import BottomSheet from './BottomSheet'
+import { useBackClose } from '../hooks/useBackClose'
 import ExerciseSuggestions from './ExerciseSuggestions'
 
 // Séances types (table sport_templates) : liste à copier dans la journée + éditeur.
@@ -227,6 +228,12 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
   const [exoMuscle, setExoMuscle] = useState(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [filter, setFilter] = useState(null) // null | clé de muscle | 'cardio'
+  // Page plein écran : le retour du téléphone la ferme
+  useBackClose(true, onClose)
+
+  const filtered = suggestions.filter(e => !filter || (filter === 'cardio' ? e.type === 'cardio' : e.type !== 'cardio' && e.muscle === filter))
+  const filterKeys = [...muscles.map(m => m.key), 'cardio'].filter(k => suggestions.some(e => k === 'cardio' ? e.type === 'cardio' : e.muscle === k))
 
   const pushExo = (e) => setExercises(prev => [...prev, { ...defaultPlan(e.type), ...e }])
 
@@ -260,8 +267,15 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
   const muscleLabel = key => muscles.find(m => m.key === key)?.label
 
   return (
-    <BottomSheet onClose={onClose}>
-      <h2 className="text-[20px] font-semibold tracking-tight text-dark">{template?.id ? 'Modifier la séance type' : 'Nouvelle séance type'}</h2>
+    <div className="fixed inset-0 z-50 bg-base flex flex-col" role="dialog" aria-modal="true">
+      <header className="shrink-0 h-[76px] flex items-center gap-3 px-4 glass-header">
+        <button onClick={onClose} className="w-11 h-11 shrink-0 rounded-full bg-surface border border-line flex items-center justify-center text-dark" aria-label="Retour">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
+        <h1 className="flex-1 min-w-0 text-[18px] font-semibold tracking-tight text-dark truncate">{template?.id ? 'Modifier la séance type' : 'Nouvelle séance type'}</h1>
+      </header>
+      <div className="flex-1 overflow-y-auto">
+      <div className="max-w-xl mx-auto px-4 pt-2 pb-28 flex flex-col gap-4">
 
       <input value={name} onChange={e => setName(e.target.value)} placeholder="Nom (ex. Bras)" className={inputCls} />
 
@@ -309,8 +323,22 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
           />
           <button onClick={addExo} disabled={!exoName.trim()} className="h-12 px-4 rounded-full bg-primary text-on-primary text-[13px] font-semibold disabled:opacity-40">Ajouter</button>
         </div>
+        {/* Filtre par muscle */}
+        {filterKeys.length > 1 && (
+          <div className="flex gap-2 overflow-x-auto -mx-3 px-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {[null, ...filterKeys].map(k => (
+              <button key={k ?? 'all'} onClick={() => setFilter(k)} style={{ minWidth: 0, minHeight: 0 }}
+                className={`shrink-0 px-3.5 h-8 rounded-full text-[12px] font-semibold ${filter === k ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}>
+                {k === null ? 'Tous' : k === 'cardio' ? 'Cardio' : muscleLabel(k)}
+              </button>
+            ))}
+          </div>
+        )}
         <ExerciseSuggestions
-          items={suggestions}
+          fill
+          title="Exercices"
+          max={200}
+          items={filtered}
           query={exoName}
           selected={suggestions.some(s => s.name === exoName) ? exoName : null}
           exclude={exercises.map(e => e.name)}
@@ -345,13 +373,6 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
         )}
       </div>
 
-      <button
-        onClick={save}
-        disabled={saving || !name.trim() || !exercises.length}
-        className="h-12 w-full rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40"
-      >
-        {saving ? 'Enregistrement…' : 'Enregistrer'}
-      </button>
       {template?.id && (
         confirmDelete ? (
           <div className="flex gap-2">
@@ -362,7 +383,19 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
           <button onClick={() => setConfirmDelete(true)} className="h-11 text-[13px] font-medium text-[#FF5A5F]">Supprimer cette séance type</button>
         )
       )}
-    </BottomSheet>
+      </div>
+      </div>
+
+      <div className="fixed bottom-4 left-4 right-4 max-w-xl mx-auto">
+        <button
+          onClick={save}
+          disabled={saving || !name.trim() || !exercises.length}
+          className="h-12 w-full rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40"
+        >
+          {saving ? 'Enregistrement…' : `Enregistrer${exercises.length ? ` · ${exercises.length} exercice${exercises.length > 1 ? 's' : ''}` : ''}`}
+        </button>
+      </div>
+    </div>
   )
 }
 

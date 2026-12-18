@@ -11,6 +11,7 @@ import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import MuscleFigure, { MUSCLE_FIGURES } from '../components/MuscleFigure'
+import { CATALOG } from '../lib/exerciseGuide'
 import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES, templatesFromHistory, defaultPlan } from '../components/SportTemplates'
 import ExerciseSuggestions from '../components/ExerciseSuggestions'
 import SportProgress from '../components/SportProgress'
@@ -1077,7 +1078,7 @@ export default function Sport() {
         <TemplateEditor
           template={editingTemplate}
           muscles={MUSCLES}
-          suggestions={allExercises}
+          suggestions={[...allExercises, ...CATALOG.filter(c => !allExercises.some(e => e.name.toLowerCase() === c.name.toLowerCase()))]}
           onSave={saveTemplate}
           onDelete={deleteTemplate}
           onClose={() => setEditingTemplate(null)}

@@ -15,6 +15,7 @@ import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { parseTicket } from '../lib/ticketParse'
 import { loadPlaces, tripGeo } from '../lib/geoPlaces'
+import { Img } from '../lib/photos'
 import { pdfLines, uploadDoc, deleteDocs, getDoc, openPdf, closePdf, syncOfflineDocs } from '../lib/tripDocs'
 import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, countryName, MODES, MODE, ITEM_KINDS, daysBetween, countriesOfDay, flightItemsOfDay, journeyLabel, journeyTitle, journeyMode, JOURNEY_MODES, emptySegment, segmentDuration, layoverMinutes, fmtMinutes } from '../lib/travel'
 
@@ -133,7 +134,7 @@ export default function Trip() {
           <section className="relative overflow-hidden rounded-[24px] bg-surface border border-line">
             {trip.cover && (
               <button onClick={() => setViewer({ src: trip.cover, name: trip.title })} style={NOMIN} className="block w-full" aria-label="Voir la photo">
-                <img src={trip.cover} alt="" className="w-full h-[180px] object-cover"
+                <Img src={trip.cover} alt="" className="w-full h-[180px] object-cover"
                   style={{ maskImage: 'linear-gradient(to bottom, #000 55%, transparent)', WebkitMaskImage: 'linear-gradient(to bottom, #000 55%, transparent)' }} />
               </button>
             )}
@@ -280,7 +281,7 @@ function PhotoStrip({ photos, name, onPhoto }) {
     <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-no-animate>
       {photos.map((p, i) => (
         <button key={i} onClick={(e) => { e.stopPropagation(); onPhoto({ src: p, name: `${name}-${i + 1}` }) }} style={NOMIN} className="shrink-0">
-          <img src={p} alt="" className="w-[72px] h-[72px] object-cover rounded-[12px] border border-line" />
+          <Img src={p} alt="" className="w-[72px] h-[72px] object-cover rounded-[12px] border border-line" />
         </button>
       ))}
     </div>
@@ -493,7 +494,7 @@ function ItemSheet({ user, trip, days, day, kind, item, defaultFrom = '', nextPo
             {photos.map((p, i) => (
               <div key={i} className="relative aspect-square">
                 <button onClick={() => onPhoto({ src: p, name: `${title || 'photo'}-${i + 1}` })} style={NOMIN} className="block w-full h-full">
-                  <img src={p} alt="" className="w-full h-full object-cover rounded-[12px] border border-line" />
+                  <Img src={p} alt="" className="w-full h-full object-cover rounded-[12px] border border-line" />
                 </button>
                 <button onClick={() => setPhotos(ps => ps.filter((_, j) => j !== i))} style={NOMIN} aria-label="Retirer la photo"
                   className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center"><Icon name="close" size={10} /></button>
@@ -1048,7 +1049,7 @@ function LodgingsSheet({ user, trip, days, items, addOne, onClose, onSaved, onPh
                 {l.photos.map((p, pi) => (
                   <div key={pi} className="relative aspect-square">
                     <button onClick={() => onPhoto({ src: p, name: `${l.title || 'logement'}-${pi + 1}` })} style={NOMIN} className="block w-full h-full">
-                      <img src={p} alt="" className="w-full h-full object-cover rounded-[12px] border border-line" />
+                      <Img src={p} alt="" className="w-full h-full object-cover rounded-[12px] border border-line" />
                     </button>
                     <button onClick={() => set(l.key, { photos: l.photos.filter((_, j) => j !== pi) })} style={NOMIN} aria-label="Retirer la photo"
                       className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center"><Icon name="close" size={10} /></button>

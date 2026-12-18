@@ -9,6 +9,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
+import { Img, usePhotoUrl, storePhoto, resizePhoto } from '../lib/photos'
 import { KINDS, momentKey, isPastEvent } from '../lib/timeline'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { TripCard } from '../components/TravelParts'
@@ -47,23 +48,8 @@ function isMissingTable(error) {
   return error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message ?? '')
 }
 
-// Photo réduite (côté le plus long 1000 px, JPEG) stockée en base64 dans timeline_moments.photo
-export function resizePhoto(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    const url = URL.createObjectURL(file)
-    img.onload = () => {
-      const ratio = Math.min(1, 1000 / Math.max(img.width, img.height))
-      const c = document.createElement('canvas')
-      c.width = Math.round(img.width * ratio); c.height = Math.round(img.height * ratio)
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
-      URL.revokeObjectURL(url)
-      resolve(c.toDataURL('image/jpeg', 0.78))
-    }
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')) }
-    img.src = url
-  })
-}
+// Photos : fichiers dans le stockage privé (lib/photos.js) ; resizePhoto ré-exporté pour les anciens imports
+export { resizePhoto }
 
 function fmtDay(ds) {
   return new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
@@ -395,7 +381,7 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
       {!noDot && <span className="absolute -left-[15px] top-1/2 -mt-[4.5px] w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: k.color }} />}
       <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface">
         {m.photo ? (
-          <img src={m.photo} alt="" className="absolute inset-y-0 right-0 w-[48%] h-full object-cover pointer-events-none"
+          <Img src={m.photo} alt="" className="absolute inset-y-0 right-0 w-[48%] h-full object-cover pointer-events-none"
             style={{ maskImage: 'linear-gradient(to left, rgba(0,0,0,.75), transparent)', WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,.75), transparent)' }} />
         ) : (
           <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${k.color}1F, transparent 55%)` }} />
@@ -440,13 +426,18 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
 // Photo plein écran (au-dessus de la feuille) + téléchargement du fichier JPEG.
 export function PhotoViewer({ src, name, onClose }) {
   const fileName = `${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'photo'}.jpg`
-  const download = () => {
+  const url = usePhotoUrl(src) // photo du stockage : lien signé
+  const download = async () => {
+    // lien signé = autre domaine : on passe par un blob pour que le téléchargement garde son nom
+    let href = url, tmp = null
+    if (url && !url.startsWith('data:')) { try { tmp = URL.createObjectURL(await (await fetch(url)).blob()); href = tmp } catch { /* lien direct */ } }
     const a = document.createElement('a')
-    a.href = src
+    a.href = href
     a.download = fileName
     document.body.appendChild(a)
     a.click()
     a.remove()
+    if (tmp) setTimeout(() => URL.revokeObjectURL(tmp), 2000)
   }
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
@@ -455,7 +446,7 @@ export function PhotoViewer({ src, name, onClose }) {
   }, [onClose])
   return createPortal(
     <div className="fixed inset-0 z-[70] bg-black flex items-center justify-center sheet-scrim" onClick={onClose}>
-      <img src={src} alt="" className="max-w-full max-h-full object-contain select-none" style={{ touchAction: 'pinch-zoom' }} onClick={e => e.stopPropagation()} />
+      {url && <img src={url} alt="" className="max-w-full max-h-full object-contain select-none" style={{ touchAction: 'pinch-zoom' }} onClick={e => e.stopPropagation()} />}
       <div className="absolute top-0 inset-x-0 flex items-center justify-between p-4" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
         <button onClick={onClose} style={NOMIN} className="w-11 h-11 rounded-full bg-white/10 backdrop-blur flex items-center justify-center" aria-label="Fermer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -490,7 +481,7 @@ export function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
 
       {m.photo && (
         <button onClick={() => setViewer(true)} style={NOMIN} className="relative block w-full" aria-label="Voir la photo en grand">
-          <img src={m.photo} alt="" className="w-full max-h-[50dvh] object-cover rounded-[20px] border border-line" />
+          <Img src={m.photo} alt="" className="w-full max-h-[50dvh] object-cover rounded-[20px] border border-line" />
           <span className="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full bg-black/55 backdrop-blur flex items-center justify-center">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>
           </span>
@@ -560,7 +551,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
     return (
       <BottomSheet onClose={onClose}>
         <SheetTitle title={moment.title} subtitle={`Partagé par ${displayName(owner)}`} onClose={onClose} />
-        {moment.photo && <img src={moment.photo} alt="" className="w-full rounded-[20px] border border-line" />}
+        {moment.photo && <Img src={moment.photo} alt="" className="w-full rounded-[20px] border border-line" />}
         <MomentCard m={moment} mine={false} profiles={profiles} onOpen={() => {}} />
       </BottomSheet>
     )
@@ -658,7 +649,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
           <FieldLabel>Photo</FieldLabel>
           {photo ? (
             <div className="relative">
-              <img src={photo} alt="" className="w-full max-h-[260px] object-cover rounded-[16px] border border-line" />
+              <Img src={photo} alt="" className="w-full max-h-[260px] object-cover rounded-[16px] border border-line" />
               <button onClick={() => setPhoto(null)} style={NOMIN} aria-label="Retirer la photo"
                 className="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center">
                 <svg width="14" height="14" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.6}><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -672,7 +663,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
                 const f = e.target.files?.[0]; e.target.value = ''
                 if (!f) return
                 setPhotoBusy(true)
-                try { setPhoto(await resizePhoto(f)) } catch { setError('Impossible de lire cette image.') }
+                try { setPhoto(await storePhoto(f)) } catch { setError('Impossible de lire cette image.') }
                 setPhotoBusy(false)
               }} />
             </label>

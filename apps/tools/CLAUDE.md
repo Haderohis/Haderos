@@ -744,3 +744,13 @@ Exporte 4 SVG inline réutilisables : `LeafSmall` · `LeafBig` · `Flower` · `M
 - `public/sw.js` : service worker écrit à la main. Navigations réseau d'abord avec repli sur `index.html` en cache (hors ligne) ; `assets/` et `icons/` en cache d'abord ; rien d'autre (Supabase passe direct). Gère déjà `push` (payload JSON `{ title, body, url, tag }`) et `notificationclick`. Changer `CACHE` pour forcer une purge.
 - `src/lib/pwa.js` : `registerPWA()` (appelé dans `main.jsx`, service worker **uniquement en build prod**) + `useInstallPrompt()` → bouton « Installer l'app » dans le Drawer quand Chrome/Edge propose l'installation. Sur iPhone : Safari → Partager → « Sur l'écran d'accueil ».
 - `.htaccess` : `no-cache` sur `sw.js`, `manifest.webmanifest`, `index.html` pour que les mises à jour arrivent au prochain lancement.
+
+## Photos et stockage
+
+- Demande utilisateur (2026-12-18) : sortir les photos de la base (limite 500 Mo de l'offre gratuite) et afficher la place utilisée dans Paramètres.
+- `lib/photos.jsx` : les photos (Timeline `timeline_moments.photo`, Voyage `trips.cover`, `trip_items.photos`) sont des JPEG dans le bucket Supabase **privé** `photos` (`supabase/photos_storage.sql`), chemin `<id utilisateur>/<uuid>.jpg` ; la table garde `sb:<chemin>`. Les anciennes `data:image/...` s'affichent toujours.
+- Nouvelle photo : `storePhoto(file)` (réduite à 1000 px puis envoyée ; si le bucket n'existe pas encore, repli sur le base64). Affichage : `<Img src>` / `usePhotoUrl(ref)` (liens signés 1 h, demandés par lots, gardés en mémoire). `PhotoViewer` télécharge via un blob. Ne plus utiliser `<img src={photo}>` directement pour ces photos.
+- Lecture autorisée par RLS (`can_read_photo`) : son propre dossier, ou une photo référencée par un moment / voyage / élément de voyage qu'on peut voir. Ajout/suppression : seulement son dossier.
+- Paramètres → « Stockage » (`StorageSection`) : jauges base (500 Mo) et fichiers (1 Go) via la RPC `app_storage_usage()` (toute l'app), bouton « Déplacer mes N photos vers le stockage » (`migrateInlinePhotos`, reprend où il s'est arrêté), puis « Supprimer N photos inutilisées » (`findUnusedPhotos` : fichiers de mon dossier non référencés, de plus d'1 jour). Limites codées en dur `DB_LIMIT` / `FILES_LIMIT`.
+- Pas fait : les pochettes de Collection (petites, 200×280, souvent des URL externes) restent en base64.
+

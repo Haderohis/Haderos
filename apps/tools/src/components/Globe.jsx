@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { geoOrthographic, geoPath, geoGraticule10, geoContains, geoCentroid, geoBounds } from 'd3-geo'
+import { geoOrthographic, geoEquirectangular, geoPath, geoContains, geoCentroid, geoBounds } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { numericToAlpha2 } from '../lib/travel'
 
@@ -19,6 +19,37 @@ function loadWorld() {
   return worldPromise
 }
 
+// Continents en points (style Kaizen) : on dessine les terres sur une petite carte équirectangulaire
+// hors écran, puis on garde les points d'une grille régulière sur la sphère qui tombent sur une terre.
+let dotsCache = null
+function landDots(world) {
+  if (dotsCache) return dotsCache
+  const W = 720, H = 360
+  const c = document.createElement('canvas'); c.width = W; c.height = H
+  const ctx = c.getContext('2d', { willReadFrequently: true })
+  const proj = geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, H / 2])
+  ctx.fillStyle = '#fff'; ctx.beginPath(); geoPath(proj, ctx)({ type: 'FeatureCollection', features: world }); ctx.fill()
+  const px = ctx.getImageData(0, 0, W, H).data
+  const out = []
+  const STEP = 1.35
+  for (let lat = -84; lat <= 84; lat += STEP) {
+    const r = Math.cos(lat * Math.PI / 180)
+    const dl = STEP / Math.max(r, 0.08)
+    for (let lon = -180; lon < 180; lon += dl) {
+      const x = Math.floor((lon + 180) / 360 * W), y = Math.floor((90 - lat) / 180 * H)
+      if (px[(y * W + x) * 4] > 128) {
+        const φ = lat * Math.PI / 180, λ = lon * Math.PI / 180
+        out.push([Math.cos(φ) * Math.cos(λ), Math.cos(φ) * Math.sin(λ), Math.sin(φ), lon, lat])
+      }
+    }
+  }
+  dotsCache = new Float32Array(out.flat())
+  return dotsCache
+}
+
+// Bords haut/bas en fondu quand on zoome (le globe dépasse du cadre)
+const FADE = 'linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent)'
+const AURORA = ['#7FD4F0', '#B7A9F7', '#F3A6C8', '#FF8A4C']
 const MIN_ZOOM = 0.9
 const MAX_ZOOM = 8
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -48,7 +79,7 @@ export default function Globe({ colors = {}, selected = null, focus = null, onPi
     const [lon, lat] = geoCentroid(fc)
     const [[x0, y0], [x1, y1]] = geoBounds(fc)
     const span = Math.max(Math.abs(((x1 - x0) + 360) % 360) || 1, Math.abs(y1 - y0), 6)
-    flyTo([-lon, -lat], clamp(110 / span, 1, 5))
+    flyTo([-lon, -lat], clamp(70 / span, 1, 3.2))
   }, [world, focusKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function flyTo(rot, zoom) {
@@ -70,7 +101,6 @@ export default function Globe({ colors = {}, selected = null, focus = null, onPi
     const st = s.current
     const projection = geoOrthographic().clipAngle(90).precision(0.6)
     const path = geoPath(projection, ctx)
-    const graticule = geoGraticule10()
     let raf = 0, visible = true
 
     const resize = () => {
@@ -89,46 +119,94 @@ export default function Globe({ colors = {}, selected = null, focus = null, onPi
 
     const css = getComputedStyle(document.documentElement)
     const dark = (css.getPropertyValue('--color-dark') || '255 255 255').trim()
+    const isKaizen = (document.documentElement.getAttribute('data-theme') ?? 'kaizen') === 'kaizen'
     const rgb = (a) => `rgb(${dark} / ${a})`
+    const dots = landDots(world)
+    const N = dots.length / 5
+
+    const auroraGrad = (x0, y0, x1, y1, alpha = 1) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1)
+      AURORA.forEach((c, i) => g.addColorStop(i / (AURORA.length - 1), alpha < 1 ? c + Math.round(alpha * 255).toString(16).padStart(2, '0') : c))
+      return g
+    }
 
     const draw = () => {
       const { w, h } = st
+      const cx = w / 2, cy = h / 2
       const r = Math.min(w, h) * 0.42 * st.zoom
-      projection.scale(r).translate([w / 2, h / 2]).rotate(st.rot)
+      projection.scale(r).translate([cx, cy]).rotate(st.rot)
       ctx.clearRect(0, 0, w, h)
 
-      // halo
-      const halo = ctx.createRadialGradient(w / 2, h / 2, r * 0.9, w / 2, h / 2, r * 1.18)
-      halo.addColorStop(0, 'rgba(127,212,240,0.22)'); halo.addColorStop(1, 'rgba(127,212,240,0)')
-      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(w / 2, h / 2, r * 1.18, 0, Math.PI * 2); ctx.fill()
+      // Halo aurore autour du globe (bleu en haut à gauche → orange en bas à droite)
+      ctx.save()
+      ctx.globalAlpha = 0.55
+      const halo = ctx.createRadialGradient(cx, cy, r * 0.96, cx, cy, r * 1.22)
+      halo.addColorStop(0, 'rgba(183,169,247,0.35)'); halo.addColorStop(1, 'rgba(183,169,247,0)')
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, r * 1.22, 0, Math.PI * 2); ctx.fill()
+      ctx.restore()
 
-      // océan
-      const sea = ctx.createRadialGradient(w / 2 - r * 0.35, h / 2 - r * 0.4, r * 0.1, w / 2, h / 2, r)
-      sea.addColorStop(0, rgb(0.10)); sea.addColorStop(1, rgb(0.03))
-      ctx.beginPath(); path({ type: 'Sphere' }); ctx.fillStyle = sea; ctx.fill()
+      // Sphère : noir profond, légèrement plus clair vers la lumière
+      const sea = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.45, r * 0.05, cx, cy, r)
+      if (isKaizen) { sea.addColorStop(0, '#1A1A1E'); sea.addColorStop(0.65, '#0B0B0D'); sea.addColorStop(1, '#050506') }
+      else { sea.addColorStop(0, rgb(0.07)); sea.addColorStop(1, rgb(0.02)) }
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = sea; ctx.fill()
 
-      ctx.beginPath(); path(graticule); ctx.strokeStyle = rgb(0.06); ctx.lineWidth = 0.6; ctx.stroke()
-
+      // Continents en points (face visible seulement, plus petits et plus pâles vers le bord)
+      const [λ0, φ0] = [-st.rot[0] * Math.PI / 180, -st.rot[1] * Math.PI / 180]
+      const vx = Math.cos(φ0) * Math.cos(λ0), vy = Math.cos(φ0) * Math.sin(λ0), vz = Math.sin(φ0)
+      const ds = clamp(r / 160, 0.7, 1.8)
       const { colors: cols, selected: sel } = props.current
+      ctx.fillStyle = rgb(isKaizen ? 0.42 : 0.38)
+      for (let i = 0; i < N; i++) {
+        const o = i * 5
+        const d = dots[o] * vx + dots[o + 1] * vy + dots[o + 2] * vz
+        if (d < 0.04) continue
+        const p = projection([dots[o + 3], dots[o + 4]])
+        if (!p || p[0] < -4 || p[1] < -4 || p[0] > w + 4 || p[1] > h + 4) continue
+        const sz = ds * (0.45 + 0.55 * d)
+        ctx.globalAlpha = 0.25 + 0.75 * d
+        ctx.fillRect(p[0] - sz / 2, p[1] - sz / 2, sz, sz)
+      }
+      ctx.globalAlpha = 1
+
+      // Pays des voyages : remplis (dégradé aurore pour « aurora »), avec un léger halo
       for (const f of world) {
         const c = f.code && cols[f.code]
+        if (!c) continue
         ctx.beginPath(); path(f)
-        ctx.fillStyle = c ? c : rgb(0.16)
-        ctx.fill()
-        ctx.strokeStyle = c ? 'rgba(0,0,0,0.35)' : rgb(0.22)
-        ctx.lineWidth = 0.5
-        ctx.stroke()
+        let fill = c
+        if (c === 'aurora') {
+          // dégradé complet sur chaque pays (bleu → orange en diagonale)
+          const [[x0, y0], [x1, y1]] = path.bounds(f)
+          fill = isFinite(x0) ? auroraGrad(x0, y0, x1, y1) : AURORA[1]
+        }
+        ctx.save()
+        ctx.shadowColor = c === 'aurora' ? 'rgba(183,169,247,0.8)' : c
+        ctx.shadowBlur = 14
+        ctx.globalAlpha = 0.9
+        ctx.fillStyle = fill; ctx.fill()
+        ctx.restore()
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 0.6; ctx.stroke()
       }
+      // Pays touché : liseré blanc
       if (sel) {
         const f = world.find(x => x.code === sel)
-        if (f) { ctx.beginPath(); path(f); ctx.strokeStyle = rgb(0.95); ctx.lineWidth = 1.6; ctx.stroke() }
+        if (f) { ctx.beginPath(); path(f); ctx.strokeStyle = rgb(0.95); ctx.lineWidth = 1.8; ctx.stroke() }
+      }
+      // De près, les frontières des autres pays apparaissent
+      if (st.zoom > 1.8) {
+        ctx.globalAlpha = clamp((st.zoom - 1.8) / 1.5, 0, 1)
+        ctx.beginPath(); for (const f of world) if (!(f.code && cols[f.code])) path(f)
+        ctx.fillStyle = rgb(0.04); ctx.fill()
+        ctx.strokeStyle = rgb(0.18); ctx.lineWidth = 0.5; ctx.stroke()
+        ctx.globalAlpha = 1
       }
 
-      // reflet
-      const shine = ctx.createRadialGradient(w / 2 - r * 0.45, h / 2 - r * 0.5, 0, w / 2 - r * 0.45, h / 2 - r * 0.5, r * 1.1)
-      shine.addColorStop(0, 'rgba(255,255,255,0.10)'); shine.addColorStop(1, 'rgba(255,255,255,0)')
-      ctx.beginPath(); path({ type: 'Sphere' }); ctx.fillStyle = shine; ctx.fill()
-      ctx.strokeStyle = rgb(0.18); ctx.lineWidth = 1; ctx.stroke()
+      // Reflet + contour en dégradé aurore
+      const shine = ctx.createRadialGradient(cx - r * 0.5, cy - r * 0.55, 0, cx - r * 0.5, cy - r * 0.55, r * 1.1)
+      shine.addColorStop(0, 'rgba(255,255,255,0.07)'); shine.addColorStop(1, 'rgba(255,255,255,0)')
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = shine; ctx.fill()
+      ctx.lineWidth = 1.2; ctx.strokeStyle = auroraGrad(cx - r, cy - r, cx + r, cy + r, 0.7); ctx.stroke()
     }
 
     const loop = () => {
@@ -235,11 +313,11 @@ export default function Globe({ colors = {}, selected = null, focus = null, onPi
   return (
     <div ref={wrapRef} className="relative w-full select-none" style={{ height }} data-no-animate>
       {!world && <div className="absolute inset-0 flex items-center justify-center"><div className="w-1/2 aspect-square rounded-full bg-soft animate-pulse" /></div>}
-      <canvas ref={canvasRef} className="block" style={{ touchAction: 'none', cursor: 'grab' }} aria-label="Globe des voyages" role="img" />
+      <canvas ref={canvasRef} className="block" style={{ touchAction: 'none', cursor: 'grab', maskImage: FADE, WebkitMaskImage: FADE }} aria-label="Globe des voyages" role="img" />
       <div className="absolute right-2 bottom-2 flex flex-col gap-1.5">
         {[['+', 1.6, 'Zoomer'], ['−', 1 / 1.6, 'Dézoomer']].map(([l, f, a]) => (
           <button key={l} onClick={() => zoomBy(f)} aria-label={a} style={{ minWidth: 0, minHeight: 0 }}
-            className="w-9 h-9 rounded-full bg-elevated/90 backdrop-blur border border-line text-dark text-[18px] leading-none flex items-center justify-center">{l}</button>
+            className="w-9 h-9 rounded-full bg-black/40 backdrop-blur border border-line-strong text-dark text-[18px] leading-none flex items-center justify-center">{l}</button>
         ))}
       </div>
     </div>

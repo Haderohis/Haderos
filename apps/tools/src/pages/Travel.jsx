@@ -55,7 +55,8 @@ export default function Travel() {
     }
     return out
   }, [trips, today])
-  const colors = useMemo(() => Object.fromEntries(Object.entries(countryStatus).map(([c, st]) => [c, STATUS[st].color])), [countryStatus])
+  // Visité = dégradé aurore (comme les accents de l'app), en cours = orange, prévu = bleu
+  const colors = useMemo(() => Object.fromEntries(Object.entries(countryStatus).map(([c, st]) => [c, st === 'past' ? 'aurora' : STATUS[st].color])), [countryStatus])
 
   const visited = Object.values(countryStatus).filter(s => s !== 'future').length
   const travelDays = trips.filter(t => tripStatus(t, today) !== 'future')
@@ -104,7 +105,7 @@ export default function Travel() {
                 <div className="px-4 pb-4 flex items-center gap-3 flex-wrap">
                   {['past', 'current', 'future'].map(k => (
                     <span key={k} className="flex items-center gap-1.5 text-[12px] text-muted">
-                      <span className="w-2.5 h-2.5 rounded-full" style={{ background: STATUS[k].color }} />
+                      <span className={`w-2.5 h-2.5 rounded-full ${k === 'past' ? 'bg-aurora' : ''}`} style={k === 'past' ? undefined : { background: STATUS[k].color }} />
                       {k === 'past' ? 'Visité' : k === 'current' ? 'En cours' : 'Prévu'}
                     </span>
                   ))}

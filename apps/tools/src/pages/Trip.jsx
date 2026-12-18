@@ -142,7 +142,7 @@ export default function Trip() {
               </div>
             </div>
             <div className="border-t border-line">
-              <Globe colors={Object.fromEntries(trip.countries.map(c => [c, st.color]))} focus={trip.countries} height={220} autoSpin={false} />
+              <Globe colors={Object.fromEntries(trip.countries.map(c => [c, tripStatus(trip) === 'past' ? 'aurora' : st.color]))} focus={trip.countries} height={220} autoSpin={false} />
             </div>
           </section>
 

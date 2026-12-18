@@ -28,6 +28,8 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 | `/calendar` | Calendrier | Oui |
 | `/kitchen` | Cuisine (frigo, courses, repas) | Oui |
 | `/timeline` | Timeline (moments de vie partageables) | Oui |
+| `/travel` | Voyage (globe + frise des voyages, onglet de l'Agenda) | Oui |
+| `/travel/:id` | Détail d'un voyage (jour par jour) | Oui |
 | `/goals` | Liste des objectifs (entrée « Objectifs » du menu) | Oui |
 | `/goals/:id` | Objectif (écran selon le type, ex. Master TFT) | Oui |
 
@@ -82,6 +84,7 @@ supabase/
 ├── kitchen_migration.sql               # Tables pantry_items, shopping_items, meals + RLS
 ├── timeline_migration.sql              # Table timeline_moments + RLS (lecture si partagé)
 ├── timeline_photo.sql                  # ALTER timeline_moments ADD COLUMN photo text
+├── travel_migration.sql                # Tables trips + trip_items (Voyage) + RLS (can_access_trip)
 ├── goals_migration.sql                 # Tables goals + tft_games (objectifs, reviews TFT) + RLS
 ├── goals_riot_sync.sql                 # tft_games : parties importées de Riot (review/rang facultatifs)
 ├── goals_sets_champions.sql            # tft_games.set_number + units (champions), un objectif par type
@@ -321,6 +324,16 @@ Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (
 - Champ « Précision » supprimé du formulaire. Jeu vidéo : coche « Platiné » stockée dans `detail = 'Platine'` (pas de colonne en plus), chip trophée ; cochée, la plateforme est imposée à « PlayStation » et non modifiable (`lockPlatform`, demande utilisateur). Note 0–10 en dégradé de la palette de l’app (`RATING_STOPS` : corail #FF5A5F → #FF8A4C → #F3A6C8 → #B7A9F7 → #7FD4F0, `ratingColor` ; pas de vert/rouge génériques, jugés hors palette) dans le sélecteur, le chip et le détail. Photo du détail : toucher → `PhotoViewer` plein écran (portal, fond noir, pinch-zoom) avec bouton « Télécharger » (lien `download` sur la data URL, nom = titre-date.jpg). **Pas de note pour une activité** (demande utilisateur) : champ masqué, `rating` enregistré à null, jamais affichée.
 - Partage : recherche dans `profiles`, notification `timeline_shared` aux nouvelles personnes.
 - Calendrier : plus de point sur la grille pour les moments (retiré à la demande, 2026-12-18), seulement une ligne grise « TIMELINE · titres » sous le jour sélectionné (→ /timeline). Types/couleurs partagés dans `lib/timeline.js`.
+
+## Page Voyage (`/travel`, 3e onglet de l'Agenda)
+
+Ajoutée 2026-12-18 à la demande de l'utilisateur (il donnera d'autres éléments ensuite).
+- **Globe** `components/Globe.jsx` : canvas + `d3-geo` (projection orthographique) + `world-atlas/countries-110m.json` (chargé en lazy, pays identifiés par code ISO numérique → alpha-2 via `i18n-iso-countries`). Glisser = tourner (inertie), pincer / molette / boutons +/− = zoomer, toucher un pays = `onPick(code)`, `focus` = pivote et zoome sur des pays, rotation lente au repos (`autoSpin`). Couleurs = `--color-dark` du thème. Les très petits pays (Singapour, Malte…) n'existent pas à l'échelle 110m : ils ne se colorent pas.
+- Couleur d'un pays = statut de ses voyages (`STATUS` dans `lib/travel.js`) : en cours `#FF8A4C` > visité `#B7A9F7` > prévu `#7FD4F0`. Toucher un pays coloré = filtre la frise (chip pour effacer).
+- Frise : voyages par année, ordre **chronologique** (plus ancien en haut), `TripCard` (statut, « Dans N jours » / « Jour 3 / 8 », drapeaux, couverture en fondu).
+- Détail `/travel/:id` (`pages/Trip.jsx`) : en-tête (couverture, statut, pays, partage, nb de photos), petit globe centré sur les pays, bande des jours J1…Jn collante, puis pour le jour : logement (peut couvrir plusieurs nuits : `day` → `end_day`), activités et trajets triés par heure puis ordre d'ajout. Trajet = ligne pointillée + mode (`MODES`), départ proposé = dernier lieu du jour. Photos multiples sur chaque élément (`photos text[]`, JPEG base64 réduits par `resizePhoto`), visionneuse `PhotoViewer` (exportée de Timeline.jsx).
+- Tables : `trips` (`title`, `countries text[]` alpha-2, `start_date`, `end_date`, `cover`, `note`, `shared_with uuid[]`) et `trip_items` (`kind` logement|activite|trajet, `day`, `end_day`, `time` texte « 14:30 », `title`, `place`, `to_place`, `mode`, `duration`, `note`, `photos`, `position`). RLS : voyage modifiable par son créateur seul, lisible par `shared_with` ; éléments modifiables par le créateur ET les personnes avec qui il est partagé (`can_access_trip`). Notification `trip_shared` (message simple). Migration `supabase/travel_migration.sql` ; si absente, carte « Tables à créer ».
+- Composants communs (TripSheet, CountryPicker, TripCard, icônes) : `components/TravelParts.jsx`.
 
 ## Page Jeux (`/games`)
 

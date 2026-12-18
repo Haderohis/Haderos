@@ -1,10 +1,11 @@
 import { useNavigate } from 'react-router-dom'
 
-// Onglets de l'espace Agenda (Calendrier, Timeline… et bientôt Voyage).
+// Onglets de l'espace Agenda (Calendrier, Timeline, Voyage).
 // Barre fixée sous le header : ajouter un onglet = une ligne dans AGENDA_TABS.
 export const AGENDA_TABS = [
   { path: '/calendar', label: 'Calendrier' },
   { path: '/timeline', label: 'Timeline' },
+  { path: '/travel', label: 'Voyage' },
 ]
 export const AGENDA_TABS_HEIGHT = 48
 

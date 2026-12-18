@@ -24,7 +24,8 @@ export function isMissingTable(error) {
 export function Icon({ name, size = 16 }) {
   const p = { width: size, height: size, viewBox: '0 0 24 24', ...STROKE }
   switch (name) {
-    case 'plane': case 'avion': return <svg {...p}><path d="M10.5 13.5L3 11l1.5-1.5 8 .5 4.8-4.8a2.1 2.1 0 0 1 3 3L15.5 13l.5 8L14.5 22.5 12 15" /><path d="M7 17l-2 .5L4 16" /></svg>
+    // avion vu de dessus (dessin Lucide « plane », licence ISC)
+    case 'plane': case 'avion': return <svg {...p}><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" /></svg>
     case 'bed': case 'logement': return <svg {...p}><path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5" /><circle cx="7" cy="11" r="1.8" /></svg>
     case 'activite': return <svg {...p}><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
     case 'marche': return <svg {...p}><circle cx="13" cy="4.5" r="1.8" /><path d="M10 21l2-6-2.5-2.5L11 8l3 3 3 1M9.5 12.5L7 14M14 15l2 6" /></svg>

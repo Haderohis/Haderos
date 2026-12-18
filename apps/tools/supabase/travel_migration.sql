@@ -71,3 +71,10 @@ create policy trip_items_all on public.trip_items
   for all using (public.can_access_trip(trip_id)) with check (public.can_access_trip(trip_id));
 
 create index if not exists trip_items_trip_idx on public.trip_items (trip_id, day);
+
+-- Vols et dates de chaque pays (aussi dans travel_flights.sql)
+
+-- [{ label: 'aller'|'retour'|'autre', segments: [{ from, to, date, dep, arr_date, arr, number, airline }] }]
+alter table public.trips add column if not exists flights jsonb not null default '[]';
+-- { "PT": { "start": "2026-12-15", "end": "2026-12-18" }, "ES": { … } }
+alter table public.trips add column if not exists country_dates jsonb not null default '{}';

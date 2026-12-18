@@ -966,7 +966,8 @@ export default function Sport() {
       </div>
       </main>
 
-      {/* Bouton ajouter exercice */}
+      {/* Bouton ajouter exercice (pas sur un jour passé) */}
+      {selectedDate >= TODAY && (
       <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
         <div className="flex gap-2 h-full">
           <button
@@ -997,6 +998,7 @@ export default function Sport() {
           <LeafSmall  width={14} rotate={60}  style={{ position:'absolute', left:'45%', bottom:-8,  zIndex:11, pointerEvents:'none' }} />
         </>}
       </div>
+      )}
 
       {infoExercise && <ExerciseInfoSheet exo={infoExercise} onClose={() => setInfoExercise(null)} />}
       {streakModal && <StreakModal before={streakModal.before} after={streakModal.after} onClose={() => setStreakModal(null)} />}

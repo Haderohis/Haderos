@@ -479,7 +479,7 @@ function DaySelect({ label, value, options, onChange }) {
   )
 }
 
-// ─── Vols (avec escales) ───────────────────────────────────────────────────
+// ─── Vols (avec correspondances) ───────────────────────────────────────────────────
 
 const filled = (j) => j.segments.some(sg => sg.from || sg.to || sg.number)
 
@@ -496,7 +496,7 @@ function FlightsCard({ trip, canEdit, onEdit }) {
         <span className="relative flex-1 min-w-0">
           <span className="block text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: c }}>Étape 1</span>
           <span className="block text-[16px] font-semibold tracking-tight text-dark">Ajoute tes vols</span>
-          <span className="block text-[12px] text-muted">Aller, retour et escales</span>
+          <span className="block text-[12px] text-muted">Aller, retour et correspondances</span>
         </span>
         <span className="relative text-muted"><Icon name="plus" size={18} /></span>
       </button>
@@ -519,14 +519,14 @@ function FlightsCard({ trip, canEdit, onEdit }) {
               <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, all.length)}</p>
               <p className="text-[12px] text-muted">
                 {new Date(segs[0].date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}
-                {segs.length > 1 ? ` · ${segs.length - 1} escale${segs.length > 2 ? 's' : ''}` : ' · direct'}{total && ` · ${total}`}
+                {segs.length > 1 ? ` · ${segs.length - 1} correspondance${segs.length > 2 ? "s" : ""}` : ' · direct'}{total && ` · ${total}`}
               </p>
             </div>
             {segs.map((sg, si) => (
               <div key={si} className="flex flex-col gap-2">
                 {si > 0 && (
                   <p className="text-[12px] text-muted flex items-center gap-1.5 pl-1">
-                    <Icon name="clock" size={12} />Escale à {segs[si - 1].to || '…'}{fmtMinutes(layoverMinutes(segs[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(segs[si - 1], sg))}`}
+                    <Icon name="clock" size={12} />Correspondance à {segs[si - 1].to || '…'}{fmtMinutes(layoverMinutes(segs[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(segs[si - 1], sg))}`}
                   </p>
                 )}
                 <div className="rounded-[16px] bg-soft border border-line p-3 flex items-center gap-3">
@@ -589,7 +589,7 @@ function FlightsSheet({ trip, onClose, onSaved }) {
   const input = 'bg-elevated border border-line rounded-[10px] h-10 px-3 text-[13px] text-dark outline-none w-full min-w-0 placeholder:text-accent'
   return (
     <BottomSheet onClose={onClose}>
-      <SheetTitle title="Vols" subtitle="Ajoute chaque vol ; une escale = un vol de plus dans le même trajet." onClose={onClose} />
+      <SheetTitle title="Vols" subtitle="Aller, retour et correspondances" onClose={onClose} />
       {journeys.map((j, ji) => (
         <div key={ji} className="rounded-[20px] border border-line bg-surface p-3 flex flex-col gap-3">
           <div className="flex items-center gap-2">
@@ -605,7 +605,7 @@ function FlightsSheet({ trip, onClose, onSaved }) {
             <div key={si} className="flex flex-col gap-2">
               {si > 0 && (
                 <p className="text-[12px] font-medium flex items-center gap-1.5" style={{ color: ITEM_KINDS.trajet.color }}>
-                  <Icon name="clock" size={12} />Escale à {j.segments[si - 1].to || '…'}{fmtMinutes(layoverMinutes(j.segments[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(j.segments[si - 1], sg))}`}
+                  <Icon name="clock" size={12} />Correspondance à {j.segments[si - 1].to || '…'}{fmtMinutes(layoverMinutes(j.segments[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(j.segments[si - 1], sg))}`}
                 </p>
               )}
               <div className="rounded-[16px] bg-soft p-3 flex flex-col gap-2">
@@ -637,7 +637,7 @@ function FlightsSheet({ trip, onClose, onSaved }) {
           ))}
           <button onClick={() => update(ji, x => { const last = x.segments[x.segments.length - 1]; x.segments.push(emptySegment(last.arr_date || last.date, last.to)); return x })}
             className="h-10 rounded-full border border-dashed border-line-strong text-[13px] font-semibold text-muted flex items-center justify-center gap-1.5">
-            <Icon name="plus" size={14} />Ajouter une escale
+            <Icon name="plus" size={14} />Ajouter une correspondance
           </button>
         </div>
       ))}

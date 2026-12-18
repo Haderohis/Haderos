@@ -12,7 +12,7 @@ import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor
 import { toDateStr } from '../lib/date'
 import { KINDS as TL_KINDS, momentKey, isPastEvent } from '../lib/timeline'
 import AgendaSwitch from '../components/AgendaSwitch'
-import { MomentSheet, KindIcon } from './Timeline'
+import { MomentSheet, MomentCard, MomentDetail, KindIcon } from './Timeline'
 
 const TL_COLOR = Object.fromEntries(TL_KINDS.map(k => [k.key, k.color]))
 const DAYS_FR = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
@@ -581,6 +581,7 @@ export default function Calendar() {
   const [addKind, setAddKind] = useState('event') // 'event' | 'birthday' dans la feuille d'ajout
   const [editingBirthday, setEditingBirthday] = useState(null)
   const [partnerProfiles, setPartnerProfiles] = useState([])
+  const [momentView, setMomentView] = useState(null) // { mode: 'detail'|'edit', moment } activité ouverte depuis le panneau du jour
   const [showAddEvent, setShowAddEvent] = useState(false)
   const [showShare, setShowShare] = useState(false)
 
@@ -670,7 +671,7 @@ export default function Calendar() {
     const last = `${year}-${String(month + 1).padStart(2, '0')}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, '0')}`
     const { data, error } = await supabase
       .from('timeline_moments')
-      .select('id, user_id, title, kind, moment_date')
+      .select('*')
       .gte('moment_date', first)
       .lte('moment_date', last)
     if (error) { setTimelineDays({}); return } // table pas encore créée
@@ -871,12 +872,12 @@ export default function Calendar() {
   // Fusion avec la Timeline : un événement passé devient une activité (à compléter, ou déjà complétée → voir).
   const momentByKey = Object.fromEntries(Object.values(timelineDays).flat().map(m => [momentKey(m.title, m.moment_date), m]))
   const isActivity = (e) => e.isMoment || (isPastEvent(e, today) && (e.isMine || e.is_shared))
-  const activityAction = (e) => {
-    if (!isActivity(e)) return undefined
-    const m = e.isMoment ? { id: e.momentId } : momentByKey[momentKey(e.title, e.event_date)]
-    return m
-      ? { label: 'Voir dans la Timeline', onClick: () => navigate(`/timeline?moment=${m.id}`) }
-      : { label: 'Compléter l’activité', plus: true, onClick: () => navigate(`/timeline?from=${e.id}`) }
+  // Moment affiché pour une activité : le vrai moment de la Timeline, sinon un moment « à compléter » tiré de l'événement
+  const momentFor = (e) => {
+    const m = e.isMoment
+      ? Object.values(timelineDays).flat().find(x => x.id === e.momentId)
+      : momentByKey[momentKey(e.title, e.event_date)]
+    return m ?? { id: 'ev-' + e.id, fromEvent: e, kind: 'activite', title: e.title, moment_date: e.event_date, user_id: user?.id, shared_with: [] }
   }
   const selectedEvents = selectedDay
     ? calEvents
@@ -955,6 +956,7 @@ export default function Calendar() {
     await supabase.from('calendar_events').delete().eq('id', id)
   }
 
+  const tlProfiles = Object.fromEntries(partnerProfiles.map(p => [p.id, p]))
   const hasPartner = partnerProfiles.length > 0
   const partnerFirstName = partnerProfiles[0]?.first_name || partnerProfiles[0]?.display_name || ''
   const partnerUserId = partnerProfiles[0]?.id ?? null
@@ -1186,10 +1188,17 @@ export default function Calendar() {
             {selectedEvents.length > 0 && (
               <div className={`flex flex-col gap-3 ${tlLine?.length || sportDetails[selectedDay] ? 'mt-3' : ''}`}>
                 {selectedEvents.map((e) => {
+                  // Activité (événement passé ou activité de la Timeline) : même carte que dans la Timeline
+                  if (isActivity(e)) {
+                    const m = momentFor(e)
+                    return (
+                      <MomentCard key={e.id} m={m} mine={m.user_id === user?.id} profiles={tlProfiles} noDot
+                        onOpen={() => setMomentView({ mode: m.fromEvent ? 'edit' : 'detail', moment: m })} />
+                    )
+                  }
                   if (!isCottagecore) return (
                     <EventCard key={e.id} e={e} color={getEventColor(e.color, e.isMine, false).bar} partnerFirstName={partnerFirstName}
-                      onEdit={() => openEditEvent(e)} onDelete={() => handleDeleteEvent(e.id)}
-                      activity={isActivity(e)} action={activityAction(e)} />
+                      onEdit={() => openEditEvent(e)} onDelete={() => handleDeleteEvent(e.id)} />
                   )
                   const decoIdx = parseInt(String(e.id).replace(/-/g, '').slice(-2), 16) % 4
                   return (
@@ -1285,6 +1294,15 @@ export default function Calendar() {
           <Flower width={14} rotate={-40} style={{ position:'absolute', right:16, bottom:-6, zIndex:11, pointerEvents:'none' }} />
         </>}
       </div>
+
+      {momentView?.mode === 'detail' && (
+        <MomentDetail m={momentView.moment} mine={momentView.moment.user_id === user?.id} profiles={tlProfiles}
+          onClose={() => setMomentView(null)} onEdit={() => setMomentView({ mode: 'edit', moment: momentView.moment })} />
+      )}
+      {momentView?.mode === 'edit' && (
+        <MomentSheet user={user} me={profile} moment={momentView.moment} profiles={tlProfiles}
+          onClose={() => setMomentView(null)} onSaved={() => { setMomentView(null); fetchTimeline() }} />
+      )}
 
       {/* BottomSheet : Ajouter un événement */}
       {showAddEvent && (

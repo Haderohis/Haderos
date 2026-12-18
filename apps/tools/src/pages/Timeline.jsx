@@ -370,13 +370,13 @@ function Chip({ children, style, className = '' }) {
   return <span style={style} className={`h-7 px-2.5 rounded-full bg-soft border border-line text-[12px] text-dark flex items-center gap-1.5 shrink-0 ${className}`}>{children}</span>
 }
 
-function MomentCard({ m, mine, profiles, onOpen }) {
+export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
   const k = KIND[m.kind] ?? KIND.activite
   const others = mine ? (m.shared_with ?? []).map(id => profiles[id]).filter(Boolean) : [profiles[m.user_id]].filter(Boolean)
   return (
     <div className="relative">
       {/* point sur la frise */}
-      <span className="absolute -left-[15px] top-1/2 -mt-[4.5px] w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: k.color }} />
+      {!noDot && <span className="absolute -left-[15px] top-1/2 -mt-[4.5px] w-[9px] h-[9px] rounded-full border-2 border-base" style={{ background: k.color }} />}
       <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface">
         {m.photo ? (
           <img src={m.photo} alt="" className="absolute inset-y-0 right-0 w-[48%] h-full object-cover pointer-events-none"
@@ -454,7 +454,7 @@ function PhotoViewer({ src, name, onClose }) {
   )
 }
 
-function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
+export function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
   const k = KIND[m.kind] ?? KIND.activite
   const others = mine ? (m.shared_with ?? []).map(id => profiles[id]).filter(Boolean) : []
   const owner = profiles[m.user_id]

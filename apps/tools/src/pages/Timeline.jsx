@@ -10,7 +10,9 @@ import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { KINDS, momentKey, isPastEvent } from '../lib/timeline'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router-dom'
+import { TripCard } from '../components/TravelParts'
+import { countryName } from '../lib/travel'
 import AgendaSwitch from '../components/AgendaSwitch'
 import { ThemePicker, themeKey } from '../lib/eventThemes'
 
@@ -106,7 +108,9 @@ export default function Timeline() {
   const [year, setYear] = useState(new Date().getFullYear())
   const [sheet, setSheet] = useState(null) // null | { mode: 'detail'|'edit', moment? }
   const [pastEvents, setPastEvents] = useState([]) // événements passés du calendrier (deviennent des activités)
+  const [trips, setTrips] = useState([]) // voyages (onglet Voyage) : un seul bloc par voyage, sans ses activités
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
 
   const load = useCallback(async () => {
     if (!user) return
@@ -126,7 +130,10 @@ export default function Timeline() {
       .select('id, user_id, title, event_date, end_date, start_time, is_shared, color')
       .lt('event_date', today)
     setPastEvents((evs ?? []).filter(e => isPastEvent(e, today) && (e.user_id === user.id || e.is_shared)))
-    const ids = [...new Set(list.flatMap(m => [m.user_id, ...(m.shared_with ?? [])]).filter(id => id !== user.id))]
+    const { data: ts, error: te } = await supabase.from('trips').select('*')
+    const tripList = te ? [] : ts ?? [] // table pas encore créée : pas de voyages
+    setTrips(tripList)
+    const ids = [...new Set([...list.flatMap(m => [m.user_id, ...(m.shared_with ?? [])]), ...tripList.flatMap(t => [t.user_id, ...(t.shared_with ?? [])])].filter(id => id !== user.id))]
     if (ids.length) {
       const { data: ps } = await supabase.from('profiles').select('id, first_name, last_name, display_name').in('id', ids)
       setProfiles(Object.fromEntries((ps ?? []).map(p => [p.id, p])))
@@ -142,8 +149,10 @@ export default function Timeline() {
     const virtual = pastEvents
       .filter(e => !done.has(momentKey(e.title, e.event_date)))
       .map(e => ({ id: 'ev-' + e.id, fromEvent: e, kind: 'activite', title: e.title, moment_date: e.event_date, user_id: user?.id, shared_with: [], created_at: '' }))
-    return [...moments, ...virtual].sort((a, b) => b.moment_date.localeCompare(a.moment_date) || String(b.created_at).localeCompare(String(a.created_at)))
-  }, [moments, pastEvents, user])
+    // Voyages : un bloc à la date de départ (pas les activités du voyage)
+    const tripMoments = trips.map(t => ({ id: 'trip-' + t.id, isTrip: true, trip: t, kind: 'voyage', title: t.title, moment_date: t.start_date, end_date: t.end_date, user_id: t.user_id, shared_with: t.shared_with ?? [], created_at: t.created_at ?? '' }))
+    return [...moments, ...virtual, ...tripMoments].sort((a, b) => b.moment_date.localeCompare(a.moment_date) || String(b.created_at).localeCompare(String(a.created_at)))
+  }, [moments, pastEvents, trips, user])
 
   // Ouverture directe depuis le calendrier : /timeline?from=<id de l'événement>
   useEffect(() => {
@@ -160,6 +169,13 @@ export default function Timeline() {
   const filtered = useMemo(() => {
     const q = norm(query.trim())
     return allMoments.filter(m => {
+      if (m.isTrip) {
+        // un voyage compte pour chaque année qu'il touche, et pour chacun de ses jours
+        if (m.moment_date.slice(0, 4) > String(year) || m.end_date.slice(0, 4) < String(year)) return false
+        if (kind !== 'all') return false
+        if (day && (day < m.moment_date || day > m.end_date)) return false
+        return !q || [m.title, ...(m.trip.countries ?? []).map(countryName)].some(t => norm(t).includes(q))
+      }
       if (!m.moment_date.startsWith(String(year))) return false // seulement l'année affichée
       if (kind !== 'all' && m.kind !== kind) return false
       if (day && m.moment_date !== day) return false
@@ -179,7 +195,7 @@ export default function Timeline() {
     return groups
   }, [filtered])
 
-  const yearMoments = allMoments.filter(m => m.moment_date.startsWith(String(year)))
+  const yearMoments = allMoments.filter(m => !m.isTrip && m.moment_date.startsWith(String(year)))
   const counts = Object.fromEntries(KINDS.map(k => [k.key, yearMoments.filter(m => m.kind === k.key).length]))
 
   return (
@@ -234,7 +250,9 @@ export default function Timeline() {
                     </div>
                       <div className="relative flex flex-col gap-3 pl-4">
                         <span className="absolute left-[5px] top-2 bottom-2 w-px bg-line-strong" />
-                        {g.items.map(m => (
+                        {g.items.map(m => m.isTrip ? (
+                          <TripCard key={m.id} t={m.trip} mine={m.user_id === user.id} profiles={profiles} onOpen={() => navigate(`/travel/${m.trip.id}`)} />
+                        ) : (
                           <MomentCard key={m.id} m={m} mine={m.user_id === user.id} profiles={profiles}
                             onOpen={() => setSheet({ mode: m.fromEvent ? 'edit' : 'detail', moment: m })} />
                         ))}

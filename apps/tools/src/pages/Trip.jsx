@@ -481,8 +481,11 @@ function DaySelect({ label, value, options, onChange }) {
 
 // ─── Vols (avec escales) ───────────────────────────────────────────────────
 
+const filled = (j) => j.segments.some(sg => sg.from || sg.to || sg.number)
+
 function FlightsCard({ trip, canEdit, onEdit }) {
-  const flights = trip.flights ?? []
+  const all = trip.flights ?? []
+  const flights = all.filter(filled)
   const c = ITEM_KINDS.trajet.color
   if (!flights.length) {
     if (!canEdit) return null
@@ -505,14 +508,15 @@ function FlightsCard({ trip, canEdit, onEdit }) {
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] flex items-center gap-1.5" style={{ color: c }}><Icon name="avion" size={13} />Vols</p>
         {canEdit && <button onClick={onEdit} style={NOMIN} aria-label="Modifier les vols" className="w-8 h-8 rounded-full bg-elevated border border-line flex items-center justify-center text-dark"><Icon name="edit" size={14} /></button>}
       </div>
-      {flights.map((j, ji) => {
+      {flights.map((j) => {
+        const ji = all.indexOf(j)
         const segs = j.segments
         const total = segs.length && segs[0].dep && segs[segs.length - 1].arr
           ? fmtMinutes(segmentDuration({ date: segs[0].date, dep: segs[0].dep, arr_date: segs[segs.length - 1].arr_date || segs[segs.length - 1].date, arr: segs[segs.length - 1].arr })) : ''
         return (
           <div key={ji} className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2">
-              <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, flights.length)}</p>
+              <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, all.length)}</p>
               <p className="text-[12px] text-muted">
                 {new Date(segs[0].date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}
                 {segs.length > 1 ? ` · ${segs.length - 1} escale${segs.length > 2 ? 's' : ''}` : ' · direct'}{total && ` · ${total}`}
@@ -549,9 +553,12 @@ function FlightsCard({ trip, canEdit, onEdit }) {
 }
 
 function FlightsSheet({ trip, onClose, onSaved }) {
-  const [journeys, setJourneys] = useState(() => trip.flights?.length
-    ? JSON.parse(JSON.stringify(trip.flights))
-    : [{ label: 'aller', segments: [emptySegment(trip.start_date)] }, { label: 'retour', segments: [emptySegment(trip.end_date)] }])
+  const [journeys, setJourneys] = useState(() => {
+    const js = JSON.parse(JSON.stringify(trip.flights ?? []))
+    if (!js.length) js.push({ label: 'aller', segments: [emptySegment(trip.start_date)] })
+    if (js.length < 2) js.push({ label: 'retour', segments: [emptySegment(trip.end_date)] })
+    return js
+  })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -566,8 +573,9 @@ function FlightsSheet({ trip, onClose, onSaved }) {
   const save = async () => {
     const clean = journeys
       .map(j => ({ ...j, segments: j.segments.filter(s => s.from.trim() || s.to.trim() || s.number.trim()).map(s => ({ ...s, from: s.from.trim(), to: s.to.trim(), number: s.number.trim() })) }))
-      .filter(j => j.segments.length)
-      .map((j, i, all) => ({ ...j, label: journeyLabel(i, all.length) }))
+      // vols du milieu vides retirés ; l'aller et le retour sont toujours gardés
+      .filter((j, i, all) => j.segments.length || i === 0 || i === all.length - 1)
+      .map((j, i, all) => ({ ...j, label: journeyLabel(i, all.length), segments: j.segments.length ? j.segments : [emptySegment(i === 0 ? trip.start_date : trip.end_date)] }))
     setSaving(true)
     const { error: err } = await supabase.from('trips').update({ flights: clean, updated_at: new Date().toISOString() }).eq('id', trip.id)
     if (err) {
@@ -587,7 +595,8 @@ function FlightsSheet({ trip, onClose, onSaved }) {
           <div className="flex items-center gap-2">
             <span className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: ITEM_KINDS.trajet.color + '22', color: ITEM_KINDS.trajet.color }}><Icon name="avion" size={15} /></span>
             <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, journeys.length)}</p>
-            {journeys.length > 1 && (
+            {/* Aller et retour restent toujours ; seuls les vols du milieu se retirent */}
+            {ji > 0 && ji < journeys.length - 1 && (
               <button onClick={() => setJourneys(js => js.filter((_, i) => i !== ji))} style={NOMIN} aria-label="Retirer ce trajet"
                 className="ml-auto h-8 px-3 rounded-full bg-soft text-[12px] font-semibold" ><span style={{ color: CORAL }}>Retirer</span></button>
             )}

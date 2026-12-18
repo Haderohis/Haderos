@@ -141,7 +141,7 @@ export function flightItemsOfDay(t, ds) {
   const out = []
   const n = (t.flights ?? []).length
   ;(t.flights ?? []).forEach((j, ji) => j.segments.forEach((s, si) => {
-    if (s.date !== ds) return
+    if (s.date !== ds || !(s.from || s.to || s.number)) return
     const d = segmentDuration(s)
     out.push({
       id: `flight-${ji}-${si}`, flight: true, kind: 'trajet', mode: 'avion', day: ds, time: s.dep || null,

@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { Fragment, useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
@@ -9,9 +10,12 @@ import { TripSheet, StatusChip, Icon, SheetTitle, PhotoInput, NOMIN, CORAL, isMi
 import { PhotoViewer } from './Timeline'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
+import { useBackClose } from '../hooks/useBackClose'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
-import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, countryName, MODES, MODE, ITEM_KINDS, daysBetween, countriesOfDay, flightItemsOfDay, journeyLabel, journeyTitle, emptySegment, segmentDuration, layoverMinutes, fmtMinutes } from '../lib/travel'
+import { parseTicket } from '../lib/ticketParse'
+import { pdfLines, uploadDoc, deleteDocs, getDoc, openPdf, closePdf, syncOfflineDocs } from '../lib/tripDocs'
+import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, countryName, MODES, MODE, ITEM_KINDS, daysBetween, countriesOfDay, flightItemsOfDay, journeyLabel, journeyTitle, journeyMode, JOURNEY_MODES, emptySegment, segmentDuration, layoverMinutes, fmtMinutes } from '../lib/travel'
 
 // Détail d'un voyage : en-tête (pays, dates, statut), globe centré sur ses pays,
 // puis jour par jour : logement de la nuit, activités et trajets (avec photos).
@@ -33,6 +37,7 @@ export default function Trip() {
   const [viewer, setViewer] = useState(null)
   const [flightsOpen, setFlightsOpen] = useState(false)
   const [lodgingsOpen, setLodgingsOpen] = useState(null) // null | { add? }
+  const [docView, setDocView] = useState(null) // billet affiché
   const [params, setParams] = useSearchParams()
   const stripRef = useRef(null)
 
@@ -42,6 +47,7 @@ export default function Trip() {
     if (isMissingTable(error)) { setState('missing'); return }
     if (!t) { setState('notfound'); return }
     setTrip(t)
+    syncOfflineDocs(t) // billets des trajets proches gardés sur l'appareil pour le jour J
     const { data: its } = await supabase.from('trip_items').select('*').eq('trip_id', id).order('day').order('position')
     setItems(its ?? [])
     const ids = [...new Set([t.user_id, ...(t.shared_with ?? [])].filter(x => x !== user.id))]
@@ -157,7 +163,7 @@ export default function Trip() {
             </div>
           </section>
 
-          <FlightsCard trip={trip} canEdit={mine} onEdit={() => setFlightsOpen(true)} />
+          <FlightsCard key={trip.updated_at} trip={trip} canEdit={mine} onEdit={() => setFlightsOpen(true)} onDoc={setDocView} today={today} />
           <LodgingsCard trip={trip} days={days} items={items} onOpen={() => setLodgingsOpen({})} onAdd={() => setLodgingsOpen({ add: true })} onPhoto={setViewer} />
 
           {/* Bande des jours */}
@@ -200,7 +206,7 @@ export default function Trip() {
               ) : (
                 <div className="flex flex-col">
                   {rest.map(it => it.kind === 'trajet'
-                    ? <TransferRow key={it.id} item={it} onOpen={() => it.flight ? (mine && setFlightsOpen(true)) : setItemSheet({ kind: 'trajet', item: it })} onPhoto={setViewer} />
+                    ? <TransferRow key={it.id} item={it} onDoc={setDocView} onOpen={() => it.flight ? (mine && setFlightsOpen(true)) : setItemSheet({ kind: 'trajet', item: it })} onPhoto={setViewer} />
                     : <div key={it.id} className="py-1"><ActivityCard item={it} onOpen={() => setItemSheet({ kind: 'activite', item: it })} onPhoto={setViewer} /></div>)}
                 </div>
               )}
@@ -229,7 +235,8 @@ export default function Trip() {
       )}
       {lodgingsOpen && <LodgingsSheet user={user} trip={trip} days={days} items={items} addOne={!!lodgingsOpen.add}
         onClose={() => setLodgingsOpen(null)} onSaved={() => { setLodgingsOpen(null); load() }} onPhoto={setViewer} />}
-      {flightsOpen && <FlightsSheet trip={trip} onClose={() => setFlightsOpen(false)} onSaved={() => { setFlightsOpen(false); load() }} />}
+      {flightsOpen && <FlightsSheet trip={trip} onClose={() => setFlightsOpen(false)} onSaved={() => { setFlightsOpen(false); load() }} onDoc={setDocView} />}
+      {docView && <DocViewer doc={docView} onClose={() => setDocView(null)} />}
       {viewer && <PhotoViewer src={viewer.src} name={viewer.name} onClose={() => setViewer(null)} />}
     </div>
   )
@@ -339,7 +346,7 @@ function ActivityCard({ item, onOpen, onPhoto }) {
 }
 
 // Trajet entre deux activités : ligne pointillée + mode de transport
-function TransferRow({ item, onOpen, onPhoto }) {
+function TransferRow({ item, onOpen, onPhoto, onDoc }) {
   const c = ITEM_KINDS.trajet.color
   const m = MODE[item.mode]
   return (
@@ -360,6 +367,7 @@ function TransferRow({ item, onOpen, onPhoto }) {
           </p>
         ) : <p className="text-[14px] text-dark">{item.title}</p>}
         {item.note && <p className="text-[12px] text-muted whitespace-pre-line">{item.note}</p>}
+        {item.docs?.length > 0 && <div className="flex flex-wrap gap-1.5">{item.docs.map(d => <DocButton key={d.path} doc={{ ...d, date: item.date }} onOpen={onDoc} />)}</div>}
         <PhotoStrip photos={item.photos} name={item.title} onPhoto={onPhoto} />
       </div>
     </div>
@@ -513,90 +521,173 @@ function DaySelect({ label, value, options, onChange }) {
   )
 }
 
-// ─── Vols (aller, retour, correspondances ; escales dans chaque vol) ───────────────────────────────────────────────────
+// ─── Déplacements (aller, retour, correspondances ; escales dans chaque trajet) ─────────────
 
 const filled = (j) => j.segments.some(sg => sg.from || sg.to || sg.number)
+const journeyDates = (j) => j.segments.flatMap(s => [s.date, s.arr_date]).filter(Boolean)
 
-function FlightsCard({ trip, canEdit, onEdit }) {
-  const all = trip.flights ?? []
-  const flights = all.filter(filled)
+// Carrousel horizontal (balayage ou onglets), une diapositive par trajet
+function Carousel({ tabs, active, onActive, children }) {
+  const ref = useRef(null)
+  const fromScroll = useRef(false)
+  const timer = useRef(null)
+  const onScroll = () => {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      const el = ref.current
+      if (!el) return
+      const i = Math.round(el.scrollLeft / el.clientWidth)
+      if (i !== active) { fromScroll.current = true; onActive(i) }
+    }, 90)
+  }
+  useEffect(() => {
+    if (fromScroll.current) { fromScroll.current = false; return }
+    const el = ref.current
+    if (el) el.scrollTo({ left: active * el.clientWidth, behavior: 'smooth' })
+  }, [active])
+  useEffect(() => () => clearTimeout(timer.current), [])
+  return (
+    <div className="flex flex-col gap-3 min-w-0">
+      <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tabs.map((t, i) => (
+          <button key={i} onClick={() => onActive(i)} style={NOMIN}
+            className={`shrink-0 h-8 px-3 rounded-full text-[12px] font-semibold flex items-center gap-1.5 border ${i === active ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-dark border-line'}`}>
+            {t}
+          </button>
+        ))}
+      </div>
+      <div ref={ref} onScroll={onScroll} className="flex overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-x-contain">
+        {children.map((c, i) => <div key={i} className="w-full shrink-0 snap-center snap-always min-w-0">{c}</div>)}
+      </div>
+    </div>
+  )
+}
+
+function DocButton({ doc, onOpen, strong = false }) {
+  return (
+    <button onClick={(e) => { e.stopPropagation(); onOpen(doc) }} style={NOMIN}
+      className={strong
+        ? 'h-11 rounded-full bg-aurora text-black text-[14px] font-semibold flex items-center justify-center gap-2 px-4'
+        : 'h-8 pl-2.5 pr-3 rounded-full bg-elevated border border-line text-[12px] font-semibold text-dark flex items-center gap-1.5 max-w-full'}>
+      <Icon name="ticket" size={strong ? 16 : 13} /><span className="truncate">{strong ? 'Montrer le billet' : (doc.name || 'Billet')}</span>
+    </button>
+  )
+}
+
+function JourneySlide({ j, ji, n, onDoc }) {
+  const segs = j.segments
+  const m = journeyMode(j)
   const c = ITEM_KINDS.trajet.color
-  if (!flights.length) {
+  const total = segs.length && segs[0].dep && segs[segs.length - 1].arr
+    ? fmtMinutes(segmentDuration({ date: segs[0].date, dep: segs[0].dep, arr_date: segs[segs.length - 1].arr_date || segs[segs.length - 1].date, arr: segs[segs.length - 1].arr })) : ''
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline gap-2 flex-wrap">
+        <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, n)}</p>
+        <p className="text-[12px] text-muted">
+          {m.label} · {new Date(segs[0].date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}
+          {segs.length > 1 ? ` · ${segs.length - 1} ${m.stop.toLowerCase()}${segs.length > 2 ? 's' : ''}` : ' · direct'}{total && ` · ${total}`}
+        </p>
+      </div>
+      {segs.map((sg, si) => (
+        <div key={si} className="flex flex-col gap-2">
+          {si > 0 && (
+            <p className="text-[12px] text-muted flex items-center gap-1.5 pl-1">
+              <Icon name="clock" size={12} />{m.stop} à {segs[si - 1].to || '…'}{fmtMinutes(layoverMinutes(segs[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(segs[si - 1], sg))}`}
+            </p>
+          )}
+          <div className="rounded-[16px] bg-soft border border-line p-3 flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-[18px] font-semibold tracking-tight text-dark leading-none">{sg.dep || '--:--'}</p>
+              <p className="text-[12px] text-muted mt-1 truncate">{sg.from || '…'}</p>
+            </div>
+            <div className="flex flex-col items-center gap-0.5 shrink-0" style={{ color: c }}>
+              <span className="flex items-center gap-1"><span className="w-6 h-px" style={{ background: c + '88' }} /><Icon name={m.key} size={14} /><span className="w-6 h-px" style={{ background: c + '88' }} /></span>
+              <span className="text-[10px] text-muted">{[sg.number, fmtMinutes(segmentDuration(sg))].filter(Boolean).join(' · ')}</span>
+            </div>
+            <div className="min-w-0 flex-1 text-right">
+              <p className="text-[18px] font-semibold tracking-tight text-dark leading-none">{sg.arr || '--:--'}{sg.arr_date && sg.arr_date > sg.date && <sup className="text-[10px] text-muted ml-0.5">+{daysBetween(sg.date, sg.arr_date)}</sup>}</p>
+              <p className="text-[12px] text-muted mt-1 truncate">{sg.to || '…'}</p>
+            </div>
+          </div>
+        </div>
+      ))}
+      {(j.docs ?? []).length > 0 && (
+        <div className="flex flex-wrap gap-1.5">{j.docs.map(d => <DocButton key={d.path} doc={{ ...d, date: segs[0].date }} onOpen={onDoc} />)}</div>
+      )}
+    </div>
+  )
+}
+
+function FlightsCard({ trip, canEdit, onEdit, onDoc, today }) {
+  const all = trip.flights ?? []
+  const shown = all.map((j, ji) => ({ j, ji })).filter(x => filled(x.j))
+  // Par défaut : le prochain trajet (ou celui du jour)
+  const [active, setActive] = useState(() => Math.max(0, shown.findIndex(x => journeyDates(x.j).some(d => d >= today))))
+  const c = ITEM_KINDS.trajet.color
+  if (!shown.length) {
     if (!canEdit) return null
     return (
       <button onClick={onEdit} style={NOMIN} className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3 text-left">
         <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(100% 140% at 100% 0%, ${c}22, transparent 60%)` }} />
-        <span className="relative w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ background: c + '22', color: c }}><Icon name="avion" size={20} /></span>
+        <span className="relative w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ background: c + '22', color: c }}><Icon name="route" size={20} /></span>
         <span className="relative flex-1 min-w-0">
           <span className="block text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: c }}>Étape 1</span>
-          <span className="block text-[16px] font-semibold tracking-tight text-dark">Ajoute tes vols</span>
+          <span className="block text-[16px] font-semibold tracking-tight text-dark">Ajoute tes déplacements</span>
           <span className="block text-[12px] text-muted">Aller, retour et correspondances</span>
         </span>
         <span className="relative text-muted"><Icon name="plus" size={18} /></span>
       </button>
     )
   }
+  // Jour J : le billet du trajet du jour en gros
+  const todays = shown.find(x => (x.j.docs ?? []).length && journeyDates(x.j).includes(today))
   return (
     <section className="rounded-[24px] border border-line bg-surface p-4 flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] flex items-center gap-1.5" style={{ color: c }}><Icon name="avion" size={13} />Vols</p>
-        {canEdit && <button onClick={onEdit} style={NOMIN} aria-label="Modifier les vols" className="w-8 h-8 rounded-full bg-elevated border border-line flex items-center justify-center text-dark"><Icon name="edit" size={14} /></button>}
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] flex items-center gap-1.5" style={{ color: c }}><Icon name="route" size={13} />Déplacements</p>
+        {canEdit && <button onClick={onEdit} style={NOMIN} aria-label="Modifier les déplacements" className="w-8 h-8 rounded-full bg-elevated border border-line flex items-center justify-center text-dark"><Icon name="edit" size={14} /></button>}
       </div>
-      {flights.map((j) => {
-        const ji = all.indexOf(j)
-        const segs = j.segments
-        const total = segs.length && segs[0].dep && segs[segs.length - 1].arr
-          ? fmtMinutes(segmentDuration({ date: segs[0].date, dep: segs[0].dep, arr_date: segs[segs.length - 1].arr_date || segs[segs.length - 1].date, arr: segs[segs.length - 1].arr })) : ''
-        return (
-          <div key={ji} className="flex flex-col gap-2">
-            <div className="flex items-baseline gap-2">
-              <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, all.length)}</p>
-              <p className="text-[12px] text-muted">
-                {new Date(segs[0].date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}
-                {segs.length > 1 ? ` · ${segs.length - 1} escale${segs.length > 2 ? "s" : ""}` : ' · direct'}{total && ` · ${total}`}
-              </p>
-            </div>
-            {segs.map((sg, si) => (
-              <div key={si} className="flex flex-col gap-2">
-                {si > 0 && (
-                  <p className="text-[12px] text-muted flex items-center gap-1.5 pl-1">
-                    <Icon name="clock" size={12} />Escale à {segs[si - 1].to || '…'}{fmtMinutes(layoverMinutes(segs[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(segs[si - 1], sg))}`}
-                  </p>
-                )}
-                <div className="rounded-[16px] bg-soft border border-line p-3 flex items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[18px] font-semibold tracking-tight text-dark leading-none">{sg.dep || '--:--'}</p>
-                    <p className="text-[12px] text-muted mt-1 truncate">{sg.from || '…'}</p>
-                  </div>
-                  <div className="flex flex-col items-center gap-0.5 shrink-0" style={{ color: c }}>
-                    <span className="flex items-center gap-1"><span className="w-6 h-px" style={{ background: c + '88' }} /><Icon name="avion" size={14} /><span className="w-6 h-px" style={{ background: c + '88' }} /></span>
-                    <span className="text-[10px] text-muted">{[sg.number, fmtMinutes(segmentDuration(sg))].filter(Boolean).join(' · ')}</span>
-                  </div>
-                  <div className="min-w-0 flex-1 text-right">
-                    <p className="text-[18px] font-semibold tracking-tight text-dark leading-none">{sg.arr || '--:--'}{sg.arr_date && sg.arr_date > sg.date && <sup className="text-[10px] text-muted ml-0.5">+{daysBetween(sg.date, sg.arr_date)}</sup>}</p>
-                    <p className="text-[12px] text-muted mt-1 truncate">{sg.to || '…'}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )
-      })}
+      {todays && <DocButton strong doc={{ ...todays.j.docs[0], date: todays.j.segments[0].date }} onOpen={onDoc} />}
+      <Carousel tabs={shown.map(x => <Fragment key={x.ji}><Icon name={journeyMode(x.j).key} size={12} />{journeyTitle(x.ji, all.length)}</Fragment>)} active={Math.min(active, shown.length - 1)} onActive={setActive}>
+        {shown.map(x => <JourneySlide key={x.ji} j={x.j} ji={x.ji} n={all.length} onDoc={onDoc} />)}
+      </Carousel>
     </section>
   )
 }
 
-function FlightsSheet({ trip, onClose, onSaved }) {
+const MAX_PDF = 10 * 1024 * 1024
+const blankSeg = (s, date) => ({ ...emptySegment(date), ...Object.fromEntries(Object.entries(s).filter(([, v]) => v)) })
+
+// Regroupe les segments lus dans un billet en trajets (plus de 24 h entre deux = un autre trajet, ex. le retour)
+function groupSegments(segs) {
+  const groups = []
+  segs.forEach((s, i) => {
+    const prev = segs[i - 1]
+    const gap = prev ? layoverMinutes(prev, s) : null
+    const far = prev && (gap != null ? gap > 24 * 60 : (s.date && prev.date && daysBetween(prev.arr_date || prev.date, s.date) > 1))
+    if (!prev || far) groups.push([s]); else groups[groups.length - 1].push(s)
+  })
+  return groups
+}
+
+function FlightsSheet({ trip, onClose, onSaved, onDoc }) {
   const [journeys, setJourneys] = useState(() => {
     const js = JSON.parse(JSON.stringify(trip.flights ?? []))
     if (!js.length) js.push({ label: 'aller', segments: [emptySegment(trip.start_date)] })
     if (js.length < 2) js.push({ label: 'retour', segments: [emptySegment(trip.end_date)] })
-    return js
+    return js.map(j => ({ ...j, mode: j.mode || 'avion', docs: j.docs ?? [], pending: [] }))
   })
+  const [active, setActive] = useState(0)
+  const [removed, setRemoved] = useState([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [info, setInfo] = useState(null) // { ji, text, ok }
+  const [reading, setReading] = useState(null)
+  const fileRef = useRef(null)
+  const target = useRef(0)
 
-  const update = (ji, fn) => setJourneys(js => js.map((j, i) => (i === ji ? fn(JSON.parse(JSON.stringify(j))) : j)))
+  const update = (ji, fn) => setJourneys(js => js.map((j, i) => (i === ji ? fn({ ...JSON.parse(JSON.stringify({ ...j, pending: [] })), pending: j.pending }) : j)))
   const setSeg = (ji, si, key, v) => update(ji, j => {
     const sg = j.segments[si]
     if (key === 'date' && (!sg.arr_date || sg.arr_date === sg.date || sg.arr_date < v)) sg.arr_date = v
@@ -604,88 +695,251 @@ function FlightsSheet({ trip, onClose, onSaved }) {
     return j
   })
 
+  // Billet PDF : lu sur le téléphone (pdf.js), rien n'est envoyé ailleurs avant l'enregistrement
+  const importPdf = async (file) => {
+    const ji = target.current
+    if (!file) return
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) { setInfo({ ji, text: 'Choisis un fichier PDF.' }); return }
+    if (file.size > MAX_PDF) { setInfo({ ji, text: 'Ce PDF dépasse 10 Mo.' }); return }
+    setReading(ji); setInfo(null)
+    const entry = { key: Math.random().toString(36).slice(2), file, name: file.name.replace(/\.pdf$/i, '') }
+    let segs = []
+    try { segs = parseTicket(await pdfLines(file), trip) } catch (e) { console.warn('billet illisible', e) /* joint quand même */ }
+    const groups = groupSegments(segs)
+    setJourneys(js => {
+      const next = js.map(j => ({ ...j }))
+      const targets = groups.length === 2 && ji === 0 ? [0, next.length - 1] : groups.map((_, k) => Math.min(ji + k, next.length - 1))
+      groups.forEach((g, k) => {
+        const t = targets[k]
+        const prevSegs = next[t].segments
+        const date = prevSegs[0]?.date || trip.start_date
+        next[t] = { ...next[t], segments: k > 0 && t === targets[k - 1] ? [...next[t].segments, ...g.map(s => blankSeg(s, date))] : g.map(s => blankSeg(s, date)) }
+      })
+      const withDoc = new Set(groups.length ? targets : [ji])
+      return next.map((j, i) => (withDoc.has(i) ? { ...j, pending: [...j.pending, entry] } : j))
+    })
+    const n = segs.length
+    setInfo({ ji, ok: n > 0, text: n ? `${n} ${n > 1 ? 'vols trouvés' : 'vol trouvé'}${groups.length > 1 ? ' (aller et retour remplis)' : ''} : vérifie les champs avant d’enregistrer.` : 'Je n’ai pas trouvé les infos dans ce PDF (billet scanné ?). Remplis à la main : le billet est quand même joint.' })
+    setReading(null)
+  }
+
+  const removeDoc = (ji, d) => {
+    if (d.path) { update(ji, j => { j.docs = j.docs.filter(x => x.path !== d.path); return j }); setRemoved(r => [...r, d.path]) }
+    else setJourneys(js => js.map((j, i) => (i === ji ? { ...j, pending: j.pending.filter(p => p.key !== d.key) } : j)))
+  }
+
   const save = async () => {
-    const clean = journeys
-      .map(j => ({ ...j, segments: j.segments.filter(s => s.from.trim() || s.to.trim() || s.number.trim()).map(s => ({ ...s, from: s.from.trim(), to: s.to.trim(), number: s.number.trim() })) }))
-      // vols du milieu vides retirés ; l'aller et le retour sont toujours gardés
-      .filter((j, i, all) => j.segments.length || i === 0 || i === all.length - 1)
-      .map((j, i, all) => ({ ...j, label: journeyLabel(i, all.length), segments: j.segments.length ? j.segments : [emptySegment(i === 0 ? trip.start_date : trip.end_date)] }))
-    setSaving(true)
-    const { error: err } = await supabase.from('trips').update({ flights: clean, updated_at: new Date().toISOString() }).eq('id', trip.id)
-    if (err) {
+    setSaving(true); setError('')
+    // 1. Envoi des billets dans le stockage privé (un même PDF partagé par l'aller et le retour n'est envoyé qu'une fois)
+    const uploaded = {}
+    try {
+      for (const j of journeys) for (const p of j.pending) uploaded[p.key] ??= await uploadDoc(trip.id, p.file)
+    } catch (e) {
+      await deleteDocs(Object.values(uploaded))
       setSaving(false)
-      setError(/flights/.test(err.message ?? '') ? 'Les vols ne sont pas encore activés : lance supabase/travel_flights.sql dans Supabase.' : 'Enregistrement impossible : ' + err.message)
+      setError(/bucket|not found|row-level|policy/i.test(e.message ?? '') ? 'Les billets ne sont pas encore activés : lance supabase/travel_docs.sql dans Supabase.' : 'Envoi du billet impossible : ' + e.message)
       return
     }
+    const clean = journeys
+      .map(({ pending, ...j }) => ({
+        ...j,
+        docs: [...j.docs, ...pending.map(p => ({ path: uploaded[p.key], name: p.name }))],
+        segments: j.segments.filter(s => s.from.trim() || s.to.trim() || s.number.trim()).map(s => ({ ...s, from: s.from.trim(), to: s.to.trim(), number: s.number.trim() })),
+      }))
+      // trajets du milieu vides retirés ; l'aller et le retour sont toujours gardés
+      .filter((j, i, all) => j.segments.length || j.docs.length || i === 0 || i === all.length - 1)
+      .map((j, i, all) => ({ ...j, label: journeyLabel(i, all.length), segments: j.segments.length ? j.segments : [emptySegment(i === 0 ? trip.start_date : trip.end_date)] }))
+    const { error: err } = await supabase.from('trips').update({ flights: clean, updated_at: new Date().toISOString() }).eq('id', trip.id)
+    if (err) {
+      await deleteDocs(Object.values(uploaded))
+      setSaving(false)
+      setError(/flights/.test(err.message ?? '') ? 'Les déplacements ne sont pas encore activés : lance supabase/travel_flights.sql dans Supabase.' : 'Enregistrement impossible : ' + err.message)
+      return
+    }
+    // 2. Billets retirés : effacés du stockage (sauf s'ils servent encore à un autre trajet)
+    const kept = new Set(clean.flatMap(j => j.docs.map(d => d.path)))
+    await deleteDocs([...new Set(removed)].filter(p => !kept.has(p)))
     onSaved()
   }
 
+  const addJourney = () => setJourneys(js => {
+    const blank = (date) => ({ label: 'autre', mode: 'avion', docs: [], pending: [], segments: [emptySegment(date)] })
+    // date proposée : départ du pays quitté (dates par pays), sinon la date du trajet précédent
+    const next = js.length < 2 ? [...js, blank(trip.end_date)]
+      : [...js.slice(0, -1), blank(trip.country_dates?.[trip.countries[js.length - 2]]?.end || js[js.length - 2].segments.at(-1).arr_date || trip.start_date), js[js.length - 1]]
+    setActive(next.length - 2)
+    return next
+  })
+
   const input = 'bg-elevated border border-line rounded-[10px] h-10 px-3 text-[13px] text-dark outline-none w-full min-w-0 placeholder:text-accent'
+  const c = ITEM_KINDS.trajet.color
+  const slides = journeys.map((j, ji) => {
+    const m = journeyMode(j)
+    const docs = [...j.docs, ...j.pending]
+    return (
+      <div key={ji} className="rounded-[20px] border border-line bg-surface p-3 flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <span className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: c + '22', color: c }}><Icon name={m.key} size={15} /></span>
+          <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, journeys.length)}</p>
+          {/* Aller et retour restent toujours ; seuls les trajets du milieu se retirent */}
+          {ji > 0 && ji < journeys.length - 1 && (
+            <button onClick={() => { setJourneys(js => js.filter((_, i) => i !== ji)); setRemoved(r => [...r, ...j.docs.map(d => d.path)]); setActive(Math.max(0, ji - 1)) }} style={NOMIN} aria-label="Retirer ce trajet"
+              className="ml-auto h-8 px-3 rounded-full bg-soft text-[12px] font-semibold"><span style={{ color: CORAL }}>Retirer</span></button>
+          )}
+        </div>
+
+        {/* Mode du trajet : l'avion par défaut, le reste pour plus tard */}
+        <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {JOURNEY_MODES.map(x => (
+            <button key={x.key} onClick={() => update(ji, y => { y.mode = x.key; return y })} style={NOMIN}
+              className={`shrink-0 h-8 px-2.5 rounded-full text-[12px] font-semibold flex items-center gap-1.5 border ${x.key === m.key ? 'border-transparent text-black' : 'bg-soft border-line text-muted'}`}
+              {...(x.key === m.key ? { style: { ...NOMIN, background: c } } : {})}>
+              <Icon name={x.key} size={13} />{x.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Billet PDF */}
+        <div className="flex flex-col gap-2">
+          <button onClick={() => { target.current = ji; fileRef.current?.click() }} disabled={reading != null}
+            className="h-11 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark flex items-center justify-center gap-2 disabled:opacity-50">
+            <Icon name="file" size={15} />{reading === ji ? 'Lecture du billet…' : 'Importer le billet (PDF)'}
+          </button>
+          {info?.ji === ji && <p className="text-[12px]" style={{ color: info.ok ? c : CORAL }}>{info.text}</p>}
+          {docs.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {docs.map(d => (
+                <span key={d.path || d.key} className="h-8 pl-1 pr-1 rounded-full bg-elevated border border-line flex items-center gap-1 max-w-full">
+                  <button onClick={() => onDoc({ ...d, date: j.segments[0]?.date })} style={NOMIN} className="h-7 pl-2 pr-1 flex items-center gap-1.5 text-[12px] font-semibold text-dark min-w-0">
+                    <Icon name="ticket" size={13} /><span className="truncate max-w-[160px]">{d.name || 'Billet'}</span>
+                  </button>
+                  <button onClick={() => removeDoc(ji, d)} style={NOMIN} aria-label="Retirer le billet" className="w-6 h-6 rounded-full flex items-center justify-center text-muted"><Icon name="close" size={11} /></button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {j.segments.map((sg, si) => (
+          <div key={si} className="flex flex-col gap-2">
+            {si > 0 && (
+              <p className="text-[12px] font-medium flex items-center gap-1.5" style={{ color: c }}>
+                <Icon name="clock" size={12} />{m.stop} à {j.segments[si - 1].to || '…'}{fmtMinutes(layoverMinutes(j.segments[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(j.segments[si - 1], sg))}`}
+              </p>
+            )}
+            <div className="rounded-[16px] bg-soft p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[12px] font-semibold text-dark">{m.seg} {si + 1}</p>
+                {j.segments.length > 1 && (
+                  <button onClick={() => update(ji, x => { x.segments.splice(si, 1); return x })} style={NOMIN} className="text-[12px] font-semibold">
+                    <span style={{ color: CORAL }}>Retirer</span>
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input value={sg.from} onChange={e => setSeg(ji, si, 'from', e.target.value)} placeholder={m.key === 'avion' ? 'Départ (CDG, Paris)' : 'Départ'} className={input} />
+                <input value={sg.to} onChange={e => setSeg(ji, si, 'to', e.target.value)} placeholder={m.key === 'avion' ? 'Arrivée (LIS…)' : 'Arrivée'} className={input} />
+              </div>
+              <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
+                <label className="flex flex-col gap-0.5 min-w-0"><span className="text-[11px] text-muted">Départ le</span>
+                  <input type="date" value={sg.date} onChange={e => setSeg(ji, si, 'date', e.target.value)} className={`field-picker field-picker-sm ${input}`} /></label>
+                <input type="time" value={sg.dep} onChange={e => setSeg(ji, si, 'dep', e.target.value)} aria-label="Heure de départ" className={`field-picker field-picker-sm ${input} w-[110px]`} />
+              </div>
+              <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
+                <label className="flex flex-col gap-0.5 min-w-0"><span className="text-[11px] text-muted">Arrivée le</span>
+                  <input type="date" value={sg.arr_date} onChange={e => setSeg(ji, si, 'arr_date', e.target.value)} className={`field-picker field-picker-sm ${input}`} /></label>
+                <input type="time" value={sg.arr} onChange={e => setSeg(ji, si, 'arr', e.target.value)} aria-label="Heure d'arrivée" className={`field-picker field-picker-sm ${input} w-[110px]`} />
+              </div>
+              <input value={sg.number} onChange={e => setSeg(ji, si, 'number', e.target.value)} placeholder={m.num} className={input} />
+            </div>
+          </div>
+        ))}
+        <button onClick={() => update(ji, x => { const last = x.segments[x.segments.length - 1]; x.segments.push(emptySegment(last.arr_date || last.date, last.to)); return x })}
+          className="h-10 rounded-full border border-dashed border-line-strong text-[13px] font-semibold text-muted flex items-center justify-center gap-1.5">
+          <Icon name="plus" size={14} />Ajouter {m.key === 'voiture' ? 'une pause' : m.stop === 'Escale' ? 'une escale' : 'un changement'}
+        </button>
+      </div>
+    )
+  })
+
   return (
     <BottomSheet onClose={onClose}>
-      <SheetTitle title="Vols" subtitle="Aller, retour et correspondances" onClose={onClose} />
-      {journeys.map((j, ji) => (
-        <div key={ji} className="rounded-[20px] border border-line bg-surface p-3 flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: ITEM_KINDS.trajet.color + '22', color: ITEM_KINDS.trajet.color }}><Icon name="avion" size={15} /></span>
-            <p className="text-[15px] font-semibold tracking-tight text-dark">{journeyTitle(ji, journeys.length)}</p>
-            {/* Aller et retour restent toujours ; seuls les vols du milieu se retirent */}
-            {ji > 0 && ji < journeys.length - 1 && (
-              <button onClick={() => setJourneys(js => js.filter((_, i) => i !== ji))} style={NOMIN} aria-label="Retirer ce trajet"
-                className="ml-auto h-8 px-3 rounded-full bg-soft text-[12px] font-semibold" ><span style={{ color: CORAL }}>Retirer</span></button>
-            )}
-          </div>
-          {j.segments.map((sg, si) => (
-            <div key={si} className="flex flex-col gap-2">
-              {si > 0 && (
-                <p className="text-[12px] font-medium flex items-center gap-1.5" style={{ color: ITEM_KINDS.trajet.color }}>
-                  <Icon name="clock" size={12} />Escale à {j.segments[si - 1].to || '…'}{fmtMinutes(layoverMinutes(j.segments[si - 1], sg)) && ` · ${fmtMinutes(layoverMinutes(j.segments[si - 1], sg))}`}
-                </p>
-              )}
-              <div className="rounded-[16px] bg-soft p-3 flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-[12px] font-semibold text-dark">Vol {si + 1}</p>
-                  {j.segments.length > 1 && (
-                    <button onClick={() => update(ji, x => { x.segments.splice(si, 1); return x })} style={NOMIN} className="text-[12px] font-semibold" >
-                      <span style={{ color: CORAL }}>Retirer</span>
-                    </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <input value={sg.from} onChange={e => setSeg(ji, si, 'from', e.target.value)} placeholder="Départ (CDG, Paris)" className={input} />
-                  <input value={sg.to} onChange={e => setSeg(ji, si, 'to', e.target.value)} placeholder="Arrivée (LIS…)" className={input} />
-                </div>
-                <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
-                  <label className="flex flex-col gap-0.5 min-w-0"><span className="text-[11px] text-muted">Départ le</span>
-                    <input type="date" value={sg.date} onChange={e => setSeg(ji, si, 'date', e.target.value)} className={`field-picker field-picker-sm ${input}`} /></label>
-                  <input type="time" value={sg.dep} onChange={e => setSeg(ji, si, 'dep', e.target.value)} aria-label="Heure de départ" className={`field-picker field-picker-sm ${input} w-[110px]`} />
-                </div>
-                <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
-                  <label className="flex flex-col gap-0.5 min-w-0"><span className="text-[11px] text-muted">Arrivée le</span>
-                    <input type="date" value={sg.arr_date} onChange={e => setSeg(ji, si, 'arr_date', e.target.value)} className={`field-picker field-picker-sm ${input}`} /></label>
-                  <input type="time" value={sg.arr} onChange={e => setSeg(ji, si, 'arr', e.target.value)} aria-label="Heure d'arrivée" className={`field-picker field-picker-sm ${input} w-[110px]`} />
-                </div>
-                <input value={sg.number} onChange={e => setSeg(ji, si, 'number', e.target.value)} placeholder="N° de vol (TP 433)" className={input} />
-              </div>
-            </div>
-          ))}
-          <button onClick={() => update(ji, x => { const last = x.segments[x.segments.length - 1]; x.segments.push(emptySegment(last.arr_date || last.date, last.to)); return x })}
-            className="h-10 rounded-full border border-dashed border-line-strong text-[13px] font-semibold text-muted flex items-center justify-center gap-1.5">
-            <Icon name="plus" size={14} />Ajouter une escale
-          </button>
-        </div>
-      ))}
-      <button onClick={() => setJourneys(js => js.length < 2 ? [...js, { label: 'autre', segments: [emptySegment(trip.end_date)] }]
-          // date proposée : départ du pays quitté (dates par pays), sinon la date du vol précédent
-          : [...js.slice(0, -1), { label: 'autre', segments: [emptySegment(trip.country_dates?.[trip.countries[js.length - 2]]?.end || js[js.length - 2].segments.at(-1).arr_date || trip.start_date)] }, js[js.length - 1]])}
+      <SheetTitle title="Déplacements" subtitle="Aller, retour et correspondances" onClose={onClose} />
+      <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={e => { importPdf(e.target.files?.[0]); e.target.value = '' }} />
+      <Carousel tabs={journeys.map((j, ji) => <Fragment key={ji}><Icon name={journeyMode(j).key} size={12} />{journeyTitle(ji, journeys.length)}</Fragment>)} active={Math.min(active, journeys.length - 1)} onActive={setActive}>
+        {slides}
+      </Carousel>
+      <button onClick={addJourney}
         className="h-11 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark flex items-center justify-center gap-1.5">
-        <Icon name="avion" size={15} />Ajouter une correspondance
+        <Icon name="plus" size={15} />Ajouter une correspondance
       </button>
+      <p className="text-[11px] text-muted leading-snug">Les billets sont lus sur ton téléphone, puis gardés dans un espace privé : seules les personnes du voyage peuvent les ouvrir.</p>
       {error && <p className="text-[13px]" style={{ color: CORAL }}>{error}</p>}
-      <button onClick={save} disabled={saving} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
-        {saving ? 'Enregistrement…' : 'Enregistrer les vols'}
+      <button onClick={save} disabled={saving || reading != null} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
+        {saving ? 'Enregistrement…' : 'Enregistrer'}
       </button>
     </BottomSheet>
+  )
+}
+
+// Billet en plein écran : pages rendues sur le téléphone (pdf.js), téléchargeable
+function DocViewer({ doc, onClose }) {
+  const [state, setState] = useState('loading')
+  const [blob, setBlob] = useState(null)
+  const pagesRef = useRef(null)
+  useBackClose(true, onClose)
+  useEffect(() => {
+    let alive = true, pdf = null
+    ;(async () => {
+      try {
+        const b = doc.file ?? await getDoc(doc.path, doc.date)
+        if (!alive) return
+        setBlob(b)
+        pdf = await openPdf(b)
+        const box = pagesRef.current
+        if (!alive || !box) return
+        const width = Math.min(box.clientWidth, 900)
+        const dpr = Math.min(window.devicePixelRatio || 1, 3)
+        for (let p = 1; p <= pdf.numPages && alive; p++) {
+          const page = await pdf.getPage(p)
+          const vp1 = page.getViewport({ scale: 1 })
+          const vp = page.getViewport({ scale: (width / vp1.width) * dpr })
+          const canvas = document.createElement('canvas')
+          canvas.width = vp.width; canvas.height = vp.height
+          canvas.style.width = '100%'
+          canvas.className = 'rounded-[12px] bg-white'
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise
+          if (alive) box.appendChild(canvas)
+          if (p === 1 && alive) setState('ok')
+        }
+      } catch (e) {
+        console.warn('billet', e)
+        if (alive) setState('error')
+      }
+    })()
+    return () => { alive = false; closePdf(pdf) }
+  }, [doc])
+  const download = () => {
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url; a.download = `${(doc.name || 'billet').replace(/[^\p{L}\p{N} _-]+/gu, '')}.pdf`
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 2000)
+  }
+  return createPortal(
+    <div className="fixed inset-0 z-[70] bg-black flex flex-col sheet-scrim">
+      <div className="flex items-center gap-2 p-4" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
+        <button onClick={onClose} style={NOMIN} className="w-11 h-11 rounded-full bg-white/10 flex items-center justify-center text-white" aria-label="Fermer"><Icon name="close" size={16} /></button>
+        <p className="flex-1 min-w-0 truncate text-[14px] font-semibold text-white">{doc.name || 'Billet'}</p>
+        {blob && <button onClick={download} style={NOMIN} className="h-11 px-4 rounded-full bg-white text-black text-[14px] font-semibold flex items-center gap-2"><Icon name="download" size={15} />Télécharger</button>}
+      </div>
+      <div className="flex-1 overflow-y-auto px-3 pb-8" style={{ touchAction: 'pan-y pinch-zoom' }}>
+        {state === 'loading' && <p className="text-center text-[13px] text-white/60 mt-10">Ouverture du billet…</p>}
+        {state === 'error' && <p className="text-center text-[13px] text-white/70 mt-10 px-6">Billet indisponible : vérifie ta connexion. Il sera gardé sur ce téléphone pour le jour du trajet une fois ouvert en ligne.</p>}
+        <div ref={pagesRef} className="flex flex-col gap-3 max-w-[900px] mx-auto" />
+      </div>
+    </div>,
+    document.body,
   )
 }
 

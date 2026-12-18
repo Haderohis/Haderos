@@ -35,6 +35,10 @@ export function Icon({ name, size = 16 }) {
     case 'velo': return <svg {...p}><circle cx="6" cy="16" r="3.5" /><circle cx="18" cy="16" r="3.5" /><path d="M6 16l4-7h5l3 7M10 9l2 7h-6M14 6h2" /></svg>
     case 'train': return <svg {...p}><rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 10h14M8 21l2-4M16 21l-2-4M9 3v7M15 3v7" /></svg>
     case 'bateau': return <svg {...p}><path d="M3 17l2 3h14l2-3H3zM5 17l1-5h12l1 5M12 12V4l5 5h-5" /></svg>
+    case 'ticket': return <svg {...p}><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z" /><path d="M14 5v14" strokeDasharray="2 2.5" /></svg>
+    case 'file': return <svg {...p}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></svg>
+    case 'download': return <svg {...p} strokeWidth={2.4}><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+    case 'route': return <svg {...p}><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="6" r="2.5" /><path d="M8.5 18H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5" /></svg>
     case 'photo': return <svg {...p}><rect x="3" y="4.5" width="18" height="15" rx="2.5" /><path d="M3 15.5l5-4.5 4 3.5 3-2.5 6 5" /><circle cx="15.5" cy="9" r="1.5" /></svg>
     case 'people': return <svg {...p}><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5" /><path d="M16 4.8a3.2 3.2 0 0 1 0 6.4M18.5 14.8c1.4.8 2.3 2.6 2.5 5.2" /></svg>
     case 'close': return <svg {...p} strokeWidth={2.4}><path d="M6 6l12 12M18 6L6 18" /></svg>

@@ -126,6 +126,17 @@ export const journeyLabel = (i, n) => (i === 0 ? 'aller' : i === n - 1 ? 'retour
 // Vols du milieu = correspondances entre les pays du voyage (les escales restent à l'intérieur d'un vol)
 export const journeyTitle = (i, n) => (i === 0 ? 'Aller' : i === n - 1 ? 'Retour' : n > 3 ? `Correspondance ${i}` : 'Correspondance')
 
+// Déplacements : chaque trajet (aller, retour, correspondance) a un mode. L'avion par défaut ;
+// les autres modes sont prêts pour la suite (train, bus, voiture, bateau).
+export const JOURNEY_MODES = [
+  { key: 'avion', label: 'Avion', seg: 'Vol', stop: 'Escale', num: 'N° de vol (TP 433)' },
+  { key: 'train', label: 'Train', seg: 'Train', stop: 'Changement', num: 'N° de train (TGV 6201)' },
+  { key: 'bus', label: 'Bus', seg: 'Bus', stop: 'Changement', num: 'Compagnie, n° de ligne' },
+  { key: 'voiture', label: 'Voiture', seg: 'Route', stop: 'Pause', num: 'Loueur, immatriculation' },
+  { key: 'bateau', label: 'Bateau', seg: 'Traversée', stop: 'Escale', num: 'Compagnie, n° de traversée' },
+]
+export const journeyMode = (j) => JOURNEY_MODES.find(m => m.key === (j?.mode || 'avion')) ?? JOURNEY_MODES[0]
+
 export const emptySegment = (date, from = '') => ({ from, to: '', date, dep: '', arr_date: date, arr: '', number: '' })
 
 const toMin = (date, time) => (date && time ? Math.round(new Date(`${date}T${time}:00`).getTime() / 60000) : null)
@@ -137,7 +148,7 @@ export function fmtMinutes(m) {
 export const segmentDuration = (s) => { const a = toMin(s.date, s.dep), b = toMin(s.arr_date || s.date, s.arr); return a != null && b != null ? b - a : null }
 export const layoverMinutes = (a, b) => { const x = toMin(a.arr_date || a.date, a.arr), y = toMin(b.date, b.dep); return x != null && y != null ? y - x : null }
 
-// Segments de vol d'un jour, présentés comme des trajets en avion dans la journée
+// Segments des déplacements d'un jour, présentés comme des trajets dans la journée
 export function flightItemsOfDay(t, ds) {
   const out = []
   const n = (t.flights ?? []).length
@@ -145,7 +156,7 @@ export function flightItemsOfDay(t, ds) {
     if (s.date !== ds || !(s.from || s.to || s.number)) return
     const d = segmentDuration(s)
     out.push({
-      id: `flight-${ji}-${si}`, flight: true, kind: 'trajet', mode: 'avion', day: ds, time: s.dep || null,
+      id: `flight-${ji}-${si}`, flight: true, kind: 'trajet', mode: j.mode || 'avion', docs: j.docs ?? [], date: s.date, day: ds, time: s.dep || null,
       title: [s.from, s.to].filter(Boolean).join(' → '), place: s.from, to_place: s.to,
       duration: fmtMinutes(d), note: [journeyTitle(ji, n), s.number].filter(Boolean).join(' · '), photos: [], position: -1,
     })

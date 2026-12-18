@@ -12,6 +12,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import MuscleFigure, { MUSCLE_FIGURES } from '../components/MuscleFigure'
 import { CATALOG } from '../lib/exerciseGuide'
+import SessionGenerator from '../components/SessionGenerator'
 import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES, templatesFromHistory, defaultPlan } from '../components/SportTemplates'
 import ExerciseSuggestions from '../components/ExerciseSuggestions'
 import SportProgress from '../components/SportProgress'
@@ -64,7 +65,8 @@ function plannedRows(type, perf, plan) {
   return Array.from({ length: count }, (_, i) => {
     const prev = last[i] ?? last[last.length - 1]
     if (type === 'strength') {
-      return { weight: prev?.weight_kg != null ? String(prev.weight_kg) : '', reps: String(plan?.reps ?? prev?.reps ?? fallback.reps ?? ''), duration: '' }
+      const w = prev?.weight_kg ?? plan?.weight
+      return { weight: w != null ? String(w) : '', reps: String(plan?.reps ?? prev?.reps ?? fallback.reps ?? ''), duration: '' }
     }
     return { weight: '', reps: '', duration: prev?.duration_seconds != null ? formatDuration(prev.duration_seconds) : '', kcal: prev?.kcal != null ? String(prev.kcal) : '' }
   })
@@ -254,6 +256,8 @@ export default function Sport() {
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
   const [showTemplates, setShowTemplates] = useState(false)
+  const [showGenerator, setShowGenerator] = useState(false)
+  const [bodyWeight, setBodyWeight] = useState(null) // dernier poids saisi (health_logs) : charges moyennes
   const [templates, setTemplates] = useState(null)
   const [templatesError, setTemplatesError] = useState(false)
   const [editingTemplate, setEditingTemplate] = useState(null) // null | { id?, name, exercises }
@@ -291,6 +295,19 @@ export default function Sport() {
       .lte('log_date', toDateStr(weekEnd))
       .then(({ data }) => setWeekRecovery(new Set((data ?? []).map(r => r.log_date))))
   }, [user, weekStartStr])
+
+  // Dernier poids de corps connu (accueil → Poids) pour les charges moyennes et le générateur
+  useEffect(() => {
+    if (!user) return
+    supabase
+      .from('health_logs')
+      .select('log_date, weight_kg')
+      .eq('user_id', user.id)
+      .not('weight_kg', 'is', null)
+      .order('log_date', { ascending: false })
+      .limit(1)
+      .then(({ data }) => { const w = Number(data?.[0]?.weight_kg); if (w > 0) setBodyWeight(w) })
+  }, [user])
 
   // Fetch exercises for selected day + their last perfs
   useEffect(() => {
@@ -444,13 +461,14 @@ export default function Sport() {
     const sid = await ensureSession()
     if (!sid) { setApplying(false); return }
     const existing = new Set(dayExercises.map(e => e.name.toLowerCase()))
-    tpl.exercises.forEach(e => plans.current.set(e.name.toLowerCase(), { sets: e.sets, reps: e.reps }))
+    tpl.exercises.forEach(e => plans.current.set(e.name.toLowerCase(), { sets: e.sets, reps: e.reps, weight: e.weight ?? null }))
     const rows = tpl.exercises
       .filter(e => !existing.has(e.name.toLowerCase()))
       .map((e, i) => ({ session_id: sid, name: e.name, type: e.type ?? 'strength', muscle: e.muscle ?? null, position: dayExercises.length + i }))
     if (rows.length) await supabase.from('sport_exercises').insert(rows)
     setApplying(false)
     setShowTemplates(false)
+    setShowGenerator(false)
     setReloadKey(k => k + 1)
     setWeekSessions(prev => prev.map(s => s.id === sid ? { ...s, sport_exercises: [...(s.sport_exercises ?? []), ...rows.map(r => ({ type: r.type }))] } : s))
   }
@@ -734,6 +752,7 @@ export default function Sport() {
                 user={user}
                 dayExercises={dayExercises}
                 selectedDate={selectedDate}
+                bodyWeight={bodyWeight}
                 refreshKey={dayExercises.reduce((n, e) => n + e.sport_sets.length, 0)}
                 renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={14} color="rgb(var(--color-dark))" />}
               />
@@ -1086,7 +1105,17 @@ export default function Sport() {
 
       {infoExercise && <ExerciseInfoSheet exo={infoExercise} onClose={() => setInfoExercise(null)} />}
       {streakModal && <StreakModal before={streakModal.before} after={streakModal.after} onClose={() => setStreakModal(null)} />}
-      {showTemplates && !editingTemplate && (
+      {showGenerator && (
+        <SessionGenerator
+          bodyWeight={bodyWeight}
+          exclude={dayExercises.map(e => e.name)}
+          applying={applying}
+          onApply={applyTemplate}
+          onClose={() => setShowGenerator(false)}
+          renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={16} color="rgb(var(--color-dark))" />}
+        />
+      )}
+      {showTemplates && !editingTemplate && !showGenerator && (
         <TemplatesSheet
           templates={templates}
           error={templatesError}
@@ -1099,6 +1128,7 @@ export default function Sport() {
           onApply={applyTemplate}
           onEdit={tpl => setEditingTemplate(tpl)}
           onNew={() => setEditingTemplate({ name: '', exercises: [] })}
+          onGenerate={() => setShowGenerator(true)}
           onSaveDay={() => setEditingTemplate({ name: '', exercises: dayExercises.map(e => ({ name: e.name, type: e.type, muscle: e.muscle ?? null, sets: e.sport_sets.length || defaultPlan(e.type).sets, reps: e.type === 'cardio' ? null : (e.sport_sets[0]?.reps ?? 10) })) })}
           onClose={() => setShowTemplates(false)}
           renderIcon={(muscle, type) => <MuscleIcon muscleKey={muscle} type={type} size={16} color="rgb(var(--color-dark))" />}

@@ -1,3 +1,4 @@
+import { GameLogo } from './GameLogo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import AnimatedNumber from './AnimatedNumber'
 import { useNavigate } from 'react-router-dom'
@@ -223,21 +224,7 @@ function TftTile({ goal, games, onOpen }) {
 }
 
 export function TftIcon({ size = 44 }) {
-  return (
-    <div className="shrink-0 rounded-full bg-surface border border-line flex items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="tft-ic" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#7FD4F0" /><stop offset="0.5" stopColor="#F3A6C8" /><stop offset="1" stopColor="#FF8A4C" />
-          </linearGradient>
-        </defs>
-        {/* Case hexagonale du plateau + pion d'échecs (auto-battler tactique) */}
-        <path d="M12 2.3l8.4 4.85v9.7L12 21.7l-8.4-4.85v-9.7z" stroke="url(#tft-ic)" strokeWidth="1.7" strokeLinejoin="round" />
-        <circle cx="12" cy="8.6" r="2" fill="url(#tft-ic)" />
-        <path d="M10.4 11.2h3.2l.7 3.6h-4.6zM8.6 16.4c0-.9.6-1.4 1.4-1.4h4c.8 0 1.4.5 1.4 1.4v.4H8.6z" fill="url(#tft-ic)" />
-      </svg>
-    </div>
-  )
+  return <GameLogo kind="tft_master" size={size} />
 }
 
 // Création d'un objectif, en plein écran et en deux étapes :

@@ -1,3 +1,4 @@
+import { GameLogo } from './GameLogo'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AnimatedNumber from './AnimatedNumber'
 import BottomSheet from './BottomSheet'
@@ -32,37 +33,9 @@ function isMissingTable(error) {
   return !!error && (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message ?? ''))
 }
 
-// ── Icônes de type (dessins originaux évoquant chaque jeu, pas les logos officiels) ────────────────
+// ── Icône de type : logo du jeu au dégradé aurore ──────────────────────────
 export function RankedIcon({ kind, size = 44 }) {
-  const id = `rk-ic-${kind}`
-  return (
-    <div className="shrink-0 rounded-full bg-surface border border-line flex items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <defs>
-          <linearGradient id={id} x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#7FD4F0" /><stop offset="0.5" stopColor="#F3A6C8" /><stop offset="1" stopColor="#FF8A4C" />
-          </linearGradient>
-        </defs>
-        {kind === 'valorant_challenge' ? (
-          <>
-            {/* Spike (la bombe) dans un viseur en angles */}
-            <path d="M12 4.2l3.6 4.4v6.8L12 19.8l-3.6-4.4V8.6z" stroke={`url(#${id})`} strokeWidth="1.7" strokeLinejoin="round" />
-            <path d="M12 8.4v7.2" stroke={`url(#${id})`} strokeWidth="2.2" strokeLinecap="round" />
-            <path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4" stroke={`url(#${id})`} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-          </>
-        ) : (
-          <>
-            {/* Carte à trois voies : bases en coin, voie du milieu, rivière */}
-            <rect x="3" y="3" width="18" height="18" rx="4.5" stroke={`url(#${id})`} strokeWidth="1.7" />
-            <path d="M7.2 16.8L16.8 7.2" stroke={`url(#${id})`} strokeWidth="1.7" strokeLinecap="round" />
-            <path d="M5.5 9.5c3.2.3 5.7 2.2 6.5 2.5s3.3 2.2 6.5 2.5" stroke={`url(#${id})`} strokeWidth="1.2" strokeLinecap="round" strokeDasharray="1.6 2" />
-            <circle cx="6.6" cy="17.4" r="2.1" fill={`url(#${id})`} />
-            <circle cx="17.4" cy="6.6" r="2.1" fill={`url(#${id})`} />
-          </>
-        )}
-      </svg>
-    </div>
-  )
+  return <GameLogo kind={kind} size={size} />
 }
 
 // Emblème de rang dessiné aux couleurs du tier (pastilles = division)

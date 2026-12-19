@@ -322,9 +322,13 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
       return
     }
     if (data.error) {
-      const text = SYNC_ERRORS[data.error] ?? (data.error === 'db' ? 'Lance d\u2019abord ranked_games_riot_sync.sql dans Supabase.' : `Synchro impossible (${data.error}${data.status ? ' ' + data.status : ''}).`)
+      const henrik = def.syncKey === 'HENRIKDEV_API_KEY'
+      const keyText = henrik && data.error === 'no_key' ? 'Clé HenrikDev absente : ajoute le secret HENRIKDEV_API_KEY dans Supabase (Edge Functions → Secrets).'
+        : henrik && data.error === 'key_invalid' ? 'Clé HenrikDev refusée : vérifie le secret HENRIKDEV_API_KEY dans Supabase.'
+        : data.error === 'api' ? `L’API HenrikDev ne répond pas (${data.status}) : réessaie plus tard.` : null
+      const text = keyText ?? SYNC_ERRORS[data.error] ?? (data.error === 'db' ? 'Lance d\u2019abord ranked_games_riot_sync.sql dans Supabase.' : `Synchro impossible (${data.error}${data.status ? ' ' + data.status : ''}).`)
       setSync(silent && data.error === 'missing_riot_id' ? null : { error: true, text })
-      if (data.error === 'key_invalid' && (!silent || !sessionStorage.getItem('riot_key_modal'))) {
+      if (data.error === 'key_invalid' && !henrik && (!silent || !sessionStorage.getItem('riot_key_modal'))) {
         sessionStorage.setItem('riot_key_modal', '1')
         setKeyModal(true)
       }
@@ -398,7 +402,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
                 style={NOMIN}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={sync?.running ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.6-6.4" /><path d="M21 3v6h-6" /></svg>
-                {sync?.running ? 'Synchro…' : 'Synchroniser avec Riot'}
+                {sync?.running ? 'Synchro…' : def.game === 'lol' ? 'Synchroniser avec Riot' : 'Synchroniser'}
               </button>
               {goal.config?.last_sync && !sync?.running && (
                 <span className="text-[11px] text-muted truncate">maj {new Date(goal.config.last_sync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>

@@ -315,7 +315,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         />
       )}
       {sheet?.kind === 'settings' && (
-        <GoalSettings goal={goal} current={s.current} onPreview={(r) => { setSheet(null); setRankUp(r) }} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange(); load() }} onDeleted={onDeleted} />
+        <GoalSettings goal={goal} current={s.current} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange(); load() }} onDeleted={onDeleted} />
       )}
     </>
   )
@@ -393,7 +393,7 @@ function LadderChart({ list, start }) {
   )
 }
 
-function GoalSettings({ goal, current, onPreview, onClose, onSaved, onDeleted }) {
+function GoalSettings({ goal, current, onClose, onSaved, onDeleted }) {
   const [title, setTitle] = useState(goalTitle(goal))
   const [riotName, setRiotName] = useState(goal.config?.riot_name ?? '')
   const [riotTag, setRiotTag] = useState(goal.config?.riot_tag ?? '')
@@ -497,13 +497,6 @@ function GoalSettings({ goal, current, onPreview, onClose, onSaved, onDeleted })
         ) : (
           <button onClick={() => setConfirmReset(true)} className="h-10 rounded-full bg-surface border border-line-strong text-dark text-[13px] font-semibold">Effacer l’historique</button>
         )}
-      </div>
-      <div className="flex flex-col gap-2">
-        <span className="text-[12px] font-medium text-muted">Aperçu des animations</span>
-        <div className="flex gap-2">
-          <button onClick={() => onPreview({ from: 'PLATINUM', to: 'EMERALD' })} className="flex-1 h-10 rounded-full bg-surface border border-line-strong text-dark text-[13px] font-semibold">Nouveau palier</button>
-          <button onClick={() => onPreview({ from: 'DIAMOND', to: 'MASTER' })} className="flex-1 h-10 rounded-full bg-surface border border-line-strong text-dark text-[13px] font-semibold">Passage Master</button>
-        </div>
       </div>
       {confirmDel ? (
         <div className="flex gap-2">

@@ -424,8 +424,9 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
 // ─── Détail d'un moment (toucher une carte) ───────────────────────────────
 
 // Photo plein écran (au-dessus de la feuille) + téléchargement du fichier JPEG.
-// onDelete (optionnel) : bouton Supprimer, avec une 2e touche pour confirmer ; deleteNote = précision affichée à ce moment-là
-export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, onShare, shareLabel }) {
+// onDelete (optionnel) : bouton Supprimer, avec une 2e touche pour confirmer ; deleteNote = précision affichée à ce moment-là ;
+// deleteLabels = { idle, confirm, busy } pour renommer le bouton (ex. retirer un partage)
+export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLabels, onShare, shareLabel }) {
   const [confirmDel, setConfirmDel] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const fileName = `${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'photo'}.jpg`
@@ -478,7 +479,7 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, onShare,
             className="h-11 px-5 rounded-full backdrop-blur text-white text-[14px] font-semibold flex items-center gap-2 disabled:opacity-60"
             style={{ ...NOMIN, background: confirmDel ? '#FF6B5E' : 'rgba(255,255,255,0.12)' }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
-            {deleting ? 'Suppression…' : confirmDel ? 'Confirmer la suppression' : 'Supprimer'}
+            {deleting ? (deleteLabels?.busy ?? 'Suppression…') : confirmDel ? (deleteLabels?.confirm ?? 'Confirmer la suppression') : (deleteLabels?.idle ?? 'Supprimer')}
           </button>}
           </div>
         </div>

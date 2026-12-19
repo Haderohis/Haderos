@@ -16,6 +16,7 @@
 //   GET  thumb  &id=&x=&e=&s=            → miniature JPEG (lien signé)
 //   GET  file   &p=&e=&s=                → fichier d'origine (lien signé)
 //   POST upload &path=&name=  corps = fichier → { item }
+//   POST delete { path }                  → supprime (corbeille Nextcloud) un fichier de Photos-site dont on est propriétaire
 
 require __DIR__ . '/_nextcloud.php';
 
@@ -225,6 +226,22 @@ if ($a === 'upload' && $method === 'POST') {
   [$code, , $err] = nc_request($c, 'PUT', dav_url($c, $target), ["Content-Type: $type"], $in);
   if ($code !== 201 && $code !== 204) out(502, ['error' => 'nextcloud', 'detail' => $err ?: "HTTP $code"]);
   out(200, ['path' => $target]);
+}
+
+if ($a === 'delete' && $method === 'POST') {
+  $c = owner_conf();
+  $path = clean_path((string) (json_body()['path'] ?? ''));
+  if (!in_root($path) || $path === ROOT) out(403, ['error' => 'path']);
+  // Seulement un fichier (pas un dossier) dont on est propriétaire
+  [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, $path), ['Depth: 0', 'Content-Type: application/xml'], PROPS);
+  if ($code === 404) out(404, ['error' => 'not_found']);
+  $doc = $code === 207 ? @simplexml_load_string($xml) : false;
+  $it = $doc !== false ? item_from($doc->children('DAV:')->response, '/remote.php/dav/files/' . $c['user']) : null;
+  $me = nc_uid($c);
+  if (!$it || $it['dir'] || ($me !== null && $it['owner'] !== '' && $it['owner'] !== $me)) out(403, ['error' => 'not_allowed']);
+  [$code] = nc_request($c, 'DELETE', dav_url($c, $path));
+  if ($code !== 204) out(502, ['error' => 'nextcloud', 'detail' => "HTTP $code"]);
+  out(200, ['ok' => true]);
 }
 
 out(404, ['error' => 'action']);

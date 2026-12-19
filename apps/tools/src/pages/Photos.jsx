@@ -1,0 +1,238 @@
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import AppHeader from '../components/AppHeader'
+import AgendaSwitch from '../components/AgendaSwitch'
+import EmptyState from '../components/EmptyState'
+import { TextField } from '../components/FormFields'
+import { NOMIN } from '../components/TravelParts'
+import { PhotoViewer } from './Timeline'
+import { ncStatus, ncSetup, ncReset, ncList, ncUpload } from '../lib/nextcloud'
+
+// Photos (4e onglet de l'Agenda) : les photos du Nextcloud de l'utilisateur (offre o2switch),
+// parcourues dossier par dossier, en grille. Ajout de photos dans le dossier ouvert.
+// Connexion : adresse + identifiant + mot de passe d'application, gardés sur le serveur (server/api/nextcloud.php).
+
+const PATH_KEY = 'photos_path'
+const PAGE = 240
+
+export default function Photos() {
+  const [status, setStatus] = useState(null) // { configured, owner, url, user } | { error }
+
+  const loadStatus = useCallback(() => {
+    ncStatus().then(setStatus).catch(e => setStatus({ error: e.code }))
+  }, [])
+  useEffect(() => { loadStatus() }, [loadStatus])
+
+  return (
+    <div className="min-h-dvh bg-base overflow-x-clip">
+      <AppHeader title="Agenda" />
+      <AgendaSwitch current="/photos" />
+      <main className="relative pt-[140px] pb-28 px-4">
+        <div className="max-w-xl mx-auto flex flex-col gap-4">
+          {!status ? (
+            <div className="h-[320px] rounded-[24px] bg-surface border border-line animate-pulse" />
+          ) : status.error ? (
+            <EmptyState kicker="Photos" title="Serveur injoignable" subtitle="La passerelle Nextcloud ne répond pas pour le moment (elle ne tourne que sur haderos.com)." />
+          ) : !status.configured ? (
+            <SetupCard onDone={loadStatus} />
+          ) : !status.owner ? (
+            <EmptyState kicker="Photos" title="Photos privées" subtitle="Cet onglet est relié au Nextcloud d’un autre compte." />
+          ) : (
+            <Browser status={status} onReset={loadStatus} />
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}
+
+const SETUP_ERRORS = {
+  login: 'Nextcloud a refusé l’identifiant ou le mot de passe d’application.',
+  unreachable: 'Pas de Nextcloud à cette adresse (vérifie l’adresse, en https).',
+  fields: 'Remplis les trois champs (adresse en https).',
+  not_owner: 'Nextcloud est déjà relié à un autre compte.',
+}
+
+function SetupCard({ initial = {}, onDone, onCancel }) {
+  const [url, setUrl] = useState(initial.url ?? '')
+  const [user, setUser] = useState(initial.user ?? '')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const save = async () => {
+    setBusy(true); setError('')
+    try { await ncSetup(url.trim(), user.trim(), password.trim()); onDone() } catch (e) { setError(SETUP_ERRORS[e.code] ?? 'La connexion a échoué, réessaie.') }
+    setBusy(false)
+  }
+
+  return (
+    <section className="rounded-[24px] bg-surface border border-line p-5 flex flex-col gap-4">
+      <div>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Photos</p>
+        <p className="text-[20px] font-semibold tracking-tight text-dark mt-1">Relier ton Nextcloud</p>
+        <p className="text-[13px] text-muted mt-1.5 leading-relaxed">
+          Tes photos restent dans ton Nextcloud ; l’app les affiche ici. Les identifiants sont gardés sur le serveur du site, jamais dans le navigateur.
+        </p>
+      </div>
+      <ol className="text-[13px] text-muted leading-relaxed list-decimal pl-5 flex flex-col gap-1">
+        <li>Dans Nextcloud : ton avatar → <span className="text-dark font-semibold">Paramètres personnels</span> → <span className="text-dark font-semibold">Sécurité</span>.</li>
+        <li>En bas, « Appareils et sessions » : nomme l’app « HadeTools » puis <span className="text-dark font-semibold">Créer un nouveau mot de passe d’application</span>.</li>
+        <li>Copie l’identifiant et le mot de passe affichés dans les champs ci-dessous.</li>
+      </ol>
+      <TextField label="Adresse du Nextcloud" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://cloud.exemple.fr" inputMode="url" autoCapitalize="none" autoCorrect="off" />
+      <TextField label="Identifiant" value={user} onChange={e => setUser(e.target.value)} autoCapitalize="none" autoCorrect="off" />
+      <TextField label="Mot de passe d’application" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="off" />
+      {error && <p className="text-[13px] font-medium" style={{ color: '#FF6B5E' }}>{error}</p>}
+      <div className="flex gap-2">
+        {onCancel && <button onClick={onCancel} className="h-12 px-5 rounded-full bg-soft border border-line text-dark text-[14px] font-semibold">Annuler</button>}
+        <button onClick={save} disabled={busy || !url.trim() || !user.trim() || !password.trim()}
+          className="flex-1 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-50">
+          {busy ? 'Connexion…' : 'Relier Nextcloud'}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function Browser({ status, onReset }) {
+  const [path, setPath] = useState(() => localStorage.getItem(PATH_KEY) || '/')
+  const [data, setData] = useState(null) // { path, items } | { error }
+  const [shown, setShown] = useState(PAGE)
+  const [viewer, setViewer] = useState(null)
+  const [upload, setUpload] = useState(null) // { done, total }
+  const [menu, setMenu] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  const load = useCallback((p) => {
+    setData(null); setShown(PAGE)
+    ncList(p).then(d => { setData(d); localStorage.setItem(PATH_KEY, d.path) })
+      .catch(e => {
+        if (e.code === 'not_found' && p !== '/') { setPath('/'); return }
+        setData({ error: e.code })
+      })
+  }, [])
+  useEffect(() => { load(path) }, [path, load])
+
+  const { folders, media } = useMemo(() => {
+    const items = data?.items ?? []
+    return {
+      folders: items.filter(i => i.dir).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })),
+      media: items.filter(i => !i.dir).sort((a, b) => b.mtime - a.mtime),
+    }
+  }, [data])
+
+  const crumbs = path.split('/').filter(Boolean)
+
+  const onFiles = async (files) => {
+    if (!files.length) return
+    setMsg(''); setUpload({ done: 0, total: files.length })
+    let ok = 0
+    for (const [i, f] of files.entries()) {
+      try { await ncUpload(path, f); ok++ } catch { /* compté plus bas */ }
+      setUpload({ done: i + 1, total: files.length })
+    }
+    setUpload(null)
+    setMsg(ok === files.length ? `${ok} photo${ok > 1 ? 's' : ''} ajoutée${ok > 1 ? 's' : ''}.` : `${ok} sur ${files.length} ajoutée${ok > 1 ? 's' : ''} : réessaie pour les autres.`)
+    load(path)
+  }
+
+  const disconnect = async () => {
+    setMenu(false)
+    await ncReset().catch(() => {})
+    localStorage.removeItem(PATH_KEY)
+    onReset()
+  }
+
+  return (
+    <>
+      <section className="rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Nextcloud</p>
+            <nav className="flex flex-wrap items-center gap-1 mt-1.5 text-[15px] font-semibold tracking-tight">
+              <button onClick={() => setPath('/')} style={NOMIN} className={crumbs.length ? 'text-muted' : 'text-dark'}>Mes fichiers</button>
+              {crumbs.map((c, i) => (
+                <span key={i} className="flex items-center gap-1 min-w-0">
+                  <span className="text-muted">/</span>
+                  <button onClick={() => setPath('/' + crumbs.slice(0, i + 1).join('/'))} style={NOMIN}
+                    className={`truncate max-w-[160px] ${i === crumbs.length - 1 ? 'text-dark' : 'text-muted'}`}>{c}</button>
+                </span>
+              ))}
+            </nav>
+            {data?.items && <p className="text-[12px] text-muted mt-1">{media.length} photo{media.length > 1 ? 's' : ''} et vidéo{media.length > 1 ? 's' : ''}{folders.length > 0 && ` · ${folders.length} dossier${folders.length > 1 ? 's' : ''}`}</p>}
+          </div>
+          <div className="flex items-center gap-2 shrink-0 relative">
+            <label className={`h-10 px-4 rounded-full bg-primary text-on-primary text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer ${upload ? 'opacity-60 pointer-events-none' : ''}`}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+              {upload ? `${upload.done}/${upload.total}` : 'Ajouter'}
+              <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={e => { const f = [...(e.target.files ?? [])]; e.target.value = ''; onFiles(f) }} />
+            </label>
+            <button onClick={() => setMenu(m => !m)} style={NOMIN} aria-label="Options" className="w-10 h-10 rounded-full bg-soft border border-line text-dark flex items-center justify-center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+            </button>
+            {menu && (
+              <div className="absolute right-0 top-12 z-10 w-[240px] rounded-[16px] bg-surface border border-line shadow-lg p-2 text-[13px]">
+                <p className="px-3 py-2 text-muted truncate">{status.user} · {status.url.replace(/^https?:\/\//, '')}</p>
+                <button onClick={disconnect} className="w-full text-left px-3 py-2.5 rounded-[10px] font-semibold" style={{ color: '#FF6B5E' }}>Déconnecter Nextcloud</button>
+              </div>
+            )}
+          </div>
+        </div>
+        {msg && <p className="text-[12px] text-muted">{msg}</p>}
+      </section>
+
+      {!data ? (
+        <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 12 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
+      ) : data.error ? (
+        <EmptyState kicker="Nextcloud" title={data.error === 'login' ? 'Connexion refusée' : 'Nextcloud injoignable'}
+          subtitle={data.error === 'login' ? 'Le mot de passe d’application a peut-être été supprimé : déconnecte puis relie Nextcloud.' : 'Réessaie dans un instant.'} />
+      ) : (
+        <>
+          {folders.length > 0 && (
+            <div className="grid grid-cols-2 gap-2">
+              {folders.map(f => (
+                <button key={f.path} onClick={() => setPath(f.path)} style={NOMIN}
+                  className="h-14 rounded-[16px] bg-surface border border-line px-3.5 flex items-center gap-2.5 text-left">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" className="text-muted shrink-0"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+                  <span className="text-[14px] font-semibold text-dark truncate">{f.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {media.length === 0 && folders.length === 0 && <EmptyState size="sm" kicker="Dossier" title="Aucune photo ici" subtitle="Ajoute des photos ou ouvre un autre dossier." />}
+          {media.length > 0 && (
+            <div className="grid grid-cols-3 gap-1.5">
+              {media.slice(0, shown).map(m => <Tile key={m.path} item={m} onOpen={() => m.type.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
+            </div>
+          )}
+          {media.length > shown && (
+            <button onClick={() => setShown(s => s + PAGE)} className="h-11 rounded-full bg-surface border border-line text-[13px] font-semibold text-dark">
+              Afficher plus ({media.length - shown})
+            </button>
+          )}
+        </>
+      )}
+
+      {viewer && <PhotoViewer src={viewer.full || viewer.file} name={viewer.name.replace(/\.[^.]+$/, '')} onClose={() => setViewer(null)} />}
+    </>
+  )
+}
+
+function Tile({ item, onOpen }) {
+  const [failed, setFailed] = useState(false)
+  const video = item.type.startsWith('video/')
+  return (
+    <button onClick={onOpen} style={NOMIN} className="relative aspect-square rounded-[12px] overflow-hidden bg-soft border border-line">
+      {item.thumb && !failed
+        ? <img src={item.thumb} alt={item.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="w-full h-full object-cover" />
+        : <span className="absolute inset-0 flex items-center justify-center p-2 text-[11px] text-muted text-center break-all">{item.name}</span>}
+      {video && (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <span className="w-9 h-9 rounded-full bg-black/55 backdrop-blur flex items-center justify-center">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z" /></svg>
+          </span>
+        </span>
+      )}
+    </button>
+  )
+}

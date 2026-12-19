@@ -78,6 +78,14 @@ Les photos de tools (Timeline, Voyage) sont stockées sur o2switch (espace illim
 - `deploy.js` génère `deploy/api/config.php` (URL + clé anon Supabase) depuis les variables `VITE_SUPABASE_*`.
 - En dev (pas de PHP), les nouvelles photos retombent sur Supabase. `VITE_PHOTO_API=https://haderos.com/api/photos.php` pour viser la prod.
 
+## Onglet Photos ↔ Nextcloud (`server/api/nextcloud.php`)
+
+4e onglet de l'Agenda (`/tools/photos`) : les photos du Nextcloud de l'utilisateur (inclus dans son offre o2switch), dossier par dossier, + ajout.
+
+- Connexion faite dans l'onglet (adresse, identifiant, **mot de passe d'application** Nextcloud). Rangée dans `~/haderos-photos/nextcloud.json` (0600), jamais renvoyée au navigateur. Le compte Haderos qui relie Nextcloud en devient le seul propriétaire (les autres comptes voient « Photos privées »). Remise à zéro : menu ⋯ → Déconnecter, ou supprimer le fichier dans cPanel.
+- PROPFIND WebDAV pour lister, `index.php/core/preview` pour les miniatures (256) et l'affichage (2048, gère le HEIC), GET WebDAV pour l'original, PUT pour l'ajout (jamais d'écrasement : « nom (2).jpg »). Images servies par liens signés HMAC (~1 h).
+- `_common.php` : fonctions partagées (auth Supabase, réponse JSON, clé de signature) ; les `_*.php` et `config.php` sont interdits en accès direct (`.htaccess`).
+
 ## Base Vite (conditionnel dev/prod)
 
 Chaque app utilise `base: command === 'build' ? '/xxx/' : '/'` dans son `vite.config.js` pour que les assets soient préfixés correctement en prod sans casser le dev local.

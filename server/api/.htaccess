@@ -2,9 +2,9 @@
 Options -Indexes
 # Certains hébergements (PHP en CGI/FPM) ne transmettent pas l'en-tête Authorization à PHP : on le recopie
 SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
-<Files "config.php">
+<FilesMatch "^(config|_.*)\.php$">
   Require all denied
-</Files>
+</FilesMatch>
 <IfModule mod_rewrite.c>
   RewriteEngine Off
 </IfModule>

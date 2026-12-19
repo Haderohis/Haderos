@@ -1,8 +1,10 @@
 <?php
-// Photos de HadeTools stockées sur le serveur o2switch (espace disque illimité) au lieu de Supabase.
+// Photos de HadeTools (Timeline, Voyage) stockées chez l'utilisateur au lieu de Supabase :
 //
-// - Les fichiers sont HORS de public_html : ~/haderos-photos/<id utilisateur>/<uuid>.jpg
-//   → impossibles à ouvrir directement, et jamais touchés par le déploiement FTP.
+// - Nextcloud relié (onglet Photos) → dans Nextcloud : /HadeTools/<id utilisateur>/<uuid>.jpg ;
+// - sinon sur le disque du serveur, HORS de public_html : ~/haderos-photos/<id utilisateur>/<uuid>.jpg
+//   (jamais touché par le déploiement FTP). « to_nextcloud » déplace ensuite ces fichiers dans Nextcloud.
+// La référence en base (« hd:<uid>/<uuid>.jpg ») est la même dans les deux cas.
 // - Qui est connecté ? On demande à Supabase (/auth/v1/user) avec le jeton de session envoyé par l'app.
 // - Qui peut voir une photo ? Son propriétaire, et toute personne qui voit un moment de Timeline,
 //   un voyage ou un élément de voyage qui l'utilise (vérifié en lisant ces tables avec le jeton
@@ -15,9 +17,23 @@
 //   POST sign    { paths: [...] }                    → { urls: { path: url }, exp }
 //   GET  view    &p=&e=&s=  (lien signé, sans jeton) → l'image
 //   POST delete  { paths: [...] }  (les siennes)     → { deleted }
-//   GET  list    (les siennes)                       → { files: [{ name, size, created_at }], bytes }
+//   GET  list    (les siennes)                       → { files: [{ name, size, created_at, where }], bytes, local_count, nextcloud }
+//   POST to_nextcloud  (les siennes, disque → Nextcloud) → { moved, left }
 
-require __DIR__ . '/_common.php';
+require __DIR__ . '/_nextcloud.php';
+
+// Dossier Nextcloud des photos de l'app : /HadeTools/<id utilisateur>/<uuid>.jpg
+const NC_DIR = '/HadeTools';
+function nc_path(string $p): string { return NC_DIR . '/' . $p; }
+
+// Envoie une photo dans Nextcloud (si relié). true si elle y est.
+function nc_put(string $p, string $data): bool {
+  $c = nc_conf();
+  if (!$c) return false;
+  if (!nc_mkdirs($c, dirname(nc_path($p)))) return false;
+  [$code] = nc_request($c, 'PUT', dav_url($c, nc_path($p)), ['Content-Type: application/octet-stream'], $data);
+  return $code === 201 || $code === 204;
+}
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const TTL = 3600;
@@ -61,17 +77,32 @@ if ($a === 'view' && ($method === 'GET' || $method === 'HEAD')) {
   $e = (int) ($_GET['e'] ?? 0);
   $s = (string) ($_GET['s'] ?? '');
   if (!valid_path($p) || $e < time() || !hash_equals(sign($p, $e), $s)) { http_response_code(403); exit; }
-  $file = photos_root() . '/' . $p;
-  if (!is_file($file)) { http_response_code(404); exit; }
-  $etag = '"' . md5($p . filemtime($file)) . '"';
+  $ext = pathinfo($p, PATHINFO_EXTENSION);
+  $type = array_search($ext, EXT, true) ?: 'application/octet-stream';
+  $etag = '"' . md5($p) . '"'; // une photo ne change jamais (nom aléatoire, jamais réécrit)
   header('Cache-Control: private, max-age=' . max(0, $e - time()));
   header('ETag: ' . $etag);
   header('X-Content-Type-Options: nosniff');
   if (trim($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $etag) { http_response_code(304); exit; }
-  $ext = pathinfo($p, PATHINFO_EXTENSION);
-  header('Content-Type: ' . (array_search($ext, EXT, true) ?: 'application/octet-stream'));
-  header('Content-Length: ' . filesize($file));
-  if ($method === 'GET') readfile($file);
+  $file = photos_root() . '/' . $p;
+  if (is_file($file)) {
+    header("Content-Type: $type");
+    header('Content-Length: ' . filesize($file));
+    if ($method === 'GET') readfile($file);
+    exit;
+  }
+  // Pas (plus) sur le disque : dans Nextcloud
+  $c = nc_conf();
+  if (!$c) { http_response_code(404); exit; }
+  if ($method === 'HEAD') { header("Content-Type: $type"); exit; }
+  $status = 0;
+  $onHeader = function ($h) use (&$status, $type) {
+    if (preg_match('#^HTTP/\S+\s+(\d+)#', $h, $m)) { $status = (int) $m[1]; return; }
+    if ($status === 200 && stripos($h, 'content-length:') === 0) header(trim($h));
+    if ($status === 200 && trim($h) === '') header("Content-Type: $type");
+  };
+  [$code] = nc_request($c, 'GET', dav_url($c, nc_path($p)), [], null, fopen('php://output', 'wb'), $onHeader);
+  if ($code !== 200 && !headers_sent()) http_response_code(404);
   exit;
 }
 
@@ -84,15 +115,17 @@ if ($a === 'upload' && $method === 'POST') {
   $info = @getimagesizefromstring($data);
   $ext = EXT[$info['mime'] ?? ''] ?? null;
   if (!$info || !$ext) out(415, ['error' => 'type']);
-  $dir = photos_root() . '/' . $uid;
-  if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) out(500, ['error' => 'storage']);
   $b = random_bytes(16);
   $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);
   $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
   $id = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
   $path = "$uid/$id.$ext";
+  // Nextcloud relié → la photo y va ; sinon (ou s'il ne répond pas) sur le disque du serveur
+  if (nc_put($path, $data)) out(200, ['ref' => 'hd:' . $path, 'size' => strlen($data), 'where' => 'nextcloud']);
+  $dir = photos_root() . '/' . $uid;
+  if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) out(500, ['error' => 'storage']);
   if (file_put_contents(photos_root() . '/' . $path, $data, LOCK_EX) !== strlen($data)) out(500, ['error' => 'write']);
-  out(200, ['ref' => 'hd:' . $path, 'size' => strlen($data)]);
+  out(200, ['ref' => 'hd:' . $path, 'size' => strlen($data), 'where' => 'server']);
 }
 
 if ($a === 'sign' && $method === 'POST') {
@@ -110,11 +143,13 @@ if ($a === 'sign' && $method === 'POST') {
 
 if ($a === 'delete' && $method === 'POST') {
   [$uid] = auth();
+  $c = nc_conf();
   $n = 0;
   foreach (body_paths() as $p) {
     if (!str_starts_with($p, "$uid/")) continue;
     $file = photos_root() . '/' . $p;
-    if (is_file($file) && unlink($file)) $n++;
+    if (is_file($file) && unlink($file)) { $n++; continue; }
+    if ($c) { [$code] = nc_request($c, 'DELETE', dav_url($c, nc_path($p))); if ($code === 204) $n++; }
   }
   out(200, ['deleted' => $n]);
 }
@@ -123,16 +158,51 @@ if ($a === 'list' && $method === 'GET') {
   [$uid] = auth();
   $files = [];
   $bytes = 0;
+  $local = 0;
   $dir = photos_root() . '/' . $uid;
   if (is_dir($dir)) {
     foreach (scandir($dir) ?: [] as $f) {
       if (!valid_path("$uid/$f")) continue;
       $size = (int) filesize("$dir/$f");
       $bytes += $size;
-      $files[] = ['name' => $f, 'size' => $size, 'created_at' => gmdate('c', (int) filemtime("$dir/$f"))];
+      $local++;
+      $files[$f] = ['name' => $f, 'size' => $size, 'created_at' => gmdate('c', (int) filemtime("$dir/$f")), 'where' => 'server'];
     }
   }
-  out(200, ['files' => $files, 'bytes' => $bytes]);
+  $c = nc_conf();
+  if ($c) {
+    [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, NC_DIR . "/$uid"), ['Depth: 1', 'Content-Type: application/xml'],
+      '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>');
+    $doc = $code === 207 ? @simplexml_load_string($xml) : false;
+    if ($doc !== false) {
+      foreach ($doc->children('DAV:')->response as $r) {
+        $f = basename(rawurldecode((string) $r->children('DAV:')->href));
+        if (!valid_path("$uid/$f") || isset($files[$f])) continue;
+        $prop = $r->children('DAV:')->propstat->children('DAV:')->prop;
+        $size = (int) $prop->getcontentlength;
+        $bytes += $size;
+        $files[$f] = ['name' => $f, 'size' => $size, 'created_at' => gmdate('c', strtotime((string) $prop->getlastmodified) ?: 0), 'where' => 'nextcloud'];
+      }
+    }
+  }
+  out(200, ['files' => array_values($files), 'bytes' => $bytes, 'local_count' => $local, 'nextcloud' => (bool) $c]);
+}
+
+// Mes photos encore sur le disque du serveur → Nextcloud (par lots d'environ 20 s ; relancer tant que left > 0)
+if ($a === 'to_nextcloud' && $method === 'POST') {
+  [$uid] = auth();
+  if (!nc_conf()) out(409, ['error' => 'not_configured']);
+  $dir = photos_root() . '/' . $uid;
+  $start = time();
+  $moved = 0;
+  $left = 0;
+  foreach (is_dir($dir) ? (scandir($dir) ?: []) : [] as $f) {
+    if (!valid_path("$uid/$f")) continue;
+    if (time() - $start > 20) { $left++; continue; }
+    $data = (string) file_get_contents("$dir/$f");
+    if (nc_put("$uid/$f", $data)) { unlink("$dir/$f"); $moved++; } else $left++;
+  }
+  out(200, ['moved' => $moved, 'left' => $left]);
 }
 
 out(404, ['error' => 'action']);

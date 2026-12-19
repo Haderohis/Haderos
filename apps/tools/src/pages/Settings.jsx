@@ -8,7 +8,7 @@ import { TextField } from '../components/FormFields'
 import { useTheme, THEMES } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import { REQUIRED_TABS, OPTIONAL_TABS, useHiddenTabs } from '../lib/tabs'
-import { migratePhotos, findUnusedPhotos, deletePhotos, serverPhotoUsage, isSupabasePhoto } from '../lib/photos'
+import { migratePhotos, findUnusedPhotos, deletePhotos, serverPhotoUsage, isSupabasePhoto, moveServerPhotosToNextcloud } from '../lib/photos'
 
 export default function Settings() {
   const { user, loading } = useAuth()
@@ -254,7 +254,18 @@ function StorageSection() {
     setMsg(''); setMoving({ done: 0, total: 0 })
     try {
       const n = await migratePhotos(user.id, (done, total) => setMoving({ done, total }))
-      setMsg(n ? `${n} photo${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''} sur le serveur.` : 'Aucune photo à déplacer.')
+      setMsg(n ? `${n} photo${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''} ${server?.nextcloud ? 'dans Nextcloud' : 'sur le serveur'}.` : 'Aucune photo à déplacer.')
+    } catch (e) {
+      setMsg('Déplacement interrompu : ' + (e.message ?? 'erreur') + '. Relance-le, il reprend où il s’est arrêté.')
+    }
+    setMoving(null); load()
+  }
+
+  const toNextcloud = async () => {
+    setMsg(''); setMoving({ done: 0, total: server.local_count })
+    try {
+      const n = await moveServerPhotosToNextcloud(done => setMoving({ done, total: server.local_count }))
+      setMsg(`${n} photo${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''} dans Nextcloud.`)
     } catch (e) {
       setMsg('Déplacement interrompu : ' + (e.message ?? 'erreur') + '. Relance-le, il reprend où il s’est arrêté.')
     }
@@ -276,7 +287,7 @@ function StorageSection() {
     <div className="bg-surface border border-line rounded-[24px] p-5 flex flex-col gap-4">
       <div>
         <p className="text-[11px] font-medium text-muted uppercase tracking-[0.12em]">Stockage</p>
-        <p className="text-[12px] text-muted mt-1">Les photos sont sur le serveur du site (place illimitée). Le reste est sur l’offre gratuite Supabase, partagée par tous les comptes.</p>
+        <p className="text-[12px] text-muted mt-1">Les photos vont dans ton Nextcloud (relié dans l’onglet Photos), sinon sur le serveur du site. Le reste est sur l’offre gratuite Supabase, partagée par tous les comptes.</p>
       </div>
       {state === 'loading' && <div className="h-[88px] rounded-[16px] bg-elevated animate-pulse" />}
       {state === 'missing' && (
@@ -286,11 +297,12 @@ function StorageSection() {
         <>
           <div className="flex flex-col gap-1.5">
             <div className="flex items-baseline justify-between">
-              <span className="text-[14px] font-semibold text-dark">Mes photos sur le serveur</span>
+              <span className="text-[14px] font-semibold text-dark">{server?.nextcloud ? 'Mes photos (Nextcloud)' : 'Mes photos sur le serveur'}</span>
               <span className="text-[12px] text-muted"><span className="text-dark font-semibold">{server ? fmtBytes(server.bytes) : '—'}</span> · illimité</span>
             </div>
             <span className="text-[12px] text-muted">
-              {server === undefined ? 'Chargement…' : server === null ? 'Serveur injoignable pour le moment : les nouvelles photos vont dans Supabase en attendant.' : `${server.files.length} photo${server.files.length > 1 ? 's' : ''}, en 2048 px.`}
+              {server === undefined ? 'Chargement…' : server === null ? 'Serveur injoignable pour le moment : les nouvelles photos vont dans Supabase en attendant.'
+                : `${server.files.length} photo${server.files.length > 1 ? 's' : ''}, en 2048 px${server.nextcloud ? ` · dossier HadeTools de Nextcloud${server.local_count ? `, dont ${server.local_count} encore sur le serveur` : ''}` : ' · relie Nextcloud dans l’onglet Photos pour les y ranger'}.`}
             </span>
           </div>
           <Gauge label="Base de données" used={usage.db_bytes} limit={DB_LIMIT}
@@ -300,7 +312,13 @@ function StorageSection() {
           {server && (usage.inline_count > 0 || hasSupabasePhotos) && (
             <button onClick={move} disabled={!!moving}
               className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-60">
-              {moving ? `Déplacement… ${moving.done} / ${moving.total}` : 'Déplacer mes photos sur le serveur'}
+              {moving ? `Déplacement… ${moving.done} / ${moving.total}` : `Déplacer mes anciennes photos ${server.nextcloud ? 'dans Nextcloud' : 'sur le serveur'}`}
+            </button>
+          )}
+          {server?.nextcloud && server.local_count > 0 && (
+            <button onClick={toNextcloud} disabled={!!moving}
+              className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-60">
+              {moving ? `Déplacement… ${moving.done} / ${moving.total}` : `Déplacer ${server.local_count} photo${server.local_count > 1 ? 's' : ''} du serveur vers Nextcloud`}
             </button>
           )}
           {unused?.length > 0 && (

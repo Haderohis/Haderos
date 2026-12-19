@@ -8,6 +8,7 @@ export const REQUIRED_TABS = [
   { path: '/calendar', label: 'Calendrier' },
 ]
 export const OPTIONAL_TABS = [
+  { path: '/photos', label: 'Photos' },
   { path: '/timeline', label: 'Timeline' },
   { path: '/games', label: 'Jeux' },
   { path: '/collection', label: 'Collection' },

@@ -34,9 +34,10 @@ export const ncSetup = (url, user, password) => call('setup', { method: 'POST', 
 export const ncReset = () => call('reset', { method: 'POST' })
 
 export async function ncList(path) {
-  const d = await call('list', { query: { path } })
+  const d = await call('list', { query: path ? { path } : {} })
   return {
     path: d.path,
+    root: d.root,
     items: d.items.map(it => ({ ...it, thumb: abs(it.thumb), full: abs(it.full), file: abs(it.file) })),
   }
 }

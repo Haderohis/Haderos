@@ -12,7 +12,7 @@
 //   GET  status                          → { configured, owner, url?, user? }
 //   POST setup  { url, user, password }  → teste la connexion puis enregistre
 //   POST reset                           → déconnecte (propriétaire)
-//   GET  list   &path=/Photos            → { path, items: [{ name, path, dir, type, size, mtime, thumb?, full?, file? }] }
+//   GET  list   &path=/photos-site/…            → { path, items: [{ name, path, dir, type, size, mtime, thumb?, full?, file? }] }
 //   GET  thumb  &id=&x=&e=&s=            → miniature JPEG (lien signé)
 //   GET  file   &p=&e=&s=                → fichier d'origine (lien signé)
 //   POST upload &path=&name=  corps = fichier → { item }
@@ -20,6 +20,25 @@
 require __DIR__ . '/_nextcloud.php';
 
 const TTL = 3600;
+// L'onglet ne montre QUE ce dossier (et ses sous-dossiers), et seulement les fichiers dont l'utilisateur est propriétaire
+// (pas ceux qu'on lui a partagés). Demande utilisateur 2026-12-19.
+const ROOT = '/photos-site';
+
+function in_root(string $p): bool { return $p === ROOT || str_starts_with($p, ROOT . '/'); }
+
+// Identifiant Nextcloud du propriétaire du compte (peut différer de l'identifiant de connexion) : propriétaire de la racine
+function nc_uid(array &$c): ?string {
+  if (!empty($c['uid'])) return $c['uid'];
+  [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, '/'), ['Depth: 0', 'Content-Type: application/xml'],
+    '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:owner-id/></d:prop></d:propfind>');
+  $doc = $code === 207 ? @simplexml_load_string($xml) : false;
+  if ($doc === false) return null;
+  $uid = (string) $doc->children('DAV:')->response->propstat->children('DAV:')->prop->children('http://owncloud.org/ns')->{'owner-id'};
+  if ($uid === '') return null;
+  $c['uid'] = $uid;
+  if (is_file(nc_file())) { $tmp = nc_file() . '.' . bin2hex(random_bytes(4)); file_put_contents($tmp, json_encode($c)); chmod($tmp, 0600); rename($tmp, nc_file()); }
+  return $uid;
+}
 const MAX_UPLOAD = 512 * 1024 * 1024;
 
 function nc_sign(string $what, int $exp): string { return hash_hmac('sha256', "nc|$what|$exp", secret()); }
@@ -33,7 +52,7 @@ function owner_conf(): array {
 }
 
 const PROPS = '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:prop>'
-  . '<d:getlastmodified/><d:getcontenttype/><d:getcontentlength/><d:resourcetype/><oc:fileid/><nc:has-preview/></d:prop></d:propfind>';
+  . '<d:getlastmodified/><d:getcontenttype/><d:getcontentlength/><d:resourcetype/><oc:fileid/><oc:owner-id/><nc:has-preview/></d:prop></d:propfind>';
 
 function item_from(\SimpleXMLElement $r, string $userRoot): ?array {
   $href = rawurldecode((string) $r->children('DAV:')->href);
@@ -56,6 +75,7 @@ function item_from(\SimpleXMLElement $r, string $userRoot): ?array {
     'size' => (int) $prop->getcontentlength,
     'mtime' => strtotime((string) $prop->getlastmodified) ?: 0,
     'id' => (string) $oc->fileid,
+    'owner' => (string) $oc->{'owner-id'},
     'preview' => ((string) $nc->{'has-preview'}) === 'true',
   ];
 }
@@ -79,7 +99,7 @@ if (($a === 'thumb' || $a === 'file') && ($method === 'GET' || $method === 'HEAD
     $type = 'image/jpeg';
   } else {
     $p = clean_path((string) ($_GET['p'] ?? ''));
-    if (!hash_equals(nc_sign("f|$p", $e), $s)) { http_response_code(403); exit; }
+    if (!in_root($p) || !hash_equals(nc_sign("f|$p", $e), $s)) { http_response_code(403); exit; }
     $url = dav_url($c, $p);
     $type = 'application/octet-stream';
   }
@@ -150,9 +170,11 @@ if ($a === 'reset' && $method === 'POST') {
 
 if ($a === 'list' && $method === 'GET') {
   $c = owner_conf();
-  $path = clean_path((string) ($_GET['path'] ?? '/'));
+  $path = clean_path((string) ($_GET['path'] ?? ROOT));
+  if (!in_root($path)) $path = ROOT;
+  $me = nc_uid($c);
   [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, $path), ['Depth: 1', 'Content-Type: application/xml'], PROPS);
-  if ($code === 404) out(404, ['error' => 'not_found']);
+  if ($code === 404) out(404, ['error' => $path === ROOT ? 'no_root' : 'not_found', 'root' => ROOT]);
   if ($code === 401) out(502, ['error' => 'login']);
   if ($code !== 207) out(502, ['error' => 'nextcloud', 'detail' => "HTTP $code"]);
   $doc = @simplexml_load_string($xml);
@@ -164,6 +186,7 @@ if ($a === 'list' && $method === 'GET') {
   foreach ($doc->children('DAV:')->response as $r) {
     $it = item_from($r, $userRoot);
     if (!$it || $it['path'] === $path) continue;
+    if ($me !== null && $it['owner'] !== '' && $it['owner'] !== $me) continue; // partagé par quelqu'un d'autre
     if (!$it['dir']) {
       $isImg = str_starts_with($it['type'], 'image/');
       $isVid = str_starts_with($it['type'], 'video/');
@@ -175,15 +198,16 @@ if ($a === 'list' && $method === 'GET') {
       }
       $it['file'] = "$base?a=file&p=" . rawurlencode($it['path']) . "&e=$exp&s=" . nc_sign("f|{$it['path']}", $exp);
     }
-    unset($it['preview']);
+    unset($it['preview'], $it['owner']);
     $items[] = $it;
   }
-  out(200, ['path' => $path, 'items' => $items, 'exp' => $exp]);
+  out(200, ['path' => $path, 'root' => ROOT, 'items' => $items, 'exp' => $exp]);
 }
 
 if ($a === 'upload' && $method === 'POST') {
   $c = owner_conf();
-  $dir = clean_path((string) ($_GET['path'] ?? '/'));
+  $dir = clean_path((string) ($_GET['path'] ?? ROOT));
+  if (!in_root($dir)) out(403, ['error' => 'path']);
   $name = preg_replace('#[/\\\\\x00-\x1f]#', '_', trim((string) ($_GET['name'] ?? '')));
   if ($name === '' || $name === '.' || $name === '..') $name = 'photo-' . date('Ymd-His') . '.jpg';
   $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);

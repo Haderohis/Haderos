@@ -82,6 +82,8 @@ Les photos de tools (Timeline, Voyage) sont stockées chez l'utilisateur, pas da
 
 Onglet à part du menu (`/tools/photos`, pas dans l'Agenda : demande utilisateur) : les photos du Nextcloud de l'utilisateur (inclus dans son offre o2switch), dossier par dossier, + ajout.
 
+- **Limité au dossier `/photos-site`** (const `ROOT`, ses sous-dossiers compris) et aux fichiers dont l'utilisateur est **propriétaire** (`oc:owner-id`, les partages reçus sont masqués). Demande utilisateur 2026-12-19. Les photos de l'app (`/HadeTools`) ne s'y affichent donc pas.
+
 - Connexion faite dans l'onglet (adresse, identifiant, **mot de passe d'application** Nextcloud). Rangée dans `~/haderos-photos/nextcloud.json` (0600), jamais renvoyée au navigateur. Le compte Haderos qui relie Nextcloud en devient le seul propriétaire (les autres comptes voient « Photos privées »). Remise à zéro : menu ⋯ → Déconnecter, ou supprimer le fichier dans cPanel.
 - PROPFIND WebDAV pour lister, `index.php/core/preview` pour les miniatures (256) et l'affichage (2048, gère le HEIC), GET WebDAV pour l'original, PUT pour l'ajout (jamais d'écrasement : « nom (2).jpg »). Images servies par liens signés HMAC (~1 h).
 - `_nextcloud.php` : accès WebDAV partagé avec `photos.php`. `_common.php` : fonctions partagées (auth Supabase, réponse JSON, clé de signature) ; les `_*.php` et `config.php` sont interdits en accès direct (`.htaccess`).

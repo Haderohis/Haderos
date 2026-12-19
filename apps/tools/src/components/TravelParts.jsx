@@ -178,7 +178,8 @@ export function SheetTitle({ title, subtitle, onClose }) {
   )
 }
 
-export function PhotoInput({ label = 'Ajouter une photo', multiple = false, onAdd, onError, compact = false }) {
+// onFiles(files) : fichiers d'origine, avant réduction (pour lire le lieu et la date dans leurs métadonnées)
+export function PhotoInput({ label = 'Ajouter une photo', multiple = false, onAdd, onError, onFiles, compact = false }) {
   const [busy, setBusy] = useState(false)
   return (
     <label className={`${compact ? 'aspect-square' : 'h-[88px]'} rounded-[16px] border border-dashed border-line-strong bg-soft flex flex-col items-center justify-center gap-1.5 text-muted cursor-pointer`}>
@@ -188,6 +189,7 @@ export function PhotoInput({ label = 'Ajouter une photo', multiple = false, onAd
         const files = [...(e.target.files ?? [])]; e.target.value = ''
         if (!files.length) return
         setBusy(true)
+        onFiles?.(files)
         const out = []
         for (const f of files) { try { out.push(await storePhoto(f)) } catch { onError?.('Impossible de lire une des images.') } }
         setBusy(false)

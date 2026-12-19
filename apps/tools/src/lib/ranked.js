@@ -40,6 +40,7 @@ export const RANKED = {
     link: (c) => c?.riot_name ? `https://www.op.gg/summoners/${c.region || 'euw'}/${encodeURIComponent(c.riot_name)}${c.riot_tag ? '-' + encodeURIComponent(c.riot_tag) : ''}` : null,
     linkLabel: 'Voir sur op.gg',
     sync: 'lol-sync', // Edge Function d'import des parties (clé Riot RIOT_API_KEY)
+    syncKey: 'RIOT_API_KEY',
     draws: false,
   },
   valorant_challenge: {
@@ -52,6 +53,8 @@ export const RANKED = {
     regions: [{ key: 'eu', label: 'EU' }, { key: 'na', label: 'NA' }, { key: 'ap', label: 'AP' }, { key: 'kr', label: 'KR' }],
     link: (c) => c?.riot_name && c?.riot_tag ? `https://tracker.gg/valorant/profile/riot/${encodeURIComponent(c.riot_name + '#' + c.riot_tag)}/overview` : null,
     linkLabel: 'Voir sur tracker.gg',
+    sync: 'valorant-sync', // Edge Function via l'API non officielle HenrikDev (secret HENRIKDEV_API_KEY)
+    syncKey: 'HENRIKDEV_API_KEY',
     draws: true,
   },
 }

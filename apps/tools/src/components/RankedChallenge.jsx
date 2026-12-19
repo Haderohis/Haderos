@@ -2,7 +2,7 @@ import { GameLogo } from './GameLogo'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AnimatedNumber from './AnimatedNumber'
 import BottomSheet from './BottomSheet'
-import { DivisionBar, PointsStepper, TierCarousel } from './RankSelect'
+import { DivisionBar, PointsStepper, TierCarousel, targetRules, useTargetAboveStart } from './RankSelect'
 import EmptyState from './EmptyState'
 import RiotKeyModal from './RiotKeyModal'
 import { INCIDENTS, IncidentChip } from './TftParts'
@@ -80,24 +80,36 @@ export function RankEmblem({ def, tier, division, size = 64 }) {
 }
 
 // Choix d'un rang. mode 'start' : points saisis ; mode 'target' : points seulement pour un rang apex sans seuil fixe
-export function RankChooser({ def, value, onChange, mode = 'start' }) {
+// En mode 'target', start = rang de départ : les rangs plus bas (ou égaux) sont grisés et le rang visé est remonté si besoin.
+export function RankChooser({ def, value, onChange, mode = 'start', start }) {
   const v = value ?? def.defaultStart
   const set = (patch) => onChange({ ...v, ...patch })
-  const tiers = mode === 'target' ? def.tiers.slice(1) : def.tiers
-  const pick = (t) => set({ tier: t.key, division: t.apex ? null : (def.divisions.includes(v.division) ? v.division : def.divisions[0]), ...(mode === 'target' ? { lp: t.targetLp ?? 0 } : null) })
+  const target = mode === 'target'
+  const tiers = target ? def.tiers.slice(1) : def.tiers
+  const rules = targetRules({
+    tiers, divisions: def.divisions, start: target ? start : null,
+    valueOf: (tier, division, lp) => rankValue(def, { tier, division, lp }),
+    lpFree: (k) => needsTargetLp(def, k),
+    defaultLp: (k) => tierDef(def, k)?.targetLp ?? 0,
+  })
+  useTargetAboveStart(rules, target ? v : null, onChange, start)
+  const pick = (t) => {
+    const next = { ...v, tier: t.key, division: t.apex ? null : (def.divisions.includes(v.division) ? v.division : def.divisions[0]), ...(target ? { lp: t.targetLp ?? 0 } : null) }
+    onChange(target ? rules.clamp(next) : next)
+  }
   const showLp = mode === 'start' || needsTargetLp(def, v.tier)
   const color = def.tiers.find(t => t.key === v.tier)?.colors?.[0]
   const apex = isApexTier(def, v.tier)
   return (
     <div className="flex flex-col gap-3">
-      <TierCarousel tiers={tiers} value={v.tier} emblem={(k, size) => <RankEmblem def={def} tier={k} division={isApexTier(def, k) ? null : v.division} size={size} />} onPick={pick} />
-      {mode === 'target' ? (
+      <TierCarousel tiers={tiers} value={v.tier} disabled={target ? (t => !rules.tierOk(t.key)) : undefined} emblem={(k, size) => <RankEmblem def={def} tier={k} division={isApexTier(def, k) ? null : v.division} size={size} />} onPick={pick} />
+      {target ? (
         <>
-          {!apex && <DivisionBar divisions={def.divisions} value={v.division} onChange={d => set({ division: d })} color={color} />}
+          {!apex && <DivisionBar divisions={def.divisions} value={v.division} disabled={d => !rules.divOk(v.tier, d)} onChange={d => set({ division: d })} color={color} />}
           {showLp && (
             <div className="flex items-center gap-3">
               <span className="text-[12px] text-muted flex-1 leading-snug">Pas de seuil fixe : choisis les {def.unit} à atteindre.</span>
-              <PointsStepper value={v.lp} onChange={lp => set({ lp })} unit={def.unit} step={50} />
+              <PointsStepper value={v.lp} onChange={lp => set({ lp })} unit={def.unit} step={50} min={rules.minLp(v.tier)} />
             </div>
           )}
         </>
@@ -247,7 +259,7 @@ export function RankedNewFields({ def, value, onChange }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang à atteindre</span>
-        <RankChooser def={def} value={value.target} onChange={target => set({ target })} mode="target" />
+        <RankChooser def={def} value={value.target} onChange={target => set({ target })} mode="target" start={value.start} />
       </div>
     </>
   )

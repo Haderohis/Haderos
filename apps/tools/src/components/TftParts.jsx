@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import BottomSheet from './BottomSheet'
-import { DivisionBar, PointsStepper, TierCarousel } from './RankSelect'
-import { TIERS, DIVISIONS, TIER_COLORS, APEX_TARGET_LP, MASTER_VALUE, isApex, rankLabel, targetValue } from '../lib/tft'
+import { DivisionBar, PointsStepper, TierCarousel, targetRules, useTargetAboveStart } from './RankSelect'
+import { TIERS, DIVISIONS, TIER_COLORS, APEX_TARGET_LP, MASTER_VALUE, isApex, ladder, rankLabel, targetValue } from '../lib/tft'
 import { champName } from '../lib/tftChampions'
 
 const CORAL = '#FF5A5F'
@@ -206,20 +206,28 @@ export function GameSheet({ game, lastRank, synced = false, pastComps = [], onCl
 }
 
 // Choix du rang visé (objectif Challenge TFT) : tier + division ; LP visés pour Grandmaster / Challenger
-export function TargetPicker({ value, onChange }) {
+// Jamais plus bas que le rang de départ (start) : les rangs trop bas sont grisés.
+export function TargetPicker({ value, onChange, start }) {
   const v = value ?? { tier: 'MASTER', division: null, lp: 0 }
   const set = (patch) => onChange({ ...v, ...patch })
-  const pick = (k) => set({ tier: k, division: isApex(k) ? null : (v.division ?? 'IV'), lp: APEX_TARGET_LP[k] ?? 0 })
+  const tiers = TIERS.slice(1).map(t => ({ ...t, apex: isApex(t.key), colors: TIER_COLORS[t.key] }))
+  const rules = targetRules({
+    tiers, divisions: DIVISIONS, start,
+    valueOf: (tier, division, lp) => ladder({ tier, division, lp }),
+    lpFree: (k) => isApex(k) && k !== 'MASTER',
+    defaultLp: (k) => APEX_TARGET_LP[k] ?? 0,
+  })
+  useTargetAboveStart(rules, v, onChange, start)
+  const pick = (k) => onChange(rules.clamp({ tier: k, division: isApex(k) ? null : (v.division ?? 'IV'), lp: APEX_TARGET_LP[k] ?? 0 }))
   const lpTarget = isApex(v.tier) && v.tier !== 'MASTER'
-  const tiers = TIERS.slice(1).map(t => ({ ...t, colors: TIER_COLORS[t.key] }))
   return (
     <div className="flex flex-col gap-3">
-      <TierCarousel tiers={tiers} value={v.tier} emblem={(k, size) => <TierEmblem tier={k} division={isApex(k) ? null : v.division} size={size} />} onPick={t => pick(t.key)} />
-      {!isApex(v.tier) && <DivisionBar divisions={DIVISIONS} value={v.division} onChange={d => set({ division: d })} color={TIER_COLORS[v.tier]?.[0]} />}
+      <TierCarousel tiers={tiers} value={v.tier} disabled={t => !rules.tierOk(t.key)} emblem={(k, size) => <TierEmblem tier={k} division={isApex(k) ? null : v.division} size={size} />} onPick={t => pick(t.key)} />
+      {!isApex(v.tier) && <DivisionBar divisions={DIVISIONS} value={v.division} disabled={d => !rules.divOk(v.tier, d)} onChange={d => set({ division: d })} color={TIER_COLORS[v.tier]?.[0]} />}
       {lpTarget && (
         <div className="flex items-center gap-3">
           <span className="text-[12px] text-muted flex-1 leading-snug">Pas de seuil fixe : choisis les LP à atteindre au-dessus de Master.</span>
-          <PointsStepper value={v.lp} onChange={lp => set({ lp })} unit="LP" step={50} />
+          <PointsStepper value={v.lp} onChange={lp => set({ lp })} unit="LP" step={50} min={rules.minLp(v.tier)} />
         </div>
       )}
     </div>

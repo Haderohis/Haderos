@@ -404,8 +404,8 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
                   <div className="flex flex-col gap-1.5">
                     <span className="text-[12px] font-medium text-muted">Rang à atteindre</span>
                     {rankedDef
-                      ? <RankChooser def={rankedDef} value={rankedValue.target} onChange={v => setRankedField({ target: v })} mode="target" />
-                      : <TargetPicker value={target} onChange={setTarget} />}
+                      ? <RankChooser def={rankedDef} value={rankedValue.target} onChange={v => setRankedField({ target: v })} mode="target" start={rankedValue.start} />
+                      : <TargetPicker value={target} onChange={setTarget} start={start} />}
                   </div>
                 </FormCard>
               )}

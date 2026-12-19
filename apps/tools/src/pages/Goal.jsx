@@ -472,7 +472,7 @@ function GoalSettings({ goal, current, onClose, onSaved, onDeleted }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang à atteindre</span>
-        <TargetPicker value={target} onChange={setTarget} />
+        <TargetPicker value={target} onChange={setTarget} start={start} />
       </div>
       <button onClick={save} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold">Enregistrer</button>
       <div className="rounded-[18px] bg-soft/60 border border-line p-3.5 flex flex-col gap-2">

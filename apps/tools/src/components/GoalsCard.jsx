@@ -3,7 +3,7 @@ import AnimatedNumber from './AnimatedNumber'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
-import BottomSheet from './BottomSheet'
+import { useBackClose } from '../hooks/useBackClose'
 import EmptyState from './EmptyState'
 import { RankPicker, RankProgressBar, TargetPicker, TierEmblem } from './TftParts'
 import { DEFAULT_TARGET, REGIONS, goalTitle, rankLabel, targetLabel, tftStats } from '../lib/tft'
@@ -11,7 +11,7 @@ import chromeLiquide from '../assets/chrome-liquide.jpg'
 import { PokeballIcon, pokemonProgress } from './PokemonSet'
 import { MAX_DEX } from '../lib/pokemon'
 import { RANKED, RANKED_KINDS, isRankedKind } from '../lib/ranked'
-import { RankedIcon, RankedNewFields, RankedTile, rankedConfig, rankedNewDefaults } from './RankedChallenge'
+import { RankChooser, RankedIcon, RankedTile, rankedConfig, rankedNewDefaults } from './RankedChallenge'
 
 export const KNOWN_KINDS = ['tft_master', ...RANKED_KINDS, 'pokemon_master_set']
 export const TypeIcon = ({ kind, size }) => (kind === 'pokemon_master_set' ? <PokeballIcon size={size} /> : isRankedKind(kind) ? <RankedIcon kind={kind} size={size} /> : <TftIcon size={size} />)
@@ -239,11 +239,15 @@ export function TftIcon({ size = 44 }) {
   )
 }
 
+// Création d'un objectif, en plein écran et en deux étapes :
+// 1. choisir le type (grandes cartes), 2. renseigner les infos du type choisi.
 export function NewGoalSheet({ user, goals, onClose, onCreated }) {
+  const { theme } = useTheme()
+  const kaizen = theme === 'kaizen'
   const taken = new Set((goals ?? []).map(g => g.kind))
-  const [kind, setKind] = useState(() => availableTypes(goals)[0]?.kind ?? null)
-  const [title, setTitle] = useState(() => GOAL_TYPES.find(t => t.kind === availableTypes(goals)[0]?.kind)?.label ?? 'Objectif')
-  const pickKind = (k) => { setKind(k); setTitle(GOAL_TYPES.find(t => t.kind === k)?.label ?? title) }
+  const [kind, setKind] = useState(null) // null = étape 1
+  const [dir, setDir] = useState('next')
+  const [title, setTitle] = useState('')
   const [riotName, setRiotName] = useState('Haderos')
   const [riotTag, setRiotTag] = useState('')
   const [region, setRegion] = useState('euw')
@@ -252,8 +256,18 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
   const [ranked, setRanked] = useState(null) // champs LoL / Valorant
   const rankedDef = isRankedKind(kind) ? RANKED[kind] : null
   const rankedValue = rankedDef ? (ranked?.kind === kind ? ranked.value : rankedNewDefaults(rankedDef)) : null
+  const setRankedField = (patch) => setRanked({ kind, value: { ...rankedValue, ...patch } })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+  const type = GOAL_TYPES.find(t => t.kind === kind)
+
+  const choose = (k) => {
+    setDir('next'); setError(null)
+    setKind(k); setTitle(GOAL_TYPES.find(t => t.kind === k)?.label ?? 'Objectif')
+  }
+  const backToTypes = () => { setDir('prev'); setError(null); setKind(null) }
+  useBackClose(true, onClose)
+  useBackClose(kind != null, backToTypes)
 
   const submit = async () => {
     if (!kind || taken.has(kind)) { setError('Cet objectif existe déjà.'); return }
@@ -261,7 +275,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
     const { data, error } = await supabase.from('goals').insert({
       user_id: user.id,
       kind,
-      title: title.trim() || GOAL_TYPES.find(t => t.kind === kind)?.label,
+      title: title.trim() || type?.label,
       config: kind === 'pokemon_master_set'
         ? { slots: {} }
         : rankedDef ? rankedConfig(rankedValue)
@@ -272,67 +286,187 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
     onCreated(data.id)
   }
 
+  const chrome = kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}
+  const step = kind ? 2 : 1
+
   return (
-    <BottomSheet onClose={onClose}>
-      <div>
-        <p className="text-[20px] font-semibold tracking-tight text-dark">Nouvel objectif</p>
-        <p className="text-[12px] text-muted mt-0.5">Chaque type d'objectif a son propre suivi.</p>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {GOAL_TYPES.map(t => (
+    <div className="fixed inset-0 z-50 bg-base flex flex-col sheet-panel" data-animate-root>
+      {/* En-tête : retour / fermer, titre, étape */}
+      <div className="shrink-0 px-4 pt-4 pb-3 border-b border-line">
+        <div className="max-w-xl mx-auto flex items-center gap-3">
           <button
-            key={t.kind}
             type="button"
-            disabled={!t.ready || taken.has(t.kind)}
-            onClick={() => pickKind(t.kind)}
-            className={`text-left rounded-[18px] border p-3 flex flex-col gap-1 disabled:opacity-40 ${kind === t.kind ? 'bg-surface border-line-strong' : 'bg-soft border-line'}`}
-            style={{ minHeight: 0 }}
+            onClick={kind ? backToTypes : onClose}
+            aria-label={kind ? 'Retour aux types' : 'Fermer'}
+            className="w-10 h-10 shrink-0 rounded-full bg-surface border border-line flex items-center justify-center text-dark"
           >
-            {t.ready ? <TypeIcon kind={t.kind} size={34} /> : <div className="w-[34px] h-[34px] rounded-full bg-surface border border-line" />}
-            <span className="text-[14px] font-semibold text-dark mt-1">{t.label}</span>
-            <span className="text-[11px] text-muted leading-snug">{taken.has(t.kind) ? 'Déjà créé : un seul par type.' : t.text}</span>
+            {kind ? (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            )}
           </button>
-        ))}
+          <div className="flex-1 min-w-0">
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">Étape {step} sur 2</p>
+            <p className="text-[17px] font-semibold tracking-tight text-dark truncate">{kind ? type?.label : 'Nouvel objectif'}</p>
+          </div>
+        </div>
+        <div className="max-w-xl mx-auto flex gap-1.5 mt-3">
+          <div className="h-1 flex-1 rounded-full bg-aurora" />
+          <div className="h-1 flex-1 rounded-full bg-line overflow-hidden">
+            <div className="h-full rounded-full bg-aurora transition-all duration-500 ease-out" style={{ width: kind ? '100%' : '0%' }} />
+          </div>
+        </div>
       </div>
 
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-muted">Nom de l'objectif</span>
-        <input value={title} onChange={e => setTitle(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark outline-none" />
-      </label>
-      {kind === 'tft_master' && <>
-      <div className="flex gap-2">
-        <label className="flex flex-col gap-1.5 flex-1 min-w-0">
-          <span className="text-[12px] font-medium text-muted">Pseudo Riot</span>
-          <input value={riotName} onChange={e => setRiotName(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark outline-none" />
-        </label>
-        <label className="flex flex-col gap-1.5 w-[84px] shrink-0">
-          <span className="text-[12px] font-medium text-muted">Tag</span>
-          <div className="h-11 w-full rounded-[14px] bg-soft border border-line flex items-center pl-3 text-[15px] text-muted">#<input value={riotTag} onChange={e => setRiotTag(e.target.value)} placeholder="EUW" className="flex-1 min-w-0 bg-transparent pl-0.5 pr-2 text-dark placeholder:text-muted/50 outline-none" /></div>
-        </label>
-        <label className="flex flex-col gap-1.5 w-[96px] shrink-0">
-          <span className="text-[12px] font-medium text-muted">Serveur</span>
-          <select value={region} onChange={e => setRegion(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line pl-3 text-[15px] text-dark outline-none field-picker">
-            {REGIONS.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
-          </select>
-        </label>
+      <div className="flex-1 overflow-y-auto">
+        <div key={step} className={`max-w-xl mx-auto px-4 pt-6 ${kind ? 'pb-28' : 'pb-10'} flex flex-col gap-3 cal-slide-${dir}`}>
+          {!kind ? (
+            <>
+              <div className="mb-2 px-1">
+                <h2 className="text-[28px] leading-tight font-semibold tracking-tight text-dark">Quel est ton prochain défi ?</h2>
+                <p className="text-[14px] text-muted mt-1">Choisis un type d’objectif : chacun a son propre suivi.</p>
+              </div>
+              {GOAL_TYPES.map(t => {
+                const done = taken.has(t.kind)
+                if (!t.ready) return (
+                  <div key={t.kind} className="rounded-[24px] border border-dashed border-line-strong p-5 flex items-center gap-4">
+                    <div className="w-[52px] h-[52px] shrink-0 rounded-full border border-dashed border-line-strong" />
+                    <div>
+                      <p className="text-[15px] font-semibold text-muted">{t.label}</p>
+                      <p className="text-[12px] text-muted mt-0.5">{t.text}</p>
+                    </div>
+                  </div>
+                )
+                return (
+                  <button
+                    key={t.kind}
+                    type="button"
+                    disabled={done}
+                    onClick={() => choose(t.kind)}
+                    className={`group relative w-full text-left rounded-[24px] overflow-hidden border border-line bg-surface disabled:opacity-45 ${kaizen ? 'bg-cover bg-center' : ''}`}
+                    style={chrome}
+                  >
+                    {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/80 to-black/45" />}
+                    <div className="relative p-5 flex items-center gap-4">
+                      <TypeIcon kind={t.kind} size={52} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[17px] font-semibold tracking-tight text-dark">{t.label}</p>
+                        <p className="text-[12.5px] text-muted leading-snug mt-0.5">{t.text}</p>
+                        {done && <span className="inline-block mt-2 text-[11px] font-medium px-2.5 py-1 rounded-full bg-soft text-muted">Déjà créé · un seul par type</span>}
+                      </div>
+                      {!done && (
+                        <span className="w-9 h-9 shrink-0 rounded-full bg-soft flex items-center justify-center text-dark">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                )
+              })}
+            </>
+          ) : (
+            <>
+              {/* Rappel du type choisi */}
+              <div className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`} style={chrome}>
+                {kaizen && <div className="absolute inset-0 bg-gradient-to-br from-black/90 via-black/70 to-black/30" />}
+                <div className="relative p-5 flex items-center gap-4">
+                  <TypeIcon kind={kind} size={60} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Objectif choisi</p>
+                    <p className="text-[20px] font-semibold tracking-tight text-dark mt-0.5">{type?.label}</p>
+                    <button type="button" onClick={backToTypes} className="text-[12px] font-medium text-muted underline underline-offset-2 mt-1">Changer de type</button>
+                  </div>
+                </div>
+              </div>
+
+              <FormCard title="Nom">
+                <input value={title} onChange={e => setTitle(e.target.value)} placeholder={type?.label} className="h-12 w-full rounded-[14px] bg-soft border border-line px-3.5 text-[15px] text-dark outline-none placeholder:text-muted/50" />
+              </FormCard>
+
+              {(kind === 'tft_master' || rankedDef) && (
+                <FormCard title="Compte Riot" hint="Sert à importer tes parties automatiquement.">
+                  <div className="flex gap-2">
+                    <label className="flex flex-col gap-1.5 flex-1 min-w-0">
+                      <span className="text-[12px] font-medium text-muted">Pseudo</span>
+                      <input value={rankedDef ? rankedValue.riot_name : riotName} onChange={e => rankedDef ? setRankedField({ riot_name: e.target.value }) : setRiotName(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark outline-none" />
+                    </label>
+                    <label className="flex flex-col gap-1.5 w-[84px] shrink-0">
+                      <span className="text-[12px] font-medium text-muted">Tag</span>
+                      <div className="h-11 w-full rounded-[14px] bg-soft border border-line flex items-center pl-3 text-[15px] text-muted">#<input value={rankedDef ? rankedValue.riot_tag : riotTag} onChange={e => rankedDef ? setRankedField({ riot_tag: e.target.value }) : setRiotTag(e.target.value)} placeholder="EUW" className="flex-1 min-w-0 bg-transparent pl-0.5 pr-2 text-dark placeholder:text-muted/50 outline-none" /></div>
+                    </label>
+                  </div>
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-medium text-muted">Serveur</span>
+                    <select value={rankedDef ? rankedValue.region : region} onChange={e => rankedDef ? setRankedField({ region: e.target.value }) : setRegion(e.target.value)} className="h-11 w-full rounded-[14px] bg-soft border border-line pl-3 text-[15px] text-dark outline-none field-picker">
+                      {(rankedDef ? rankedDef.regions : REGIONS).map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
+                    </select>
+                  </label>
+                </FormCard>
+              )}
+
+              {(kind === 'tft_master' || rankedDef) && (
+                <FormCard title="Progression">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-medium text-muted">Rang de départ</span>
+                    {rankedDef
+                      ? <RankChooser def={rankedDef} value={rankedValue.start} onChange={v => setRankedField({ start: v })} />
+                      : <RankPicker value={start} onChange={setStart} />}
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[12px] font-medium text-muted">Rang à atteindre</span>
+                    {rankedDef
+                      ? <RankChooser def={rankedDef} value={rankedValue.target} onChange={v => setRankedField({ target: v })} mode="target" />
+                      : <TargetPicker value={target} onChange={setTarget} />}
+                  </div>
+                </FormCard>
+              )}
+
+              {kind === 'pokemon_master_set' && (
+                <FormCard title="Comment ça marche">
+                  {[
+                    ['Un classeur', `${MAX_DEX} cases, une par Pokémon, rangées 4 par rangée.`],
+                    ['Ta carte', 'Pour chaque Pokémon, tu choisis la carte japonaise que tu veux : AR, SAR, CHR ou V full art.'],
+                    ['Le guide d’achat', 'Il compare les prix trouvés (€ ou ¥) au prix Cardmarket.'],
+                  ].map(([h, txt], i) => (
+                    <div key={h} className="flex gap-3">
+                      <span className="w-7 h-7 shrink-0 rounded-full bg-soft text-[12px] font-semibold text-dark flex items-center justify-center">{i + 1}</span>
+                      <div>
+                        <p className="text-[14px] font-semibold text-dark">{h}</p>
+                        <p className="text-[12.5px] text-muted leading-snug">{txt}</p>
+                      </div>
+                    </div>
+                  ))}
+                </FormCard>
+              )}
+
+              {error && <p className="text-[12px] px-1" style={{ color: '#FF5A5F' }}>{error}</p>}
+            </>
+          )}
+        </div>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-muted">Rang de départ</span>
-        <RankPicker value={start} onChange={setStart} />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-muted">Rang à atteindre</span>
-        <TargetPicker value={target} onChange={setTarget} />
-      </div>
-      </>}
-      {rankedDef && <RankedNewFields def={rankedDef} value={rankedValue} onChange={value => setRanked({ kind, value })} />}
-      {kind === 'pokemon_master_set' && (
-        <p className="text-[12px] text-muted leading-snug">Un classeur de {MAX_DEX} cases, 4 par rangée : pour chaque Pokémon tu choisis la carte japonaise que tu veux (AR, SAR, CHR ou V full art), puis le guide d’achat compare les prix trouvés (€ ou ¥) au prix Cardmarket.</p>
+
+      {kind && (
+        <div className="shrink-0 px-4 pt-3 pb-4 border-t border-line bg-base">
+          <div className="max-w-xl mx-auto">
+            <button onClick={submit} disabled={saving} className="w-full h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
+              {saving ? 'Création…' : 'Créer l’objectif'}
+            </button>
+          </div>
+        </div>
       )}
-      {error && <p className="text-[12px]" style={{ color: '#FF5A5F' }}>{error}</p>}
-      <button onClick={submit} disabled={saving || !kind} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
-        {saving ? 'Création…' : 'Créer l’objectif'}
-      </button>
-    </BottomSheet>
+    </div>
+  )
+}
+
+function FormCard({ title, hint, children }) {
+  return (
+    <section className="rounded-[22px] bg-surface border border-line p-4 flex flex-col gap-3">
+      <div>
+        <p className="text-[13px] font-semibold text-dark">{title}</p>
+        {hint && <p className="text-[11.5px] text-muted mt-0.5">{hint}</p>}
+      </div>
+      {children}
+    </section>
   )
 }

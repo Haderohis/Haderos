@@ -4,7 +4,8 @@ import EmptyState from '../components/EmptyState'
 import { TextField } from '../components/FormFields'
 import { NOMIN } from '../components/TravelParts'
 import { PhotoViewer } from './Timeline'
-import { ncStatus, ncSetup, ncReset, ncList, ncUpload } from '../lib/nextcloud'
+import { ncStatus, ncSetup, ncReset, ncList, ncUpload, ncDelete } from '../lib/nextcloud'
+import { supabase } from '../lib/supabase'
 
 // Photos (onglet à part du menu) : les photos du Nextcloud de l'utilisateur (offre o2switch),
 // limitées au dossier « Photos-site » et aux fichiers dont il est propriétaire (filtré côté serveur),
@@ -13,6 +14,38 @@ import { ncStatus, ncSetup, ncReset, ncList, ncUpload } from '../lib/nextcloud'
 
 const PATH_KEY = 'photos_site_path'
 const PAGE = 240
+
+// Photo ajoutée depuis l'app (Timeline, Voyage) : « <id du compte>_<uuid>.jpg » → référence « hd:<id>/<uuid>.jpg »
+const APP_NAME = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})_([0-9a-f-]{36}\.(?:jpg|png|webp))$/
+const appRef = (name) => { const m = name.match(APP_NAME); return m ? `hd:${m[1]}/${m[2]}` : null }
+
+// Où sont utilisées ces photos de l'app → { ref: [{ kind: 'timeline'|'trip'|'item', id, title, photos? }] }
+async function findUses(refs) {
+  const uses = {}
+  const add = (ref, u) => { (uses[ref] ??= []).push(u) }
+  for (let i = 0; i < refs.length; i += 80) {
+    const chunk = refs.slice(i, i + 80)
+    const [tl, tr, it] = await Promise.all([
+      supabase.from('timeline_moments').select('id, title, photo').in('photo', chunk),
+      supabase.from('trips').select('id, title, cover').in('cover', chunk),
+      supabase.from('trip_items').select('id, title, photos').overlaps('photos', chunk),
+    ])
+    for (const r of tl.data ?? []) add(r.photo, { kind: 'timeline', id: r.id, title: r.title })
+    for (const r of tr.data ?? []) add(r.cover, { kind: 'trip', id: r.id, title: r.title })
+    for (const r of it.data ?? []) for (const p of r.photos ?? []) if (chunk.includes(p)) add(p, { kind: 'item', id: r.id, title: r.title, photos: r.photos })
+  }
+  return uses
+}
+
+// Retire la photo des éléments qui l'utilisent (seulement les miens : les règles RLS refusent le reste)
+async function detach(ref, list) {
+  for (const u of list) {
+    if (u.kind === 'timeline') await supabase.from('timeline_moments').update({ photo: null }).eq('id', u.id)
+    else if (u.kind === 'trip') await supabase.from('trips').update({ cover: null }).eq('id', u.id)
+    else await supabase.from('trip_items').update({ photos: u.photos.filter(p => p !== ref) }).eq('id', u.id)
+  }
+}
+const SOURCE = { timeline: 'la Timeline', trip: 'un voyage', item: 'un voyage' }
 
 export default function Photos() {
   const [status, setStatus] = useState(null) // { configured, owner, url, user } | { error }
@@ -101,6 +134,7 @@ function Browser({ status, onReset }) {
   const [upload, setUpload] = useState(null) // { done, total }
   const [menu, setMenu] = useState(false)
   const [msg, setMsg] = useState('')
+  const [uses, setUses] = useState({}) // photos de l'app → où elles sont utilisées
 
   const load = useCallback((p) => {
     setData(null); setShown(PAGE)
@@ -119,6 +153,21 @@ function Browser({ status, onReset }) {
       media: items.filter(i => !i.dir).sort((a, b) => b.mtime - a.mtime),
     }
   }, [data])
+
+  useEffect(() => {
+    const refs = media.map(m => appRef(m.name)).filter(Boolean)
+    setUses({})
+    if (refs.length) findUses(refs).then(setUses).catch(() => {})
+  }, [media])
+
+  const remove = async (item) => {
+    await ncDelete(item.path)
+    const ref = appRef(item.name)
+    if (ref && uses[ref]) await detach(ref, uses[ref]).catch(() => {})
+    setViewer(null)
+    setData(d => d?.items ? { ...d, items: d.items.filter(i => i.path !== item.path) } : d)
+    setMsg('Photo supprimée (récupérable quelques jours dans la corbeille de Nextcloud).')
+  }
 
   const root = data?.root ?? '/Photos-site'
   const shownPath = data?.path ?? (path || root)
@@ -204,7 +253,7 @@ function Browser({ status, onReset }) {
           {media.length === 0 && folders.length === 0 && <EmptyState size="sm" kicker="Dossier" title="Aucune photo ici" subtitle="Ajoute des photos ou ouvre un autre dossier." />}
           {media.length > 0 && (
             <div className="grid grid-cols-3 gap-1.5">
-              {media.slice(0, shown).map(m => <Tile key={m.path} item={m} onOpen={() => m.type.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
+              {media.slice(0, shown).map(m => <Tile key={m.path} item={m} source={uses[appRef(m.name)]?.[0]?.kind} onOpen={() => m.type.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
             </div>
           )}
           {media.length > shown && (
@@ -215,12 +264,25 @@ function Browser({ status, onReset }) {
         </>
       )}
 
-      {viewer && <PhotoViewer src={viewer.full || viewer.file} name={viewer.name.replace(/\.[^.]+$/, '')} onClose={() => setViewer(null)} />}
+      {viewer && (() => {
+        const u = uses[appRef(viewer.name)] ?? []
+        const where = [...new Set(u.map(x => SOURCE[x.kind]))].join(' et ')
+        return <PhotoViewer src={viewer.full || viewer.file} name={viewer.name.replace(/\.[^.]+$/, '')} onClose={() => setViewer(null)}
+          onDelete={() => remove(viewer).catch(() => setMsg('La suppression a échoué, réessaie.'))}
+          deleteNote={u.length ? `Elle sera aussi retirée de ${where} (${u.map(x => x.title).filter(Boolean).join(', ')}).` : 'Elle ira dans la corbeille de Nextcloud.'} />
+      })()}
     </>
   )
 }
 
-function Tile({ item, onOpen }) {
+// Pastille en haut à gauche : la photo vient de la Timeline ou d'un voyage
+const SOURCE_ICON = {
+  timeline: <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M6 3v18" /><circle cx="6" cy="7" r="2.2" fill="#fff" /><circle cx="6" cy="17" r="2.2" /><path d="M11 7h9M11 17h6" /></svg>,
+  trip: <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /></svg>,
+}
+SOURCE_ICON.item = SOURCE_ICON.trip
+
+function Tile({ item, source, onOpen }) {
   const [failed, setFailed] = useState(false)
   const video = item.type.startsWith('video/')
   return (
@@ -228,6 +290,11 @@ function Tile({ item, onOpen }) {
       {item.thumb && !failed
         ? <img src={item.thumb} alt={item.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="w-full h-full object-cover" />
         : <span className="absolute inset-0 flex items-center justify-center p-2 text-[11px] text-muted text-center break-all">{item.name}</span>}
+      {source && (
+        <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-black/55 backdrop-blur flex items-center justify-center" title={source === 'timeline' ? 'Timeline' : 'Voyage'}>
+          {SOURCE_ICON[source]}
+        </span>
+      )}
       {video && (
         <span className="absolute inset-0 flex items-center justify-center">
           <span className="w-9 h-9 rounded-full bg-black/55 backdrop-blur flex items-center justify-center">

@@ -44,3 +44,5 @@ export async function ncList(path) {
 
 export const ncUpload = (path, file) =>
   call('upload', { method: 'POST', query: { path, name: file.name || 'photo.jpg' }, body: file, type: file.type || 'application/octet-stream' })
+
+export const ncDelete = (path) => call('delete', { method: 'POST', body: JSON.stringify({ path }), type: 'application/json' })

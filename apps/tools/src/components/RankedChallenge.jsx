@@ -32,7 +32,7 @@ function isMissingTable(error) {
   return !!error && (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message ?? ''))
 }
 
-// ── Icônes de type (dessins originaux, pas les logos des jeux) ────────────────
+// ── Icônes de type (dessins originaux évoquant chaque jeu, pas les logos officiels) ────────────────
 export function RankedIcon({ kind, size = 44 }) {
   const id = `rk-ic-${kind}`
   return (
@@ -45,16 +45,19 @@ export function RankedIcon({ kind, size = 44 }) {
         </defs>
         {kind === 'valorant_challenge' ? (
           <>
-            {/* Viseur */}
-            <circle cx="12" cy="12" r="7.5" stroke={`url(#${id})`} strokeWidth="1.8" />
-            <path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5" stroke={`url(#${id})`} strokeWidth="1.8" strokeLinecap="round" />
-            <circle cx="12" cy="12" r="1.6" fill={`url(#${id})`} />
+            {/* Spike (la bombe) dans un viseur en angles */}
+            <path d="M12 4.2l3.6 4.4v6.8L12 19.8l-3.6-4.4V8.6z" stroke={`url(#${id})`} strokeWidth="1.7" strokeLinejoin="round" />
+            <path d="M12 8.4v7.2" stroke={`url(#${id})`} strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4" stroke={`url(#${id})`} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
           </>
         ) : (
           <>
-            {/* Bouclier + épée */}
-            <path d="M12 2.8l7 2.7v5.6c0 4.6-3 8.1-7 10.1-4-2-7-5.5-7-10.1V5.5z" stroke={`url(#${id})`} strokeWidth="1.8" strokeLinejoin="round" />
-            <path d="M12 6.5v9M9.5 13.5h5M12 15.5v2.5" stroke={`url(#${id})`} strokeWidth="1.8" strokeLinecap="round" />
+            {/* Carte à trois voies : bases en coin, voie du milieu, rivière */}
+            <rect x="3" y="3" width="18" height="18" rx="4.5" stroke={`url(#${id})`} strokeWidth="1.7" />
+            <path d="M7.2 16.8L16.8 7.2" stroke={`url(#${id})`} strokeWidth="1.7" strokeLinecap="round" />
+            <path d="M5.5 9.5c3.2.3 5.7 2.2 6.5 2.5s3.3 2.2 6.5 2.5" stroke={`url(#${id})`} strokeWidth="1.2" strokeLinecap="round" strokeDasharray="1.6 2" />
+            <circle cx="6.6" cy="17.4" r="2.1" fill={`url(#${id})`} />
+            <circle cx="17.4" cy="6.6" r="2.1" fill={`url(#${id})`} />
           </>
         )}
       </svg>

@@ -302,7 +302,7 @@ function StorageSection() {
             </div>
             <span className="text-[12px] text-muted">
               {server === undefined ? 'Chargement…' : server === null ? 'Serveur injoignable pour le moment : les nouvelles photos vont dans Supabase en attendant.'
-                : `${server.files.length} photo${server.files.length > 1 ? 's' : ''}, en 2048 px${server.nextcloud ? ` · dossier HadeTools de Nextcloud${server.local_count ? `, dont ${server.local_count} encore sur le serveur` : ''}` : ' · relie Nextcloud dans l’onglet Photos pour les y ranger'}.`}
+                : `${server.files.length} photo${server.files.length > 1 ? 's' : ''}, en 2048 px${server.nextcloud ? ` · dossier photos-site de Nextcloud${server.local_count ? `, dont ${server.local_count} encore sur le serveur` : ''}` : ' · relie Nextcloud dans l’onglet Photos pour les y ranger'}.`}
             </span>
           </div>
           <Gauge label="Base de données" used={usage.db_bytes} limit={DB_LIMIT}

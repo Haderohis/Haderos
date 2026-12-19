@@ -8,7 +8,7 @@ import { TextField } from '../components/FormFields'
 import { useTheme, THEMES } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import { REQUIRED_TABS, OPTIONAL_TABS, useHiddenTabs } from '../lib/tabs'
-import { migrateInlinePhotos, findUnusedPhotos, deletePhotos } from '../lib/photos'
+import { migratePhotos, findUnusedPhotos, deletePhotos, serverPhotoUsage, isSupabasePhoto } from '../lib/photos'
 
 export default function Settings() {
   const { user, loading } = useAuth()
@@ -238,21 +238,23 @@ function StorageSection() {
   const [state, setState] = useState('loading') // loading | ok | missing
   const [moving, setMoving] = useState(null) // { done, total }
   const [unused, setUnused] = useState(null) // [{ ref, size }]
+  const [server, setServer] = useState(undefined) // { files, bytes } | null (serveur injoignable)
   const [msg, setMsg] = useState('')
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('app_storage_usage')
     if (error) { setState('missing'); return }
     setUsage(data); setState('ok')
-    if (data.inline_count === 0 && user) findUnusedPhotos(user.id).then(setUnused).catch(() => setUnused(null))
+    serverPhotoUsage().then(setServer)
+    if (user) findUnusedPhotos(user.id).then(setUnused).catch(() => setUnused(null))
   }, [user])
   useEffect(() => { load() }, [load])
 
   const move = async () => {
     setMsg(''); setMoving({ done: 0, total: 0 })
     try {
-      const n = await migrateInlinePhotos(user.id, (done, total) => setMoving({ done, total }))
-      setMsg(n ? `${n} photo${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''} dans le stockage.` : 'Aucune photo à déplacer.')
+      const n = await migratePhotos(user.id, (done, total) => setMoving({ done, total }))
+      setMsg(n ? `${n} photo${n > 1 ? 's' : ''} déplacée${n > 1 ? 's' : ''} sur le serveur.` : 'Aucune photo à déplacer.')
     } catch (e) {
       setMsg('Déplacement interrompu : ' + (e.message ?? 'erreur') + '. Relance-le, il reprend où il s’est arrêté.')
     }
@@ -266,11 +268,15 @@ function StorageSection() {
     setUnused([]); load()
   }
 
+  // Mes fichiers Supabase encore utilisés (= pas dans la liste des inutilisées) → à déplacer
+  const unusedSb = (unused ?? []).filter(u => isSupabasePhoto(u.ref)).reduce((n, u) => n + u.size, 0)
+  const hasSupabasePhotos = (usage?.my_photos_bytes ?? 0) > unusedSb
+
   return (
     <div className="bg-surface border border-line rounded-[24px] p-5 flex flex-col gap-4">
       <div>
         <p className="text-[11px] font-medium text-muted uppercase tracking-[0.12em]">Stockage</p>
-        <p className="text-[12px] text-muted mt-1">Place utilisée par toute l’app (tous les comptes), sur l’offre gratuite Supabase.</p>
+        <p className="text-[12px] text-muted mt-1">Les photos sont sur le serveur du site (place illimitée). Le reste est sur l’offre gratuite Supabase, partagée par tous les comptes.</p>
       </div>
       {state === 'loading' && <div className="h-[88px] rounded-[16px] bg-elevated animate-pulse" />}
       {state === 'missing' && (
@@ -278,14 +284,23 @@ function StorageSection() {
       )}
       {state === 'ok' && usage && (
         <>
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[14px] font-semibold text-dark">Mes photos sur le serveur</span>
+              <span className="text-[12px] text-muted"><span className="text-dark font-semibold">{server ? fmtBytes(server.bytes) : '—'}</span> · illimité</span>
+            </div>
+            <span className="text-[12px] text-muted">
+              {server === undefined ? 'Chargement…' : server === null ? 'Serveur injoignable pour le moment : les nouvelles photos vont dans Supabase en attendant.' : `${server.files.length} photo${server.files.length > 1 ? 's' : ''}, en 2048 px.`}
+            </span>
+          </div>
           <Gauge label="Base de données" used={usage.db_bytes} limit={DB_LIMIT}
             detail={usage.inline_count > 0 ? `Dont ${fmtBytes(usage.inline_bytes)} pour ${usage.inline_count} de tes photos encore dans la base.` : 'Textes, événements, séances… (plus aucune de tes photos).'} />
-          <Gauge label="Fichiers" used={usage.files_bytes} limit={FILES_LIMIT}
-            detail={`Photos ${fmtBytes(usage.photos_bytes)} (dont les tiennes ${fmtBytes(usage.my_photos_bytes)}) · billets ${fmtBytes(usage.docs_bytes)}`} />
-          {usage.inline_count > 0 && (
+          <Gauge label="Fichiers Supabase" used={usage.files_bytes} limit={FILES_LIMIT}
+            detail={`Billets ${fmtBytes(usage.docs_bytes)} · anciennes photos ${fmtBytes(usage.photos_bytes)} (dont les tiennes ${fmtBytes(usage.my_photos_bytes)})`} />
+          {server && (usage.inline_count > 0 || hasSupabasePhotos) && (
             <button onClick={move} disabled={!!moving}
               className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-60">
-              {moving ? `Déplacement… ${moving.done} / ${moving.total}` : `Déplacer mes ${usage.inline_count} photo${usage.inline_count > 1 ? 's' : ''} vers le stockage`}
+              {moving ? `Déplacement… ${moving.done} / ${moving.total}` : 'Déplacer mes photos sur le serveur'}
             </button>
           )}
           {unused?.length > 0 && (

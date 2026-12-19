@@ -10,8 +10,10 @@ haderos/
 │   └── party/       # haderos.com/party — gestion d'événements (React + Supabase partagé)
 ├── packages/
 │   └── auth/        # @haderos/auth — client Supabase, useAuth, écrans connexion/inscription partagés
+├── server/
+│   └── api/         # haderos.com/api — PHP sur o2switch (photos stockées sur le serveur)
 ├── scripts/
-│   └── deploy.js    # fusionne les 3 dist/ en un dossier deploy/ pour o2switch
+│   └── deploy.js    # fusionne les 3 dist/ + server/ en un dossier deploy/ pour o2switch
 └── package.json     # workspaces npm + scripts racine
 ```
 
@@ -66,6 +68,16 @@ Un seul compte Haderos pour toutes les apps : tools et party utilisent le **mêm
 - Une nouvelle app qui utilise le package doit : dépendre de `"@haderos/auth": "*"`, ajouter `'../../packages/auth/src/**/*.{js,jsx}'` au `content` Tailwind, et avoir un `.env.local` avec les mêmes `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` que tools.
 - Config Supabase (dashboard → Authentication → URL Configuration) : Redirect URLs doivent inclure `https://haderos.com/**` (et `http://localhost:5174/**`, `http://localhost:5175/**` pour le dev).
 
+## Photos sur le serveur (`server/api/photos.php`)
+
+Les photos de tools (Timeline, Voyage) sont stockées sur o2switch (espace illimité), pas dans Supabase.
+
+- Fichiers **hors de `public_html`** : `~/haderos-photos/<id utilisateur>/<uuid>.jpg` (jamais touchés par le déploiement FTP). Clé de signature créée toute seule dans `~/haderos-photos/.secret`.
+- En base, une photo = `hd:<uid>/<uuid>.jpg`. Les anciennes `sb:` (bucket Supabase) et `data:` (base64) s'affichent toujours ; Paramètres → Stockage les déplace sur le serveur.
+- Connexion vérifiée par PHP auprès de Supabase (`/auth/v1/user`) ; droit de voir une photo d'un autre = la lire via `timeline_moments` / `trips` / `trip_items` avec le jeton de la personne (RLS).
+- `deploy.js` génère `deploy/api/config.php` (URL + clé anon Supabase) depuis les variables `VITE_SUPABASE_*`.
+- En dev (pas de PHP), les nouvelles photos retombent sur Supabase. `VITE_PHOTO_API=https://haderos.com/api/photos.php` pour viser la prod.
+
 ## Base Vite (conditionnel dev/prod)
 
 Chaque app utilise `base: command === 'build' ? '/xxx/' : '/'` dans son `vite.config.js` pour que les assets soient préfixés correctement en prod sans casser le dev local.
@@ -77,6 +89,7 @@ Chaque app utilise `base: command === 'build' ? '/xxx/' : '/'` dans son `vite.co
 deploy/
 ├── index.html        ← portfolio
 ├── assets/
+├── api/              ← PHP (photos)
 ├── tools/            ← app tools complète
 └── party/            ← app party complète
 ```

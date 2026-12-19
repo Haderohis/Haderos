@@ -42,8 +42,29 @@ export async function ncList(path) {
   }
 }
 
-export const ncUpload = (path, file) =>
-  call('upload', { method: 'POST', query: { path, name: file.name || 'photo.jpg' }, body: file, type: file.type || 'application/octet-stream' })
+// Envoi avec suivi de progression (XHR : fetch ne donne pas l'avancement de l'envoi). onProgress(0..1)
+export async function ncUpload(path, file, onProgress) {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session?.access_token) throw new NcError('auth', 401)
+  const qs = new URLSearchParams({ a: 'upload', path, name: file.name || 'photo.jpg' }).toString()
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest()
+    x.open('POST', `${API}?${qs}`)
+    x.setRequestHeader('Authorization', `Bearer ${session.access_token}`)
+    x.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
+    x.upload.onprogress = e => { if (e.lengthComputable) onProgress?.(e.loaded / e.total) }
+    x.onerror = () => reject(new NcError('network', 0))
+    x.onload = () => {
+      let json = null
+      try { json = JSON.parse(x.responseText) } catch { /* pas de JSON */ }
+      if (!json) return reject(new NcError('server', x.status))
+      if (x.status < 200 || x.status >= 300) return reject(new NcError(json.error ?? 'server', x.status))
+      onProgress?.(1)
+      resolve(json)
+    }
+    x.send(file)
+  })
+}
 
 export const ncDelete = (path) => call('delete', { method: 'POST', body: JSON.stringify({ path }), type: 'application/json' })
 export const ncQuota = () => call('quota')

@@ -191,16 +191,26 @@ function Browser({ status, onReset }) {
 
   const onFiles = async (files) => {
     if (!files.length) return
-    setMsg(''); setUpload({ done: 0, total: files.length })
+    // Une carte par photo dans le panneau d'envoi : aperçu local, anneau de progression, coche à la fin
+    const list = files.map((f, i) => ({ id: `${Date.now()}-${i}`, preview: f.type.startsWith('image/') ? URL.createObjectURL(f) : null, video: f.type.startsWith('video/'), p: 0, state: 'wait' }))
+    const patch = (id, v) => setUpload(u => u && { ...u, items: u.items.map(it => it.id === id ? { ...it, ...v } : it) })
+    setMsg(''); setUpload({ items: list, finished: false })
     let ok = 0
     for (const [i, f] of files.entries()) {
-      try { await ncUpload(shownPath, f); ok++ } catch { /* compté plus bas */ }
-      setUpload({ done: i + 1, total: files.length })
+      const id = list[i].id
+      patch(id, { state: 'send' })
+      try { await ncUpload(shownPath, f, p => patch(id, { p })); ok++; patch(id, { p: 1, state: 'done' }) }
+      catch { patch(id, { state: 'error' }) }
     }
-    setUpload(null)
+    setUpload(u => u && { ...u, finished: true })
     loadQuota()
-    setMsg(ok === files.length ? `${ok} photo${ok > 1 ? 's' : ''} ajoutée${ok > 1 ? 's' : ''}.` : `${ok} sur ${files.length} ajoutée${ok > 1 ? 's' : ''} : réessaie pour les autres.`)
     load(path)
+    await new Promise(r => setTimeout(r, 1100)) // le temps de voir les coches avant que le panneau descende
+    setUpload(u => u && { ...u, leaving: true })
+    await new Promise(r => setTimeout(r, 320))
+    list.forEach(it => it.preview && URL.revokeObjectURL(it.preview))
+    setUpload(null)
+    setMsg(ok === files.length ? `${ok} photo${ok > 1 ? 's' : ''} ajoutée${ok > 1 ? 's' : ''}.` : `${ok} sur ${files.length} ajoutée${ok > 1 ? 's' : ''} : réessaie pour les autres.`)
   }
 
   const disconnect = async () => {
@@ -280,11 +290,18 @@ function Browser({ status, onReset }) {
       {sharing && <ShareSheet item={sharing} onClose={() => setSharing(null)}
         onSaved={(share) => { setData(d => d?.items ? { ...d, items: d.items.map(i => i.path === sharing.path ? { ...i, share } : i) } : d); setSharing(null); setMsg(share ? 'Partage enregistré.' : 'La photo n’est plus partagée.') }} />}
 
-      {/* Bouton d'ajout fixé en bas, comme sur les autres pages */}
+      {/* Bouton d'ajout fixé en bas, comme sur les autres pages ; pendant l'envoi, panneau animé au-dessus */}
       <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
-        <label className={`w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${upload ? 'opacity-60 pointer-events-none' : ''}`}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-          {upload ? `Envoi… ${upload.done} / ${upload.total}` : 'Ajouter des photos'}
+        {upload && <UploadTray {...upload} />}
+        <label className={`relative overflow-hidden w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${upload ? 'pointer-events-none' : ''}`}>
+          {upload && <span className="absolute inset-y-0 left-0 bg-aurora opacity-50 transition-[width] duration-300 ease-out" style={{ width: `${overall(upload.items) * 100}%` }} />}
+          <span className="relative flex items-center gap-2">
+            {upload
+              ? (upload.finished ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="upl-pop"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className="upl-arrow"><path d="M12 19V6M6 11l6-6 6 6" /></svg>)
+              : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>}
+            {upload ? (upload.finished ? 'Envoyé' : `Envoi… ${upload.items.filter(i => i.state === 'done' || i.state === 'error').length} / ${upload.items.length}`) : 'Ajouter des photos'}
+          </span>
           <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={e => { const f = [...(e.target.files ?? [])]; e.target.value = ''; onFiles(f) }} />
         </label>
       </div>
@@ -324,6 +341,46 @@ function QuotaBar({ mine = 0, others = 0, used = 0, available }) {
         <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: '#5A5A66' }} />Autres comptes <span className="text-dark font-semibold">{fmtBytes(others)}</span></span>
         <span className="ml-auto">{unlimited ? 'place illimitée' : `${fmtBytes(Math.max(0, available))} libres`}</span>
       </div>
+    </div>
+  )
+}
+
+const overall = (items) => items.reduce((a, i) => a + (i.state === 'error' ? 1 : i.p), 0) / Math.max(1, items.length)
+
+// Panneau d'envoi : les photos arrivent une à une, chaque aperçu a son anneau qui se remplit puis une coche,
+// et elles s'envolent vers la grille à la fin.
+function UploadTray({ items, finished, leaving }) {
+  const R = 15, C = 2 * Math.PI * R
+  return (
+    <div className={`mb-2 rounded-[20px] bg-surface/95 backdrop-blur border border-line p-2.5 shadow-lg ${leaving ? 'upl-out' : 'upl-in'}`}>
+      <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
+        {items.map((it, i) => (
+          <div key={it.id} className={`relative w-14 h-14 shrink-0 rounded-[12px] overflow-hidden bg-soft upl-card ${finished && it.state === 'done' ? 'upl-fly' : ''}`}
+            style={{ animationDelay: finished ? `${i * 60}ms` : `${Math.min(i, 8) * 70}ms` }}>
+            {it.preview ? <img src={it.preview} alt="" className={`w-full h-full object-cover transition duration-300 ${it.state === 'done' ? '' : 'brightness-[.55]'}`} />
+              : <div className="w-full h-full flex items-center justify-center text-muted text-[10px]">{it.video ? 'Vidéo' : 'Fichier'}</div>}
+            <div className="absolute inset-0 flex items-center justify-center">
+              {it.state === 'done' ? (
+                <span className="w-6 h-6 rounded-full bg-aurora flex items-center justify-center upl-pop">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" className="upl-check" /></svg>
+                </span>
+              ) : it.state === 'error' ? (
+                <span className="w-6 h-6 rounded-full flex items-center justify-center upl-pop" style={{ background: '#FF6B5E' }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round"><path d="M7 7l10 10M17 7L7 17" /></svg>
+                </span>
+              ) : (
+                <svg width="36" height="36" viewBox="0 0 36 36" className={it.state === 'wait' ? 'opacity-60' : ''}>
+                  <circle cx="18" cy="18" r={R} fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="3" />
+                  <circle cx="18" cy="18" r={R} fill="none" stroke="url(#upl-grad)" strokeWidth="3" strokeLinecap="round"
+                    strokeDasharray={C} strokeDashoffset={C * (1 - Math.max(it.state === 'send' ? 0.04 : 0, it.p))} transform="rotate(-90 18 18)"
+                    style={{ transition: 'stroke-dashoffset .3s ease-out' }} />
+                </svg>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      <svg width="0" height="0" className="absolute"><defs><linearGradient id="upl-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7FD4F0" /><stop offset="1" stopColor="#FF8A4C" /></linearGradient></defs></svg>
     </div>
   )
 }

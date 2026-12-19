@@ -327,3 +327,20 @@
 .rankup-bit { animation: rankup-bit 1.3s cubic-bezier(.15,.7,.3,1) both; }
 .rankup-rays { animation: rankup-rays 18s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .rankup-in, .rankup-in-master, .rankup-ring, .rankup-bit, .rankup-rays { animation: none; } }
+
+/* Onglet Photos : animation d'envoi */
+@keyframes upl-in { from { opacity: 0; transform: translateY(16px) scale(.97) } to { opacity: 1; transform: none } }
+@keyframes upl-out { to { opacity: 0; transform: translateY(16px) scale(.97) } }
+@keyframes upl-card { from { opacity: 0; transform: translateY(10px) scale(.8) } to { opacity: 1; transform: none } }
+@keyframes upl-fly { 0% { transform: none } 35% { transform: translateY(4px) scale(.96) } 100% { opacity: 0; transform: translateY(-18px) scale(.5) } }
+@keyframes upl-pop { 0% { transform: scale(0) } 60% { transform: scale(1.25) } 100% { transform: scale(1) } }
+@keyframes upl-draw { from { stroke-dashoffset: 24 } to { stroke-dashoffset: 0 } }
+@keyframes upl-arrow { 0%, 100% { transform: translateY(1px) } 50% { transform: translateY(-2px) } }
+.upl-in { animation: upl-in .32s cubic-bezier(.2,.8,.2,1) both }
+.upl-out { animation: upl-out .3s ease-in both }
+.upl-card { animation: upl-card .38s cubic-bezier(.2,.8,.2,1) both }
+.upl-fly { animation: upl-fly .7s cubic-bezier(.5,0,.6,1) both }
+.upl-pop { animation: upl-pop .4s cubic-bezier(.2,.8,.2,1) both }
+.upl-check { stroke-dasharray: 24; animation: upl-draw .35s .12s ease-out both }
+.upl-arrow { animation: upl-arrow .9s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { .upl-in, .upl-out, .upl-card, .upl-fly, .upl-pop, .upl-check, .upl-arrow { animation: none } }

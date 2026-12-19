@@ -217,7 +217,7 @@ function Browser({ status, onReset }) {
           <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Nextcloud</p>
             <nav className="flex flex-wrap items-center gap-1 mt-1.5 text-[15px] font-semibold tracking-tight">
-              <button onClick={() => setPath(root)} style={NOMIN} className={crumbs.length ? 'text-muted' : 'text-dark'}>{data?.admin === false ? 'Mes photos' : root.replace(/^\//, '')}</button>
+              <button onClick={() => setPath(root)} style={NOMIN} className={crumbs.length ? 'text-muted' : 'text-dark'}>Mes photos</button>
               {crumbs.map((c, i) => (
                 <span key={i} className="flex items-center gap-1 min-w-0">
                   <span className="text-muted">/</span>
@@ -234,6 +234,7 @@ function Browser({ status, onReset }) {
             </button>}
             {menu && status.owner && (
               <div className="absolute right-0 top-12 z-10 w-[240px] rounded-[16px] bg-surface border border-line shadow-lg p-2 text-[13px]">
+                <p className="px-3 py-2 text-muted truncate">{status.user} · {status.url.replace(/^https?:\/\//, '')}</p>
                 <button onClick={disconnect} className="w-full text-left px-3 py-2.5 rounded-[10px] font-semibold" style={{ color: '#FF6B5E' }}>Déconnecter Nextcloud</button>
               </div>
             )}

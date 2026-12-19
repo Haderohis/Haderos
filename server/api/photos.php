@@ -22,12 +22,14 @@
 
 require __DIR__ . '/_nextcloud.php';
 
-// Dossier Nextcloud des photos de l'app : directement dans /photos-site/<uid>_<uuid>.jpg (demande utilisateur 2026-12-19),
+// Dossier Nextcloud des photos de l'app : directement dans /Photos-site/<uid>_<uuid>.jpg (demande utilisateur 2026-12-19),
 // visibles dans l'onglet Photos. Le préfixe <uid>_ dit à quel compte est la photo (jamais confondue avec ses photos à lui). Ancien emplacement (quelques minutes en prod) : /HadeTools/<uid>/<uuid>.jpg, encore lu.
-const NC_DIR = '/photos-site';
+const NC_DIR = '/Photos-site';
 const NC_OLD = '/HadeTools';
 function nc_path(string $p): string { return NC_DIR . '/' . str_replace('/', '_', $p); }
 function nc_old_path(string $p): string { return NC_OLD . '/' . $p; }
+// Quelques minutes, le dossier a été écrit en minuscules (« /photos-site ») : encore lu
+function nc_lower_path(string $p): string { return '/photos-site/' . str_replace('/', '_', $p); }
 
 // Envoie une photo dans Nextcloud (si relié). true si elle y est.
 function nc_put(string $p, string $data): bool {
@@ -106,7 +108,11 @@ if ($a === 'view' && ($method === 'GET' || $method === 'HEAD')) {
   };
   $out = fopen('php://output', 'wb');
   [$code] = nc_request($c, 'GET', dav_url($c, nc_path($p)), [], null, $out, $onHeader);
-  if ($code === 404) { $status = 0; [$code] = nc_request($c, 'GET', dav_url($c, nc_old_path($p)), [], null, $out, $onHeader); }
+  foreach ([nc_lower_path($p), nc_old_path($p)] as $alt) {
+    if ($code !== 404) break;
+    $status = 0;
+    [$code] = nc_request($c, 'GET', dav_url($c, $alt), [], null, $out, $onHeader);
+  }
   if ($code !== 200 && !headers_sent()) http_response_code(404);
   exit;
 }
@@ -156,7 +162,7 @@ if ($a === 'delete' && $method === 'POST') {
     if (is_file($file) && unlink($file)) { $n++; continue; }
     if ($c) {
       [$code] = nc_request($c, 'DELETE', dav_url($c, nc_path($p)));
-      if ($code === 404) [$code] = nc_request($c, 'DELETE', dav_url($c, nc_old_path($p)));
+      foreach ([nc_lower_path($p), nc_old_path($p)] as $alt) if ($code === 404) [$code] = nc_request($c, 'DELETE', dav_url($c, $alt));
       if ($code === 204) $n++;
     }
   }

@@ -7,7 +7,7 @@ import { PhotoViewer } from './Timeline'
 import { ncStatus, ncSetup, ncReset, ncList, ncUpload } from '../lib/nextcloud'
 
 // Photos (onglet à part du menu) : les photos du Nextcloud de l'utilisateur (offre o2switch),
-// limitées au dossier « photos-site » et aux fichiers dont il est propriétaire (filtré côté serveur),
+// limitées au dossier « Photos-site » et aux fichiers dont il est propriétaire (filtré côté serveur),
 // parcourues dossier par dossier, en grille. Ajout de photos dans le dossier ouvert.
 // Connexion : adresse + identifiant + mot de passe d'application, gardés sur le serveur (server/api/nextcloud.php).
 
@@ -94,7 +94,7 @@ function SetupCard({ initial = {}, onDone, onCancel }) {
 }
 
 function Browser({ status, onReset }) {
-  const [path, setPath] = useState(() => localStorage.getItem(PATH_KEY) || '') // '' = racine (photos-site)
+  const [path, setPath] = useState(() => localStorage.getItem(PATH_KEY) || '') // '' = racine (Photos-site)
   const [data, setData] = useState(null) // { path, items } | { error }
   const [shown, setShown] = useState(PAGE)
   const [viewer, setViewer] = useState(null)
@@ -120,7 +120,7 @@ function Browser({ status, onReset }) {
     }
   }, [data])
 
-  const root = data?.root ?? '/photos-site'
+  const root = data?.root ?? '/Photos-site'
   const shownPath = data?.path ?? (path || root)
   const crumbs = shownPath.slice(root.length).split('/').filter(Boolean)
 
@@ -185,9 +185,9 @@ function Browser({ status, onReset }) {
       {!data ? (
         <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 12 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
       ) : data.error ? (
-        <EmptyState kicker="Nextcloud" title={data.error === 'login' ? 'Connexion refusée' : data.error === 'no_root' ? 'Dossier photos-site introuvable' : 'Nextcloud injoignable'}
+        <EmptyState kicker="Nextcloud" title={data.error === 'login' ? 'Connexion refusée' : data.error === 'no_root' ? 'Dossier Photos-site introuvable' : 'Nextcloud injoignable'}
           subtitle={data.error === 'login' ? 'Le mot de passe d’application a peut-être été supprimé : déconnecte puis relie Nextcloud.'
-            : data.error === 'no_root' ? 'Crée un dossier « photos-site » à la racine de ton Nextcloud, puis reviens ici.' : 'Réessaie dans un instant.'} />
+            : data.error === 'no_root' ? 'Crée un dossier « Photos-site » à la racine de ton Nextcloud, puis reviens ici.' : 'Réessaie dans un instant.'} />
       ) : (
         <>
           {folders.length > 0 && (

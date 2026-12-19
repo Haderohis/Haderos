@@ -12,7 +12,7 @@
 //   GET  status                          → { configured, owner, url?, user? }
 //   POST setup  { url, user, password }  → teste la connexion puis enregistre
 //   POST reset                           → déconnecte (propriétaire)
-//   GET  list   &path=/photos-site/…            → { path, items: [{ name, path, dir, type, size, mtime, thumb?, full?, file? }] }
+//   GET  list   &path=/Photos-site/…            → { path, items: [{ name, path, dir, type, size, mtime, thumb?, full?, file? }] }
 //   GET  thumb  &id=&x=&e=&s=            → miniature JPEG (lien signé)
 //   GET  file   &p=&e=&s=                → fichier d'origine (lien signé)
 //   POST upload &path=&name=  corps = fichier → { item }
@@ -22,7 +22,7 @@ require __DIR__ . '/_nextcloud.php';
 const TTL = 3600;
 // L'onglet ne montre QUE ce dossier (et ses sous-dossiers), et seulement les fichiers dont l'utilisateur est propriétaire
 // (pas ceux qu'on lui a partagés). Demande utilisateur 2026-12-19.
-const ROOT = '/photos-site';
+const ROOT = '/Photos-site'; // nom exact du dossier dans le Nextcloud de l'utilisateur (avec la majuscule)
 
 function in_root(string $p): bool { return $p === ROOT || str_starts_with($p, ROOT . '/'); }
 

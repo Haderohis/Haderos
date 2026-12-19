@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import AppHeader from '../components/AppHeader'
 import EmptyState from '../components/EmptyState'
 import { TextField } from '../components/FormFields'
@@ -142,6 +142,9 @@ function Browser({ status, onReset }) {
   const [data, setData] = useState(null) // { path, items } | { error }
   const [shown, setShown] = useState(PAGE)
   const [viewer, setViewer] = useState(null)
+  const [sel, setSel] = useState(null) // mode sélection : Set des chemins cochés (null = pas en sélection)
+  const [confirmMany, setConfirmMany] = useState(false)
+  const [deleting, setDeleting] = useState(null) // { done, total }
   const [sharing, setSharing] = useState(null) // photo dont on règle le partage
   const [upload, setUpload] = useState(null) // { done, total }
   const [menu, setMenu] = useState(false)
@@ -152,7 +155,7 @@ function Browser({ status, onReset }) {
   useEffect(() => { loadQuota() }, [loadQuota])
 
   const load = useCallback((p) => {
-    setData(null); setShown(PAGE)
+    setData(null); setShown(PAGE); setSel(null)
     ncList(p).then(d => { setData(d); localStorage.setItem(PATH_KEY, d.path) })
       .catch(e => {
         if (e.code === 'not_found' && p) { setPath(''); return }
@@ -184,6 +187,38 @@ function Browser({ status, onReset }) {
     loadQuota()
     setMsg('Photo supprimée (récupérable quelques jours dans la corbeille de Nextcloud).')
   }
+
+  const toggle = (item) => setSel(s => {
+    const n = new Set(s ?? [])
+    n.has(item.path) ? n.delete(item.path) : n.add(item.path)
+    return n
+  })
+  useEffect(() => { setConfirmMany(false) }, [sel])
+
+  // Suppression groupée : une par une (corbeille Nextcloud), et retirées de la Timeline / des voyages qui les utilisent
+  const removeMany = async () => {
+    const list = media.filter(m => sel?.has(m.path))
+    if (!list.length) return
+    setDeleting({ done: 0, total: list.length })
+    const gone = new Set()
+    for (const [i, item] of list.entries()) {
+      try {
+        await ncDelete(item.path)
+        gone.add(item.path)
+        const ref = appRef(item.name)
+        if (ref && uses[ref]) await detach(ref, uses[ref]).catch(() => {})
+      } catch { /* compté plus bas */ }
+      setDeleting({ done: i + 1, total: list.length })
+    }
+    setData(d => d?.items ? { ...d, items: d.items.filter(i => !gone.has(i.path)) } : d)
+    setDeleting(null); setSel(null)
+    loadQuota()
+    const n = gone.size
+    setMsg(n === list.length
+      ? `${n} photo${n > 1 ? 's' : ''} supprimée${n > 1 ? 's' : ''} (récupérable${n > 1 ? 's' : ''} quelques jours dans la corbeille de Nextcloud).`
+      : `${n} sur ${list.length} supprimée${n > 1 ? 's' : ''} : réessaie pour les autres.`)
+  }
+  const selUsed = sel ? media.filter(m => sel.has(m.path) && uses[appRef(m.name)]?.length).length : 0
 
   const root = data?.root ?? '/Photos-site'
   const shownPath = data?.path ?? (path || root)
@@ -236,7 +271,10 @@ function Browser({ status, onReset }) {
                 </span>
               ))}
             </nav>
-            {data?.items && <p className="text-[12px] text-muted mt-1">{media.length} photo{media.length > 1 ? 's' : ''} et vidéo{media.length > 1 ? 's' : ''}{folders.length > 0 && ` · ${folders.length} dossier${folders.length > 1 ? 's' : ''}`}</p>}
+            {data?.items && <div className="flex items-center gap-3 mt-1 text-[12px]">
+              <p className="text-muted">{media.length} photo{media.length > 1 ? 's' : ''} et vidéo{media.length > 1 ? 's' : ''}{folders.length > 0 && ` · ${folders.length} dossier${folders.length > 1 ? 's' : ''}`}</p>
+              {media.length > 0 && !sel && <button onClick={() => setSel(new Set())} style={NOMIN} className="font-semibold text-dark">Sélectionner</button>}
+            </div>}
           </div>
           <div className="flex items-center gap-2 shrink-0 relative">
             {status.owner && <button onClick={() => setMenu(m => !m)} style={NOMIN} aria-label="Options" className="w-10 h-10 rounded-full bg-soft border border-line text-dark flex items-center justify-center">
@@ -276,7 +314,10 @@ function Browser({ status, onReset }) {
           {media.length === 0 && folders.length === 0 && <EmptyState size="sm" kicker="Dossier" title="Aucune photo ici" subtitle="Ajoute des photos ou ouvre un autre dossier." />}
           {media.length > 0 && (
             <div className="grid grid-cols-3 gap-1.5">
-              {media.slice(0, shown).map(m => <Tile key={m.path} item={m} source={uses[appRef(m.name)]?.[0]?.kind} onOpen={() => m.type.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
+              {media.slice(0, shown).map(m => <Tile key={m.path} item={m} source={uses[appRef(m.name)]?.[0]?.kind}
+                selecting={!!sel} selected={!!sel?.has(m.path)}
+                onLongPress={() => { if (!sel) setSel(new Set([m.path])); else toggle(m) }}
+                onOpen={() => sel ? toggle(m) : m.type.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
             </div>
           )}
           {media.length > shown && (
@@ -290,8 +331,31 @@ function Browser({ status, onReset }) {
       {sharing && <ShareSheet item={sharing} onClose={() => setSharing(null)}
         onSaved={(share) => { setData(d => d?.items ? { ...d, items: d.items.map(i => i.path === sharing.path ? { ...i, share } : i) } : d); setSharing(null); setMsg(share ? 'Partage enregistré.' : 'La photo n’est plus partagée.') }} />}
 
+      {sel && (
+        <div className="fixed bottom-4 left-4 right-4 z-20 max-w-xl mx-auto flex flex-col gap-2 upl-in">
+          <div className="rounded-[20px] bg-surface/95 backdrop-blur border border-line px-4 py-3 flex items-center justify-between gap-3 text-[13px]">
+            <span className="font-semibold text-dark">{deleting ? `Suppression… ${deleting.done} / ${deleting.total}` : `${sel.size} sélectionnée${sel.size > 1 ? 's' : ''}`}</span>
+            {!deleting && <button onClick={() => setSel(sel.size === media.length ? new Set() : new Set(media.map(m => m.path)))} style={NOMIN} className="text-muted font-semibold">
+              {sel.size === media.length ? 'Tout désélectionner' : 'Tout sélectionner'}
+            </button>}
+          </div>
+          {confirmMany && !deleting && <p className="text-[12px] text-muted text-center">
+            {selUsed > 0 ? `${selUsed} ${selUsed > 1 ? 'sont aussi utilisées' : 'est aussi utilisée'} dans la Timeline ou un voyage : elle${selUsed > 1 ? 's' : ''} en ${selUsed > 1 ? 'seront retirées' : 'sera retirée'}. ` : ''}Elles iront dans la corbeille de Nextcloud.
+          </p>}
+          <div className="flex gap-2">
+            <button onClick={() => setSel(null)} disabled={!!deleting} style={NOMIN} className="h-12 px-5 rounded-full bg-surface border border-line text-dark text-[14px] font-semibold disabled:opacity-50">Annuler</button>
+            <button disabled={!sel.size || !!deleting} style={{ ...NOMIN, ...(confirmMany ? { background: '#FF6B5E', color: '#fff' } : {}) }}
+              onClick={() => confirmMany ? removeMany() : setConfirmMany(true)}
+              className="flex-1 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 disabled:opacity-50">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
+              {deleting ? 'Suppression…' : confirmMany ? `Confirmer (${sel.size})` : `Supprimer${sel.size ? ` (${sel.size})` : ''}`}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Bouton d'ajout fixé en bas, comme sur les autres pages ; pendant l'envoi, panneau animé au-dessus */}
-      <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+      {!sel && <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
         {upload && <UploadTray {...upload} />}
         <label className={`relative overflow-hidden w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${upload ? 'pointer-events-none' : ''}`}>
           {upload && <span className="absolute inset-y-0 left-0 bg-aurora opacity-50 transition-[width] duration-300 ease-out" style={{ width: `${overall(upload.items) * 100}%` }} />}
@@ -304,7 +368,7 @@ function Browser({ status, onReset }) {
           </span>
           <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={e => { const f = [...(e.target.files ?? [])]; e.target.value = ''; onFiles(f) }} />
         </label>
-      </div>
+      </div>}
 
       {viewer && (() => {
         const u = uses[appRef(viewer.name)] ?? []
@@ -392,11 +456,25 @@ const SOURCE_ICON = {
 }
 SOURCE_ICON.item = SOURCE_ICON.trip
 
-function Tile({ item, source, onOpen }) {
+// Appui long = passer en sélection (comme la galerie Android) ; en sélection, une touche coche/décoche
+function Tile({ item, source, onOpen, onLongPress, selecting, selected }) {
   const [failed, setFailed] = useState(false)
   const video = item.type.startsWith('video/')
+  const press = useRef(null)
+  const start = (e) => {
+    if (!onLongPress) return
+    const x = e.clientX, y = e.clientY
+    clearTimeout(press.current?.t)
+    press.current = { x, y, long: false, t: setTimeout(() => { press.current.long = true; navigator.vibrate?.(15); onLongPress() }, 450) }
+  }
+  const move = (e) => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) clearTimeout(p.t) }
+  const end = () => clearTimeout(press.current?.t)
   return (
-    <button onClick={onOpen} style={NOMIN} className="relative aspect-square rounded-[12px] overflow-hidden bg-soft border border-line">
+    <button onClick={() => { if (press.current?.long) { press.current = null; return } onOpen() }}
+      onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerLeave={end}
+      onContextMenu={e => onLongPress && e.preventDefault()}
+      style={{ ...NOMIN, WebkitTouchCallout: 'none', userSelect: 'none' }}
+      className={`relative aspect-square rounded-[12px] overflow-hidden bg-soft border transition-transform duration-150 ${selected ? 'border-transparent scale-[.92]' : 'border-line'}`}>
       {item.thumb && !failed
         ? <img src={item.thumb} alt={item.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="w-full h-full object-cover" />
         : <span className="absolute inset-0 flex items-center justify-center p-2 text-[11px] text-muted text-center break-all">{item.name}</span>}
@@ -417,6 +495,12 @@ function Tile({ item, source, onOpen }) {
           </span>
         </span>
       )}
+      {selecting && (
+        <span className={`absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center border-2 ${selected ? 'bg-aurora border-transparent upl-pop' : 'bg-black/35 border-white/80'}`}>
+          {selected && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+        </span>
+      )}
+      {selected && <span className="absolute inset-0 rounded-[12px] ring-2 ring-inset pointer-events-none" style={{ boxShadow: 'inset 0 0 0 2px #7FD4F0' }} />}
     </button>
   )
 }

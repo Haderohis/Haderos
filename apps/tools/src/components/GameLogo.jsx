@@ -1,13 +1,13 @@
 import tft from '../assets/logos/tft.png'
-import lolColor from '../assets/logos/lol-color.png'
+import lol from '../assets/logos/lol.png'
 import valorant from '../assets/logos/valorant.png'
 
 // Logos des jeux (fichiers fournis par l'utilisateur, détourés).
-// TFT et Valorant : masques peints avec le dégradé aurore du site.
-// LoL : logo gardé dans ses propres couleurs (or et turquoise), à la demande de l'utilisateur.
+// Tous peints avec le dégradé aurore du site (le fichier sert de masque).
+// `color: true` garderait les couleurs d'origine d'un logo.
 const LOGOS = {
   tft_master: { src: tft },
-  lol_challenge: { src: lolColor, color: true },
+  lol_challenge: { src: lol },
   valorant_challenge: { src: valorant },
 }
 

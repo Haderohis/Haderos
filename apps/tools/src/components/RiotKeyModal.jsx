@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
-// Modale « clé API Riot expirée » (Master TFT) : visuel animé (clé + compte à rebours qui se vide),
+// Modale « clé API Riot expirée » (Challenge TFT) : visuel animé (clé + compte à rebours qui se vide),
 // explications et liens pour renouveler la clé. La clé n'est jamais saisie dans l'app : elle vit
 // seulement dans le secret Supabase RIOT_API_KEY.
 export default function RiotKeyModal({ onClose, onRetry }) {
@@ -20,7 +20,7 @@ export default function RiotKeyModal({ onClose, onRetry }) {
         </div>
         <div className="relative px-6 pb-6 -mt-2 flex flex-col gap-4">
           <div className="text-center">
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-aurora w-fit mx-auto">Master TFT · synchro en pause</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-aurora w-fit mx-auto">Challenge TFT · synchro en pause</p>
             <p className="text-[22px] font-semibold tracking-tight text-dark mt-1">Ta clé API Riot a expiré</p>
             <p className="text-[13px] text-muted mt-1">La clé de développeur Riot ne dure que 24 h. Renouvelle-la pour que tes parties s’importent de nouveau. La saisie manuelle marche toujours.</p>
           </div>

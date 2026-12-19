@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 import { TierEmblem } from './TftParts'
-import { TIERS, TIER_COLORS, tierIndex } from '../lib/tft'
+import { TIERS, TIER_COLORS, isApex, targetLabel, tierIndex } from '../lib/tft'
 
-// Célébration d'un passage de palier en Master TFT (même famille que StreakModal).
+// Célébration d'un passage de palier en Challenge TFT (même famille que StreakModal).
 // - Palier normal : l'ancien emblème s'efface, le nouveau arrive en tournant, halo + éclats à sa couleur.
-// - Master : version renforcée, plein écran, rayons qui tournent, pluie de confettis, titre en dégradé.
-export default function RankUpModal({ from, to, onClose }) {
-  const master = tierIndex(to) >= 7
+// - Rang visé atteint (Master par défaut) : version renforcée, plein écran, rayons qui tournent, pluie de confettis, titre en dégradé.
+export default function RankUpModal({ from, to, target, onClose }) {
+  // « master » = palier qui remplit l'objectif (tier visé atteint ; pour un rang visé en II/I, il faut encore monter dans le tier)
+  const goalTier = target?.tier ?? 'MASTER'
+  const master = tierIndex(to) > tierIndex(goalTier) || (tierIndex(to) === tierIndex(goalTier) && (isApex(goalTier) || (target?.division ?? 'IV') === 'IV'))
+  const goalName = target ? targetLabel(target) : 'Master'
   const [phase, setPhase] = useState(0) // 0 ancien emblème, 1 transition, 2 nouveau
   useEffect(() => {
     const a = setTimeout(() => setPhase(1), 700)
@@ -62,10 +65,10 @@ export default function RankUpModal({ from, to, onClose }) {
 
           <p className={`font-semibold tracking-tight transition-all duration-500 ${master ? 'text-[34px]' : 'text-[26px]'} ${phase === 2 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}
             style={master ? { background: 'linear-gradient(90deg,#7FD4F0,#B7A9F7,#F3A6C8,#FF8A4C,#7FD4F0)', backgroundSize: '200% 100%', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', animation: phase === 2 ? 'rankup-shimmer 3s linear infinite' : undefined } : { color: light }}>
-            {master ? 'Master !' : label}
+            {master ? `${label} !` : label}
           </p>
           <p className={`text-[13px] text-white/65 mt-1.5 transition-opacity duration-500 delay-200 ${phase === 2 ? 'opacity-100' : 'opacity-0'}`}>
-            {master ? 'Tu as atteint Master. Objectif rempli, bravo !' : `Tu passes de ${TIERS[tierIndex(from)]?.label ?? ''} à ${label}. Prochaine étape : continuer vers Master.`}
+            {master ? `Tu as atteint ${goalName}. Objectif rempli, bravo !` : `Tu passes de ${TIERS[tierIndex(from)]?.label ?? ''} à ${label}. Prochaine étape : continuer vers ${goalName}.`}
           </p>
 
           <button onClick={onClose} className={`${master ? 'mt-7' : 'mt-6'} w-full h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold`}>

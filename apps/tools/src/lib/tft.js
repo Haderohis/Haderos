@@ -1,4 +1,4 @@
-// Rangs TFT et calculs de l'objectif « Master TFT ».
+// Rangs TFT et calculs de l'objectif « Challenge TFT » (kind tft_master : monter jusqu'au rang choisi).
 // Échelle : chaque tier de Fer à Diamant = 4 divisions × 100 LP ; Master = 2800 sur l'échelle.
 
 export const TIERS = [
@@ -24,6 +24,27 @@ export const MASTER_VALUE = 7 * 400
 
 export const tierIndex = (t) => Math.max(0, TIERS.findIndex(x => x.key === t))
 export const isApex = (t) => tierIndex(t) >= 7
+
+// Rang visé (config.target). Ancien format : une simple chaîne ('MASTER').
+// Grandmaster / Challenger n'ont pas de seuil fixe : on vise un nombre de LP (au-dessus de Master).
+export const APEX_TARGET_LP = { GRANDMASTER: 600, CHALLENGER: 1000 }
+export const DEFAULT_TARGET = { tier: 'MASTER', division: null, lp: 0 }
+export function targetOf(goal) {
+  const t = goal?.config?.target
+  if (!t) return DEFAULT_TARGET
+  if (typeof t === 'string') return { tier: t, division: null, lp: APEX_TARGET_LP[t] ?? 0 }
+  return { tier: t.tier, division: isApex(t.tier) ? null : (t.division ?? 'IV'), lp: t.tier === 'MASTER' || !isApex(t.tier) ? 0 : (Number(t.lp) || 0) }
+}
+export function targetValue(t) {
+  if (!t?.tier) return MASTER_VALUE
+  return ladder({ ...t, lp: isApex(t.tier) && t.tier !== 'MASTER' ? t.lp : 0 })
+}
+export function targetLabel(t) {
+  if (!t?.tier) return 'Master'
+  return rankLabel(t, { lp: false })
+}
+// Ancien nom du type : l'objectif s'appelait « Master TFT » avant de devenir « Challenge TFT »
+export const goalTitle = (goal) => (goal?.title === 'Master TFT' ? 'Challenge TFT' : goal?.title)
 
 export function ladder(r) {
   if (!r?.tier) return null
@@ -127,7 +148,9 @@ export function tftStats(goal, allGames) {
   let current = lastKnown ? { tier: lastKnown.tier, division: lastKnown.division, lp: lastKnown.lp } : start
   if (live?.tier && (!lastKnown || live.at >= lastKnown.played_at)) current = live
   const currentValue = ladder(current)
-  const remaining = currentValue != null ? Math.max(0, MASTER_VALUE - currentValue) : null
+  const target = targetOf(goal)
+  const goalValue = targetValue(target)
+  const remaining = currentValue != null ? Math.max(0, goalValue - currentValue) : null
 
   // LP par partie sur les 20 dernières : écart entre le premier et le dernier rang connus de la fenêtre
   const win = list.slice(-20)
@@ -154,7 +177,7 @@ export function tftStats(goal, allGames) {
     else if (top === streak > 0) streak += top ? 1 : -1
     else break
   }
-  return { list, current, currentValue, remaining, perGame, eta, top4, wins, avgPlace, gained, streak, toReview, reached: currentValue != null && currentValue >= MASTER_VALUE }
+  return { list, current, currentValue, remaining, perGame, eta, top4, wins, avgPlace, gained, streak, toReview, target, goalValue, reached: currentValue != null && currentValue >= goalValue }
 }
 
 export function tacticsUrl(config) {

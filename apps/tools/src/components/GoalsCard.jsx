@@ -5,8 +5,8 @@ import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import BottomSheet from './BottomSheet'
 import EmptyState from './EmptyState'
-import { RankPicker, RankProgressBar, TierEmblem } from './TftParts'
-import { REGIONS, rankLabel, tftStats } from '../lib/tft'
+import { RankPicker, RankProgressBar, TargetPicker, TierEmblem } from './TftParts'
+import { DEFAULT_TARGET, REGIONS, goalTitle, rankLabel, targetLabel, tftStats } from '../lib/tft'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 import { PokeballIcon, pokemonProgress } from './PokemonSet'
 import { MAX_DEX } from '../lib/pokemon'
@@ -18,7 +18,7 @@ export const TypeIcon = ({ kind, size }) => (kind === 'pokemon_master_set' ? <Po
 // Chaque type d'objectif a son propre affichage (ici : tft_master). Un type ne peut exister qu'une fois.
 
 export const GOAL_TYPES = [
-  { kind: 'tft_master', label: 'Master TFT', text: 'Monter jusqu’à Master sur Teamfight Tactics, avec une review de chaque partie.', ready: true },
+  { kind: 'tft_master', label: 'Challenge TFT', text: 'Monter jusqu’au rang de ton choix sur Teamfight Tactics, avec une review de chaque partie.', ready: true },
   { kind: 'pokemon_master_set', label: 'Master Set Pokémon', text: 'Une carte japonaise (AR, SAR, CHR ou V full art) de chaque Pokémon, rangée dans un classeur.', ready: true },
   { kind: 'soon', label: 'D’autres objectifs', text: 'Bientôt.', ready: false },
 ]
@@ -187,15 +187,15 @@ function TftTile({ goal, games, onOpen }) {
     >
       {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
       <div className="relative p-5 flex flex-col h-full">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{goal.title}</p>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{goalTitle(goal)}</p>
         <div className="flex items-center gap-3 mt-2">
           <div className="flex-1 min-w-0">
             {s.reached ? (
-              <p className="text-[30px] leading-tight font-semibold tracking-tight text-dark">Master atteint</p>
+              <p className="text-[30px] leading-tight font-semibold tracking-tight text-dark">{targetLabel(s.target)} atteint</p>
             ) : (
               <>
                 <p className="text-[44px] leading-none font-semibold tracking-tight text-dark"><AnimatedNumber value={s.remaining ?? '–'} /><span className="text-[16px] text-muted font-medium ml-1">LP</span></p>
-                <p className="text-[13px] text-muted mt-1">avant Master</p>
+                <p className="text-[13px] text-muted mt-1">avant {targetLabel(s.target)}</p>
               </>
             )}
           </div>
@@ -205,7 +205,7 @@ function TftTile({ goal, games, onOpen }) {
           </div>
         </div>
         <div className="mt-auto">
-          <RankProgressBar value={s.currentValue} start={goal.config?.start} />
+          <RankProgressBar value={s.currentValue} start={goal.config?.start} target={s.target} />
         </div>
       </div>
     </button>
@@ -238,6 +238,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
   const [riotTag, setRiotTag] = useState('')
   const [region, setRegion] = useState('euw')
   const [start, setStart] = useState({ tier: 'GOLD', division: 'IV', lp: 0 })
+  const [target, setTarget] = useState(DEFAULT_TARGET)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
 
@@ -250,7 +251,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
       title: title.trim() || GOAL_TYPES.find(t => t.kind === kind)?.label,
       config: kind === 'pokemon_master_set'
         ? { slots: {} }
-        : { riot_name: riotName.trim(), riot_tag: riotTag.trim().replace(/^#/, ''), region, target: 'MASTER', start: { ...start, lp: Number(start.lp) || 0 } },
+        : { riot_name: riotName.trim(), riot_tag: riotTag.trim().replace(/^#/, ''), region, target: { ...target, lp: Number(target.lp) || 0 }, start: { ...start, lp: Number(start.lp) || 0 } },
     }).select('id').single()
     setSaving(false)
     if (error) { setError(error.message); return }
@@ -304,6 +305,10 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
       <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang de départ</span>
         <RankPicker value={start} onChange={setStart} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[12px] font-medium text-muted">Rang à atteindre</span>
+        <TargetPicker value={target} onChange={setTarget} />
       </div>
       </>}
       {kind === 'pokemon_master_set' && (

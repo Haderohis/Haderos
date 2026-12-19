@@ -231,9 +231,10 @@ export function TftIcon({ size = 44 }) {
             <stop offset="0" stopColor="#7FD4F0" /><stop offset="0.5" stopColor="#F3A6C8" /><stop offset="1" stopColor="#FF8A4C" />
           </linearGradient>
         </defs>
-        {/* Hexagone (plateau TFT) + couronne */}
-        <path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" stroke="url(#tft-ic)" strokeWidth="1.8" strokeLinejoin="round" />
-        <path d="M7.5 14.5l1-5 2.2 2.4L12 8l1.3 3.9 2.2-2.4 1 5z" fill="url(#tft-ic)" />
+        {/* Case hexagonale du plateau + pion d'échecs (auto-battler tactique) */}
+        <path d="M12 2.3l8.4 4.85v9.7L12 21.7l-8.4-4.85v-9.7z" stroke="url(#tft-ic)" strokeWidth="1.7" strokeLinejoin="round" />
+        <circle cx="12" cy="8.6" r="2" fill="url(#tft-ic)" />
+        <path d="M10.4 11.2h3.2l.7 3.6h-4.6zM8.6 16.4c0-.9.6-1.4 1.4-1.4h4c.8 0 1.4.5 1.4 1.4v.4H8.6z" fill="url(#tft-ic)" />
       </svg>
     </div>
   )

@@ -17,69 +17,12 @@
 //   GET  file   &p=&e=&s=                → fichier d'origine (lien signé)
 //   POST upload &path=&name=  corps = fichier → { item }
 
-require __DIR__ . '/_common.php';
+require __DIR__ . '/_nextcloud.php';
 
 const TTL = 3600;
 const MAX_UPLOAD = 512 * 1024 * 1024;
 
-function nc_file(): string { return photos_root() . '/nextcloud.json'; }
-
-function nc_conf(): ?array {
-  if (!is_file(nc_file())) return null;
-  $c = json_decode((string) file_get_contents(nc_file()), true);
-  return is_array($c) && !empty($c['url']) ? $c : null;
-}
-
 function nc_sign(string $what, int $exp): string { return hash_hmac('sha256', "nc|$what|$exp", secret()); }
-
-// Chemin relatif à la racine Nextcloud de l'utilisateur, normalisé (« /Photos/2024 »), sans « .. »
-function clean_path(string $p): string {
-  $parts = [];
-  foreach (explode('/', str_replace('\\', '/', $p)) as $seg) {
-    if ($seg === '' || $seg === '.') continue;
-    if ($seg === '..') out(400, ['error' => 'path']);
-    $parts[] = $seg;
-  }
-  return '/' . implode('/', $parts);
-}
-
-function dav_url(array $c, string $path): string {
-  $enc = implode('/', array_map('rawurlencode', array_filter(explode('/', $path), 'strlen')));
-  return rtrim($c['url'], '/') . '/remote.php/dav/files/' . rawurlencode($c['user']) . '/' . $enc;
-}
-
-// Requête vers Nextcloud. $sink : ressource où écrire le corps (streaming), sinon corps renvoyé.
-function nc_request(array $c, string $method, string $url, array $headers = [], $body = null, $sink = null, ?callable $onHeader = null): array {
-  $ch = curl_init($url);
-  $opts = [
-    CURLOPT_CUSTOMREQUEST => $method,
-    CURLOPT_USERPWD => $c['user'] . ':' . $c['password'],
-    CURLOPT_HTTPHEADER => array_merge(['OCS-APIRequest: true'], $headers),
-    CURLOPT_TIMEOUT => 120,
-    CURLOPT_CONNECTTIMEOUT => 10,
-    CURLOPT_FOLLOWLOCATION => false,
-  ];
-  if ($method === 'HEAD') $opts[CURLOPT_NOBODY] = true;
-  if ($body !== null) {
-    if (is_resource($body)) {
-      $opts[CURLOPT_UPLOAD] = true; $opts[CURLOPT_INFILE] = $body;
-      $opts[CURLOPT_INFILESIZE] = (int) ($_SERVER['CONTENT_LENGTH'] ?? -1);
-    } else $opts[CURLOPT_POSTFIELDS] = $body;
-  }
-  if ($sink) {
-    $code = 0;
-    $opts[CURLOPT_HEADERFUNCTION] = function ($ch, $h) use ($onHeader) { if ($onHeader) $onHeader($h); return strlen($h); };
-    $opts[CURLOPT_WRITEFUNCTION] = function ($ch, $data) use ($sink) { fwrite($sink, $data); return strlen($data); };
-  } else {
-    $opts[CURLOPT_RETURNTRANSFER] = true;
-  }
-  curl_setopt_array($ch, $opts);
-  $res = curl_exec($ch);
-  $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-  $err = curl_error($ch);
-  curl_close($ch);
-  return [$code, $sink ? '' : (string) $res, $err];
-}
 
 function owner_conf(): array {
   [$uid] = auth();

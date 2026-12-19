@@ -219,9 +219,21 @@ export async function migratePhotos(userId, onProgress = () => {}) {
   return moved
 }
 
-// Mes fichiers sur le serveur : { files: [{ name, size, created_at }], bytes } (null si le serveur ne répond pas)
+// Mes photos « hd: » : { files: [{ name, size, created_at, where }], bytes, local_count, nextcloud } (null si le serveur ne répond pas)
+// where = 'nextcloud' (Nextcloud relié dans l'onglet Photos) ou 'server' (disque du serveur)
 export async function serverPhotoUsage() {
   try { return await api('list') } catch { return null }
+}
+
+// Déplace mes photos du disque du serveur vers Nextcloud, par lots. onProgress(déplacées). Renvoie le total déplacé.
+export async function moveServerPhotosToNextcloud(onProgress = () => {}) {
+  let total = 0
+  for (let i = 0; i < 200; i++) {
+    const { moved, left } = await apiJson('to_nextcloud', {})
+    total += moved; onProgress(total)
+    if (!left || !moved) break
+  }
+  return total
 }
 
 // Photos de mes dossiers (serveur et Supabase) qui ne servent plus nulle part (retirées, remplacées, élément supprimé…),

@@ -70,21 +70,21 @@ Un seul compte Haderos pour toutes les apps : tools et party utilisent le **mêm
 
 ## Photos sur le serveur (`server/api/photos.php`)
 
-Les photos de tools (Timeline, Voyage) sont stockées sur o2switch (espace illimité), pas dans Supabase.
+Les photos de tools (Timeline, Voyage) sont stockées chez l'utilisateur, pas dans Supabase : **dans son Nextcloud** (`/HadeTools/<uid>/<uuid>.jpg`) quand il est relié dans l'onglet Photos (demande 2026-12-19 : « toutes les photos dans le Nextcloud »), sinon sur le disque o2switch. Lecture : disque d'abord, puis Nextcloud.
 
-- Fichiers **hors de `public_html`** : `~/haderos-photos/<id utilisateur>/<uuid>.jpg` (jamais touchés par le déploiement FTP). Clé de signature créée toute seule dans `~/haderos-photos/.secret`.
-- En base, une photo = `hd:<uid>/<uuid>.jpg`. Les anciennes `sb:` (bucket Supabase) et `data:` (base64) s'affichent toujours ; Paramètres → Stockage les déplace sur le serveur.
+- Disque : **hors de `public_html`**, `~/haderos-photos/<id utilisateur>/<uuid>.jpg` (jamais touchés par le déploiement FTP). Clé de signature créée toute seule dans `~/haderos-photos/.secret`.
+- En base, une photo = `hd:<uid>/<uuid>.jpg`. Les anciennes `sb:` (bucket Supabase) et `data:` (base64) s'affichent toujours ; Paramètres → Stockage les déplace (vers Nextcloud s'il est relié), et déplace les photos du disque vers Nextcloud (`to_nextcloud`).
 - Connexion vérifiée par PHP auprès de Supabase (`/auth/v1/user`) ; droit de voir une photo d'un autre = la lire via `timeline_moments` / `trips` / `trip_items` avec le jeton de la personne (RLS).
 - `deploy.js` génère `deploy/api/config.php` (URL + clé anon Supabase) depuis les variables `VITE_SUPABASE_*`.
 - En dev (pas de PHP), les nouvelles photos retombent sur Supabase. `VITE_PHOTO_API=https://haderos.com/api/photos.php` pour viser la prod.
 
 ## Onglet Photos ↔ Nextcloud (`server/api/nextcloud.php`)
 
-4e onglet de l'Agenda (`/tools/photos`) : les photos du Nextcloud de l'utilisateur (inclus dans son offre o2switch), dossier par dossier, + ajout.
+Onglet à part du menu (`/tools/photos`, pas dans l'Agenda : demande utilisateur) : les photos du Nextcloud de l'utilisateur (inclus dans son offre o2switch), dossier par dossier, + ajout.
 
 - Connexion faite dans l'onglet (adresse, identifiant, **mot de passe d'application** Nextcloud). Rangée dans `~/haderos-photos/nextcloud.json` (0600), jamais renvoyée au navigateur. Le compte Haderos qui relie Nextcloud en devient le seul propriétaire (les autres comptes voient « Photos privées »). Remise à zéro : menu ⋯ → Déconnecter, ou supprimer le fichier dans cPanel.
 - PROPFIND WebDAV pour lister, `index.php/core/preview` pour les miniatures (256) et l'affichage (2048, gère le HEIC), GET WebDAV pour l'original, PUT pour l'ajout (jamais d'écrasement : « nom (2).jpg »). Images servies par liens signés HMAC (~1 h).
-- `_common.php` : fonctions partagées (auth Supabase, réponse JSON, clé de signature) ; les `_*.php` et `config.php` sont interdits en accès direct (`.htaccess`).
+- `_nextcloud.php` : accès WebDAV partagé avec `photos.php`. `_common.php` : fonctions partagées (auth Supabase, réponse JSON, clé de signature) ; les `_*.php` et `config.php` sont interdits en accès direct (`.htaccess`).
 
 ## Base Vite (conditionnel dev/prod)
 

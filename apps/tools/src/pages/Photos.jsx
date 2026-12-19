@@ -1,13 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import AppHeader from '../components/AppHeader'
-import AgendaSwitch from '../components/AgendaSwitch'
 import EmptyState from '../components/EmptyState'
 import { TextField } from '../components/FormFields'
 import { NOMIN } from '../components/TravelParts'
 import { PhotoViewer } from './Timeline'
 import { ncStatus, ncSetup, ncReset, ncList, ncUpload } from '../lib/nextcloud'
 
-// Photos (4e onglet de l'Agenda) : les photos du Nextcloud de l'utilisateur (offre o2switch),
+// Photos (onglet à part du menu) : les photos du Nextcloud de l'utilisateur (offre o2switch),
 // parcourues dossier par dossier, en grille. Ajout de photos dans le dossier ouvert.
 // Connexion : adresse + identifiant + mot de passe d'application, gardés sur le serveur (server/api/nextcloud.php).
 
@@ -24,9 +23,8 @@ export default function Photos() {
 
   return (
     <div className="min-h-dvh bg-base overflow-x-clip">
-      <AppHeader title="Agenda" />
-      <AgendaSwitch current="/photos" />
-      <main className="relative pt-[140px] pb-28 px-4">
+      <AppHeader title="Photos" />
+      <main className="relative pt-[92px] pb-28 px-4">
         <div className="max-w-xl mx-auto flex flex-col gap-4">
           {!status ? (
             <div className="h-[320px] rounded-[24px] bg-surface border border-line animate-pulse" />

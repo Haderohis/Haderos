@@ -39,6 +39,7 @@ export const RANKED = {
     regions: [{ key: 'euw', label: 'EUW' }, { key: 'eune', label: 'EUNE' }, { key: 'na', label: 'NA' }, { key: 'kr', label: 'KR' }],
     link: (c) => c?.riot_name ? `https://www.op.gg/summoners/${c.region || 'euw'}/${encodeURIComponent(c.riot_name)}${c.riot_tag ? '-' + encodeURIComponent(c.riot_tag) : ''}` : null,
     linkLabel: 'Voir sur op.gg',
+    sync: 'lol-sync', // Edge Function d'import des parties (clé Riot RIOT_API_KEY)
     draws: false,
   },
   valorant_challenge: {
@@ -100,25 +101,33 @@ export const needsTargetLp = (def, tier) => isApexTier(def, tier) && tierIdx(def
 export function rankedStats(def, goal, games) {
   const start = goal.config?.start ?? null
   const sorted = [...games].sort((a, b) => a.played_at.localeCompare(b.played_at))
+  // Une partie importée de Riot peut ne pas avoir de rang : l'écart est alors porté par la suivante qui en a un
   let prev = rankValue(def, start)
   const list = sorted.map(g => {
-    const v = rankValue(def, g)
+    const v = g.tier ? rankValue(def, g) : null
     const delta = prev != null && v != null ? v - prev : null
     if (v != null) prev = v
     return { ...g, value: v, delta }
   })
-  const last = list[list.length - 1]
-  const current = last ? { tier: last.tier, division: last.division, lp: last.lp } : start
+  const lastKnown = [...list].reverse().find(g => g.value != null)
+  let current = lastKnown ? { tier: lastKnown.tier, division: lastKnown.division, lp: lastKnown.lp } : start
+  // Rang actuel lu par la synchro Riot (config.live), s'il est plus récent que la dernière partie classée connue
+  const live = goal.config?.live
+  if (live?.tier && (!lastKnown || (live.at ?? '') >= lastKnown.played_at)) current = live
   const currentValue = rankValue(def, current)
   const target = targetFor(def, goal)
   const goalValue = targetPoints(def, target)
   const remaining = currentValue != null ? Math.max(0, goalValue - currentValue) : null
 
+  // Points par partie sur les 20 dernières : écart entre le premier et le dernier rang connus de la fenêtre
   const win = list.slice(-20)
+  const offset = list.length - win.length
+  const known = win.map((g, i) => ({ i: offset + i, v: g.value })).filter(x => x.v != null)
+  if (offset === 0 && rankValue(def, start) != null) known.unshift({ i: -1, v: rankValue(def, start) })
   let perGame = null
-  if (win.length) {
-    const before = list.length > win.length ? list[list.length - win.length - 1].value : rankValue(def, start)
-    if (before != null) perGame = (win[win.length - 1].value - before) / win.length
+  if (known.length >= 2) {
+    const f = known[0], l = known[known.length - 1]
+    perGame = (l.v - f.v) / (l.i - f.i)
   }
   const eta = remaining > 0 && perGame > 0 ? Math.ceil(remaining / perGame) : null
   const wins = list.filter(g => g.result === 'win').length
@@ -151,7 +160,7 @@ export function rankedStats(def, goal, games) {
   return {
     list, current, currentValue, target, goalValue, remaining, perGame, eta, wins, losses,
     winRate: list.length ? Math.round((wins / list.length) * 100) : null,
-    gained, streak, kda, topPicks,
+    gained, streak, kda, topPicks, toReview: list.filter(g => !g.comment?.trim()).length,
     reached: currentValue != null && currentValue >= goalValue,
   }
 }

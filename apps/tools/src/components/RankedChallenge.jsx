@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AnimatedNumber from './AnimatedNumber'
 import BottomSheet from './BottomSheet'
 import EmptyState from './EmptyState'
+import RiotKeyModal from './RiotKeyModal'
 import { INCIDENTS, IncidentChip } from './TftParts'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
@@ -17,6 +18,14 @@ const NOMIN = { minWidth: 0, minHeight: 0 }
 const chip = (on) => `h-8 px-3 shrink-0 rounded-full text-[12px] font-semibold border ${on ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-muted border-line'}`
 const inputCls = 'h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark placeholder:text-muted/60 outline-none'
 const shortDate = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '')
+const SYNC_ERRORS = {
+  no_key: 'Clé Riot absente : ajoute le secret RIOT_API_KEY dans Supabase (Edge Functions → Secrets).',
+  key_invalid: 'Clé Riot expirée : régénère-la sur developer.riotgames.com puis remplace le secret RIOT_API_KEY dans Supabase.',
+  account_not_found: 'Compte Riot introuvable : vérifie le pseudo et le tag dans les réglages.',
+  missing_riot_id: 'Ajoute ton tag Riot (la partie après le #) dans les réglages de l\u2019objectif.',
+  rate_limited: 'Trop de requêtes vers Riot : réessaie dans 2 minutes.',
+  not_signed_in: 'Session expirée : reconnecte-toi.',
+}
 const RESULTS = { win: { label: 'Victoire', short: 'V' }, loss: { label: 'Défaite', short: 'D' }, draw: { label: 'Nul', short: 'N' } }
 
 function isMissingTable(error) {
@@ -301,6 +310,32 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
   useEffect(() => { load() }, [load])
   const s = useMemo(() => rankedStats(def, goal, games ?? []), [def, goal, games])
 
+  // Synchro Riot (LoL seulement : l'API Valorant n'est pas ouverte aux clés de développeur)
+  const [sync, setSync] = useState(null) // { running } | { ok, text } | { error, text }
+  const [keyModal, setKeyModal] = useState(false)
+  const runSync = useCallback(async (silent = false) => {
+    if (!def.sync) return
+    setSync({ running: true })
+    const { data, error } = await supabase.functions.invoke(def.sync, { body: { goal_id: goal.id } })
+    if (error || !data) {
+      setSync(silent ? null : { error: true, text: `Synchro impossible : la fonction ${def.sync} n\u2019est pas encore déployée sur Supabase.` })
+      return
+    }
+    if (data.error) {
+      const text = SYNC_ERRORS[data.error] ?? (data.error === 'db' ? 'Lance d\u2019abord ranked_games_riot_sync.sql dans Supabase.' : `Synchro impossible (${data.error}${data.status ? ' ' + data.status : ''}).`)
+      setSync(silent && data.error === 'missing_riot_id' ? null : { error: true, text })
+      if (data.error === 'key_invalid' && (!silent || !sessionStorage.getItem('riot_key_modal'))) {
+        sessionStorage.setItem('riot_key_modal', '1')
+        setKeyModal(true)
+      }
+      return
+    }
+    setSync({ ok: true, text: data.imported ? `${data.imported} nouvelle${data.imported > 1 ? 's' : ''} partie${data.imported > 1 ? 's' : ''} importée${data.imported > 1 ? 's' : ''}` : 'À jour : aucune nouvelle partie classée' })
+    onGoalChange()
+    load()
+  }, [def.sync, goal.id, load, onGoalChange])
+  useEffect(() => { if (def.sync && goal.config?.riot_tag) runSync(true) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const saveGame = async (values) => {
     const g = sheet?.game
     const { error } = g?.id
@@ -354,8 +389,42 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
               : n ? `Pas d’estimation : les dernières parties ne font pas monter les ${def.unit}.` : 'L’estimation apparaîtra après tes premières parties.'}
           </p>
           <RankedBar def={def} value={s.currentValue} target={s.target} />
+          {def.sync && (
+            <div className="flex items-center gap-2 mt-3">
+              <button
+                onClick={() => runSync(false)}
+                disabled={sync?.running}
+                className="h-9 px-3.5 rounded-full bg-black/30 border border-line-strong text-[12px] font-semibold text-dark flex items-center gap-2 disabled:opacity-60"
+                style={NOMIN}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={sync?.running ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.6-6.4" /><path d="M21 3v6h-6" /></svg>
+                {sync?.running ? 'Synchro…' : 'Synchroniser avec Riot'}
+              </button>
+              {goal.config?.last_sync && !sync?.running && (
+                <span className="text-[11px] text-muted truncate">maj {new Date(goal.config.last_sync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+              )}
+            </div>
+          )}
         </div>
       </section>
+
+      {keyModal && <RiotKeyModal kicker={def.title} onClose={() => setKeyModal(false)} onRetry={async () => { setKeyModal(false); await runSync() }} />}
+      {sync?.text && (
+        <div key={sync.text} className="sync-toast fixed left-4 right-4 bottom-[76px] z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
+          style={sync.error ? { color: CORAL, borderColor: CORAL + '55', animationDuration: '7s' } : { borderColor: 'var(--c-line-strong, rgba(255,255,255,0.12))' }}
+          onAnimationEnd={() => setSync(null)} role="status">
+          <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${sync.error ? '' : 'bg-aurora'}`} style={sync.error ? { background: CORAL } : undefined} />
+          <span className={`flex-1 ${sync.error ? '' : 'text-dark'}`}>{sync.text}</span>
+          <button onClick={() => setSync(null)} className="text-muted" style={NOMIN} aria-label="Fermer">×</button>
+        </div>
+      )}
+
+      {s.toReview > 0 && (
+        <div className="rounded-[16px] bg-surface border border-line px-4 py-3 text-[13px] text-dark flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-aurora shrink-0" />
+          {s.toReview} partie{s.toReview > 1 ? 's' : ''} à reviewer : touche-{s.toReview > 1 ? 'les' : 'la'} dans la liste.
+        </div>
+      )}
 
       {missing && <EmptyState kicker="Configuration" title="Table à créer" subtitle="Lance supabase/ranked_games.sql dans Supabase pour enregistrer tes parties." />}
 
@@ -417,10 +486,13 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
                   <IncidentChip incident={g.incident} />
                 </div>
                 <p className="text-[12px] text-muted truncate">
-                  {shortDate(g.played_at)} · {rankName(def, g)}{g.kills != null && g.deaths != null ? ` · ${g.kills}/${g.deaths}/${g.assists ?? 0}` : ''}
+                  {shortDate(g.played_at)} · {g.tier ? rankName(def, g) : 'importée de Riot'}{g.kills != null && g.deaths != null ? ` · ${g.kills}/${g.deaths}/${g.assists ?? 0}` : ''}
                 </p>
               </div>
-              <Delta def={def} delta={g.delta} className="text-[14px] shrink-0" />
+              <div className="flex flex-col items-end gap-1 shrink-0">
+                {g.delta != null || g.tier ? <Delta def={def} delta={g.delta} className="text-[14px]" /> : null}
+                {!g.comment?.trim() && <span className="text-[10px] font-semibold text-aurora w-fit">Review à écrire</span>}
+              </div>
             </button>
           ))}
         </div>
@@ -467,6 +539,7 @@ function Suggestions({ items, value, onPick }) {
 
 function RankedGameSheet({ def, game, lastRank, games, missing, onClose, onSave, onDelete }) {
   const isNew = !game?.id
+  const imported = !!game?.match_id
   const [result, setResult] = useState(game?.result ?? null)
   const [rank, setRank] = useState(game ? { tier: game.tier, division: game.division, lp: game.lp } : (lastRank ?? def.defaultStart))
   const [pick, setPick] = useState(game?.pick ?? '')
@@ -478,7 +551,7 @@ function RankedGameSheet({ def, game, lastRank, games, missing, onClose, onSave,
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
-  const ok = result && rank?.tier && comment.trim().length > 0
+  const ok = comment.trim().length > 0 && (imported || (result && rank?.tier))
   const num = (x) => (x === '' || x == null ? null : Number(x))
   const pastPicks = useMemo(() => pastValues(games, 'pick'), [games])
   const pastMaps = useMemo(() => pastValues(games, 'map'), [games])
@@ -487,10 +560,12 @@ function RankedGameSheet({ def, game, lastRank, games, missing, onClose, onSave,
     if (!ok) return
     setSaving(true); setSaveError('')
     const err = await onSave({
-      result,
-      tier: rank.tier,
-      division: isApexTier(def, rank.tier) ? null : (rank.division ?? def.divisions[0]),
-      lp: Number(rank.lp) || 0,
+      ...(imported ? null : {
+        result,
+        tier: rank.tier,
+        division: isApexTier(def, rank.tier) ? null : (rank.division ?? def.divisions[0]),
+        lp: Number(rank.lp) || 0,
+      }),
       pick: pick.trim() || null,
       role: def.roles ? role : null,
       map: def.mapLabel ? (map.trim() || null) : null,
@@ -506,15 +581,15 @@ function RankedGameSheet({ def, game, lastRank, games, missing, onClose, onSave,
     <BottomSheet onClose={onClose}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[20px] font-semibold tracking-tight text-dark">{isNew ? 'Nouvelle partie' : 'Modifier la partie'}</p>
-          <p className="text-[12px] text-muted mt-0.5">{isNew && lastRank ? `Avant la partie : ${rankName(def, lastRank)}` : 'Résultat, rang après la partie et review'}</p>
+          <p className="text-[20px] font-semibold tracking-tight text-dark">{isNew ? 'Nouvelle partie' : imported ? RESULTS[game.result]?.label : 'Modifier la partie'}</p>
+          <p className="text-[12px] text-muted mt-0.5">{imported ? `Importée de Riot${game.tier ? ' · ' + rankName(def, game) : ''}` : isNew && lastRank ? `Avant la partie : ${rankName(def, lastRank)}` : 'Résultat, rang après la partie et review'}</p>
         </div>
         <button onClick={onClose} className="w-9 h-9 rounded-full bg-soft flex items-center justify-center text-muted" style={NOMIN} aria-label="Fermer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      {!imported && <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Résultat</span>
         <div className="flex gap-1.5">
           {Object.entries(RESULTS).filter(([k]) => def.draws || k !== 'draw').map(([k, r]) => (
@@ -524,12 +599,12 @@ function RankedGameSheet({ def, game, lastRank, games, missing, onClose, onSave,
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
-      <div className="flex flex-col gap-1.5">
+      {!imported && <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang après la partie</span>
         <RankChooser def={def} value={rank} onChange={setRank} />
-      </div>
+      </div>}
 
       <label className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">{def.pickLabel} (facultatif)</span>
@@ -595,7 +670,7 @@ function RankedGameSheet({ def, game, lastRank, games, missing, onClose, onSave,
 
       {saveError && <p className="text-[12px]" style={{ color: CORAL }}>{saveError}</p>}
       <button onClick={submit} disabled={!ok || saving} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
-        {saving ? 'Enregistrement…' : !result ? 'Choisis le résultat' : !comment.trim() ? 'Écris ta review pour valider' : isNew ? 'Ajouter la partie' : 'Enregistrer'}
+        {saving ? 'Enregistrement…' : !imported && !result ? 'Choisis le résultat' : !comment.trim() ? 'Écris ta review pour valider' : isNew ? 'Ajouter la partie' : 'Enregistrer'}
       </button>
       {!isNew && (
         confirmDel ? (

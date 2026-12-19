@@ -2,6 +2,7 @@ import { GameLogo } from './GameLogo'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AnimatedNumber from './AnimatedNumber'
 import BottomSheet from './BottomSheet'
+import { DivisionBar, PointsStepper, TierCarousel } from './RankSelect'
 import EmptyState from './EmptyState'
 import RiotKeyModal from './RiotKeyModal'
 import { INCIDENTS, IncidentChip } from './TftParts'
@@ -82,43 +83,30 @@ export function RankEmblem({ def, tier, division, size = 64 }) {
 export function RankChooser({ def, value, onChange, mode = 'start' }) {
   const v = value ?? def.defaultStart
   const set = (patch) => onChange({ ...v, ...patch })
-  const rowRef = useRef(null)
-  useEffect(() => {
-    const el = rowRef.current?.querySelector('[data-on="1"]')
-    if (el && rowRef.current) rowRef.current.scrollLeft = el.offsetLeft - rowRef.current.clientWidth / 2 + el.clientWidth / 2
-  }, [])
   const tiers = mode === 'target' ? def.tiers.slice(1) : def.tiers
   const pick = (t) => set({ tier: t.key, division: t.apex ? null : (def.divisions.includes(v.division) ? v.division : def.divisions[0]), ...(mode === 'target' ? { lp: t.targetLp ?? 0 } : null) })
   const showLp = mode === 'start' || needsTargetLp(def, v.tier)
+  const color = def.tiers.find(t => t.key === v.tier)?.colors?.[0]
+  const apex = isApexTier(def, v.tier)
   return (
-    <div className="flex flex-col gap-2">
-      <div ref={rowRef} className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
-        {tiers.map(t => (
-          <button key={t.key} data-on={v.tier === t.key ? '1' : '0'} type="button" onClick={() => pick(t)} className={chip(v.tier === t.key)} style={NOMIN}>{t.label}</button>
-        ))}
-      </div>
-      <div className="flex items-center gap-2">
-        {!isApexTier(def, v.tier) && (
-          <div className="flex gap-1.5">
-            {def.divisions.map(d => (
-              <button key={d} type="button" onClick={() => set({ division: d })} className={chip(v.division === d) + ' w-10 px-0'} style={NOMIN}>{d}</button>
-            ))}
-          </div>
-        )}
-        {mode === 'target' && showLp && <span className="text-[12px] text-muted flex-1 leading-snug">Pas de seuil fixe : choisis les {def.unit} à atteindre.</span>}
-        {showLp && (
-          <div className="flex items-center gap-1.5 ml-auto">
-            <input
-              inputMode="numeric"
-              value={v.lp ?? ''}
-              onChange={e => set({ lp: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0) })}
-              className="w-16 h-9 rounded-[10px] bg-soft border border-line text-center text-[15px] font-semibold text-dark outline-none"
-              aria-label={def.unit}
-            />
-            <span className="text-[12px] text-muted">{def.unit}</span>
-          </div>
-        )}
-      </div>
+    <div className="flex flex-col gap-3">
+      <TierCarousel tiers={tiers} value={v.tier} emblem={(k, size) => <RankEmblem def={def} tier={k} division={isApexTier(def, k) ? null : v.division} size={size} />} onPick={pick} />
+      {mode === 'target' ? (
+        <>
+          {!apex && <DivisionBar divisions={def.divisions} value={v.division} onChange={d => set({ division: d })} color={color} />}
+          {showLp && (
+            <div className="flex items-center gap-3">
+              <span className="text-[12px] text-muted flex-1 leading-snug">Pas de seuil fixe : choisis les {def.unit} à atteindre.</span>
+              <PointsStepper value={v.lp} onChange={lp => set({ lp })} unit={def.unit} step={50} />
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="flex items-center gap-2">
+          {!apex && <div className="flex-1 min-w-0"><DivisionBar divisions={def.divisions} value={v.division} onChange={d => set({ division: d })} color={color} /></div>}
+          <div className="ml-auto"><PointsStepper value={v.lp} onChange={lp => set({ lp })} unit={def.unit} /></div>
+        </div>
+      )}
     </div>
   )
 }

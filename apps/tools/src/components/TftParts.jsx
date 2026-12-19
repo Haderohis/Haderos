@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import BottomSheet from './BottomSheet'
+import { DivisionBar, PointsStepper, TierCarousel } from './RankSelect'
 import { TIERS, DIVISIONS, TIER_COLORS, APEX_TARGET_LP, MASTER_VALUE, isApex, rankLabel, targetValue } from '../lib/tft'
 import { champName } from '../lib/tftChampions'
 
@@ -56,40 +57,13 @@ const chip = (on) => `h-8 px-3 shrink-0 rounded-full text-[12px] font-semibold b
 export function RankPicker({ value, onChange }) {
   const v = value ?? { tier: 'GOLD', division: 'IV', lp: 0 }
   const set = (patch) => onChange({ ...v, ...patch })
-  const visibleTiers = TIERS.slice(0, 9)
-  const rowRef = useRef(null)
-  useEffect(() => {
-    // Montre le tier choisi (la ligne défile horizontalement)
-    const el = rowRef.current?.querySelector('[data-on="1"]')
-    if (el && rowRef.current) rowRef.current.scrollLeft = el.offsetLeft - rowRef.current.clientWidth / 2 + el.clientWidth / 2
-  }, [])
+  const tiers = TIERS.slice(0, 9).map(t => ({ ...t, colors: TIER_COLORS[t.key] }))
   return (
-    <div className="flex flex-col gap-2">
-      <div ref={rowRef} className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
-        {visibleTiers.map(t => (
-          <button key={t.key} data-on={v.tier === t.key ? '1' : '0'} type="button" onClick={() => set({ tier: t.key, division: isApex(t.key) ? null : (v.division ?? 'IV') })} className={chip(v.tier === t.key)} style={NOMIN}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-col gap-3">
+      <TierCarousel tiers={tiers} value={v.tier} emblem={(k, size) => <TierEmblem tier={k} division={isApex(k) ? null : v.division} size={size} />} onPick={t => set({ tier: t.key, division: isApex(t.key) ? null : (v.division ?? 'IV') })} />
       <div className="flex items-center gap-2">
-        {!isApex(v.tier) && (
-          <div className="flex gap-1.5">
-            {DIVISIONS.map(d => (
-              <button key={d} type="button" onClick={() => set({ division: d })} className={chip(v.division === d) + ' w-10 px-0'} style={NOMIN}>{d}</button>
-            ))}
-          </div>
-        )}
-        <div className="flex items-center gap-1.5 ml-auto">
-          <input
-            inputMode="numeric"
-            value={v.lp ?? ''}
-            onChange={e => set({ lp: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0) })}
-            className="w-16 h-9 rounded-[10px] bg-soft border border-line text-center text-[15px] font-semibold text-dark outline-none"
-            aria-label="LP"
-          />
-          <span className="text-[12px] text-muted">LP</span>
-        </div>
+        {!isApex(v.tier) && <div className="flex-1 min-w-0"><DivisionBar divisions={DIVISIONS} value={v.division} onChange={d => set({ division: d })} color={TIER_COLORS[v.tier]?.[0]} /></div>}
+        <div className="ml-auto"><PointsStepper value={v.lp} onChange={lp => set({ lp })} unit="LP" /></div>
       </div>
     </div>
   )
@@ -226,40 +200,17 @@ export function GameSheet({ game, lastRank, pastComps = [], onClose, onSave, onD
 export function TargetPicker({ value, onChange }) {
   const v = value ?? { tier: 'MASTER', division: null, lp: 0 }
   const set = (patch) => onChange({ ...v, ...patch })
-  const rowRef = useRef(null)
-  useEffect(() => {
-    const el = rowRef.current?.querySelector('[data-on="1"]')
-    if (el && rowRef.current) rowRef.current.scrollLeft = el.offsetLeft - rowRef.current.clientWidth / 2 + el.clientWidth / 2
-  }, [])
   const pick = (k) => set({ tier: k, division: isApex(k) ? null : (v.division ?? 'IV'), lp: APEX_TARGET_LP[k] ?? 0 })
   const lpTarget = isApex(v.tier) && v.tier !== 'MASTER'
+  const tiers = TIERS.slice(1).map(t => ({ ...t, colors: TIER_COLORS[t.key] }))
   return (
-    <div className="flex flex-col gap-2">
-      <div ref={rowRef} className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
-        {TIERS.slice(1).map(t => (
-          <button key={t.key} data-on={v.tier === t.key ? '1' : '0'} type="button" onClick={() => pick(t.key)} className={chip(v.tier === t.key)} style={NOMIN}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-      {!isApex(v.tier) && (
-        <div className="flex gap-1.5">
-          {DIVISIONS.map(d => (
-            <button key={d} type="button" onClick={() => set({ division: d })} className={chip(v.division === d) + ' w-10 px-0'} style={NOMIN}>{d}</button>
-          ))}
-        </div>
-      )}
+    <div className="flex flex-col gap-3">
+      <TierCarousel tiers={tiers} value={v.tier} emblem={(k, size) => <TierEmblem tier={k} division={isApex(k) ? null : v.division} size={size} />} onPick={t => pick(t.key)} />
+      {!isApex(v.tier) && <DivisionBar divisions={DIVISIONS} value={v.division} onChange={d => set({ division: d })} color={TIER_COLORS[v.tier]?.[0]} />}
       {lpTarget && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <span className="text-[12px] text-muted flex-1 leading-snug">Pas de seuil fixe : choisis les LP à atteindre au-dessus de Master.</span>
-          <input
-            inputMode="numeric"
-            value={v.lp ?? ''}
-            onChange={e => set({ lp: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0) })}
-            className="w-16 h-9 rounded-[10px] bg-soft border border-line text-center text-[15px] font-semibold text-dark outline-none"
-            aria-label="LP visés"
-          />
-          <span className="text-[12px] text-muted">LP</span>
+          <PointsStepper value={v.lp} onChange={lp => set({ lp })} unit="LP" step={50} />
         </div>
       )}
     </div>

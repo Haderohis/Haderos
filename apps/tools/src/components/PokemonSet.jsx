@@ -1,3 +1,4 @@
+import { ICON_SCALE } from './GameLogo'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
@@ -25,7 +26,7 @@ export function PokeballIcon({ size = 44 }) {
   const id = `pkb-${size}`
   return (
     <div className="shrink-0 rounded-full bg-surface border border-line flex items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <svg width={size * ICON_SCALE * 0.92} height={size * ICON_SCALE * 0.92} viewBox="1.6 1.6 20.8 20.8" fill="none" aria-hidden="true">
         <defs>
           <linearGradient id={id} x1="0" x2="1" y1="0" y2="1">
             <stop offset="0" stopColor="#7FD4F0" /><stop offset="0.5" stopColor="#F3A6C8" /><stop offset="1" stopColor="#FF8A4C" />

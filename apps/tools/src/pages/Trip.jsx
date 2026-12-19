@@ -16,6 +16,7 @@ import { toDateStr } from '../lib/date'
 import { parseTicket } from '../lib/ticketParse'
 import { loadPlaces, tripGeo } from '../lib/geoPlaces'
 import { Img } from '../lib/photos'
+import { metaFromFiles } from '../lib/photoMeta'
 import { pdfLines, uploadDoc, deleteDocs, getDoc, openPdf, closePdf, syncOfflineDocs } from '../lib/tripDocs'
 import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, countryName, MODES, MODE, ITEM_KINDS, daysBetween, countriesOfDay, flightItemsOfDay, journeyLabel, journeyTitle, journeyMode, JOURNEY_MODES, emptySegment, segmentDuration, layoverMinutes, fmtMinutes } from '../lib/travel'
 
@@ -409,7 +410,27 @@ function ItemSheet({ user, trip, days, day, kind, item, defaultFrom = '', nextPo
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
+  const [fromPhoto, setFromPhoto] = useState('') // message après lecture du lieu / de la date d'une photo
   const k = ITEM_KINDS[kind]
+
+  // Nouvelle activité : lieu, jour et heure repris des métadonnées de la première photo qui en a (une seule fois)
+  const metaDone = useRef(false)
+  const metaFill = (!editing && kind === 'activite') ? async (files) => {
+    if (metaDone.current) return
+    metaDone.current = true
+    const m = await metaFromFiles(files)
+    if (!m) { setFromPhoto('Pas de lieu ni de date dans cette photo.'); return }
+    const got = []
+    if (m.place) { setPlace(p => p.trim() ? p : m.place); got.push('le lieu') }
+    if (m.day && days.includes(m.day)) {
+      setItemDay(m.day); if (m.time) setTime(m.time)
+      got.push(m.time ? 'le jour et l’heure' : 'le jour')
+    }
+    const outside = m.day && !days.includes(m.day)
+      ? ` Prise le ${new Date(m.day + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}, hors des dates du voyage.` : ''
+    const noGps = m.lat == null ? ' Pas de position GPS dans la photo.' : !m.place ? ' Lieu introuvable.' : ''
+    setFromPhoto((got.length ? `Repris de la photo : ${got.join(' et ')}.` : '') + outside + noGps)
+  } : undefined
 
   const save = async () => {
     const autoTitle = kind === 'trajet' ? ([place.trim(), toPlace.trim()].filter(Boolean).join(' → ') || MODE[mode]?.label || 'Trajet') : title.trim()
@@ -488,7 +509,7 @@ function ItemSheet({ user, trip, days, day, kind, item, defaultFrom = '', nextPo
       <div className="flex flex-col gap-1">
         <FieldLabel>Photos</FieldLabel>
         {photos.length === 0 ? (
-          <PhotoInput label="Ajouter des photos" multiple onAdd={(ps) => setPhotos(p => [...p, ...ps])} onError={setError} />
+          <PhotoInput label="Ajouter des photos" multiple onFiles={metaFill} onAdd={(ps) => setPhotos(p => [...p, ...ps])} onError={setError} />
         ) : (
           <div className="grid grid-cols-4 gap-1.5">
             {photos.map((p, i) => (
@@ -500,9 +521,10 @@ function ItemSheet({ user, trip, days, day, kind, item, defaultFrom = '', nextPo
                   className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 backdrop-blur text-white flex items-center justify-center"><Icon name="close" size={10} /></button>
               </div>
             ))}
-            <PhotoInput compact multiple onAdd={(ps) => setPhotos(p => [...p, ...ps])} onError={setError} />
+            <PhotoInput compact multiple onFiles={metaFill} onAdd={(ps) => setPhotos(p => [...p, ...ps])} onError={setError} />
           </div>
         )}
+        {fromPhoto && <p className="text-[12px] text-muted">{fromPhoto.trim()}</p>}
       </div>
 
       <div className="flex flex-col gap-1">

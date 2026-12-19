@@ -473,7 +473,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
       </div>
 
       {sheet?.kind === 'game' && (
-        <RankedGameSheet def={def} game={sheet.game} lastRank={s.current} games={games} missing={missing} onClose={() => setSheet(null)} onSave={saveGame} onDelete={deleteGame} />
+        <RankedGameSheet def={def} game={sheet.game} lastRank={s.current} synced={!!def.sync && !!goal.config?.last_sync} games={games} missing={missing} onClose={() => setSheet(null)} onSave={saveGame} onDelete={deleteGame} />
       )}
       {sheet?.kind === 'settings' && (
         <RankedSettings def={def} goal={goal} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
@@ -505,7 +505,7 @@ function Suggestions({ items, value, onPick }) {
   )
 }
 
-function RankedGameSheet({ def, game, lastRank, games, missing, onClose, onSave, onDelete }) {
+function RankedGameSheet({ def, game, lastRank, synced = false, games, missing, onClose, onSave, onDelete }) {
   const isNew = !game?.id
   const imported = !!game?.match_id
   const [result, setResult] = useState(game?.result ?? null)
@@ -519,7 +519,7 @@ function RankedGameSheet({ def, game, lastRank, games, missing, onClose, onSave,
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
-  const ok = comment.trim().length > 0 && (imported || (result && rank?.tier))
+  const ok = comment.trim().length > 0 && (imported || (result && (synced || rank?.tier)))
   const num = (x) => (x === '' || x == null ? null : Number(x))
   const pastPicks = useMemo(() => pastValues(games, 'pick'), [games])
   const pastMaps = useMemo(() => pastValues(games, 'map'), [games])
@@ -530,9 +530,12 @@ function RankedGameSheet({ def, game, lastRank, games, missing, onClose, onSave,
     const err = await onSave({
       ...(imported ? null : {
         result,
-        tier: rank.tier,
-        division: isApexTier(def, rank.tier) ? null : (rank.division ?? def.divisions[0]),
-        lp: Number(rank.lp) || 0,
+        // Compte synchronisé : le rang n'est pas modifiable ici (la synchro le met à jour)
+        ...(synced ? (isNew ? { tier: lastRank?.tier ?? null, division: lastRank?.division ?? null, lp: lastRank?.lp ?? 0 } : null) : {
+          tier: rank.tier,
+          division: isApexTier(def, rank.tier) ? null : (rank.division ?? def.divisions[0]),
+          lp: Number(rank.lp) || 0,
+        }),
       }),
       pick: pick.trim() || null,
       role: def.roles ? role : null,
@@ -569,7 +572,13 @@ function RankedGameSheet({ def, game, lastRank, games, missing, onClose, onSave,
         </div>
       </div>}
 
-      {!imported && <div className="flex flex-col gap-1.5">
+      {!imported && synced && (
+        <div className="rounded-[14px] bg-soft border border-line px-3.5 py-3 flex items-start gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-aurora mt-1.5 shrink-0" />
+          <p className="text-[12px] text-muted leading-snug">Le rang n’est plus modifiable : il se met à jour tout seul à chaque synchro{lastRank ? ` (actuellement ${rankName(def, lastRank)})` : ''}.</p>
+        </div>
+      )}
+      {!imported && !synced && <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang après la partie</span>
         <RankChooser def={def} value={rank} onChange={setRank} />
       </div>}

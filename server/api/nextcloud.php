@@ -17,6 +17,8 @@
 //   GET  file   &p=&e=&s=                → fichier d'origine (lien signé)
 //   POST upload &path=&name=  corps = fichier → { item }
 //   GET  quota                           → { used, available } (octets ; available < 0 = illimité)
+//   POST share  { path, with: [ids] }    → partage une de mes photos (with vide = ne plus partager)
+//   GET  shared                          → photos partagées avec moi
 //   POST delete { path }                  → supprime (corbeille Nextcloud) un fichier de Photos-site dont on est propriétaire
 
 require __DIR__ . '/_nextcloud.php';
@@ -25,8 +27,38 @@ const TTL = 3600;
 // L'onglet ne montre QUE ce dossier (et ses sous-dossiers), et seulement les fichiers dont l'utilisateur est propriétaire
 // (pas ceux qu'on lui a partagés). Demande utilisateur 2026-12-19.
 const ROOT = '/Photos-site'; // nom exact du dossier dans le Nextcloud de l'utilisateur (avec la majuscule)
+// Les autres comptes Haderos utilisent aussi ce Nextcloud (choix utilisateur 2026-12-19), chacun dans son dossier :
+// /HadeTools-comptes/<id du compte>. Chacun ne voit que le sien ; le partage se fait photo par photo (shares.json).
+const USERS_ROOT = '/HadeTools-comptes';
 
-function in_root(string $p): bool { return $p === ROOT || str_starts_with($p, ROOT . '/'); }
+function in_root(string $p, string $root = ROOT): bool { return $p === $root || str_starts_with($p, $root . '/'); }
+
+// Compte connecté → [config Nextcloud, id du compte, est-ce le propriétaire du Nextcloud, dossier racine du compte]
+function user_ctx(): array {
+  [$uid] = auth();
+  $c = nc_conf();
+  if (!$c) out(409, ['error' => 'not_configured']);
+  $admin = ($c['owner'] ?? '') === $uid;
+  return [$c, $uid, $admin, $admin ? ROOT : USERS_ROOT . '/' . $uid];
+}
+
+// ─── Partages (fichier JSON hors du site) ──────────────────────────────────
+function shares_file(): string { return photos_root() . '/shares.json'; }
+function shares_update(callable $fn) {
+  $root = photos_root();
+  if (!is_dir($root)) @mkdir($root, 0700, true);
+  $fh = fopen(shares_file(), 'c+');
+  flock($fh, LOCK_EX);
+  $all = json_decode((string) stream_get_contents($fh), true) ?: [];
+  $res = $fn($all);
+  ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($all)); fflush($fh);
+  flock($fh, LOCK_UN); fclose($fh);
+  @chmod(shares_file(), 0600);
+  return $res;
+}
+function shares_all(): array {
+  return is_file(shares_file()) ? (json_decode((string) file_get_contents(shares_file()), true) ?: []) : [];
+}
 
 // Identifiant Nextcloud du propriétaire du compte (peut différer de l'identifiant de connexion) : propriétaire de la racine
 function nc_uid(array &$c): ?string {
@@ -101,7 +133,7 @@ if (($a === 'thumb' || $a === 'file') && ($method === 'GET' || $method === 'HEAD
     $type = 'image/jpeg';
   } else {
     $p = clean_path((string) ($_GET['p'] ?? ''));
-    if (!in_root($p) || !hash_equals(nc_sign("f|$p", $e), $s)) { http_response_code(403); exit; }
+    if (!(in_root($p) || in_root($p, USERS_ROOT)) || !hash_equals(nc_sign("f|$p", $e), $s)) { http_response_code(403); exit; }
     $url = dav_url($c, $p);
     $type = 'application/octet-stream';
   }
@@ -171,12 +203,13 @@ if ($a === 'reset' && $method === 'POST') {
 // ─── Parcourir / ajouter ───────────────────────────────────────────────────
 
 if ($a === 'list' && $method === 'GET') {
-  $c = owner_conf();
-  $path = clean_path((string) ($_GET['path'] ?? ROOT));
-  if (!in_root($path)) $path = ROOT;
-  $me = nc_uid($c);
+  [$c, $uid, $admin, $root] = user_ctx();
+  $path = clean_path((string) ($_GET['path'] ?? $root));
+  if (!in_root($path, $root)) $path = $root;
+  if (!$admin && $path === $root) nc_mkdirs($c, $root); // premier passage : dossier du compte
+  $me = $admin ? nc_uid($c) : null; // filtre « mes fichiers » : seulement pour le propriétaire du Nextcloud
   [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, $path), ['Depth: 1', 'Content-Type: application/xml'], PROPS);
-  if ($code === 404) out(404, ['error' => $path === ROOT ? 'no_root' : 'not_found', 'root' => ROOT]);
+  if ($code === 404) out(404, ['error' => $path === $root ? 'no_root' : 'not_found', 'root' => $root]);
   if ($code === 401) out(502, ['error' => 'login']);
   if ($code !== 207) out(502, ['error' => 'nextcloud', 'detail' => "HTTP $code"]);
   $doc = @simplexml_load_string($xml);
@@ -185,6 +218,9 @@ if ($a === 'list' && $method === 'GET') {
   $exp = (intdiv(time() + TTL, TTL) + 1) * TTL;
   $base = strtok($_SERVER['REQUEST_URI'], '?');
   $items = [];
+  // Mes partages, par chemin → personnes
+  $mine = [];
+  foreach (shares_all() as $sid => $sh) if (($sh['owner'] ?? '') === $uid) $mine[$sh['path']] = ['id' => $sid, 'with' => $sh['with'] ?? []];
   foreach ($doc->children('DAV:')->response as $r) {
     $it = item_from($r, $userRoot);
     if (!$it || $it['path'] === $path) continue;
@@ -201,15 +237,17 @@ if ($a === 'list' && $method === 'GET') {
       $it['file'] = "$base?a=file&p=" . rawurlencode($it['path']) . "&e=$exp&s=" . nc_sign("f|{$it['path']}", $exp);
     }
     unset($it['preview'], $it['owner']);
+    if (isset($mine[$it['path']])) $it['share'] = $mine[$it['path']];
     $items[] = $it;
   }
-  out(200, ['path' => $path, 'root' => ROOT, 'items' => $items, 'exp' => $exp]);
+  out(200, ['path' => $path, 'root' => $root, 'items' => $items, 'exp' => $exp, 'admin' => $admin]);
 }
 
 if ($a === 'upload' && $method === 'POST') {
-  $c = owner_conf();
-  $dir = clean_path((string) ($_GET['path'] ?? ROOT));
-  if (!in_root($dir)) out(403, ['error' => 'path']);
+  [$c, , , $root] = user_ctx();
+  $dir = clean_path((string) ($_GET['path'] ?? $root));
+  if (!in_root($dir, $root)) out(403, ['error' => 'path']);
+  nc_mkdirs($c, $dir);
   $name = preg_replace('#[/\\\\\x00-\x1f]#', '_', trim((string) ($_GET['name'] ?? '')));
   if ($name === '' || $name === '.' || $name === '..') $name = 'photo-' . date('Ymd-His') . '.jpg';
   $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
@@ -230,30 +268,75 @@ if ($a === 'upload' && $method === 'POST') {
 }
 
 if ($a === 'quota' && $method === 'GET') {
-  $c = owner_conf();
-  [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, '/'), ['Depth: 0', 'Content-Type: application/xml'],
-    '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:quota-used-bytes/><d:quota-available-bytes/></d:prop></d:propfind>');
-  $doc = $code === 207 ? @simplexml_load_string($xml) : false;
-  if ($doc === false) out(502, ['error' => 'nextcloud']);
-  $prop = $doc->children('DAV:')->response->propstat->children('DAV:')->prop;
-  $av = (string) $prop->{'quota-available-bytes'};
-  out(200, ['used' => (float) $prop->{'quota-used-bytes'}, 'available' => $av === '' ? -3 : (float) $av]);
+  [$c, , $admin, $root] = user_ctx();
+  // Propriétaire : tout le compte Nextcloud. Autres comptes : la taille de leur dossier, et la place libre du Nextcloud.
+  $q = function (string $path) use ($c): ?\SimpleXMLElement {
+    [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, $path), ['Depth: 0', 'Content-Type: application/xml'],
+      '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:quota-used-bytes/><d:quota-available-bytes/></d:prop></d:propfind>');
+    $doc = $code === 207 ? @simplexml_load_string($xml) : false;
+    return $doc === false ? null : $doc->children('DAV:')->response->propstat->children('DAV:')->prop;
+  };
+  $all = $q('/');
+  if (!$all) out(502, ['error' => 'nextcloud']);
+  $mine = $admin ? $all : $q($root);
+  $av = (string) $all->{'quota-available-bytes'};
+  out(200, ['used' => $mine ? (float) $mine->{'quota-used-bytes'} : 0, 'available' => $av === '' ? -3 : (float) $av, 'scope' => $admin ? 'account' : 'folder']);
 }
 
 if ($a === 'delete' && $method === 'POST') {
-  $c = owner_conf();
+  [$c, $uid, $admin, $root] = user_ctx();
   $path = clean_path((string) (json_body()['path'] ?? ''));
-  if (!in_root($path) || $path === ROOT) out(403, ['error' => 'path']);
+  if (!in_root($path, $root) || $path === $root) out(403, ['error' => 'path']);
   // Seulement un fichier (pas un dossier) dont on est propriétaire
   [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, $path), ['Depth: 0', 'Content-Type: application/xml'], PROPS);
   if ($code === 404) out(404, ['error' => 'not_found']);
   $doc = $code === 207 ? @simplexml_load_string($xml) : false;
   $it = $doc !== false ? item_from($doc->children('DAV:')->response, '/remote.php/dav/files/' . $c['user']) : null;
-  $me = nc_uid($c);
+  $me = $admin ? nc_uid($c) : null;
   if (!$it || $it['dir'] || ($me !== null && $it['owner'] !== '' && $it['owner'] !== $me)) out(403, ['error' => 'not_allowed']);
   [$code] = nc_request($c, 'DELETE', dav_url($c, $path));
   if ($code !== 204) out(502, ['error' => 'nextcloud', 'detail' => "HTTP $code"]);
+  shares_update(function (&$all) use ($uid, $path) { foreach ($all as $k => $sh) if ($sh['owner'] === $uid && $sh['path'] === $path) unset($all[$k]); });
   out(200, ['ok' => true]);
+}
+
+// Partager une de mes photos avec d'autres comptes ({ path, with: [ids] } ; with vide = arrêter de partager)
+if ($a === 'share' && $method === 'POST') {
+  [$c, $uid, $admin, $root] = user_ctx();
+  $b = json_body();
+  $path = clean_path((string) ($b['path'] ?? ''));
+  if (!in_root($path, $root) || $path === $root) out(403, ['error' => 'path']);
+  $with = array_values(array_unique(array_filter(array_map('strtolower', array_map('strval', (array) ($b['with'] ?? []))),
+    fn($x) => preg_match('/^' . UUID . '$/', $x) && $x !== $uid)));
+  [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, $path), ['Depth: 0', 'Content-Type: application/xml'], PROPS);
+  $doc = $code === 207 ? @simplexml_load_string($xml) : false;
+  $it = $doc !== false ? item_from($doc->children('DAV:')->response, '/remote.php/dav/files/' . $c['user']) : null;
+  $me = $admin ? nc_uid($c) : null;
+  if (!$it || $it['dir'] || ($me !== null && $it['owner'] !== '' && $it['owner'] !== $me)) out(403, ['error' => 'not_allowed']);
+  $id = shares_update(function (&$all) use ($uid, $path, $with, $it) {
+    foreach ($all as $k => $sh) if ($sh['owner'] === $uid && $sh['path'] === $path) unset($all[$k]);
+    if (!$with) return null;
+    $id = bin2hex(random_bytes(8));
+    $all[$id] = ['owner' => $uid, 'path' => $path, 'name' => $it['name'], 'type' => $it['type'], 'fileid' => $it['id'], 'mtime' => $it['mtime'], 'with' => $with, 'at' => time()];
+    return $id;
+  });
+  out(200, ['share' => $id ? ['id' => $id, 'with' => $with] : null]);
+}
+
+// Photos que d'autres comptes ont partagées avec moi
+if ($a === 'shared' && $method === 'GET') {
+  [$c, $uid] = user_ctx();
+  $exp = (intdiv(time() + TTL, TTL) + 1) * TTL;
+  $base = strtok($_SERVER['REQUEST_URI'], '?');
+  $items = [];
+  foreach (shares_all() as $sid => $sh) {
+    if (!in_array($uid, $sh['with'] ?? [], true)) continue;
+    $it = ['id' => $sid, 'name' => $sh['name'], 'path' => $sh['path'], 'type' => $sh['type'], 'mtime' => $sh['mtime'] ?? 0, 'from' => $sh['owner']];
+    if (!empty($sh['fileid'])) foreach (['thumb' => 256, 'full' => 2048] as $k => $x) $it[$k] = "$base?a=thumb&id={$sh['fileid']}&x=$x&e=$exp&s=" . nc_sign("t|{$sh['fileid']}|$x", $exp);
+    $it['file'] = "$base?a=file&p=" . rawurlencode($sh['path']) . "&e=$exp&s=" . nc_sign("f|{$sh['path']}", $exp);
+    $items[] = $it;
+  }
+  out(200, ['items' => $items]);
 }
 
 out(404, ['error' => 'action']);

@@ -425,7 +425,7 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
 
 // Photo plein écran (au-dessus de la feuille) + téléchargement du fichier JPEG.
 // onDelete (optionnel) : bouton Supprimer, avec une 2e touche pour confirmer ; deleteNote = précision affichée à ce moment-là
-export function PhotoViewer({ src, name, onClose, onDelete, deleteNote }) {
+export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, onShare, shareLabel }) {
   const [confirmDel, setConfirmDel] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const fileName = `${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'photo'}.jpg`
@@ -459,10 +459,17 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote }) {
           Télécharger
         </button>
       </div>
-      {onDelete && (
+      {(onDelete || onShare) && (
         <div className="absolute bottom-0 inset-x-0 flex flex-col items-center gap-2 p-4" style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }} onClick={e => e.stopPropagation()}>
           {confirmDel && deleteNote && <p className="text-[12px] text-white/80 text-center max-w-[320px]">{deleteNote}</p>}
-          <button disabled={deleting}
+          <div className="flex items-center gap-2">
+          {onShare && !confirmDel && (
+            <button onClick={onShare} className="h-11 px-5 rounded-full backdrop-blur text-white text-[14px] font-semibold flex items-center gap-2" style={{ ...NOMIN, background: 'rgba(255,255,255,0.12)' }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M18 14.5a5 5 0 0 1 3 4.5" /></svg>
+              {shareLabel || 'Partager'}
+            </button>
+          )}
+          {onDelete && <button disabled={deleting}
             onClick={async () => {
               if (!confirmDel) { setConfirmDel(true); return }
               setDeleting(true)
@@ -472,7 +479,8 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote }) {
             style={{ ...NOMIN, background: confirmDel ? '#FF6B5E' : 'rgba(255,255,255,0.12)' }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
             {deleting ? 'Suppression…' : confirmDel ? 'Confirmer la suppression' : 'Supprimer'}
-          </button>
+          </button>}
+          </div>
         </div>
       )}
     </div>,

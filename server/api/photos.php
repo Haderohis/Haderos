@@ -26,7 +26,14 @@ require __DIR__ . '/_nextcloud.php';
 // visibles dans l'onglet Photos. Le préfixe <uid>_ dit à quel compte est la photo (jamais confondue avec ses photos à lui). Ancien emplacement (quelques minutes en prod) : /HadeTools/<uid>/<uuid>.jpg, encore lu.
 const NC_DIR = '/Photos-site';
 const NC_OLD = '/HadeTools';
-function nc_path(string $p): string { return NC_DIR . '/' . str_replace('/', '_', $p); }
+// Photos d'un autre compte que le propriétaire du Nextcloud : dans le dossier de ce compte (/HadeTools-comptes/<uid>/),
+// pour qu'il les voie dans son onglet Photos. Avant le 2026-12-19 au soir elles allaient aussi dans /Photos-site (encore lu).
+function nc_path(string $p): string {
+  $uid = explode('/', $p)[0];
+  $name = str_replace('/', '_', $p);
+  return ($uid === (nc_conf()['owner'] ?? '') ? NC_DIR : "/HadeTools-comptes/$uid") . '/' . $name;
+}
+function nc_site_path(string $p): string { return NC_DIR . '/' . str_replace('/', '_', $p); }
 function nc_old_path(string $p): string { return NC_OLD . '/' . $p; }
 // Quelques minutes, le dossier a été écrit en minuscules (« /photos-site ») : encore lu
 function nc_lower_path(string $p): string { return '/photos-site/' . str_replace('/', '_', $p); }
@@ -108,7 +115,7 @@ if ($a === 'view' && ($method === 'GET' || $method === 'HEAD')) {
   };
   $out = fopen('php://output', 'wb');
   [$code] = nc_request($c, 'GET', dav_url($c, nc_path($p)), [], null, $out, $onHeader);
-  foreach ([nc_lower_path($p), nc_old_path($p)] as $alt) {
+  foreach (array_unique([nc_site_path($p), nc_lower_path($p), nc_old_path($p)]) as $alt) {
     if ($code !== 404) break;
     $status = 0;
     [$code] = nc_request($c, 'GET', dav_url($c, $alt), [], null, $out, $onHeader);
@@ -162,7 +169,7 @@ if ($a === 'delete' && $method === 'POST') {
     if (is_file($file) && unlink($file)) { $n++; continue; }
     if ($c) {
       [$code] = nc_request($c, 'DELETE', dav_url($c, nc_path($p)));
-      foreach ([nc_lower_path($p), nc_old_path($p)] as $alt) if ($code === 404) [$code] = nc_request($c, 'DELETE', dav_url($c, $alt));
+      foreach (array_unique([nc_site_path($p), nc_lower_path($p), nc_old_path($p)]) as $alt) if ($code === 404) [$code] = nc_request($c, 'DELETE', dav_url($c, $alt));
       if ($code === 204) $n++;
     }
   }
@@ -186,7 +193,7 @@ if ($a === 'list' && $method === 'GET') {
   }
   $c = nc_conf();
   if ($c) {
-    [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, NC_DIR), ['Depth: 1', 'Content-Type: application/xml'],
+    [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, dirname(nc_path("$uid/x.jpg"))), ['Depth: 1', 'Content-Type: application/xml'],
       '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>');
     $doc = $code === 207 ? @simplexml_load_string($xml) : false;
     if ($doc !== false) {
@@ -215,7 +222,7 @@ if ($a === 'to_nextcloud' && $method === 'POST') {
     '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>');
   $old = $code === 207 ? @simplexml_load_string($xml) : false;
   $movedOld = 0;
-  if ($old !== false && nc_mkdirs($c, NC_DIR)) {
+  if ($old !== false && nc_mkdirs($c, dirname(nc_path("$uid/x.jpg")))) {
     foreach ($old->children('DAV:')->response as $r) {
       $f = basename(rawurldecode((string) $r->children('DAV:')->href));
       if (!valid_path("$uid/$f")) continue;

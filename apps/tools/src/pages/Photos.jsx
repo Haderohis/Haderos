@@ -3,11 +3,15 @@ import AppHeader from '../components/AppHeader'
 import EmptyState from '../components/EmptyState'
 import { TextField } from '../components/FormFields'
 import { NOMIN } from '../components/TravelParts'
-import { PhotoViewer } from './Timeline'
-import { ncStatus, ncSetup, ncReset, ncList, ncUpload, ncDelete, ncQuota } from '../lib/nextcloud'
+import { PhotoViewer, SharePicker } from './Timeline'
+import { ncStatus, ncSetup, ncReset, ncList, ncUpload, ncDelete, ncQuota, ncShare, ncShared } from '../lib/nextcloud'
+import BottomSheet from '../components/BottomSheet'
+import { displayName } from '../components/TravelParts'
+import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 
-// Photos (onglet à part du menu) : les photos du Nextcloud de l'utilisateur (offre o2switch),
+// Photos (onglet à part du menu). Tous les comptes : chacun son dossier dans le Nextcloud du propriétaire,
+// partage photo par photo (« Partagées avec moi »). : les photos du Nextcloud de l'utilisateur (offre o2switch),
 // limitées au dossier « Photos-site » et aux fichiers dont il est propriétaire (filtré côté serveur),
 // parcourues dossier par dossier, en grille. Ajout de photos dans le dossier ouvert.
 // Connexion : adresse + identifiant + mot de passe d'application, gardés sur le serveur (server/api/nextcloud.php).
@@ -49,6 +53,7 @@ const SOURCE = { timeline: 'la Timeline', trip: 'un voyage', item: 'un voyage' }
 
 export default function Photos() {
   const [status, setStatus] = useState(null) // { configured, owner, url, user } | { error }
+  const [tab, setTab] = useState('mine') // mine | shared
 
   const loadStatus = useCallback(() => {
     ncStatus().then(setStatus).catch(e => setStatus({ error: e.code }))
@@ -66,10 +71,16 @@ export default function Photos() {
             <EmptyState kicker="Photos" title="Serveur injoignable" subtitle="La passerelle Nextcloud ne répond pas pour le moment (elle ne tourne que sur haderos.com)." />
           ) : !status.configured ? (
             <SetupCard onDone={loadStatus} />
-          ) : !status.owner ? (
-            <EmptyState kicker="Photos" title="Photos privées" subtitle="Cet onglet est relié au Nextcloud d’un autre compte." />
           ) : (
-            <Browser status={status} onReset={loadStatus} />
+            <>
+              <div className="h-11 p-1 rounded-full bg-surface border border-line grid grid-cols-2 text-[13px] font-semibold">
+                {[['mine', 'Mes photos'], ['shared', 'Partagées avec moi']].map(([k, l]) => (
+                  <button key={k} onClick={() => setTab(k)} style={NOMIN}
+                    className={`rounded-full ${tab === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{l}</button>
+                ))}
+              </div>
+              {tab === 'mine' ? <Browser status={status} onReset={loadStatus} /> : <SharedView />}
+            </>
           )}
         </div>
       </main>
@@ -131,6 +142,7 @@ function Browser({ status, onReset }) {
   const [data, setData] = useState(null) // { path, items } | { error }
   const [shown, setShown] = useState(PAGE)
   const [viewer, setViewer] = useState(null)
+  const [sharing, setSharing] = useState(null) // photo dont on règle le partage
   const [upload, setUpload] = useState(null) // { done, total }
   const [menu, setMenu] = useState(false)
   const [msg, setMsg] = useState('')
@@ -205,7 +217,7 @@ function Browser({ status, onReset }) {
           <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Nextcloud</p>
             <nav className="flex flex-wrap items-center gap-1 mt-1.5 text-[15px] font-semibold tracking-tight">
-              <button onClick={() => setPath(root)} style={NOMIN} className={crumbs.length ? 'text-muted' : 'text-dark'}>{root.replace(/^\//, '')}</button>
+              <button onClick={() => setPath(root)} style={NOMIN} className={crumbs.length ? 'text-muted' : 'text-dark'}>{data?.admin === false ? 'Mes photos' : root.replace(/^\//, '')}</button>
               {crumbs.map((c, i) => (
                 <span key={i} className="flex items-center gap-1 min-w-0">
                   <span className="text-muted">/</span>
@@ -217,10 +229,10 @@ function Browser({ status, onReset }) {
             {data?.items && <p className="text-[12px] text-muted mt-1">{media.length} photo{media.length > 1 ? 's' : ''} et vidéo{media.length > 1 ? 's' : ''}{folders.length > 0 && ` · ${folders.length} dossier${folders.length > 1 ? 's' : ''}`}</p>}
           </div>
           <div className="flex items-center gap-2 shrink-0 relative">
-            <button onClick={() => setMenu(m => !m)} style={NOMIN} aria-label="Options" className="w-10 h-10 rounded-full bg-soft border border-line text-dark flex items-center justify-center">
+            {status.owner && <button onClick={() => setMenu(m => !m)} style={NOMIN} aria-label="Options" className="w-10 h-10 rounded-full bg-soft border border-line text-dark flex items-center justify-center">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
-            </button>
-            {menu && (
+            </button>}
+            {menu && status.owner && (
               <div className="absolute right-0 top-12 z-10 w-[240px] rounded-[16px] bg-surface border border-line shadow-lg p-2 text-[13px]">
                 <p className="px-3 py-2 text-muted truncate">{status.user} · {status.url.replace(/^https?:\/\//, '')}</p>
                 <button onClick={disconnect} className="w-full text-left px-3 py-2.5 rounded-[10px] font-semibold" style={{ color: '#FF6B5E' }}>Déconnecter Nextcloud</button>
@@ -228,7 +240,7 @@ function Browser({ status, onReset }) {
             )}
           </div>
         </div>
-        {quota && <QuotaBar used={quota.used} available={quota.available} />}
+        {quota && <QuotaBar {...quota} />}
         {msg && <p className="text-[12px] text-muted">{msg}</p>}
       </section>
 
@@ -265,6 +277,9 @@ function Browser({ status, onReset }) {
         </>
       )}
 
+      {sharing && <ShareSheet item={sharing} onClose={() => setSharing(null)}
+        onSaved={(share) => { setData(d => d?.items ? { ...d, items: d.items.map(i => i.path === sharing.path ? { ...i, share } : i) } : d); setSharing(null); setMsg(share ? 'Partage enregistré.' : 'La photo n’est plus partagée.') }} />}
+
       {/* Bouton d'ajout fixé en bas, comme sur les autres pages */}
       <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
         <label className={`w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${upload ? 'opacity-60 pointer-events-none' : ''}`}>
@@ -279,6 +294,7 @@ function Browser({ status, onReset }) {
         const where = [...new Set(u.map(x => SOURCE[x.kind]))].join(' et ')
         return <PhotoViewer src={viewer.full || viewer.file} name={viewer.name.replace(/\.[^.]+$/, '')} onClose={() => setViewer(null)}
           onDelete={() => remove(viewer).catch(() => setMsg('La suppression a échoué, réessaie.'))}
+          onShare={() => { setSharing(viewer); setViewer(null) }} shareLabel={viewer.share?.with?.length ? `Partagée (${viewer.share.with.length})` : 'Partager'}
           deleteNote={u.length ? `Elle sera aussi retirée de ${where} (${u.map(x => x.title).filter(Boolean).join(', ')}).` : 'Elle ira dans la corbeille de Nextcloud.'} />
       })()}
     </>
@@ -292,8 +308,14 @@ const fmtBytes = (n) => {
 }
 
 // Stockage du compte Nextcloud (tout le compte, pas seulement Photos-site). available < 0 : pas de limite.
-function QuotaBar({ used, available }) {
+function QuotaBar({ used, available, scope }) {
   const unlimited = !(available >= 0)
+  if (scope === 'folder') return (
+    <div className="flex items-baseline justify-between text-[12px] text-muted">
+      <span>Mes photos</span>
+      <span><span className="text-dark font-semibold">{fmtBytes(used)}</span>{unlimited ? ' · place illimitée' : ` · ${fmtBytes(Math.max(0, available))} libres`}</span>
+    </div>
+  )
   const total = used + Math.max(0, available)
   const pct = unlimited || !total ? 0 : Math.min(100, (used / total) * 100)
   const warn = pct > 90
@@ -327,6 +349,11 @@ function Tile({ item, source, onOpen }) {
       {item.thumb && !failed
         ? <img src={item.thumb} alt={item.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="w-full h-full object-cover" />
         : <span className="absolute inset-0 flex items-center justify-center p-2 text-[11px] text-muted text-center break-all">{item.name}</span>}
+      {item.share?.with?.length > 0 && (
+        <span className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/55 backdrop-blur flex items-center justify-center" title="Partagée">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8" /></svg>
+        </span>
+      )}
       {source && (
         <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-black/55 backdrop-blur flex items-center justify-center" title={source === 'timeline' ? 'Timeline' : 'Voyage'}>
           {SOURCE_ICON[source]}
@@ -340,5 +367,77 @@ function Tile({ item, source, onOpen }) {
         </span>
       )}
     </button>
+  )
+}
+
+// Choisir avec quels comptes partager une photo (vide = ne plus la partager)
+function ShareSheet({ item, onClose, onSaved }) {
+  const { user } = useAuth()
+  const [shared, setShared] = useState([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const ids = item.share?.with ?? []
+    if (!ids.length) return
+    supabase.from('profiles').select('id, first_name, last_name, display_name').in('id', ids)
+      .then(({ data }) => setShared(ids.map(id => (data ?? []).find(p => p.id === id) ?? { id })))
+  }, [item])
+  const save = async () => {
+    setBusy(true); setError('')
+    try { const { share } = await ncShare(item.path, shared.map(p => p.id)); onSaved(share) } catch { setError('Le partage a échoué, réessaie.') }
+    setBusy(false)
+  }
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Partager</p>
+          <p className="text-[18px] font-semibold tracking-tight text-dark mt-1 truncate">{item.name}</p>
+          <p className="text-[12px] text-muted mt-1">Les personnes choisies la verront dans « Partagées avec moi ». Retire tout le monde pour arrêter de la partager.</p>
+        </div>
+        {user && <SharePicker user={user} shared={shared} onChange={setShared} />}
+        {error && <p className="text-[13px] font-medium" style={{ color: '#FF6B5E' }}>{error}</p>}
+        <button onClick={save} disabled={busy} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-50">
+          {busy ? 'Enregistrement…' : 'Enregistrer'}
+        </button>
+      </div>
+    </BottomSheet>
+  )
+}
+
+// Photos que d'autres comptes m'ont partagées
+function SharedView() {
+  const [items, setItems] = useState(null)
+  const [people, setPeople] = useState({})
+  const [viewer, setViewer] = useState(null)
+  useEffect(() => {
+    ncShared().then(async (list) => {
+      setItems(list.sort((a, b) => b.mtime - a.mtime))
+      const ids = [...new Set(list.map(i => i.from))]
+      if (ids.length) {
+        const { data } = await supabase.from('profiles').select('id, first_name, last_name, display_name').in('id', ids)
+        setPeople(Object.fromEntries((data ?? []).map(p => [p.id, p])))
+      }
+    }).catch(() => setItems([]))
+  }, [])
+  if (!items) return <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
+  if (!items.length) return <EmptyState kicker="Partage" title="Rien pour l’instant" subtitle="Les photos que d’autres comptes te partagent apparaîtront ici." />
+  const groups = []
+  for (const it of items) {
+    const g = groups.find(x => x.from === it.from)
+    if (g) g.items.push(it); else groups.push({ from: it.from, items: [it] })
+  }
+  return (
+    <>
+      {groups.map(g => (
+        <section key={g.from} className="flex flex-col gap-2">
+          <p className="text-[13px] font-semibold text-dark">De {displayName(people[g.from])}</p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {g.items.map(m => <Tile key={m.id} item={m} onOpen={() => m.type?.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
+          </div>
+        </section>
+      ))}
+      {viewer && <PhotoViewer src={viewer.full || viewer.file} name={viewer.name.replace(/\.[^.]+$/, '')} onClose={() => setViewer(null)} />}
+    </>
   )
 }

@@ -273,7 +273,6 @@ function Browser({ status, onReset }) {
             </nav>
             {data?.items && <div className="flex items-center gap-3 mt-1 text-[12px]">
               <p className="text-muted">{media.length} photo{media.length > 1 ? 's' : ''} et vidéo{media.length > 1 ? 's' : ''}{folders.length > 0 && ` · ${folders.length} dossier${folders.length > 1 ? 's' : ''}`}</p>
-              {media.length > 0 && !sel && <button onClick={() => setSel(new Set())} style={NOMIN} className="font-semibold text-dark">Sélectionner</button>}
             </div>}
           </div>
           <div className="flex items-center gap-2 shrink-0 relative">

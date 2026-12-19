@@ -13,6 +13,8 @@ import { TipRow, AxisRow, HitZones, Marker, labelIndices } from '../components/C
 import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TargetPicker, TierEmblem, ChampionIcon, RankProgressBar, IncidentChip } from '../components/TftParts'
 import { useChampions } from '../lib/tftChampions'
 import { TftIcon } from '../components/GoalsCard'
+import { RankedGoal } from '../components/RankedChallenge'
+import { isRankedKind } from '../lib/ranked'
 import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, goalTitle, ladder, pastSets, rankLabel, targetLabel, targetOf, tacticsUrl, tftStats, tierAt, tierIndex } from '../lib/tft'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
@@ -66,6 +68,8 @@ export default function Goal() {
             <EmptyState kicker="Objectif" title="Introuvable" subtitle="Cet objectif n'existe plus." />
           ) : goal.kind === 'pokemon_master_set' ? (
             <PokemonMasterSet goal={goal} onGoalChange={load} onDeleted={() => navigate('/goals')} />
+          ) : isRankedKind(goal.kind) ? (
+            <RankedGoal goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/goals')} />
           ) : goal.kind === 'tft_master' ? (
             <TftMaster goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/goals')} />
           ) : (

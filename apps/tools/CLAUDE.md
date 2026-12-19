@@ -642,6 +642,14 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 - **Groupement par date** : trié par `expense_date ?? created_at` décroissant, séparateur de date par groupe.
 - **Notifications** : créées côté client après INSERT expense (→ débiteur) et après INSERT reimbursement (→ payeur).
 
+## Objectifs Challenge LoL / Challenge Valorant (`kind = 'lol_challenge' | 'valorant_challenge'`)
+
+Demande utilisateur (2026-12-19) : « même principe que Challenge TFT ». Saisie manuelle seulement (pas de synchro Riot : l'API Valorant n'est pas ouverte aux clés de dev ; LoL serait possible plus tard avec la même clé que tft-sync).
+- Rangs et calculs : `lib/ranked.js` (`RANKED[kind]` = tiers + couleurs, divisions, unité LP/RR, rôles LoL, lien op.gg / tracker.gg). LoL : Fer → Diamant (IV…I) puis Master/Grandmaster/Challenger ; Valorant : Fer → Immortel (1…3) puis Radiant. Grandmaster/Challenger = points visés au-dessus de Master (300/800 par défaut, hypothèse).
+- `config = { riot_name, riot_tag, region, start, target }`. Écran, carte d'accueil, fiche de partie, réglages : `components/RankedChallenge.jsx` (emblèmes dessinés, pas les logos des jeux).
+- Table `ranked_games` (`supabase/ranked_games.sql`, à lancer par l'utilisateur) : `game`, `result` win|loss|draw (nul = Valorant), `pick` (champion/agent), `role` (LoL), `map` (Valorant), `kills/deaths/assists`, rang APRÈS la partie, `comment` obligatoire, `incident`. Si la table manque : carte « Table à créer ».
+- Pas encore : courbe du rang, célébration de palier, reset de saison.
+
 ## Objectif Master Set Pokémon (`kind = 'pokemon_master_set'`)
 
 But : une carte **japonaise** par Pokémon, au choix AR (« Illustration rare »), SAR (« Special illustration rare »), CHR (« Character Rare », ancêtre des AR) ou V full art (« Ultra Rare » / « Character Super Rare » des sets Épée et Bouclier `S…` dont le nom finit par V). Règle dans `RARITIES` (lib/pokemon.js) et dans le script. Classeur des 1025 Pokémon avec cases vides ; la feuille d'une case filtre par rareté (badge sur chaque carte).

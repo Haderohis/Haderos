@@ -16,7 +16,7 @@
 //   GET  thumb  &id=&x=&e=&s=            → miniature JPEG (lien signé)
 //   GET  file   &p=&e=&s=                → fichier d'origine (lien signé)
 //   POST upload &path=&name=  corps = fichier → { item }
-//   GET  quota                           → { used, available } (octets ; available < 0 = illimité)
+//   GET  quota                           → { mine, others, used, available } (octets ; available < 0 = illimité)
 //   POST share  { path, with: [ids] }    → partage une de mes photos (with vide = ne plus partager)
 //   GET  shared                          → photos partagées avec moi
 //   POST delete { path }                  → supprime (corbeille Nextcloud) un fichier de Photos-site dont on est propriétaire
@@ -278,9 +278,19 @@ if ($a === 'quota' && $method === 'GET') {
   };
   $all = $q('/');
   if (!$all) out(502, ['error' => 'nextcloud']);
-  $mine = $admin ? $all : $q($root);
+  $size = fn(?\SimpleXMLElement $p): float => $p ? max(0, (float) $p->{'quota-used-bytes'}) : 0;
+  $total = $size($all);
+  $accounts = $size($q(USERS_ROOT)); // dossiers des autres comptes
+  if ($admin) {
+    // Propriétaire : tout ce qui n'est pas dans les dossiers des autres comptes est à lui
+    $mine = max(0, $total - $accounts);
+    $others = $accounts;
+  } else {
+    $mine = $size($q($root));
+    $others = max(0, $total - $mine);
+  }
   $av = (string) $all->{'quota-available-bytes'};
-  out(200, ['used' => $mine ? (float) $mine->{'quota-used-bytes'} : 0, 'available' => $av === '' ? -3 : (float) $av, 'scope' => $admin ? 'account' : 'folder']);
+  out(200, ['mine' => $mine, 'others' => $others, 'used' => $total, 'available' => $av === '' ? -3 : (float) $av]);
 }
 
 if ($a === 'delete' && $method === 'POST') {

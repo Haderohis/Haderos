@@ -234,7 +234,6 @@ function Browser({ status, onReset }) {
             </button>}
             {menu && status.owner && (
               <div className="absolute right-0 top-12 z-10 w-[240px] rounded-[16px] bg-surface border border-line shadow-lg p-2 text-[13px]">
-                <p className="px-3 py-2 text-muted truncate">{status.user} · {status.url.replace(/^https?:\/\//, '')}</p>
                 <button onClick={disconnect} className="w-full text-left px-3 py-2.5 rounded-[10px] font-semibold" style={{ color: '#FF6B5E' }}>Déconnecter Nextcloud</button>
               </div>
             )}
@@ -307,29 +306,23 @@ const fmtBytes = (n) => {
   return `${(n / 1024 ** 3).toFixed(n < 100 * 1024 ** 3 ? 1 : 0).replace('.', ',')} Go`
 }
 
-// Stockage du compte Nextcloud (tout le compte, pas seulement Photos-site). available < 0 : pas de limite.
-function QuotaBar({ used, available, scope }) {
+// Stockage du Nextcloud : ce que je stocke, ce que stockent les autres comptes, la place libre. available < 0 : pas de limite.
+function QuotaBar({ mine = 0, others = 0, used = 0, available }) {
   const unlimited = !(available >= 0)
-  if (scope === 'folder') return (
-    <div className="flex items-baseline justify-between text-[12px] text-muted">
-      <span>Mes photos</span>
-      <span><span className="text-dark font-semibold">{fmtBytes(used)}</span>{unlimited ? ' · place illimitée' : ` · ${fmtBytes(Math.max(0, available))} libres`}</span>
-    </div>
-  )
-  const total = used + Math.max(0, available)
-  const pct = unlimited || !total ? 0 : Math.min(100, (used / total) * 100)
-  const warn = pct > 90
+  const total = unlimited ? mine + others : used + Math.max(0, available)
+  const pct = n => (total > 0 ? Math.min(100, (n / total) * 100) : 0)
+  const warn = !unlimited && pct(used) > 90
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between text-[12px] text-muted">
-        <span>Stockage Nextcloud</span>
-        <span><span className="text-dark font-semibold">{fmtBytes(used)}</span>{unlimited ? ' utilisés · illimité' : ` / ${fmtBytes(total)} · ${fmtBytes(Math.max(0, available))} libres`}</span>
+      <div className="h-2 rounded-full bg-elevated overflow-hidden flex">
+        {mine > 0 && <div className={`h-full ${warn ? '' : 'bg-aurora'}`} style={{ width: `${Math.max(pct(mine), 1.5)}%`, ...(warn ? { background: '#FF6B5E' } : {}) }} />}
+        {others > 0 && <div className="h-full" style={{ width: `${Math.max(pct(others), 1.5)}%`, background: '#5A5A66' }} />}
       </div>
-      {!unlimited && (
-        <div className="h-2 rounded-full bg-elevated overflow-hidden">
-          <div className={`h-full rounded-full ${warn ? '' : 'bg-aurora'}`} style={{ width: `${Math.max(pct, 1.5)}%`, ...(warn ? { background: '#FF6B5E' } : {}) }} />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
+        <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full bg-aurora" />Moi <span className="text-dark font-semibold">{fmtBytes(mine)}</span></span>
+        <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: '#5A5A66' }} />Autres comptes <span className="text-dark font-semibold">{fmtBytes(others)}</span></span>
+        <span className="ml-auto">{unlimited ? 'place illimitée' : `${fmtBytes(Math.max(0, available))} libres`}</span>
+      </div>
     </div>
   )
 }

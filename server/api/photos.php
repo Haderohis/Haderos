@@ -22,9 +22,12 @@
 
 require __DIR__ . '/_nextcloud.php';
 
-// Dossier Nextcloud des photos de l'app : /HadeTools/<id utilisateur>/<uuid>.jpg
-const NC_DIR = '/HadeTools';
-function nc_path(string $p): string { return NC_DIR . '/' . $p; }
+// Dossier Nextcloud des photos de l'app : directement dans /photos-site/<uid>_<uuid>.jpg (demande utilisateur 2026-12-19),
+// visibles dans l'onglet Photos. Le préfixe <uid>_ dit à quel compte est la photo (jamais confondue avec ses photos à lui). Ancien emplacement (quelques minutes en prod) : /HadeTools/<uid>/<uuid>.jpg, encore lu.
+const NC_DIR = '/photos-site';
+const NC_OLD = '/HadeTools';
+function nc_path(string $p): string { return NC_DIR . '/' . str_replace('/', '_', $p); }
+function nc_old_path(string $p): string { return NC_OLD . '/' . $p; }
 
 // Envoie une photo dans Nextcloud (si relié). true si elle y est.
 function nc_put(string $p, string $data): bool {
@@ -101,7 +104,9 @@ if ($a === 'view' && ($method === 'GET' || $method === 'HEAD')) {
     if ($status === 200 && stripos($h, 'content-length:') === 0) header(trim($h));
     if ($status === 200 && trim($h) === '') header("Content-Type: $type");
   };
-  [$code] = nc_request($c, 'GET', dav_url($c, nc_path($p)), [], null, fopen('php://output', 'wb'), $onHeader);
+  $out = fopen('php://output', 'wb');
+  [$code] = nc_request($c, 'GET', dav_url($c, nc_path($p)), [], null, $out, $onHeader);
+  if ($code === 404) { $status = 0; [$code] = nc_request($c, 'GET', dav_url($c, nc_old_path($p)), [], null, $out, $onHeader); }
   if ($code !== 200 && !headers_sent()) http_response_code(404);
   exit;
 }
@@ -149,7 +154,11 @@ if ($a === 'delete' && $method === 'POST') {
     if (!str_starts_with($p, "$uid/")) continue;
     $file = photos_root() . '/' . $p;
     if (is_file($file) && unlink($file)) { $n++; continue; }
-    if ($c) { [$code] = nc_request($c, 'DELETE', dav_url($c, nc_path($p))); if ($code === 204) $n++; }
+    if ($c) {
+      [$code] = nc_request($c, 'DELETE', dav_url($c, nc_path($p)));
+      if ($code === 404) [$code] = nc_request($c, 'DELETE', dav_url($c, nc_old_path($p)));
+      if ($code === 204) $n++;
+    }
   }
   out(200, ['deleted' => $n]);
 }
@@ -171,12 +180,14 @@ if ($a === 'list' && $method === 'GET') {
   }
   $c = nc_conf();
   if ($c) {
-    [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, NC_DIR . "/$uid"), ['Depth: 1', 'Content-Type: application/xml'],
+    [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, NC_DIR), ['Depth: 1', 'Content-Type: application/xml'],
       '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>');
     $doc = $code === 207 ? @simplexml_load_string($xml) : false;
     if ($doc !== false) {
       foreach ($doc->children('DAV:')->response as $r) {
-        $f = basename(rawurldecode((string) $r->children('DAV:')->href));
+        $name = basename(rawurldecode((string) $r->children('DAV:')->href));
+        if (!str_starts_with($name, "{$uid}_")) continue; // ses photos à lui, ou celles d'un autre compte
+        $f = substr($name, strlen($uid) + 1);
         if (!valid_path("$uid/$f") || isset($files[$f])) continue;
         $prop = $r->children('DAV:')->propstat->children('DAV:')->prop;
         $size = (int) $prop->getcontentlength;
@@ -191,7 +202,21 @@ if ($a === 'list' && $method === 'GET') {
 // Mes photos encore sur le disque du serveur → Nextcloud (par lots d'environ 20 s ; relancer tant que left > 0)
 if ($a === 'to_nextcloud' && $method === 'POST') {
   [$uid] = auth();
-  if (!nc_conf()) out(409, ['error' => 'not_configured']);
+  $c = nc_conf();
+  if (!$c) out(409, ['error' => 'not_configured']);
+  // Ancien dossier Nextcloud /HadeTools/<uid>/ → /photos-site/<uid>_<uuid>.jpg (déplacement côté Nextcloud)
+  [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, NC_OLD . "/$uid"), ['Depth: 1', 'Content-Type: application/xml'],
+    '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>');
+  $old = $code === 207 ? @simplexml_load_string($xml) : false;
+  $movedOld = 0;
+  if ($old !== false && nc_mkdirs($c, NC_DIR)) {
+    foreach ($old->children('DAV:')->response as $r) {
+      $f = basename(rawurldecode((string) $r->children('DAV:')->href));
+      if (!valid_path("$uid/$f")) continue;
+      [$code] = nc_request($c, 'MOVE', dav_url($c, nc_old_path("$uid/$f")), ['Destination: ' . dav_url($c, nc_path("$uid/$f")), 'Overwrite: F']);
+      if ($code === 201 || $code === 204) $movedOld++;
+    }
+  }
   $dir = photos_root() . '/' . $uid;
   $start = time();
   $moved = 0;
@@ -202,7 +227,7 @@ if ($a === 'to_nextcloud' && $method === 'POST') {
     $data = (string) file_get_contents("$dir/$f");
     if (nc_put("$uid/$f", $data)) { unlink("$dir/$f"); $moved++; } else $left++;
   }
-  out(200, ['moved' => $moved, 'left' => $left]);
+  out(200, ['moved' => $moved + $movedOld, 'left' => $left]);
 }
 
 out(404, ['error' => 'action']);

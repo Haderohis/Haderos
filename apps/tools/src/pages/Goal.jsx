@@ -308,6 +308,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         <GameSheet
           game={sheet.game}
           lastRank={s.current}
+          synced={!!goal.config?.last_sync}
           pastComps={pastComps(games)}
           onClose={() => setSheet(null)}
           onSave={saveGame}

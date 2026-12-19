@@ -70,7 +70,7 @@ export function RankPicker({ value, onChange }) {
 }
 
 // Ajout / modification d'une partie. La review est obligatoire.
-export function GameSheet({ game, lastRank, pastComps = [], onClose, onSave, onDelete }) {
+export function GameSheet({ game, lastRank, synced = false, pastComps = [], onClose, onSave, onDelete }) {
   const isNew = !game?.id
   const imported = !!game?.match_id
   const [placement, setPlacement] = useState(game?.placement ?? null)
@@ -81,7 +81,7 @@ export function GameSheet({ game, lastRank, pastComps = [], onClose, onSave, onD
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
-  const ok = placement && comment.trim().length > 0 && (imported || rank?.tier)
+  const ok = placement && comment.trim().length > 0 && (imported || synced || rank?.tier)
 
   const submit = async () => {
     if (!ok) return
@@ -92,9 +92,12 @@ export function GameSheet({ game, lastRank, pastComps = [], onClose, onSave, onD
     const err = await onSave(imported ? { comp: comp.trim() || null, comment: comment.trim(), ...extra } : {
       ...extra,
       placement,
-      tier: rank.tier,
-      division: isApex(rank.tier) ? null : (rank.division ?? 'IV'),
-      lp: Number(rank.lp) || 0,
+      // Compte synchronisé : le rang n'est pas modifiable ici (la synchro le met à jour)
+      ...(synced ? (isNew ? { tier: lastRank?.tier ?? null, division: lastRank?.division ?? null, lp: lastRank?.lp ?? 0 } : null) : {
+        tier: rank.tier,
+        division: isApex(rank.tier) ? null : (rank.division ?? 'IV'),
+        lp: Number(rank.lp) || 0,
+      }),
       comp: comp.trim() || null,
       comment: comment.trim(),
     })
@@ -125,7 +128,13 @@ export function GameSheet({ game, lastRank, pastComps = [], onClose, onSave, onD
         </div>
       </div>}
 
-      {!imported && <div className="flex flex-col gap-1.5">
+      {!imported && synced && (
+        <div className="rounded-[14px] bg-soft border border-line px-3.5 py-3 flex items-start gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-aurora mt-1.5 shrink-0" />
+          <p className="text-[12px] text-muted leading-snug">Le rang n’est plus modifiable : il se met à jour tout seul à chaque synchro{lastRank ? ` (actuellement ${rankLabel(lastRank)})` : ''}.</p>
+        </div>
+      )}
+      {!imported && !synced && <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang après la partie</span>
         <RankPicker value={rank} onChange={setRank} />
       </div>}

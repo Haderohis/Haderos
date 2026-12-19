@@ -4,7 +4,7 @@ import EmptyState from '../components/EmptyState'
 import { TextField } from '../components/FormFields'
 import { NOMIN } from '../components/TravelParts'
 import { PhotoViewer, SharePicker } from './Timeline'
-import { ncStatus, ncSetup, ncReset, ncList, ncUpload, ncDelete, ncQuota, ncShare, ncShared } from '../lib/nextcloud'
+import { ncStatus, ncSetup, ncReset, ncList, ncUpload, ncDelete, ncQuota, ncShare, ncShared, ncUnshare } from '../lib/nextcloud'
 import BottomSheet from '../components/BottomSheet'
 import { displayName } from '../components/TravelParts'
 import { useAuth } from '../hooks/useAuth'
@@ -461,6 +461,13 @@ function SharedView() {
   const [items, setItems] = useState(null)
   const [people, setPeople] = useState({})
   const [viewer, setViewer] = useState(null)
+  const [msg, setMsg] = useState('')
+  const unshare = async (it) => {
+    await ncUnshare(it.id)
+    setItems(list => list.filter(x => x.id !== it.id))
+    setViewer(null)
+    setMsg('Partage retiré. La photo reste chez la personne qui l’a partagée.')
+  }
   useEffect(() => {
     ncShared().then(async (list) => {
       setItems(list.sort((a, b) => b.mtime - a.mtime))
@@ -472,7 +479,7 @@ function SharedView() {
     }).catch(() => setItems([]))
   }, [])
   if (!items) return <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
-  if (!items.length) return <EmptyState kicker="Partage" title="Rien pour l’instant" subtitle="Les photos que d’autres comptes te partagent apparaîtront ici." />
+  if (!items.length) return <>{msg && <p className="text-[12px] text-muted">{msg}</p>}<EmptyState kicker="Partage" title="Rien pour l’instant" subtitle="Les photos que d’autres comptes te partagent apparaîtront ici." /></>
   const groups = []
   for (const it of items) {
     const g = groups.find(x => x.from === it.from)
@@ -480,6 +487,7 @@ function SharedView() {
   }
   return (
     <>
+      {msg && <p className="text-[12px] text-muted">{msg}</p>}
       {groups.map(g => (
         <section key={g.from} className="flex flex-col gap-2">
           <p className="text-[13px] font-semibold text-dark">De {displayName(people[g.from])}</p>
@@ -488,7 +496,10 @@ function SharedView() {
           </div>
         </section>
       ))}
-      {viewer && <PhotoViewer src={viewer.full || viewer.file} name={viewer.name.replace(/\.[^.]+$/, '')} onClose={() => setViewer(null)} />}
+      {viewer && <PhotoViewer src={viewer.full || viewer.file} name={viewer.name.replace(/\.[^.]+$/, '')} onClose={() => setViewer(null)}
+        onDelete={() => unshare(viewer).catch(() => setMsg('Impossible de retirer le partage, réessaie.'))}
+        deleteLabels={{ idle: 'Retirer le partage', confirm: 'Confirmer', busy: 'Retrait…' }}
+        deleteNote={`La photo ne sera plus dans tes partages. Elle reste chez ${displayName(people[viewer.from])}.`} />}
     </>
   )
 }

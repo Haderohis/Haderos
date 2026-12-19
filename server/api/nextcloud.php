@@ -19,6 +19,7 @@
 //   GET  quota                           → { mine, others, used, available } (octets ; available < 0 = illimité)
 //   POST share  { path, with: [ids] }    → partage une de mes photos (with vide = ne plus partager)
 //   GET  shared                          → photos partagées avec moi
+//   POST unshare { id }                  → retire une photo de MES partages reçus (la photo n'est pas touchée)
 //   POST delete { path }                  → supprime (corbeille Nextcloud) un fichier de Photos-site dont on est propriétaire
 
 require __DIR__ . '/_nextcloud.php';
@@ -347,6 +348,20 @@ if ($a === 'shared' && $method === 'GET') {
     $items[] = $it;
   }
   out(200, ['items' => $items]);
+}
+
+// La personne qui reçoit un partage peut le retirer pour elle seule : la photo reste chez son propriétaire
+if ($a === 'unshare' && $method === 'POST') {
+  [, $uid] = user_ctx();
+  $id = (string) (json_body()['id'] ?? '');
+  $ok = shares_update(function (&$all) use ($uid, $id) {
+    if (!isset($all[$id]) || !in_array($uid, $all[$id]['with'] ?? [], true)) return false;
+    $all[$id]['with'] = array_values(array_diff($all[$id]['with'], [$uid]));
+    if (!$all[$id]['with']) unset($all[$id]);
+    return true;
+  });
+  if (!$ok) out(404, ['error' => 'not_found']);
+  out(200, ['ok' => true]);
 }
 
 out(404, ['error' => 'action']);

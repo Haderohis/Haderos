@@ -69,6 +69,8 @@ export async function ncUpload(path, file, onProgress) {
 export const ncDelete = (path) => call('delete', { method: 'POST', body: JSON.stringify({ path }), type: 'application/json' })
 export const ncQuota = () => call('quota')
 export const ncShare = (path, withIds) => call('share', { method: 'POST', body: JSON.stringify({ path, with: withIds }), type: 'application/json' })
+// Retirer une photo de mes partages reçus (la photo reste chez son propriétaire)
+export const ncUnshare = (id) => call('unshare', { method: 'POST', body: JSON.stringify({ id }), type: 'application/json' })
 export async function ncShared() {
   const d = await call('shared')
   return d.items.map(it => ({ ...it, thumb: abs(it.thumb), full: abs(it.full), file: abs(it.file) }))

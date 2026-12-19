@@ -16,6 +16,7 @@
 //   GET  thumb  &id=&x=&e=&s=            → miniature JPEG (lien signé)
 //   GET  file   &p=&e=&s=                → fichier d'origine (lien signé)
 //   POST upload &path=&name=  corps = fichier → { item }
+//   GET  quota                           → { used, available } (octets ; available < 0 = illimité)
 //   POST delete { path }                  → supprime (corbeille Nextcloud) un fichier de Photos-site dont on est propriétaire
 
 require __DIR__ . '/_nextcloud.php';
@@ -226,6 +227,17 @@ if ($a === 'upload' && $method === 'POST') {
   [$code, , $err] = nc_request($c, 'PUT', dav_url($c, $target), ["Content-Type: $type"], $in);
   if ($code !== 201 && $code !== 204) out(502, ['error' => 'nextcloud', 'detail' => $err ?: "HTTP $code"]);
   out(200, ['path' => $target]);
+}
+
+if ($a === 'quota' && $method === 'GET') {
+  $c = owner_conf();
+  [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, '/'), ['Depth: 0', 'Content-Type: application/xml'],
+    '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:quota-used-bytes/><d:quota-available-bytes/></d:prop></d:propfind>');
+  $doc = $code === 207 ? @simplexml_load_string($xml) : false;
+  if ($doc === false) out(502, ['error' => 'nextcloud']);
+  $prop = $doc->children('DAV:')->response->propstat->children('DAV:')->prop;
+  $av = (string) $prop->{'quota-available-bytes'};
+  out(200, ['used' => (float) $prop->{'quota-used-bytes'}, 'available' => $av === '' ? -3 : (float) $av]);
 }
 
 if ($a === 'delete' && $method === 'POST') {

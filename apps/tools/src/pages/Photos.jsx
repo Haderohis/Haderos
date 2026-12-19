@@ -4,7 +4,7 @@ import EmptyState from '../components/EmptyState'
 import { TextField } from '../components/FormFields'
 import { NOMIN } from '../components/TravelParts'
 import { PhotoViewer } from './Timeline'
-import { ncStatus, ncSetup, ncReset, ncList, ncUpload, ncDelete } from '../lib/nextcloud'
+import { ncStatus, ncSetup, ncReset, ncList, ncUpload, ncDelete, ncQuota } from '../lib/nextcloud'
 import { supabase } from '../lib/supabase'
 
 // Photos (onglet à part du menu) : les photos du Nextcloud de l'utilisateur (offre o2switch),
@@ -135,6 +135,9 @@ function Browser({ status, onReset }) {
   const [menu, setMenu] = useState(false)
   const [msg, setMsg] = useState('')
   const [uses, setUses] = useState({}) // photos de l'app → où elles sont utilisées
+  const [quota, setQuota] = useState(null) // { used, available }
+  const loadQuota = useCallback(() => { ncQuota().then(setQuota).catch(() => setQuota(null)) }, [])
+  useEffect(() => { loadQuota() }, [loadQuota])
 
   const load = useCallback((p) => {
     setData(null); setShown(PAGE)
@@ -166,6 +169,7 @@ function Browser({ status, onReset }) {
     if (ref && uses[ref]) await detach(ref, uses[ref]).catch(() => {})
     setViewer(null)
     setData(d => d?.items ? { ...d, items: d.items.filter(i => i.path !== item.path) } : d)
+    loadQuota()
     setMsg('Photo supprimée (récupérable quelques jours dans la corbeille de Nextcloud).')
   }
 
@@ -182,6 +186,7 @@ function Browser({ status, onReset }) {
       setUpload({ done: i + 1, total: files.length })
     }
     setUpload(null)
+    loadQuota()
     setMsg(ok === files.length ? `${ok} photo${ok > 1 ? 's' : ''} ajoutée${ok > 1 ? 's' : ''}.` : `${ok} sur ${files.length} ajoutée${ok > 1 ? 's' : ''} : réessaie pour les autres.`)
     load(path)
   }
@@ -212,11 +217,6 @@ function Browser({ status, onReset }) {
             {data?.items && <p className="text-[12px] text-muted mt-1">{media.length} photo{media.length > 1 ? 's' : ''} et vidéo{media.length > 1 ? 's' : ''}{folders.length > 0 && ` · ${folders.length} dossier${folders.length > 1 ? 's' : ''}`}</p>}
           </div>
           <div className="flex items-center gap-2 shrink-0 relative">
-            <label className={`h-10 px-4 rounded-full bg-primary text-on-primary text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer ${upload ? 'opacity-60 pointer-events-none' : ''}`}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-              {upload ? `${upload.done}/${upload.total}` : 'Ajouter'}
-              <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={e => { const f = [...(e.target.files ?? [])]; e.target.value = ''; onFiles(f) }} />
-            </label>
             <button onClick={() => setMenu(m => !m)} style={NOMIN} aria-label="Options" className="w-10 h-10 rounded-full bg-soft border border-line text-dark flex items-center justify-center">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
             </button>
@@ -228,6 +228,7 @@ function Browser({ status, onReset }) {
             )}
           </div>
         </div>
+        {quota && <QuotaBar used={quota.used} available={quota.available} />}
         {msg && <p className="text-[12px] text-muted">{msg}</p>}
       </section>
 
@@ -264,6 +265,15 @@ function Browser({ status, onReset }) {
         </>
       )}
 
+      {/* Bouton d'ajout fixé en bas, comme sur les autres pages */}
+      <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+        <label className={`w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${upload ? 'opacity-60 pointer-events-none' : ''}`}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          {upload ? `Envoi… ${upload.done} / ${upload.total}` : 'Ajouter des photos'}
+          <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={e => { const f = [...(e.target.files ?? [])]; e.target.value = ''; onFiles(f) }} />
+        </label>
+      </div>
+
       {viewer && (() => {
         const u = uses[appRef(viewer.name)] ?? []
         const where = [...new Set(u.map(x => SOURCE[x.kind]))].join(' et ')
@@ -272,6 +282,33 @@ function Browser({ status, onReset }) {
           deleteNote={u.length ? `Elle sera aussi retirée de ${where} (${u.map(x => x.title).filter(Boolean).join(', ')}).` : 'Elle ira dans la corbeille de Nextcloud.'} />
       })()}
     </>
+  )
+}
+
+const fmtBytes = (n) => {
+  if (n < 1024 ** 2) return `${Math.max(0, Math.round(n / 1024))} Ko`
+  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(n < 10 * 1024 ** 2 ? 1 : 0).replace('.', ',')} Mo`
+  return `${(n / 1024 ** 3).toFixed(n < 100 * 1024 ** 3 ? 1 : 0).replace('.', ',')} Go`
+}
+
+// Stockage du compte Nextcloud (tout le compte, pas seulement Photos-site). available < 0 : pas de limite.
+function QuotaBar({ used, available }) {
+  const unlimited = !(available >= 0)
+  const total = used + Math.max(0, available)
+  const pct = unlimited || !total ? 0 : Math.min(100, (used / total) * 100)
+  const warn = pct > 90
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between text-[12px] text-muted">
+        <span>Stockage Nextcloud</span>
+        <span><span className="text-dark font-semibold">{fmtBytes(used)}</span>{unlimited ? ' utilisés · illimité' : ` / ${fmtBytes(total)} · ${fmtBytes(Math.max(0, available))} libres`}</span>
+      </div>
+      {!unlimited && (
+        <div className="h-2 rounded-full bg-elevated overflow-hidden">
+          <div className={`h-full rounded-full ${warn ? '' : 'bg-aurora'}`} style={{ width: `${Math.max(pct, 1.5)}%`, ...(warn ? { background: '#FF6B5E' } : {}) }} />
+        </div>
+      )}
+    </div>
   )
 }
 

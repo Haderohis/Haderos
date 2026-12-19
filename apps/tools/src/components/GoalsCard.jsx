@@ -10,15 +10,18 @@ import { DEFAULT_TARGET, REGIONS, goalTitle, rankLabel, targetLabel, tftStats } 
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 import { PokeballIcon, pokemonProgress } from './PokemonSet'
 import { MAX_DEX } from '../lib/pokemon'
+import { RANKED, RANKED_KINDS, isRankedKind } from '../lib/ranked'
+import { RankedIcon, RankedNewFields, RankedTile, rankedConfig, rankedNewDefaults } from './RankedChallenge'
 
-export const KNOWN_KINDS = ['tft_master', 'pokemon_master_set']
-export const TypeIcon = ({ kind, size }) => (kind === 'pokemon_master_set' ? <PokeballIcon size={size} /> : <TftIcon size={size} />)
+export const KNOWN_KINDS = ['tft_master', ...RANKED_KINDS, 'pokemon_master_set']
+export const TypeIcon = ({ kind, size }) => (kind === 'pokemon_master_set' ? <PokeballIcon size={size} /> : isRankedKind(kind) ? <RankedIcon kind={kind} size={size} /> : <TftIcon size={size} />)
 
 // Objectifs : carrousel de l'accueil, cartes visuelles réutilisées par la page /goals, création.
 // Chaque type d'objectif a son propre affichage (ici : tft_master). Un type ne peut exister qu'une fois.
 
 export const GOAL_TYPES = [
   { kind: 'tft_master', label: 'Challenge TFT', text: 'Monter jusqu’au rang de ton choix sur Teamfight Tactics, avec une review de chaque partie.', ready: true },
+  ...RANKED_KINDS.map(k => ({ kind: k, label: RANKED[k].title, text: RANKED[k].text, ready: true })),
   { kind: 'pokemon_master_set', label: 'Master Set Pokémon', text: 'Une carte japonaise (AR, SAR, CHR ou V full art) de chaque Pokémon, rangée dans un classeur.', ready: true },
   { kind: 'soon', label: 'D’autres objectifs', text: 'Bientôt.', ready: false },
 ]
@@ -44,6 +47,12 @@ export function useGoals(user) {
       const t = await supabase.from('tft_games').select('id, goal_id, placement, tier, division, lp, played_at').in('goal_id', ids).order('played_at')
       setGames(t.data ?? [])
     } else setGames([])
+    // Parties LoL / Valorant (table ranked_games ; ignorée si pas encore créée)
+    const rids = (g.data ?? []).filter(x => isRankedKind(x.kind)).map(x => x.id)
+    if (rids.length) {
+      const r = await supabase.from('ranked_games').select('id, goal_id, result, tier, division, lp, played_at').in('goal_id', rids).order('played_at')
+      if (!r.error) setGames(prev => [...prev, ...(r.data ?? [])])
+    }
   }, [user])
   useEffect(() => { load() }, [load])
   return { goals, games, missing, reload: load }
@@ -141,6 +150,7 @@ export function AddGoalTile({ onClick }) {
 // Carte visuelle d'un objectif : LP restants + rang actuel, rien d'autre
 export function GoalTile({ goal, games, onOpen }) {
   if (goal.kind === 'pokemon_master_set') return <PokemonTile goal={goal} onOpen={onOpen} />
+  if (isRankedKind(goal.kind)) return <RankedTile goal={goal} games={games} onOpen={onOpen} />
   return <TftTile goal={goal} games={games} onOpen={onOpen} />
 }
 
@@ -239,6 +249,9 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
   const [region, setRegion] = useState('euw')
   const [start, setStart] = useState({ tier: 'GOLD', division: 'IV', lp: 0 })
   const [target, setTarget] = useState(DEFAULT_TARGET)
+  const [ranked, setRanked] = useState(null) // champs LoL / Valorant
+  const rankedDef = isRankedKind(kind) ? RANKED[kind] : null
+  const rankedValue = rankedDef ? (ranked?.kind === kind ? ranked.value : rankedNewDefaults(rankedDef)) : null
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
 
@@ -251,6 +264,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
       title: title.trim() || GOAL_TYPES.find(t => t.kind === kind)?.label,
       config: kind === 'pokemon_master_set'
         ? { slots: {} }
+        : rankedDef ? rankedConfig(rankedValue)
         : { riot_name: riotName.trim(), riot_tag: riotTag.trim().replace(/^#/, ''), region, target: { ...target, lp: Number(target.lp) || 0 }, start: { ...start, lp: Number(start.lp) || 0 } },
     }).select('id').single()
     setSaving(false)
@@ -311,6 +325,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
         <TargetPicker value={target} onChange={setTarget} />
       </div>
       </>}
+      {rankedDef && <RankedNewFields def={rankedDef} value={rankedValue} onChange={value => setRanked({ kind, value })} />}
       {kind === 'pokemon_master_set' && (
         <p className="text-[12px] text-muted leading-snug">Un classeur de {MAX_DEX} cases, 4 par rangée : pour chaque Pokémon tu choisis la carte japonaise que tu veux (AR, SAR, CHR ou V full art), puis le guide d’achat compare les prix trouvés (€ ou ¥) au prix Cardmarket.</p>
       )}

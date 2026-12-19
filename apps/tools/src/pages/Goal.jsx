@@ -10,10 +10,10 @@ import { useTheme } from '../contexts/ThemeContext'
 import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices } from '../components/ChartKit'
-import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TierEmblem, ChampionIcon, RankProgressBar, IncidentChip } from '../components/TftParts'
+import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TargetPicker, TierEmblem, ChampionIcon, RankProgressBar, IncidentChip } from '../components/TftParts'
 import { useChampions } from '../lib/tftChampions'
 import { TftIcon } from '../components/GoalsCard'
-import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, ladder, pastSets, rankLabel, tacticsUrl, tftStats, tierAt, tierIndex } from '../lib/tft'
+import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, goalTitle, ladder, pastSets, rankLabel, targetLabel, targetOf, tacticsUrl, tftStats, tierAt, tierIndex } from '../lib/tft'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
 const CORAL = '#FF5A5F'
@@ -55,7 +55,7 @@ export default function Goal() {
         <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/goals'))} className="w-11 h-11 rounded-full bg-surface border border-line flex items-center justify-center text-dark" aria-label="Retour">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark max-w-[60%] truncate">{goal?.title ?? 'Objectif'}</h1>
+        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark max-w-[60%] truncate">{goal ? goalTitle(goal) : 'Objectif'}</h1>
       </header>
 
       <main className="pt-[92px] pb-28 px-4">
@@ -77,7 +77,7 @@ export default function Goal() {
   )
 }
 
-// ── Master TFT (inspiré de dpm.lol/rush-master) ─────────────────────────────
+// ── Challenge TFT (inspiré de dpm.lol/rush-master) ─────────────────────────────
 
 function TftMaster({ goal, user, onGoalChange, onDeleted }) {
   const { theme } = useTheme()
@@ -169,7 +169,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         {theme === 'kaizen' && <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />}
         <div className="relative p-5 flex flex-col gap-1">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Objectif · Master{goal.config?.set_number ? ` · Set ${goal.config.set_number}` : ''}</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Objectif · {targetLabel(s.target)}{goal.config?.set_number ? ` · Set ${goal.config.set_number}` : ''}</p>
             <button onClick={() => setSheet({ kind: 'settings' })} className="w-9 h-9 -mr-1 rounded-full bg-black/30 border border-line flex items-center justify-center text-dark" style={NOMIN} aria-label="Réglages de l'objectif">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
             </button>
@@ -179,7 +179,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
           ) : (
             <p className="leading-none mt-1">
               <span className="text-[56px] font-semibold tracking-tight text-dark"><AnimatedNumber value={s.remaining ?? '–'} /></span>
-              <span className="text-[18px] text-muted font-medium ml-1.5">LP avant Master</span>
+              <span className="text-[18px] text-muted font-medium ml-1.5">LP avant {targetLabel(s.target)}</span>
             </p>
           )}
           <div className="flex items-center gap-2.5 mt-2">
@@ -191,7 +191,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
               ? `≈ ${s.eta} partie${s.eta > 1 ? 's' : ''} au rythme des ${Math.min(20, n)} dernières (${s.perGame > 0 ? '+' : ''}${Math.round(s.perGame)} LP par partie)`
               : n ? 'Pas d’estimation : les dernières parties ne font pas monter les LP.' : 'L’estimation apparaîtra après tes premières parties.'}
           </p>
-          <RankProgressBar value={s.currentValue} start={goal.config?.start} />
+          <RankProgressBar value={s.currentValue} start={goal.config?.start} target={s.target} />
           <div className="flex items-center gap-2 mt-3">
             <button
               onClick={() => runSync(false)}
@@ -209,7 +209,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         </div>
       </section>
 
-      {rankUp && <RankUpModal from={rankUp.from} to={rankUp.to} onClose={() => setRankUp(null)} />}
+      {rankUp && <RankUpModal from={rankUp.from} to={rankUp.to} target={s.target} onClose={() => setRankUp(null)} />}
       {keyModal && <RiotKeyModal onClose={() => setKeyModal(false)} onRetry={async () => { setKeyModal(false); await runSync() }} />}
 
       {/* Message de synchro : bulle flottante qui disparaît seule (demande utilisateur) */}
@@ -265,7 +265,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         {url && <a href={url} target="_blank" rel="noreferrer" className="text-[12px] text-accent underline underline-offset-2 flex items-center">Voir sur tactics.tools</a>}
       </div>
       {n === 0 ? (
-        <EmptyState kicker="Master TFT" title="Aucune partie" subtitle="Ajoute ta première partie avec sa review." />
+        <EmptyState kicker="Challenge TFT" title="Aucune partie" subtitle="Ajoute ta première partie avec sa review." />
       ) : (
         <div className="flex flex-col gap-2">
           {[...s.list].reverse().map(g => (
@@ -390,11 +390,12 @@ function LadderChart({ list, start }) {
 }
 
 function GoalSettings({ goal, current, onPreview, onClose, onSaved, onDeleted }) {
-  const [title, setTitle] = useState(goal.title)
+  const [title, setTitle] = useState(goalTitle(goal))
   const [riotName, setRiotName] = useState(goal.config?.riot_name ?? '')
   const [riotTag, setRiotTag] = useState(goal.config?.riot_tag ?? '')
   const [region, setRegion] = useState(goal.config?.region ?? 'euw')
   const [start, setStart] = useState(goal.config?.start ?? { tier: 'GOLD', division: 'IV', lp: 0 })
+  const [target, setTarget] = useState(() => targetOf(goal))
   const [confirmDel, setConfirmDel] = useState(false)
   const [confirmSet, setConfirmSet] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
@@ -425,7 +426,7 @@ function GoalSettings({ goal, current, onPreview, onClose, onSaved, onDeleted })
   const save = async () => {
     await supabase.from('goals').update({
       title: title.trim() || goal.title,
-      config: { ...goal.config, riot_name: riotName.trim(), riot_tag: riotTag.trim().replace(/^#/, ''), region, start: { ...start, lp: Number(start.lp) || 0 } },
+      config: { ...goal.config, riot_name: riotName.trim(), riot_tag: riotTag.trim().replace(/^#/, ''), region, start: { ...start, lp: Number(start.lp) || 0 }, target: { ...target, lp: Number(target.lp) || 0 } },
     }).eq('id', goal.id)
     onSaved()
   }
@@ -463,6 +464,10 @@ function GoalSettings({ goal, current, onPreview, onClose, onSaved, onDeleted })
       <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang de départ</span>
         <RankPicker value={start} onChange={setStart} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[12px] font-medium text-muted">Rang à atteindre</span>
+        <TargetPicker value={target} onChange={setTarget} />
       </div>
       <button onClick={save} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold">Enregistrer</button>
       <div className="rounded-[18px] bg-soft/60 border border-line p-3.5 flex flex-col gap-2">

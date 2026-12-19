@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import BottomSheet from './BottomSheet'
-import { TIERS, DIVISIONS, TIER_COLORS, isApex, rankLabel } from '../lib/tft'
+import { TIERS, DIVISIONS, TIER_COLORS, APEX_TARGET_LP, MASTER_VALUE, isApex, rankLabel, targetValue } from '../lib/tft'
 import { champName } from '../lib/tftChampions'
 
 const CORAL = '#FF5A5F'
@@ -222,6 +222,50 @@ export function GameSheet({ game, lastRank, pastComps = [], onClose, onSave, onD
   )
 }
 
+// Choix du rang visé (objectif Challenge TFT) : tier + division ; LP visés pour Grandmaster / Challenger
+export function TargetPicker({ value, onChange }) {
+  const v = value ?? { tier: 'MASTER', division: null, lp: 0 }
+  const set = (patch) => onChange({ ...v, ...patch })
+  const rowRef = useRef(null)
+  useEffect(() => {
+    const el = rowRef.current?.querySelector('[data-on="1"]')
+    if (el && rowRef.current) rowRef.current.scrollLeft = el.offsetLeft - rowRef.current.clientWidth / 2 + el.clientWidth / 2
+  }, [])
+  const pick = (k) => set({ tier: k, division: isApex(k) ? null : (v.division ?? 'IV'), lp: APEX_TARGET_LP[k] ?? 0 })
+  const lpTarget = isApex(v.tier) && v.tier !== 'MASTER'
+  return (
+    <div className="flex flex-col gap-2">
+      <div ref={rowRef} className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
+        {TIERS.slice(1).map(t => (
+          <button key={t.key} data-on={v.tier === t.key ? '1' : '0'} type="button" onClick={() => pick(t.key)} className={chip(v.tier === t.key)} style={NOMIN}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {!isApex(v.tier) && (
+        <div className="flex gap-1.5">
+          {DIVISIONS.map(d => (
+            <button key={d} type="button" onClick={() => set({ division: d })} className={chip(v.division === d) + ' w-10 px-0'} style={NOMIN}>{d}</button>
+          ))}
+        </div>
+      )}
+      {lpTarget && (
+        <div className="flex items-center gap-2">
+          <span className="text-[12px] text-muted flex-1 leading-snug">Pas de seuil fixe : choisis les LP à atteindre au-dessus de Master.</span>
+          <input
+            inputMode="numeric"
+            value={v.lp ?? ''}
+            onChange={e => set({ lp: e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value.replace(/\D/g, ''), 10) || 0) })}
+            className="w-16 h-9 rounded-[10px] bg-soft border border-line text-center text-[15px] font-semibold text-dark outline-none"
+            aria-label="LP visés"
+          />
+          <span className="text-[12px] text-muted">LP</span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // Emblème de rang dessiné (bouclier hexagonal aux couleurs du tier, couronne pour Master et plus)
 export function TierEmblem({ tier, division, size = 64 }) {
   const [light, dark] = TIER_COLORS[tier] ?? ['#3A3A40', '#1C1C1F']
@@ -272,17 +316,22 @@ export function ChampionIcon({ unit, champions, size = 34 }) {
   )
 }
 
-// Barre de progression découpée par rang, du tier de départ jusqu'à Master :
+// Barre de progression découpée par rang, de Fer jusqu'au rang visé (Master par défaut) :
 // un segment par tier (couleur du tier), traits pour les divisions, point = rang actuel.
-export function RankProgressBar({ value, start }) {
+export function RankProgressBar({ value, start, target }) {
   if (value == null) return null
-  // Toujours depuis le plus bas niveau (Fer) jusqu'à Master (demande utilisateur)
+  // Toujours depuis le plus bas niveau (Fer) jusqu'au rang visé (demande utilisateur)
   const first = 0
-  const tiers = TIERS.slice(first, 7)
+  const goal = target?.tier ? targetValue(target) : MASTER_VALUE
+  const apexGoal = goal >= MASTER_VALUE
+  // Rang visé dans un tier (ex. Or II) : le segment de ce tier est inclus et se remplit jusqu'à la division visée
+  const endTier = apexGoal ? 7 : Math.max(1, Math.ceil(goal / 400))
+  const tiers = TIERS.slice(first, endTier)
+  const capped = Math.min(value, apexGoal ? MASTER_VALUE : goal)
   const showDivisions = tiers.length <= 3
   // Animation en un seul balayage : du plus bas niveau jusqu'au rang actuel.
   // Chaque segment démarre quand le précédent est plein, à vitesse constante.
-  const fills = tiers.map((_, i) => Math.max(0, Math.min(1, (value - (first + i) * 400) / 400)))
+  const fills = tiers.map((_, i) => Math.max(0, Math.min(1, (capped - (first + i) * 400) / 400)))
   const total = fills.reduce((a, b) => a + b, 0)
   const per = total > 0 ? Math.min(450, 1500 / total) : 0
   return (
@@ -295,17 +344,19 @@ export function RankProgressBar({ value, start }) {
             const before = fills.slice(0, i).reduce((a, b) => a + b, 0)
             const last = fill < 1 || i === tiers.length - 1 || fills[i + 1] === 0
             const [light, dark] = TIER_COLORS[t.key]
-            const here = value >= from && value < from + 400
+            const here = capped >= from && (capped < from + 400 || (i === tiers.length - 1 && capped < goal))
+            const goalMark = !apexGoal && goal > from && goal < from + 400 ? (goal - from) / 4 : null
             return (
               <div key={t.key} className="relative flex-1 h-2.5 rounded-full overflow-visible" style={{ background: dark + '40' }}>
                 <div className="bar-fill absolute inset-y-0 left-0 rounded-full" style={{ animationDelay: `${before * per}ms`, animationDuration: `${Math.max(fill * per, 1)}ms`, animationTimingFunction: last ? 'cubic-bezier(.2,.8,.2,1)' : i === 0 ? 'cubic-bezier(.5,0,1,1)' : 'linear', width: `${fill * 100}%`, background: `linear-gradient(90deg, ${dark}, ${light})` }} />
                 {[25, 50, 75].map(p => <span key={p} className="absolute top-0 bottom-0 w-px bg-black/50" style={{ left: `${p}%` }} />)}
+                {goalMark != null && <span className="absolute -top-[3px] -bottom-[3px] w-[2px] rounded-full bg-white" style={{ left: `${goalMark}%` }} />}
                 {here && <span className="bar-dot absolute top-1/2 w-3.5 h-3.5 -ml-[7px] -mt-[7px] rounded-full bg-white border-2" style={{ animationDelay: `${(before + fill) * per}ms`, left: `${fill * 100}%`, borderColor: light }} />}
               </div>
             )
           })}
         </div>
-        <TierEmblem tier="MASTER" size={22} />
+        <TierEmblem tier={target?.tier ?? 'MASTER'} division={target?.division} size={22} />
       </div>
       <div className="flex gap-2 mt-1.5">
         <div className="flex-1 flex gap-[3px]">
@@ -313,7 +364,7 @@ export function RankProgressBar({ value, start }) {
             <div key={t.key} className="flex-1 min-w-0 flex flex-col items-center overflow-visible">
               {/* Seul le palier actuel est nommé : les 7 noms côte à côte se chevauchaient (demande utilisateur) */}
               <span className="text-[10px] font-semibold whitespace-nowrap tracking-tight h-3.5 leading-[14px]" style={{ color: TIER_COLORS[t.key][0] }}>
-                {value >= (first + i) * 400 && value < (first + i + 1) * 400 ? t.label : ''}
+                {capped >= (first + i) * 400 && (capped < (first + i + 1) * 400 || (i === tiers.length - 1 && capped < goal)) ? t.label : ''}
               </span>
               {showDivisions && (
                 <div className="w-full flex text-[9px] text-muted">

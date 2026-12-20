@@ -227,7 +227,7 @@ function RecoveryCard({ onRemove }) {
       <div className="relative flex-1 min-w-0">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: '#7FD4F0' }}>Récupération</p>
         <p className="text-[20px] font-semibold tracking-tight text-dark leading-tight mt-0.5">Jour de repos</p>
-        <p className="text-[13px] text-muted mt-1">Le corps se reconstruit. Attention : 3 jours sans sport, récup comprise, remettent ta série à 0.</p>
+        <p className="text-[13px] text-muted mt-1">Le corps se reconstruit. Un jour de repos ne compte pas dans ta série.</p>
         {onRemove && (
           <button onClick={onRemove} className="mt-2 text-[12px] font-medium text-muted underline underline-offset-2" style={{ minHeight: 0 }}>
             Ce n'était pas un jour de repos

@@ -552,8 +552,8 @@ function SportCard({ sessionDates, todayProgress, recoveryDates, today, onGo, on
   const recovery = (ds) => recoveryDates?.has(ds) ?? false
   const doneToday = done(todayStr)
   const recoveryToday = !doneToday && recovery(todayStr)
-  const streak = computeDayStreak(done, today, recovery)
-  const atRisk = streakAtRisk(done, today, recovery)
+  const streak = computeDayStreak(done, today)
+  const atRisk = streakAtRisk(done, today)
 
   const monday = mondayOf(today)
   const week = Array.from({ length: 7 }, (_, i) => {

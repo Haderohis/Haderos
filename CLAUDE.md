@@ -85,6 +85,7 @@ Onglet à part du menu (`/tools/photos`, pas dans l'Agenda : demande utilisateur
 
 - **Limité au dossier `/Photos-site`** (const `ROOT`, ses sous-dossiers compris) et aux fichiers dont l'utilisateur est **propriétaire** (`oc:owner-id`, les partages reçus sont masqués). Demande utilisateur 2026-12-19.
 - **Supprimer** : bouton en bas de la photo plein écran (2e touche = confirmer) → `delete` (fichier dont il est propriétaire, va dans la corbeille Nextcloud). Une photo de l'app est aussi retirée de la Timeline / du voyage qui l'utilise (lignes à lui seulement).
+- **Filtres** (demande 2026-12-20) : provenance (Photos / Timeline / Voyages, d'après les `hd:` utilisés) et date de **prise de vue** : `list` renvoie `taken` (Nextcloud `nc:metadata-photos-original_date_time`, sinon EXIF lu sur les 128 premiers Ko du JPEG, cache `~/haderos-photos/taken.json`, ~6 s max par appel). Tri par date de prise de vue.
 - **Pastille** en haut à gauche des miniatures : Timeline ou avion (voyage) pour les photos de l'app utilisées quelque part (recherche `hd:` dans `timeline_moments`, `trips`, `trip_items`).
 
 - **Tous les comptes** (choix utilisateur 2026-12-19 : « ton Nextcloud, un dossier par compte ») : le propriétaire voit `/Photos-site` ; chaque autre compte a son dossier `/HadeTools-comptes/<uid>` (créé au 1er passage) et ne voit que lui. Leurs photos de l'app vont aussi là (`photos.php` `nc_path`).

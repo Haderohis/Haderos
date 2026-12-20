@@ -87,7 +87,45 @@ function owner_conf(): array {
 }
 
 const PROPS = '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:prop>'
-  . '<d:getlastmodified/><d:getcontenttype/><d:getcontentlength/><d:resourcetype/><oc:fileid/><oc:owner-id/><nc:has-preview/></d:prop></d:propfind>';
+  . '<d:getlastmodified/><d:getcontenttype/><d:getcontentlength/><d:resourcetype/><oc:fileid/><oc:owner-id/><nc:has-preview/><nc:metadata-photos-original_date_time/></d:prop></d:propfind>';
+
+// ─── Date de prise de vue (pour filtrer par date dans l'onglet Photos) ─────
+// Nextcloud ≥ 28 la donne (nc:metadata-photos-original_date_time). Sinon : on lit le début du JPEG (EXIF
+// DateTimeOriginal) et on garde le résultat dans ~/haderos-photos/taken.json (fileid → date) pour ne le faire qu'une fois.
+function exif_taken(string $d): ?string {
+  if (substr($d, 0, 2) !== "\xFF\xD8") return null;
+  $o = 2; $n = strlen($d);
+  while ($o + 4 <= $n) {
+    if ($d[$o] !== "\xFF") return null;
+    $m = ord($d[$o + 1]); $len = unpack('n', substr($d, $o + 2, 2))[1];
+    if ($m === 0xE1 && substr($d, $o + 4, 6) === "Exif\0\0") return tiff_taken(substr($d, $o + 10, $len - 8));
+    if ($m === 0xDA) return null; // début de l'image : plus de métadonnées
+    $o += 2 + $len;
+  }
+  return null;
+}
+function tiff_taken(string $t): ?string {
+  if (strlen($t) < 8) return null;
+  $le = substr($t, 0, 2) === 'II';
+  $u16 = fn($o) => $o + 2 <= strlen($t) ? unpack($le ? 'v' : 'n', substr($t, $o, 2))[1] : 0;
+  $u32 = fn($o) => $o + 4 <= strlen($t) ? unpack($le ? 'V' : 'N', substr($t, $o, 4))[1] : 0;
+  $find = function (int $ifd, int $tag) use ($u16, $u32, $t): ?int {
+    $cnt = $u16($ifd);
+    for ($i = 0; $i < $cnt && $i < 500; $i++) {
+      $e = $ifd + 2 + 12 * $i;
+      if ($u16($e) === $tag) return $u32($e + 8);
+    }
+    return null;
+  };
+  $ifd0 = $u32(4);
+  $exif = $find($ifd0, 0x8769);
+  $off = ($exif ? ($find($exif, 0x9003) ?? $find($exif, 0x9004)) : null) ?? $find($ifd0, 0x0132);
+  if (!$off) return null;
+  $v = substr($t, $off, 19); // « 2024:07:14 18:32:05 »
+  if (!preg_match('/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/', $v, $m) || $m[1] === '0000') return null;
+  return "$m[1]-$m[2]-$m[3] $m[4]:$m[5]:$m[6]";
+}
+function taken_file(): string { return photos_root() . '/taken.json'; }
 
 function item_from(\SimpleXMLElement $r, string $userRoot): ?array {
   $href = rawurldecode((string) $r->children('DAV:')->href);
@@ -112,6 +150,7 @@ function item_from(\SimpleXMLElement $r, string $userRoot): ?array {
     'id' => (string) $oc->fileid,
     'owner' => (string) $oc->{'owner-id'},
     'preview' => ((string) $nc->{'has-preview'}) === 'true',
+    'taken' => ($ts = (int) $nc->{'metadata-photos-original_date_time'}) > 0 ? gmdate('Y-m-d H:i:s', $ts) : null,
   ];
 }
 
@@ -241,6 +280,23 @@ if ($a === 'list' && $method === 'GET') {
     if (isset($mine[$it['path']])) $it['share'] = $mine[$it['path']];
     $items[] = $it;
   }
+  // Dates de prise de vue manquantes : cache, sinon lecture du début des JPEG (au plus ~6 s par appel, la suite au prochain)
+  $cache = is_file(taken_file()) ? (json_decode((string) file_get_contents(taken_file()), true) ?: []) : [];
+  $changed = false;
+  $t0 = microtime(true);
+  foreach ($items as &$it) {
+    if ($it['dir'] || $it['taken'] || !$it['id']) continue;
+    $key = $it['id'] . ':' . $it['mtime'];
+    if (array_key_exists($key, $cache)) { $it['taken'] = $cache[$key] ?: null; continue; }
+    if ($it['type'] !== 'image/jpeg' || microtime(true) - $t0 > 6) continue;
+    [$code, $head] = nc_request($c, 'GET', dav_url($c, $it['path']), ['Range: bytes=0-131071']);
+    if ($code !== 206 && $code !== 200) continue;
+    $it['taken'] = exif_taken(substr($head, 0, 131072));
+    $cache[$key] = $it['taken'] ?? '';
+    $changed = true;
+  }
+  unset($it);
+  if ($changed) { @file_put_contents(taken_file(), json_encode($cache), LOCK_EX); @chmod(taken_file(), 0600); }
   out(200, ['path' => $path, 'root' => $root, 'items' => $items, 'exp' => $exp, 'admin' => $admin]);
 }
 

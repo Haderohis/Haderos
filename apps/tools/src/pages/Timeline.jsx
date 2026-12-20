@@ -433,8 +433,10 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLa
   const url = usePhotoUrl(src) // photo du stockage : lien signé
   const download = async () => {
     // lien signé = autre domaine : on passe par un blob pour que le téléchargement garde son nom
-    let href = url, tmp = null
-    if (url && !url.startsWith('data:')) { try { tmp = URL.createObjectURL(await (await fetch(url)).blob()); href = tmp } catch { /* lien direct */ } }
+    // « &d=1 » = aperçu d'affichage : sans lui, le serveur renvoie la photo originale
+    const src = url?.replace(/&d=1(?=&|$)/, '')
+    let href = src, tmp = null
+    if (src && !src.startsWith('data:')) { try { tmp = URL.createObjectURL(await (await fetch(src)).blob()); href = tmp } catch { /* lien direct */ } }
     const a = document.createElement('a')
     a.href = href
     a.download = fileName

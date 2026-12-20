@@ -91,7 +91,9 @@ if ($a === 'view' && ($method === 'GET' || $method === 'HEAD')) {
   if (!valid_path($p) || $e < time() || !hash_equals(sign($p, $e), $s)) { http_response_code(403); exit; }
   $ext = pathinfo($p, PATHINFO_EXTENSION);
   $type = array_search($ext, EXT, true) ?: 'application/octet-stream';
-  $etag = '"' . md5($p) . '"'; // une photo ne change jamais (nom aléatoire, jamais réécrit)
+  // &d=1 : version d'affichage (aperçu Nextcloud 2048 px) au lieu de l'original, plus légère pour les listes
+  $display = ($_GET['d'] ?? '') === '1';
+  $etag = '"' . md5($p . ($display ? '|d' : '')) . '"'; // une photo ne change jamais (nom aléatoire, jamais réécrit)
   header('Cache-Control: private, max-age=' . max(0, $e - time()));
   header('ETag: ' . $etag);
   header('X-Content-Type-Options: nosniff');
@@ -107,18 +109,40 @@ if ($a === 'view' && ($method === 'GET' || $method === 'HEAD')) {
   $c = nc_conf();
   if (!$c) { http_response_code(404); exit; }
   if ($method === 'HEAD') { header("Content-Type: $type"); exit; }
-  $status = 0;
-  $onHeader = function ($h) use (&$status, $type) {
-    if (preg_match('#^HTTP/\S+\s+(\d+)#', $h, $m)) { $status = (int) $m[1]; return; }
-    if ($status === 200 && stripos($h, 'content-length:') === 0) header(trim($h));
-    if ($status === 200 && trim($h) === '') header("Content-Type: $type");
-  };
   $out = fopen('php://output', 'wb');
-  [$code] = nc_request($c, 'GET', dav_url($c, nc_path($p)), [], null, $out, $onHeader);
-  foreach (array_unique([nc_site_path($p), nc_lower_path($p), nc_old_path($p)]) as $alt) {
-    if ($code !== 404) break;
-    $status = 0;
-    [$code] = nc_request($c, 'GET', dav_url($c, $alt), [], null, $out, $onHeader);
+  $cands = array_unique([nc_path($p), nc_site_path($p), nc_lower_path($p), nc_old_path($p)]);
+  // Envoie la réponse de Nextcloud seulement si elle est bonne (200) : sinon rien n'est écrit et on essaie la suite
+  $stream = function (string $url, string $defType) use ($c, $out): int {
+    $status = 0; $ctype = '';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+      CURLOPT_USERPWD => $c['user'] . ':' . $c['password'],
+      CURLOPT_HTTPHEADER => ['OCS-APIRequest: true'],
+      CURLOPT_TIMEOUT => 120, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_FOLLOWLOCATION => false,
+      CURLOPT_HEADERFUNCTION => function ($ch, $h) use (&$status, &$ctype, $defType) {
+        if (preg_match('#^HTTP/\S+\s+(\d+)#', $h, $m)) { $status = (int) $m[1]; return strlen($h); }
+        if ($status !== 200) return strlen($h);
+        if (stripos($h, 'content-length:') === 0) header(trim($h));
+        if (stripos($h, 'content-type:') === 0) $ctype = trim(substr($h, 13));
+        if (trim($h) === '') header('Content-Type: ' . (str_starts_with($ctype, 'image/') ? $ctype : $defType));
+        return strlen($h);
+      },
+      CURLOPT_WRITEFUNCTION => function ($ch, $data) use (&$status, $out) { if ($status === 200) fwrite($out, $data); return strlen($data); },
+    ]);
+    curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return $code;
+  };
+  $code = 0;
+  if ($display) {
+    foreach ($cands as $alt) {
+      $u = rtrim($c['url'], '/') . '/index.php/core/preview.png?' . http_build_query(['file' => $alt, 'x' => 2048, 'y' => 2048, 'a' => 1, 'forceIcon' => 0]);
+      if (($code = $stream($u, 'image/jpeg')) === 200) exit;
+    }
+  }
+  foreach ($cands as $alt) {
+    if (($code = $stream(dav_url($c, $alt), $type)) === 200) break;
   }
   if ($code !== 200 && !headers_sent()) http_response_code(404);
   exit;
@@ -155,7 +179,8 @@ if ($a === 'sign' && $method === 'POST') {
   $exp = (intdiv(time() + TTL, TTL) + 1) * TTL;
   $base = strtok($_SERVER['REQUEST_URI'], '?');
   $urls = [];
-  foreach ($ok as $p) $urls[$p] = $base . '?a=view&p=' . rawurlencode($p) . "&e=$exp&s=" . sign($p, $exp);
+  // &d=1 : l'app affiche l'aperçu 2048 px (les originaux peuvent peser plusieurs Mo)
+  foreach ($ok as $p) $urls[$p] = $base . '?a=view&p=' . rawurlencode($p) . "&e=$exp&s=" . sign($p, $exp) . '&d=1';
   out(200, ['urls' => $urls, 'exp' => $exp]);
 }
 

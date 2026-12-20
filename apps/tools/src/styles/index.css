@@ -344,3 +344,12 @@
 .upl-check { stroke-dasharray: 24; animation: upl-draw .35s .12s ease-out both }
 .upl-arrow { animation: upl-arrow .9s ease-in-out infinite }
 @media (prefers-reduced-motion: reduce) { .upl-in, .upl-out, .upl-card, .upl-fly, .upl-pop, .upl-check, .upl-arrow { animation: none } }
+
+/* Onglet Photos : animation de suppression */
+@keyframes del-out { 25% { transform: scale(1) rotate(2deg) } 100% { opacity: 0; transform: scale(.25) rotate(-12deg) translateY(40px); filter: blur(3px) } }
+@keyframes del-pending { 0%, 100% { opacity: 1 } 50% { opacity: .6 } }
+@keyframes del-lid { 0% { transform: none } 40% { transform: translateY(-3px) rotate(-18deg) } 100% { transform: none } }
+.del-out { animation: del-out .5s cubic-bezier(.5,0,.7,.4) both; pointer-events: none }
+.del-pending { animation: del-pending 1s ease-in-out infinite; pointer-events: none }
+.del-lid { transform-box: fill-box; transform-origin: left bottom; animation: del-lid .35s ease-out both }
+@media (prefers-reduced-motion: reduce) { .del-out, .del-pending, .del-lid { animation: none } }

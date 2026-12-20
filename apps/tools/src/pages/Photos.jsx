@@ -393,7 +393,11 @@ function Browser({ status, onReset }) {
       {viewer && (() => {
         const u = uses[appRef(viewer.name)] ?? []
         const where = [...new Set(u.map(x => SOURCE[x.kind]))].join(' et ')
+        const pics = media.filter(m => !m.type.startsWith('video/'))
+        const i = pics.findIndex(m => m.path === viewer.path)
         return <PhotoViewer src={viewer.full || viewer.file} name={viewer.name.replace(/\.[^.]+$/, '')} onClose={() => setViewer(null)}
+          onPrev={i > 0 ? () => setViewer(pics[i - 1]) : null} onNext={i >= 0 && i < pics.length - 1 ? () => setViewer(pics[i + 1]) : null}
+          preload={[pics[i - 1], pics[i + 1]].map(m => m && (m.full || m.file))}
           onDelete={() => remove(viewer).catch(() => setMsg('La suppression a échoué, réessaie.'))}
           onShare={() => { setSharing(viewer); setViewer(null) }} shareLabel={viewer.share?.with?.length ? `Partagée (${viewer.share.with.length})` : 'Partager'}
           deleteNote={u.length ? `Elle sera aussi retirée de ${where} (${u.map(x => x.title).filter(Boolean).join(', ')}).` : 'Elle ira dans la corbeille de Nextcloud.'} />
@@ -664,10 +668,16 @@ function SharedView() {
           </div>
         </section>
       ))}
-      {viewer && <PhotoViewer src={viewer.full || viewer.file} name={viewer.name.replace(/\.[^.]+$/, '')} onClose={() => setViewer(null)}
+      {viewer && (() => {
+        const pics = groups.flatMap(g => g.items).filter(m => !m.type?.startsWith('video/'))
+        const i = pics.findIndex(m => m.id === viewer.id)
+        return <PhotoViewer src={viewer.full || viewer.file} name={viewer.name.replace(/\.[^.]+$/, '')} onClose={() => setViewer(null)}
+        onPrev={i > 0 ? () => setViewer(pics[i - 1]) : null} onNext={i >= 0 && i < pics.length - 1 ? () => setViewer(pics[i + 1]) : null}
+        preload={[pics[i - 1], pics[i + 1]].map(m => m && (m.full || m.file))}
         onDelete={() => unshare(viewer).catch(() => setMsg('Impossible de retirer le partage, réessaie.'))}
         deleteLabels={{ idle: 'Retirer le partage', confirm: 'Confirmer', busy: 'Retrait…' }}
-        deleteNote={`La photo ne sera plus dans tes partages. Elle reste chez ${displayName(people[viewer.from])}.`} />}
+        deleteNote={`La photo ne sera plus dans tes partages. Elle reste chez ${displayName(people[viewer.from])}.`} />
+      })()}
     </>
   )
 }

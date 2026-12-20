@@ -145,6 +145,15 @@ function Browser({ status, onReset }) {
   const [sel, setSel] = useState(null) // mode sélection : Set des chemins cochés (null = pas en sélection)
   const [confirmMany, setConfirmMany] = useState(false)
   const [deleting, setDeleting] = useState(null) // { done, total }
+  const [vanish, setVanish] = useState({}) // animation de suppression : { chemin: 'pending' | 'out' }
+  const mark = (paths, v) => setVanish(o => { const n = { ...o }; for (const p of paths) { if (v) n[p] = v; else delete n[p] } return n })
+  // La vignette s'envole (animation .del-out), puis on la retire de la grille
+  const vanishThenDrop = async (paths) => {
+    mark(paths, 'out')
+    await new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520))
+    setData(d => d?.items ? { ...d, items: d.items.filter(i => !paths.includes(i.path)) } : d)
+    mark(paths, null)
+  }
   const [sharing, setSharing] = useState(null) // photo dont on règle le partage
   const [upload, setUpload] = useState(null) // { done, total }
   const [menu, setMenu] = useState(false)
@@ -183,7 +192,8 @@ function Browser({ status, onReset }) {
     const ref = appRef(item.name)
     if (ref && uses[ref]) await detach(ref, uses[ref]).catch(() => {})
     setViewer(null)
-    setData(d => d?.items ? { ...d, items: d.items.filter(i => i.path !== item.path) } : d)
+    await new Promise(r => setTimeout(r, 180)) // le plein écran se ferme, puis la vignette part
+    await vanishThenDrop([item.path])
     loadQuota()
     setMsg('Photo supprimée (récupérable quelques jours dans la corbeille de Nextcloud).')
   }
@@ -201,16 +211,18 @@ function Browser({ status, onReset }) {
     if (!list.length) return
     setDeleting({ done: 0, total: list.length })
     const gone = new Set()
+    mark(list.map(m => m.path), 'pending')
     for (const [i, item] of list.entries()) {
       try {
         await ncDelete(item.path)
         gone.add(item.path)
+        mark([item.path], 'out') // chaque photo part dès qu'elle est supprimée
         const ref = appRef(item.name)
         if (ref && uses[ref]) await detach(ref, uses[ref]).catch(() => {})
-      } catch { /* compté plus bas */ }
+      } catch { mark([item.path], null) /* compté plus bas */ }
       setDeleting({ done: i + 1, total: list.length })
     }
-    setData(d => d?.items ? { ...d, items: d.items.filter(i => !gone.has(i.path)) } : d)
+    await vanishThenDrop([...gone])
     setDeleting(null); setSel(null)
     loadQuota()
     const n = gone.size
@@ -314,7 +326,7 @@ function Browser({ status, onReset }) {
           {media.length > 0 && (
             <div className="grid grid-cols-3 gap-1.5">
               {media.slice(0, shown).map(m => <Tile key={m.path} item={m} source={uses[appRef(m.name)]?.[0]?.kind}
-                selecting={!!sel} selected={!!sel?.has(m.path)}
+                selecting={!!sel} selected={!!sel?.has(m.path)} vanish={vanish[m.path]}
                 onLongPress={() => { if (!sel) setSel(new Set([m.path])); else toggle(m) }}
                 onOpen={() => sel ? toggle(m) : m.type.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
             </div>
@@ -456,7 +468,7 @@ const SOURCE_ICON = {
 SOURCE_ICON.item = SOURCE_ICON.trip
 
 // Appui long = passer en sélection (comme la galerie Android) ; en sélection, une touche coche/décoche
-function Tile({ item, source, onOpen, onLongPress, selecting, selected }) {
+function Tile({ item, source, onOpen, onLongPress, selecting, selected, vanish }) {
   const [failed, setFailed] = useState(false)
   const video = item.type.startsWith('video/')
   const press = useRef(null)
@@ -473,7 +485,7 @@ function Tile({ item, source, onOpen, onLongPress, selecting, selected }) {
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerLeave={end}
       onContextMenu={e => onLongPress && e.preventDefault()}
       style={{ ...NOMIN, WebkitTouchCallout: 'none', userSelect: 'none' }}
-      className={`relative aspect-square rounded-[12px] overflow-hidden bg-soft border transition-transform duration-150 ${selected ? 'border-transparent scale-[.92]' : 'border-line'}`}>
+      className={`relative aspect-square rounded-[12px] overflow-hidden bg-soft border transition-transform duration-150 ${selected ? 'border-transparent scale-[.92]' : 'border-line'} ${vanish === 'out' ? 'del-out' : vanish === 'pending' ? 'del-pending' : ''}`}>
       {item.thumb && !failed
         ? <img src={item.thumb} alt={item.name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="w-full h-full object-cover" />
         : <span className="absolute inset-0 flex items-center justify-center p-2 text-[11px] text-muted text-center break-all">{item.name}</span>}
@@ -494,7 +506,14 @@ function Tile({ item, source, onOpen, onLongPress, selecting, selected }) {
           </span>
         </span>
       )}
-      {selecting && (
+      {vanish && (
+        <span className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ background: 'rgba(255,107,94,.28)' }}>
+          <span className="w-9 h-9 rounded-full flex items-center justify-center upl-pop" style={{ background: '#FF6B5E' }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3" className={vanish === 'out' ? 'del-lid' : ''} /><path d="M6 7l1 13h10l1-13" /></svg>
+          </span>
+        </span>
+      )}
+      {selecting && !vanish && (
         <span className={`absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center border-2 ${selected ? 'bg-aurora border-transparent upl-pop' : 'bg-black/35 border-white/80'}`}>
           {selected && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
         </span>

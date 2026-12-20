@@ -211,6 +211,7 @@ function TabsSection() {
 
 // ─── Stockage ───────────────────────────────────────────────────────────────
 // Limites de l'offre gratuite Supabase : base 500 Mo, fichiers 1 Go (à changer si l'offre change).
+const FILES_LIMIT = 1024 * 1024 * 1024
 const DB_LIMIT = 500 * 1024 * 1024
 const fmtBytes = (b) => b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2).replace('.', ',')} Go` : b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(1).replace('.', ',')} Mo` : `${Math.max(0, Math.round(b / 1024))} Ko`
 
@@ -306,6 +307,8 @@ function StorageSection() {
           </div>
           <Gauge label="Base de données" used={usage.db_bytes} limit={DB_LIMIT}
             detail={usage.inline_count > 0 ? `Dont ${fmtBytes(usage.inline_bytes)} pour ${usage.inline_count} de tes photos encore dans la base.` : 'Textes, événements, séances… (plus aucune de tes photos).'} />
+          <Gauge label="Fichiers Supabase" used={usage.files_bytes} limit={FILES_LIMIT}
+            detail={`Billets des vols ${fmtBytes(usage.docs_bytes)}${usage.photos_bytes ? ` · anciennes photos ${fmtBytes(usage.photos_bytes)}` : ''}`} />
           {server && (usage.inline_count > 0 || hasSupabasePhotos) && (
             <button onClick={move} disabled={!!moving}
               className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-60">

@@ -212,7 +212,6 @@ function TabsSection() {
 // ─── Stockage ───────────────────────────────────────────────────────────────
 // Limites de l'offre gratuite Supabase : base 500 Mo, fichiers 1 Go (à changer si l'offre change).
 const DB_LIMIT = 500 * 1024 * 1024
-const FILES_LIMIT = 1024 * 1024 * 1024
 const fmtBytes = (b) => b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2).replace('.', ',')} Go` : b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(1).replace('.', ',')} Mo` : `${Math.max(0, Math.round(b / 1024))} Ko`
 
 function Gauge({ label, used, limit, detail }) {
@@ -302,13 +301,11 @@ function StorageSection() {
             </div>
             <span className="text-[12px] text-muted">
               {server === undefined ? 'Chargement…' : server === null ? 'Serveur injoignable pour le moment : les nouvelles photos vont dans Supabase en attendant.'
-                : `${server.files.length} photo${server.files.length > 1 ? 's' : ''}, en 2048 px${server.nextcloud ? ` · dossier Photos-site de Nextcloud${server.local_count ? `, dont ${server.local_count} encore sur le serveur` : ''}` : ' · relie Nextcloud dans l’onglet Photos pour les y ranger'}.`}
+                : `${server.files.length} photo${server.files.length > 1 ? 's' : ''}${server.nextcloud ? ` · dossier Photos-site de Nextcloud${server.local_count ? `, dont ${server.local_count} encore sur le serveur` : ''}` : ' · relie Nextcloud dans l’onglet Photos pour les y ranger'}.`}
             </span>
           </div>
           <Gauge label="Base de données" used={usage.db_bytes} limit={DB_LIMIT}
             detail={usage.inline_count > 0 ? `Dont ${fmtBytes(usage.inline_bytes)} pour ${usage.inline_count} de tes photos encore dans la base.` : 'Textes, événements, séances… (plus aucune de tes photos).'} />
-          <Gauge label="Fichiers Supabase" used={usage.files_bytes} limit={FILES_LIMIT}
-            detail={`Billets ${fmtBytes(usage.docs_bytes)} · anciennes photos ${fmtBytes(usage.photos_bytes)} (dont les tiennes ${fmtBytes(usage.my_photos_bytes)})`} />
           {server && (usage.inline_count > 0 || hasSupabasePhotos) && (
             <button onClick={move} disabled={!!moving}
               className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-60">

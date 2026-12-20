@@ -3,45 +3,46 @@ import { toDateStr } from './date'
 import { addDays } from './health'
 
 /**
- * Streak en jours : du premier au dernier jour actif de la série en cours.
- * Un jour « actif » = séance de sport finie (chaque exercice a ≥ 1 série) ou jour de récup déclaré.
- * La série se casse dès qu'il y a 3 jours d'affilée sans jour actif. Aujourd'hui n'est pas encore
- * compté comme vide tant qu'il n'est pas fini : au 3e jour sans sport la série tient toujours,
- * avec une alerte (`streakAtRisk`), et elle tombe à 0 le lendemain.
- * Utilisé par la carte Sport de l'accueil et la modale de fin de séance (StreakModal).
+ * Streak en jours : du premier jour de sport de la série en cours jusqu'au dernier jour actif
+ * (séance de sport finie, ou jour de récup déclaré après une séance).
+ * Un jour de récup n'est PAS un jour de sport (demande utilisateur 2026-12-20) : 3 jours d'affilée
+ * sans sport, récup comprise, et la série retombe à 0 comme si rien n'avait été rentré.
+ * La journée en cours n'est pas encore comptée comme vide : au 3e jour sans sport la série tient
+ * toujours, avec une alerte (`streakAtRisk`), et elle tombe à 0 le lendemain.
+ * Utilisé par la carte Sport de l'accueil, l'onglet Sport et la modale de fin de séance (StreakModal).
  */
 export const STREAK_BREAK_DAYS = 3
 
-export function computeDayStreak(isActive, today) {
+export function computeDayStreak(isSport, today, isRest = () => false) {
   let gap = 0
-  let firstActive = null // jour actif le plus ancien de la série (en jours avant aujourd'hui)
-  let lastActive = null  // jour actif le plus récent
+  let firstSport = null // jour de sport le plus ancien de la série (en jours avant aujourd'hui)
+  let lastActive = null // jour actif (sport ou récup) le plus récent
   for (let i = 0; i < 400; i++) {
     const ds = toDateStr(addDays(today, -i))
-    if (isActive(ds)) {
+    if (isSport(ds)) {
       if (lastActive == null) lastActive = i
-      firstActive = i
+      firstSport = i
       gap = 0
-    } else if (i === 0) continue // journée en cours : pas encore un jour vide
-    else if (++gap >= STREAK_BREAK_DAYS) break
+      continue
+    }
+    if (i === 0) { if (isRest(ds)) lastActive = 0; continue } // journée en cours : pas encore un jour vide
+    if (++gap >= STREAK_BREAK_DAYS) break
+    if (isRest(ds) && lastActive == null) lastActive = i
   }
-  // On compte du premier au dernier jour actif : aujourd'hui ne compte
-  // qu'une fois la séance (ou la récup) faite.
-  return firstActive == null ? 0 : firstActive - lastActive + 1
+  return firstSport == null ? 0 : firstSport - lastActive + 1
 }
 
-// 3e jour sans sport : si rien n'est fait aujourd'hui, la série retombe à 0 demain.
-export function streakAtRisk(isActive, today) {
-  if (isActive(toDateStr(today))) return false
-  for (let i = 1; i < STREAK_BREAK_DAYS; i++) if (isActive(toDateStr(addDays(today, -i)))) return false
-  return computeDayStreak(isActive, today) > 0
+// 3e jour sans sport (récup comprise) : si pas de séance aujourd'hui, la série retombe à 0 demain.
+export function streakAtRisk(isSport, today, isRest = () => false) {
+  for (let i = 0; i < STREAK_BREAK_DAYS; i++) if (isSport(toDateStr(addDays(today, -i)))) return false
+  return computeDayStreak(isSport, today, isRest) > 0
 }
 
 // Série actuelle + alerte (onglet Sport)
 export async function fetchStreakStatus(userId, day = new Date()) {
-  const active = await fetchActiveDays(userId, day)
-  const isActive = ds => active.has(ds)
-  return { streak: computeDayStreak(isActive, day), atRisk: streakAtRisk(isActive, day) }
+  const { sport, rest } = await fetchActiveDays(userId, day)
+  const isSport = ds => sport.has(ds), isRest = ds => rest.has(ds)
+  return { streak: computeDayStreak(isSport, day, isRest), atRisk: streakAtRisk(isSport, day, isRest) }
 }
 
 async function fetchActiveDays(userId, day) {
@@ -51,10 +52,10 @@ async function fetchActiveDays(userId, day) {
     supabase.from('health_logs').select('log_date')
       .eq('user_id', userId).eq('is_recovery', true).gte('log_date', toDateStr(addDays(day, -400))),
   ])
-  return new Set([
-    ...(sessions ?? []).filter(isCompleteSession).map(s => s.session_date),
-    ...(rec ?? []).map(r => r.log_date),
-  ])
+  return {
+    sport: new Set((sessions ?? []).filter(isCompleteSession).map(s => s.session_date)),
+    rest: new Set((rec ?? []).map(r => r.log_date)),
+  }
 }
 
 export const isCompleteSession = s => (s.sport_exercises ?? []).length > 0 && s.sport_exercises.every(e => (e.sport_sets ?? []).length > 0)
@@ -62,8 +63,9 @@ export const isCompleteSession = s => (s.sport_exercises ?? []).length > 0 && s.
 // Streak avant et après la journée donnée (pour l'animation « +1 jour »)
 export async function fetchStreakChange(userId, day = new Date()) {
   const dayStr = toDateStr(day)
-  const active = await fetchActiveDays(userId, day)
-  const after = computeDayStreak(ds => ds === dayStr || active.has(ds), day)
-  const before = computeDayStreak(ds => ds !== dayStr && active.has(ds), addDays(day, -1))
+  const { sport, rest } = await fetchActiveDays(userId, day)
+  const isRest = ds => rest.has(ds)
+  const after = computeDayStreak(ds => ds === dayStr || sport.has(ds), day, isRest)
+  const before = computeDayStreak(ds => ds !== dayStr && sport.has(ds), addDays(day, -1), isRest)
   return { before, after }
 }

@@ -21,9 +21,9 @@ export const TypeIcon = ({ kind, size }) => (kind === 'pokemon_master_set' ? <Po
 // Chaque type d'objectif a son propre affichage (ici : tft_master). Un type ne peut exister qu'une fois.
 
 export const GOAL_TYPES = [
-  { kind: 'tft_master', label: 'Challenge TFT', text: 'Monter jusqu’au rang de ton choix sur Teamfight Tactics, avec une review de chaque partie.', ready: true },
-  ...RANKED_KINDS.map(k => ({ kind: k, label: RANKED[k].title, text: RANKED[k].text, ready: true })),
-  { kind: 'pokemon_master_set', label: 'Master Set Pokémon', text: 'Une carte japonaise (AR, SAR, CHR ou V full art) de chaque Pokémon, rangée dans un classeur.', ready: true },
+  { kind: 'tft_master', label: 'Challenge TFT', text: 'Monter jusqu’au rang de ton choix sur Teamfight Tactics, avec une review de chaque partie.', short: 'Ton rang visé sur TFT', ready: true },
+  ...RANKED_KINDS.map(k => ({ kind: k, label: RANKED[k].title, text: RANKED[k].text, short: k === 'lol_challenge' ? 'Ton rang visé en classée LoL' : 'Ton rang visé sur Valorant', ready: true })),
+  { kind: 'pokemon_master_set', label: 'Master Set Pokémon', text: 'Une carte japonaise (AR, SAR, CHR ou V full art) de chaque Pokémon, rangée dans un classeur.', short: 'Une carte japonaise par Pokémon', ready: true },
   { kind: 'soon', label: 'D’autres objectifs', text: 'Bientôt.', ready: false },
 ]
 
@@ -339,8 +339,8 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
                     <div className="relative p-5 flex items-center gap-4">
                       <TypeIcon kind={t.kind} size={52} />
                       <div className="flex-1 min-w-0">
-                        <p className="text-[17px] font-semibold tracking-tight text-dark">{t.label}</p>
-                        <p className="text-[12.5px] text-muted leading-snug mt-0.5">{t.text}</p>
+                        <p className="text-[17px] font-semibold tracking-tight text-dark truncate">{t.label}</p>
+                        <p className="text-[13px] text-muted mt-0.5 truncate">{t.short ?? t.text}</p>
                         {done && <span className="inline-block mt-2 text-[11px] font-medium px-2.5 py-1 rounded-full bg-soft text-muted">Déjà créé · un seul par type</span>}
                       </div>
                       {!done && (

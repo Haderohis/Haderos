@@ -346,31 +346,63 @@ function Browser({ status, onReset }) {
         }} />}
 
       {sel && (
-        <div className="fixed bottom-4 left-4 right-4 z-20 max-w-xl mx-auto flex flex-col gap-2 upl-in">
-          <div className="rounded-[20px] bg-surface/95 backdrop-blur border border-line px-4 py-3 flex items-center justify-between gap-3 text-[13px]">
-            <span className="font-semibold text-dark">{deleting ? `Suppression… ${deleting.done} / ${deleting.total}` : `${sel.size} sélectionnée${sel.size > 1 ? 's' : ''}`}</span>
-            {!deleting && <button onClick={() => setSel(sel.size === media.length ? new Set() : new Set(media.map(m => m.path)))} style={NOMIN} className="text-muted font-semibold">
-              {sel.size === media.length ? 'Tout désélectionner' : 'Tout sélectionner'}
-            </button>}
-          </div>
-          {confirmMany && !deleting && <p className="text-[12px] text-muted text-center">
-            {selUsed > 0 ? `${selUsed} ${selUsed > 1 ? 'sont aussi utilisées' : 'est aussi utilisée'} dans la Timeline ou un voyage : elle${selUsed > 1 ? 's' : ''} en ${selUsed > 1 ? 'seront retirées' : 'sera retirée'}. ` : ''}Elles iront dans la corbeille de Nextcloud.
-          </p>}
-          <div className="flex gap-2">
-            <button onClick={() => setSel(null)} disabled={!!deleting} style={NOMIN} className="h-12 px-5 rounded-full bg-surface border border-line text-dark text-[14px] font-semibold disabled:opacity-50">Annuler</button>
-            {!confirmMany && <button onClick={() => setSharing(media.filter(m => sel.has(m.path)))} disabled={!sel.size || !!deleting} style={NOMIN} aria-label="Partager"
-              className="h-12 px-4 rounded-full bg-surface border border-line text-dark text-[14px] font-semibold flex items-center gap-2 disabled:opacity-50">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M18 14.5a5 5 0 0 1 3 4.5" /></svg>
-              Partager
-            </button>}
-            <button disabled={!sel.size || !!deleting} style={{ ...NOMIN, ...(confirmMany ? { background: '#FF6B5E', color: '#fff' } : {}) }}
-              onClick={() => confirmMany ? removeMany() : setConfirmMany(true)}
-              className="flex-1 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 disabled:opacity-50">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
-              {deleting ? 'Suppression…' : confirmMany ? `Confirmer (${sel.size})` : `Supprimer${sel.size ? ` (${sel.size})` : ''}`}
+        <>
+          {/* Barre du haut (par-dessus l'en-tête) : fermer, nombre, tout sélectionner */}
+          <div className="fixed top-0 inset-x-0 h-[76px] z-40 glass-header flex items-center gap-3 px-4 upl-in">
+            <button onClick={() => setSel(null)} disabled={!!deleting} aria-label="Quitter la sélection" style={NOMIN}
+              className="w-11 h-11 rounded-full bg-soft border border-line text-dark flex items-center justify-center disabled:opacity-50">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
             </button>
+            <p className="flex-1 text-[17px] font-semibold text-dark tracking-tight">
+              {deleting ? `Suppression… ${deleting.done} / ${deleting.total}` : sel.size ? `${sel.size} sélectionnée${sel.size > 1 ? 's' : ''}` : 'Sélectionne des photos'}
+            </p>
+            {!deleting && <button onClick={() => setSel(sel.size === media.length ? new Set() : new Set(media.map(m => m.path)))} style={NOMIN}
+              className="h-9 px-3.5 rounded-full text-[13px] font-semibold text-dark bg-soft border border-line">
+              {sel.size === media.length ? 'Aucune' : 'Tout'}
+            </button>}
           </div>
-        </div>
+
+          {/* Dock d'actions en bas : icônes de même poids, la suppression en corail */}
+          <div className="fixed bottom-4 inset-x-0 z-20 flex justify-center pointer-events-none upl-in">
+            <div className="pointer-events-auto flex items-stretch gap-1 p-1.5 rounded-[24px] bg-surface/95 backdrop-blur border border-line shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]">
+              {[
+                { key: 'share', label: 'Partager', onClick: () => setSharing(media.filter(m => sel.has(m.path))),
+                  icon: <><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M18 14.5a5 5 0 0 1 3 4.5" /></> },
+                { key: 'delete', label: 'Supprimer', danger: true, onClick: () => setConfirmMany(true),
+                  icon: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /> },
+              ].map(b => (
+                <button key={b.key} onClick={b.onClick} disabled={!sel.size || !!deleting} style={{ ...NOMIN, ...(b.danger ? { color: '#FF6B5E' } : {}) }}
+                  className={`w-[92px] h-[60px] rounded-[18px] flex flex-col items-center justify-center gap-1 text-[12px] font-semibold disabled:opacity-35 transition-colors active:bg-soft ${b.danger ? '' : 'text-dark'}`}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{b.icon}</svg>
+                  {b.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Confirmation de la suppression groupée */}
+      {sel && confirmMany && !deleting && (
+        <BottomSheet onClose={() => setConfirmMany(false)}>
+          <div className="flex flex-col gap-4">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] w-fit" style={{ color: '#FF6B5E' }}>Supprimer</p>
+              <p className="text-[18px] font-semibold tracking-tight text-dark mt-1">{sel.size} photo{sel.size > 1 ? 's' : ''}</p>
+              <p className="text-[13px] text-muted mt-1.5">
+                {selUsed > 0 ? `${selUsed} ${selUsed > 1 ? 'sont aussi utilisées' : 'est aussi utilisée'} dans la Timeline ou un voyage : elle${selUsed > 1 ? 's' : ''} en ${selUsed > 1 ? 'seront retirées' : 'sera retirée'}. ` : ''}
+                {sel.size > 1 ? 'Elles iront' : 'Elle ira'} dans la corbeille de Nextcloud, récupérable{sel.size > 1 ? 's' : ''} quelques jours.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => setConfirmMany(false)} style={NOMIN} className="h-12 px-5 rounded-full bg-soft border border-line text-dark text-[14px] font-semibold">Annuler</button>
+              <button onClick={() => { setConfirmMany(false); removeMany() }} style={{ ...NOMIN, background: '#FF6B5E' }}
+                className="flex-1 h-12 rounded-full text-white text-[14px] font-semibold">
+                Supprimer {sel.size > 1 ? `les ${sel.size} photos` : 'la photo'}
+              </button>
+            </div>
+          </div>
+        </BottomSheet>
       )}
 
       {/* Bouton d'ajout fixé en bas, comme sur les autres pages ; pendant l'envoi, panneau animé au-dessus */}

@@ -81,9 +81,15 @@ export async function uploadPhoto(dataUrl) {
   try { return await uploadToServer(await dataUrlToBlob(dataUrl)) } catch { return uploadToSupabase(dataUrl) }
 }
 
-// Photo choisie par l'utilisateur : sur le serveur (place illimitée) en bonne qualité (2048 px).
+// Photo choisie par l'utilisateur : sur le serveur (place illimitée), fichier ORIGINAL gardé tel quel
+// (demande utilisateur 2026-12-20). L'affichage passe par un aperçu 2048 px (&d=1 côté serveur).
+// Format que le serveur n'accepte pas (HEIC…) ou plus de 20 Mo : version 2048 px.
 // Si le serveur ne répond pas : version réduite (1000 px) dans Supabase, sinon en base64, pour ne rien bloquer.
+const ORIGINAL_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 export async function storePhoto(file) {
+  if (ORIGINAL_TYPES.includes(file.type) && file.size <= 20 * 1024 * 1024) {
+    try { return await uploadToServer(file) } catch { /* repli */ }
+  }
   try { return await uploadToServer(await dataUrlToBlob(await resizePhoto(file, 2048, 0.85))) } catch { /* repli */ }
   const small = await resizePhoto(file)
   try { return await uploadToSupabase(small) } catch { return small }

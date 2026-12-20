@@ -33,6 +33,10 @@ src/
     │   ├── Jeux.jsx         # Liste des jeux
     │   ├── QuiPourrait.jsx  # Jeu multi-téléphones (votes en temps réel) + GameShell
     │   └── ActionVerite.jsx # Jeu local sur un téléphone
+    ├── free/                # Jeux sans soirée (menu › Jouer sans soirée) : joueurs saisis à la main, gardés en localStorage (party_free_players)
+    │   ├── FreeGames.jsx    # Liste des joueurs + jeux
+    │   ├── FreeQuiPourrait.jsx  # « Qui pourrait… » sur un téléphone : on se le passe pour voter
+    │   └── FreeActionVerite.jsx
     ├── Login.jsx / ResetPassword.jsx   # écrans partagés de @haderos/auth
 supabase/
 └── party_migration.sql      # schéma complet (tables party_*, RLS, fonctions) à lancer une fois
@@ -45,6 +49,7 @@ supabase/
 | `/` | Mes soirées | Oui |
 | `/i/:code` | Invitation (aperçu lisible sans compte) | Non |
 | `/e/:id` (+ `apports`, `couchage`, `jeux`, `jeux/qui-pourrait`, `jeux/action-verite`) | Soirée | Oui |
+| `/jeux` (+ `qui-pourrait`, `action-verite`) | Jeux sans soirée | Oui |
 | `/login`, `/reset-password` | Auth partagée | Non |
 
 Une invitation ouverte sans être connecté garde le code dans `localStorage` (`party_pending_invite`) : après connexion ou confirmation d'e-mail, Mes soirées renvoie vers l'invitation.

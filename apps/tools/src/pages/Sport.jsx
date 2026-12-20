@@ -216,7 +216,7 @@ function SwipeToDelete({ children, onDelete, disabled = false }) {
 }
 
 // Jour de récupération déclaré (health_logs.is_recovery) : différent d'une journée vide
-function RecoveryCard() {
+function RecoveryCard({ onRemove }) {
   return (
     <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-5 flex items-center gap-4">
       <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(90% 120% at 100% 0%, rgba(127,212,240,0.20), transparent 60%), radial-gradient(80% 100% at 0% 100%, rgba(183,169,247,0.16), transparent 60%)' }} />
@@ -227,6 +227,11 @@ function RecoveryCard() {
         <p className="text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: '#7FD4F0' }}>Récupération</p>
         <p className="text-[20px] font-semibold tracking-tight text-dark leading-tight mt-0.5">Jour de repos</p>
         <p className="text-[13px] text-muted mt-1">Le corps se reconstruit. Ce jour compte dans ta série.</p>
+        {onRemove && (
+          <button onClick={onRemove} className="mt-2 text-[12px] font-medium text-muted underline underline-offset-2" style={{ minHeight: 0 }}>
+            Ce n'était pas un jour de repos
+          </button>
+        )}
       </div>
     </div>
   )
@@ -240,6 +245,7 @@ export default function Sport() {
   const [selectedDate, setSelectedDate] = useState(TODAY)
   const [weekSessions, setWeekSessions] = useState([])
   const [weekRecovery, setWeekRecovery] = useState(new Set())
+  const [recoveryError, setRecoveryError] = useState(false)
   const [dayExercises, setDayExercises] = useState([])
   const [daySessionId, setDaySessionId] = useState(null)
   const [showAddExercise, setShowAddExercise] = useState(false)
@@ -454,6 +460,20 @@ export default function Sport() {
   const openTemplates = () => {
     setShowTemplates(true)
     if (user) fetchTemplates()
+  }
+
+  // Déclare / retire un jour de repos (même champ que le bouton « Récup » de l'accueil)
+  const setRecovery = async (date, on) => {
+    if (!user) return
+    setRecoveryError(false)
+    setWeekRecovery(prev => { const next = new Set(prev); on ? next.add(date) : next.delete(date); return next })
+    const { error } = await supabase.from('health_logs').upsert({
+      user_id: user.id, log_date: date, is_recovery: on, updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id,log_date' })
+    if (error) {
+      setRecoveryError(true)
+      setWeekRecovery(prev => { const next = new Set(prev); on ? next.delete(date) : next.add(date); return next })
+    }
   }
 
   const applyTemplate = async (tpl) => {
@@ -739,9 +759,21 @@ export default function Sport() {
         )}
 
         {!loading && dayExercises.length === 0 && (weekRecovery.has(selectedDate)
-          ? <RecoveryCard />
+          ? <RecoveryCard onRemove={selectedDate < TODAY ? () => setRecovery(selectedDate, false) : null} />
           : <EmptyState kicker="Rien de prévu" title="Aucun exercice" />
         )}
+
+        {/* Jour vide passé : on peut le déclarer jour de repos (compte dans la série) */}
+        {!loading && dayExercises.length === 0 && selectedDate < TODAY && !weekRecovery.has(selectedDate) && (
+          <button
+            onClick={() => setRecovery(selectedDate, true)}
+            className="h-12 w-full rounded-full bg-elevated border border-line-strong text-[14px] font-semibold text-dark flex items-center justify-center gap-2"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7FD4F0" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></svg>
+            C'était un jour de repos
+          </button>
+        )}
+        {recoveryError && <p className="text-[12px] text-[#FF5A5F] text-center -mt-1">Impossible d'enregistrer le jour de repos. Réessaie.</p>}
 
         {!loading && sessionDone && (
           <SessionDoneCard exercises={dayExercises}>

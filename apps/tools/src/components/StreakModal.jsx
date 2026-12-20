@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 
-// Modale de fin de séance : le nombre de jours d'affilée passe de `before` à `after`
+// Modale de fin de séance : le nombre de séances d'affilée passe de `before` à `after`
 // (l'ancien chiffre monte et sort, le nouveau arrive par le bas, puis un halo pulse).
 export default function StreakModal({ before, after, onClose }) {
   const [rolled, setRolled] = useState(false)
@@ -10,7 +10,7 @@ export default function StreakModal({ before, after, onClose }) {
     return () => clearTimeout(t)
   }, [])
   const changed = after !== before
-  const days = (n) => `jour${n > 1 ? 's' : ''} d’affilée`
+  const days = (n) => `séance${n > 1 ? 's' : ''} d’affilée`
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label="Séance terminée">
@@ -35,7 +35,7 @@ export default function StreakModal({ before, after, onClose }) {
 
           <p className="text-[18px] font-semibold tracking-tight text-white">{days(rolled ? after : before)}</p>
           <p className={`text-[13px] text-white/60 mt-1 transition-opacity duration-500 ${rolled ? 'opacity-100' : 'opacity-0'}`}>
-            {changed ? (after === 1 ? 'Une nouvelle série commence.' : 'Continue demain pour la garder.') : 'Ta série est déjà à jour aujourd’hui.'}
+            {changed ? (after === 1 ? 'Une nouvelle série commence.' : 'Pas plus de 2 jours sans séance pour la garder.') : 'Ta série est déjà à jour aujourd’hui.'}
           </p>
 
           <button onClick={onClose} className="mt-6 w-full h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold">

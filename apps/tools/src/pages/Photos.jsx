@@ -293,23 +293,6 @@ function Browser({ status, onReset }) {
             {data?.items && <div className="flex items-center gap-3 mt-1 text-[12px]">
               <p className="text-muted">{activeFilters ? `${media.length} sur ${allMedia.length}` : media.length} photo{allMedia.length > 1 ? 's' : ''} et vidéo{allMedia.length > 1 ? 's' : ''}{folders.length > 0 && ` · ${folders.length} dossier${folders.length > 1 ? 's' : ''}`}</p>
             </div>}
-            {data?.items && allMedia.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-                <button onClick={() => setFiltersOpen(true)} style={NOMIN}
-                  className={`h-8 pl-2.5 pr-3 rounded-full text-[12px] font-semibold flex items-center gap-1.5 border ${activeFilters ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-dark border-line'}`}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-                  Filtres{activeFilters ? ` · ${activeFilters}` : ''}
-                </button>
-                {filterChips(filter).map(c => (
-                  <span key={c.key} className="h-8 pl-3 pr-1.5 rounded-full bg-soft border border-line text-[12px] font-medium text-dark flex items-center gap-1">
-                    {c.label}
-                    <button onClick={() => setFilter(f => ({ ...f, ...c.clear }))} style={NOMIN} aria-label={`Retirer ${c.label}`} className="w-5 h-5 rounded-full bg-elevated flex items-center justify-center text-muted">
-                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
           </div>
           <div className="flex items-center gap-2 shrink-0 relative">
             {status.owner && <button onClick={() => setMenu(m => !m)} style={NOMIN} aria-label="Options" className="w-10 h-10 rounded-full bg-soft border border-line text-dark flex items-center justify-center">
@@ -325,6 +308,25 @@ function Browser({ status, onReset }) {
         </div>
         {quota && <QuotaBar {...quota} />}
       </section>
+
+      {/* Filtres : sous le bloc, au-dessus de la grille (demande utilisateur) */}
+      {data?.items && allMedia.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button onClick={() => setFiltersOpen(true)} style={NOMIN}
+              className={`h-8 pl-2.5 pr-3 rounded-full text-[12px] font-semibold flex items-center gap-1.5 border ${activeFilters ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-dark border-line'}`}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+              Filtres{activeFilters ? ` · ${activeFilters}` : ''}
+            </button>
+            {filterChips(filter).map(c => (
+              <span key={c.key} className="h-8 pl-3 pr-1.5 rounded-full bg-soft border border-line text-[12px] font-medium text-dark flex items-center gap-1">
+                {c.label}
+                <button onClick={() => setFilter(f => ({ ...f, ...c.clear }))} style={NOMIN} aria-label={`Retirer ${c.label}`} className="w-5 h-5 rounded-full bg-elevated flex items-center justify-center text-muted">
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
 
       {!data ? (
         <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 12 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>

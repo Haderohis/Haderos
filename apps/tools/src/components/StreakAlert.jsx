@@ -7,7 +7,7 @@ export default function StreakAlert({ streak, className = '' }) {
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF8A4C" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
         <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.6 2-4.6.3 1.6 1 2.6 2 3.1C11 9 11.5 5.5 12 3z" />
       </svg>
-      <span className="min-w-0">Sans sport aujourd'hui, ta série de {streak} j s'arrête</span>
+      <span className="min-w-0">Sans sport aujourd'hui, ta série de {streak} séance{streak > 1 ? 's' : ''} s'arrête</span>
     </div>
   )
 }

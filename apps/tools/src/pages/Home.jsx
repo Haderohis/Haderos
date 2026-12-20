@@ -6,7 +6,8 @@ import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
-import { computeDayStreak, STREAK_BREAK_DAYS } from '../lib/streak'
+import { computeDayStreak, streakAtRisk, STREAK_BREAK_DAYS } from '../lib/streak'
+import StreakAlert from '../components/StreakAlert'
 import { useHiddenTabs } from '../lib/tabs'
 import { addDays, fmtDuration, fmtTime, fmtKg, sleepTone, avg } from '../lib/health'
 import HealthRecap from '../components/HealthRecap'
@@ -552,6 +553,7 @@ function SportCard({ sessionDates, todayProgress, recoveryDates, today, onGo, on
   const doneToday = done(todayStr)
   const recoveryToday = !doneToday && recovery(todayStr)
   const streak = computeDayStreak(ds => done(ds) || recovery(ds), today)
+  const atRisk = streakAtRisk(ds => done(ds) || recovery(ds), today)
 
   const monday = mondayOf(today)
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -583,6 +585,8 @@ function SportCard({ sessionDates, todayProgress, recoveryDates, today, onGo, on
         <span className={`text-[40px] leading-none font-semibold tracking-tight ${streak > 0 ? 'text-aurora' : 'text-accent'}`}><AnimatedNumber value={streak} /></span>
         <span className="text-[16px] text-dark font-medium tracking-tight">jour{streak > 1 ? 's' : ''} d'affilée</span>
       </p>
+
+      {atRisk && <StreakAlert streak={streak} className="-mt-1" />}
 
       {/* Semaine en cours */}
       <div>

@@ -3,7 +3,8 @@ import { toDateStr } from './date'
 import { addDays } from './health'
 
 /**
- * Streak en jours : du premier au dernier jour de sport (séance finie) de la série en cours.
+ * Streak = nombre de jours de séance (séance finie) de la série en cours (demande utilisateur
+ * 2026-12-20 : seuls les jours de séance comptent, pas les jours vides entre deux séances).
  * Un jour de récup n'est PAS un jour de sport et ne fait pas monter le compteur (demandes utilisateur
  * 2026-12-20) : il compte comme un jour vide, 3 jours d'affilée sans sport et la série retombe à 0.
  * La journée en cours n'est pas encore comptée comme vide : au 3e jour sans sport la série tient
@@ -14,20 +15,14 @@ export const STREAK_BREAK_DAYS = 3
 
 export function computeDayStreak(isSport, today) {
   let gap = 0
-  let firstSport = null // jour de sport le plus ancien de la série (en jours avant aujourd'hui)
-  let lastActive = null // jour de sport le plus récent
+  let count = 0
   for (let i = 0; i < 400; i++) {
     const ds = toDateStr(addDays(today, -i))
-    if (isSport(ds)) {
-      if (lastActive == null) lastActive = i
-      firstSport = i
-      gap = 0
-      continue
-    }
+    if (isSport(ds)) { count++; gap = 0; continue }
     if (i === 0) continue // journée en cours : pas encore un jour vide
     if (++gap >= STREAK_BREAK_DAYS) break
   }
-  return firstSport == null ? 0 : firstSport - lastActive + 1
+  return count
 }
 
 // 3e jour sans sport (récup comprise) : si pas de séance aujourd'hui, la série retombe à 0 demain.

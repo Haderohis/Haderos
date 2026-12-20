@@ -4,7 +4,7 @@ import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import { startRest, primeRestAudio } from '../components/RestTimer'
 import StreakModal from '../components/StreakModal'
-import { fetchStreakChange } from '../lib/streak'
+import { fetchStreakChange, fetchStreakStatus } from '../lib/streak'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
@@ -13,6 +13,7 @@ import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor
 import MuscleFigure, { MUSCLE_FIGURES } from '../components/MuscleFigure'
 import { CATALOG } from '../lib/exerciseGuide'
 import SessionGenerator from '../components/SessionGenerator'
+import StreakAlert from '../components/StreakAlert'
 import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES, templatesFromHistory, defaultPlan } from '../components/SportTemplates'
 import ExerciseSuggestions from '../components/ExerciseSuggestions'
 import SportProgress from '../components/SportProgress'
@@ -246,6 +247,7 @@ export default function Sport() {
   const [weekSessions, setWeekSessions] = useState([])
   const [weekRecovery, setWeekRecovery] = useState(new Set())
   const [recoveryError, setRecoveryError] = useState(false)
+  const [streakStatus, setStreakStatus] = useState(null) // { streak, atRisk } : alerte du 3e jour sans sport
   const [dayExercises, setDayExercises] = useState([])
   const [daySessionId, setDaySessionId] = useState(null)
   const [showAddExercise, setShowAddExercise] = useState(false)
@@ -683,6 +685,14 @@ export default function Sport() {
   }
   const sessionDone = dayExercises.length > 0 && dayExercises.every(e => e.sport_sets.length > 0 && !(addingSet[e.id]?.length))
 
+  // Alerte « 3e jour sans sport » (recalculée quand la séance du jour se termine ou qu'une récup est déclarée)
+  const restToday = weekRecovery.has(TODAY)
+  const todayDone = selectedDate === TODAY && sessionDone
+  useEffect(() => {
+    if (!user) return
+    fetchStreakStatus(user.id).then(setStreakStatus).catch(() => {})
+  }, [user, restToday, todayDone])
+
   return (
     <div className="relative min-h-dvh bg-base overflow-hidden">
       {/* Blobs décoratifs */}
@@ -753,6 +763,10 @@ export default function Sport() {
 
       {/* Content */}
       <div className="flex flex-col gap-3">
+
+        {selectedDate === TODAY && streakStatus?.atRisk && !sessionDone && !restToday && (
+          <StreakAlert streak={streakStatus.streak} />
+        )}
 
         {loading && (
           <div className="h-[120px] rounded-[24px] bg-surface border border-line animate-pulse" />

@@ -338,8 +338,12 @@ function Browser({ status, onReset }) {
         </>
       )}
 
-      {sharing && <ShareSheet item={sharing} onClose={() => setSharing(null)}
-        onSaved={(share) => { setData(d => d?.items ? { ...d, items: d.items.map(i => i.path === sharing.path ? { ...i, share } : i) } : d); setSharing(null); setMsg(share ? 'Partage enregistré.' : 'La photo n’est plus partagée.') }} />}
+      {sharing && <ShareSheet items={Array.isArray(sharing) ? sharing : [sharing]} onClose={() => setSharing(null)}
+        onSaved={(shares, text) => {
+          setData(d => d?.items ? { ...d, items: d.items.map(i => i.path in shares ? { ...i, share: shares[i.path] } : i) } : d)
+          if (Array.isArray(sharing)) setSel(null)
+          setSharing(null); setMsg(text)
+        }} />}
 
       {sel && (
         <div className="fixed bottom-4 left-4 right-4 z-20 max-w-xl mx-auto flex flex-col gap-2 upl-in">
@@ -354,6 +358,11 @@ function Browser({ status, onReset }) {
           </p>}
           <div className="flex gap-2">
             <button onClick={() => setSel(null)} disabled={!!deleting} style={NOMIN} className="h-12 px-5 rounded-full bg-surface border border-line text-dark text-[14px] font-semibold disabled:opacity-50">Annuler</button>
+            {!confirmMany && <button onClick={() => setSharing(media.filter(m => sel.has(m.path)))} disabled={!sel.size || !!deleting} style={NOMIN} aria-label="Partager"
+              className="h-12 px-4 rounded-full bg-surface border border-line text-dark text-[14px] font-semibold flex items-center gap-2 disabled:opacity-50">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M18 14.5a5 5 0 0 1 3 4.5" /></svg>
+              Partager
+            </button>}
             <button disabled={!sel.size || !!deleting} style={{ ...NOMIN, ...(confirmMany ? { background: '#FF6B5E', color: '#fff' } : {}) }}
               onClick={() => confirmMany ? removeMany() : setConfirmMany(true)}
               className="flex-1 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 disabled:opacity-50">
@@ -544,34 +553,71 @@ function Tile({ item, source, onOpen, onLongPress, selecting, selected, vanish }
 }
 
 // Choisir avec quels comptes partager une photo (vide = ne plus la partager)
-function ShareSheet({ item, onClose, onSaved }) {
+// Partage d'une ou plusieurs photos. Plusieurs : on part des personnes qui ont déjà TOUTES les photos ;
+// ajouter quelqu'un l'ajoute à chaque photo, retirer une de ces personnes la retire de chaque photo,
+// les autres partages propres à une photo ne bougent pas.
+function ShareSheet({ items, onClose, onSaved }) {
   const { user } = useAuth()
+  const common = useMemo(() => {
+    const lists = items.map(i => i.share?.with ?? [])
+    return lists.length ? lists[0].filter(id => lists.every(l => l.includes(id))) : []
+  }, [items])
   const [shared, setShared] = useState([])
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(null) // { done, total }
   const [error, setError] = useState('')
   useEffect(() => {
-    const ids = item.share?.with ?? []
-    if (!ids.length) return
-    supabase.from('profiles').select('id, first_name, last_name, display_name').in('id', ids)
-      .then(({ data }) => setShared(ids.map(id => (data ?? []).find(p => p.id === id) ?? { id })))
-  }, [item])
+    if (!common.length) return
+    supabase.from('profiles').select('id, first_name, last_name, display_name').in('id', common)
+      .then(({ data }) => setShared(common.map(id => (data ?? []).find(p => p.id === id) ?? { id })))
+  }, [common])
+  const many = items.length > 1
   const save = async () => {
-    setBusy(true); setError('')
-    try { const { share } = await ncShare(item.path, shared.map(p => p.id)); onSaved(share) } catch { setError('Le partage a échoué, réessaie.') }
-    setBusy(false)
+    setError('')
+    const chosen = shared.map(p => p.id)
+    const removed = common.filter(id => !chosen.includes(id))
+    const out = {}
+    let fail = 0
+    setBusy({ done: 0, total: items.length })
+    for (const [i, it] of items.entries()) {
+      const next = [...new Set([...(it.share?.with ?? []).filter(id => !removed.includes(id)), ...chosen])]
+      try { out[it.path] = (await ncShare(it.path, next)).share } catch { fail++ }
+      setBusy({ done: i + 1, total: items.length })
+    }
+    setBusy(null)
+    if (fail === items.length) { setError('Le partage a échoué, réessaie.'); return }
+    const ok = items.length - fail
+    onSaved(out, fail ? `${ok} sur ${items.length} enregistrée${ok > 1 ? 's' : ''} : réessaie pour les autres.`
+      : !many ? (chosen.length ? 'Partage enregistré.' : 'La photo n’est plus partagée.')
+      : chosen.length ? `${items.length} photos partagées.` : `${items.length} photos mises à jour.`)
   }
   return (
     <BottomSheet onClose={onClose}>
       <div className="flex flex-col gap-4">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Partager</p>
-          <p className="text-[18px] font-semibold tracking-tight text-dark mt-1 truncate">{item.name}</p>
-          <p className="text-[12px] text-muted mt-1">Les personnes choisies la verront dans « Partagées avec moi ». Retire tout le monde pour arrêter de la partager.</p>
+          {many ? (
+            <>
+              <div className="flex items-center mt-2">
+                {items.slice(0, 5).map((it, i) => (
+                  <span key={it.path} className="w-10 h-10 rounded-[10px] overflow-hidden border-2 border-surface bg-soft shrink-0" style={{ marginLeft: i ? -12 : 0, rotate: `${(i % 2 ? 4 : -4)}deg` }}>
+                    {it.thumb && <img src={it.thumb} alt="" className="w-full h-full object-cover" />}
+                  </span>
+                ))}
+                <p className="text-[18px] font-semibold tracking-tight text-dark ml-3">{items.length} photos</p>
+              </div>
+              <p className="text-[12px] text-muted mt-2">Les personnes choisies verront toutes ces photos dans « Partagées avec moi ». Les partages déjà faits photo par photo sont gardés.</p>
+            </>
+          ) : (
+            <>
+              <p className="text-[18px] font-semibold tracking-tight text-dark mt-1 truncate">{items[0].name}</p>
+              <p className="text-[12px] text-muted mt-1">Les personnes choisies la verront dans « Partagées avec moi ». Retire tout le monde pour arrêter de la partager.</p>
+            </>
+          )}
         </div>
         {user && <SharePicker user={user} shared={shared} onChange={setShared} />}
         {error && <p className="text-[13px] font-medium" style={{ color: '#FF6B5E' }}>{error}</p>}
-        <button onClick={save} disabled={busy} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-50">
-          {busy ? 'Enregistrement…' : 'Enregistrer'}
+        <button onClick={save} disabled={!!busy || (many && !shared.length && !common.length)} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-50">
+          {busy ? (many ? `Enregistrement… ${busy.done} / ${busy.total}` : 'Enregistrement…') : 'Enregistrer'}
         </button>
       </div>
     </BottomSheet>

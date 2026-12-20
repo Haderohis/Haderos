@@ -173,19 +173,26 @@ function Browser({ status, onReset }) {
   }, [])
   useEffect(() => { load(path) }, [path, load])
 
-  const { folders, media } = useMemo(() => {
+  // Tri et filtres sur la date de PRISE de vue (taken, lue par le serveur), sinon date du fichier
+  const { folders, allMedia } = useMemo(() => {
     const items = data?.items ?? []
     return {
       folders: items.filter(i => i.dir).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true })),
-      media: items.filter(i => !i.dir).sort((a, b) => b.mtime - a.mtime),
+      allMedia: items.filter(i => !i.dir).sort((a, b) => takenOf(b).localeCompare(takenOf(a))),
     }
   }, [data])
 
   useEffect(() => {
-    const refs = media.map(m => appRef(m.name)).filter(Boolean)
+    const refs = allMedia.map(m => appRef(m.name)).filter(Boolean)
     setUses({})
     if (refs.length) findUses(refs).then(setUses).catch(() => {})
-  }, [media])
+  }, [allMedia])
+
+  const [filter, setFilter] = useState(NO_FILTER) // { src: 'all'|'photos'|'timeline'|'trip', from: 'AAAA-MM-JJ'|'', to }
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const sourceOf = useCallback((m) => { const k = uses[appRef(m.name)]?.[0]?.kind; return k === 'timeline' ? 'timeline' : k ? 'trip' : 'photos' }, [uses])
+  const media = useMemo(() => applyFilter(allMedia, filter, sourceOf), [allMedia, filter, sourceOf])
+  const activeFilters = filterCount(filter)
 
   const remove = async (item) => {
     await ncDelete(item.path)
@@ -284,8 +291,25 @@ function Browser({ status, onReset }) {
               ))}
             </nav>
             {data?.items && <div className="flex items-center gap-3 mt-1 text-[12px]">
-              <p className="text-muted">{media.length} photo{media.length > 1 ? 's' : ''} et vidéo{media.length > 1 ? 's' : ''}{folders.length > 0 && ` · ${folders.length} dossier${folders.length > 1 ? 's' : ''}`}</p>
+              <p className="text-muted">{activeFilters ? `${media.length} sur ${allMedia.length}` : media.length} photo{allMedia.length > 1 ? 's' : ''} et vidéo{allMedia.length > 1 ? 's' : ''}{folders.length > 0 && ` · ${folders.length} dossier${folders.length > 1 ? 's' : ''}`}</p>
             </div>}
+            {data?.items && allMedia.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                <button onClick={() => setFiltersOpen(true)} style={NOMIN}
+                  className={`h-8 pl-2.5 pr-3 rounded-full text-[12px] font-semibold flex items-center gap-1.5 border ${activeFilters ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-dark border-line'}`}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+                  Filtres{activeFilters ? ` · ${activeFilters}` : ''}
+                </button>
+                {filterChips(filter).map(c => (
+                  <span key={c.key} className="h-8 pl-3 pr-1.5 rounded-full bg-soft border border-line text-[12px] font-medium text-dark flex items-center gap-1">
+                    {c.label}
+                    <button onClick={() => setFilter(f => ({ ...f, ...c.clear }))} style={NOMIN} aria-label={`Retirer ${c.label}`} className="w-5 h-5 rounded-full bg-elevated flex items-center justify-center text-muted">
+                      <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-2 shrink-0 relative">
             {status.owner && <button onClick={() => setMenu(m => !m)} style={NOMIN} aria-label="Options" className="w-10 h-10 rounded-full bg-soft border border-line text-dark flex items-center justify-center">
@@ -321,7 +345,13 @@ function Browser({ status, onReset }) {
               ))}
             </div>
           )}
-          {media.length === 0 && folders.length === 0 && <EmptyState size="sm" kicker="Dossier" title="Aucune photo ici" subtitle="Ajoute des photos ou ouvre un autre dossier." />}
+          {allMedia.length === 0 && folders.length === 0 && <EmptyState size="sm" kicker="Dossier" title="Aucune photo ici" subtitle="Ajoute des photos ou ouvre un autre dossier." />}
+          {allMedia.length > 0 && media.length === 0 && (
+            <div className="flex flex-col gap-3">
+              <EmptyState size="sm" kicker="Filtres" title="Aucune photo" subtitle="Aucune photo de ce dossier ne correspond à ces filtres." />
+              <button onClick={() => setFilter(NO_FILTER)} className="h-11 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark">Retirer les filtres</button>
+            </div>
+          )}
           {media.length > 0 && (
             <div className="grid grid-cols-3 gap-1.5">
               {media.slice(0, shown).map(m => <Tile key={m.path} item={m} source={uses[appRef(m.name)]?.[0]?.kind}
@@ -344,6 +374,9 @@ function Browser({ status, onReset }) {
           if (Array.isArray(sharing)) setSel(null)
           setSharing(null); setMsg(text)
         }} />}
+
+      {filtersOpen && <FilterSheet value={filter} all={allMedia} sourceOf={sourceOf} onClose={() => setFiltersOpen(false)}
+        onApply={(f) => { setFilter(f); setFiltersOpen(false); setShown(PAGE) }} />}
 
       {sel && (
         <>
@@ -522,6 +555,105 @@ function Toast({ msg, onDone }) {
       <span className={`flex-1 ${error ? '' : 'text-dark'}`}>{msg.text}</span>
       <button onClick={onDone} className="text-muted" style={NOMIN} aria-label="Fermer">×</button>
     </div>
+  )
+}
+
+// ─── Filtres : date de prise de vue + provenance ─────────────────────────────
+const NO_FILTER = { src: 'all', from: '', to: '' }
+const SOURCES = [['all', 'Tout'], ['photos', 'Photos'], ['timeline', 'Timeline'], ['trip', 'Voyages']]
+const pad = (n) => String(n).padStart(2, '0')
+const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+// « AAAA-MM-JJ HH:MM:SS » : date de prise de vue (EXIF) si connue, sinon date du fichier
+function takenOf(m) {
+  if (m.taken) return m.taken
+  const d = new Date((m.mtime || 0) * 1000)
+  return `${localDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+function applyFilter(list, f, sourceOf) {
+  return list.filter(m => {
+    if (f.src !== 'all' && sourceOf(m) !== f.src) return false
+    const day = takenOf(m).slice(0, 10)
+    if (f.from && day < f.from) return false
+    if (f.to && day > f.to) return false
+    return true
+  })
+}
+const filterCount = (f) => (f.src !== 'all' ? 1 : 0) + (f.from || f.to ? 1 : 0)
+const frDay = (s) => new Date(s + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+function periodLabel(from, to) {
+  if (from && to && from.slice(0, 4) === to.slice(0, 4) && from.endsWith('-01-01') && to.endsWith('-12-31')) return from.slice(0, 4)
+  if (from && to && from.slice(0, 7) === to.slice(0, 7) && from.endsWith('-01')) {
+    const s = new Date(from + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+    return s[0].toUpperCase() + s.slice(1)
+  }
+  if (from && to) return `${frDay(from)} → ${frDay(to)}`
+  return from ? `Depuis le ${frDay(from)}` : `Jusqu’au ${frDay(to)}`
+}
+function filterChips(f) {
+  const c = []
+  if (f.src !== 'all') c.push({ key: 'src', label: SOURCES.find(s => s[0] === f.src)[1], clear: { src: 'all' } })
+  if (f.from || f.to) c.push({ key: 'date', label: periodLabel(f.from, f.to), clear: { from: '', to: '' } })
+  return c
+}
+
+function FilterSheet({ value, all, sourceOf, onClose, onApply }) {
+  const [f, setF] = useState(value)
+  const count = applyFilter(all, f, sourceOf).length
+  const now = new Date()
+  const years = [...new Set(all.map(m => takenOf(m).slice(0, 4)))].sort().reverse().slice(0, 6)
+  const monthStart = localDate(new Date(now.getFullYear(), now.getMonth(), 1))
+  const monthEnd = localDate(new Date(now.getFullYear(), now.getMonth() + 1, 0))
+  const quick = [
+    { label: 'Toutes', from: '', to: '' },
+    { label: 'Ce mois-ci', from: monthStart, to: monthEnd },
+    { label: '30 derniers jours', from: localDate(new Date(now.getTime() - 29 * 864e5)), to: localDate(now) },
+    ...years.map(y => ({ label: y, from: `${y}-01-01`, to: `${y}-12-31` })),
+  ]
+  const field = 'h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[14px] text-dark [color-scheme:dark]'
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex flex-col gap-5">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Filtres</p>
+          <p className="text-[18px] font-semibold tracking-tight text-dark mt-1">Afficher les photos</p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="text-[12px] font-semibold text-muted">Provenance</p>
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-full bg-soft border border-line">
+            {SOURCES.map(([k, label]) => (
+              <button key={k} onClick={() => setF(x => ({ ...x, src: k }))} style={NOMIN}
+                className={`h-9 rounded-full text-[12px] font-semibold transition-colors ${f.src === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{label}</button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="text-[12px] font-semibold text-muted">Date de prise de vue</p>
+          <div className="flex flex-wrap gap-1.5">
+            {quick.map(q => {
+              const on = f.from === q.from && f.to === q.to
+              return (
+                <button key={q.label} onClick={() => setF(x => ({ ...x, from: q.from, to: q.to }))} style={NOMIN}
+                  className={`h-8 px-3 rounded-full text-[12px] font-semibold border ${on ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-dark border-line'}`}>{q.label}</button>
+              )
+            })}
+          </div>
+          <div className="grid grid-cols-2 gap-2 mt-1">
+            <label className="flex flex-col gap-1 text-[11px] text-muted">Du
+              <input type="date" value={f.from} max={f.to || undefined} onChange={e => setF(x => ({ ...x, from: e.target.value }))} className={field} />
+            </label>
+            <label className="flex flex-col gap-1 text-[11px] text-muted">Au
+              <input type="date" value={f.to} min={f.from || undefined} onChange={e => setF(x => ({ ...x, to: e.target.value }))} className={field} />
+            </label>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => setF(NO_FILTER)} style={NOMIN} className="h-12 px-5 rounded-full bg-soft border border-line text-dark text-[14px] font-semibold">Réinitialiser</button>
+          <button onClick={() => onApply(f)} style={NOMIN} className="flex-1 h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold">
+            {count ? `Voir ${count} photo${count > 1 ? 's' : ''}` : 'Aucune photo'}
+          </button>
+        </div>
+      </div>
+    </BottomSheet>
   )
 }
 

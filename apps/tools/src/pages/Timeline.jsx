@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, Fragment } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef, Fragment } from 'react'
 import { createPortal } from 'react-dom'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
@@ -426,9 +426,50 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
 // Photo plein écran (au-dessus de la feuille) + téléchargement du fichier JPEG.
 // onDelete (optionnel) : bouton Supprimer, avec une 2e touche pour confirmer ; deleteNote = précision affichée à ce moment-là ;
 // deleteLabels = { idle, confirm, busy } pour renommer le bouton (ex. retirer un partage)
-export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLabels, onShare, shareLabel }) {
+// onPrev / onNext (optionnels) : swipe gauche/droite (et flèches du clavier) pour changer de photo ; preload = liens des voisines
+export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLabels, onShare, shareLabel, onPrev, onNext, preload }) {
   const [confirmDel, setConfirmDel] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  // Swipe : la photo suit le doigt, puis glisse hors de l'écran et la suivante arrive du côté opposé
+  const [dx, setDx] = useState(0)
+  const [anim, setAnim] = useState(false)
+  const touch = useRef(null)
+  const go = useCallback((dir) => {
+    const fn = dir > 0 ? onNext : onPrev
+    if (!fn) return
+    const w = window.innerWidth
+    setAnim(true); setDx(-dir * w)
+    setTimeout(() => {
+      fn()
+      setAnim(false); setDx(dir * w * 0.35)
+      requestAnimationFrame(() => requestAnimationFrame(() => { setAnim(true); setDx(0) }))
+    }, 180)
+  }, [onNext, onPrev])
+  useEffect(() => { setConfirmDel(false) }, [src])
+  useEffect(() => { for (const u of preload ?? []) if (u) { const i = new Image(); i.src = u } }, [preload])
+  const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.05
+  const onTouchStart = (e) => {
+    if (e.touches.length !== 1 || zoomed() || (!onPrev && !onNext)) { touch.current = null; return }
+    touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), dir: null }
+    setAnim(false)
+  }
+  const onTouchMove = (e) => {
+    const t = touch.current
+    if (!t || e.touches.length !== 1) { touch.current = null; setAnim(true); setDx(0); return }
+    const mx = e.touches[0].clientX - t.x, my = e.touches[0].clientY - t.y
+    if (!t.dir && Math.hypot(mx, my) > 8) t.dir = Math.abs(mx) > Math.abs(my) ? 'h' : 'v'
+    if (t.dir !== 'h') return
+    const blocked = (mx > 0 && !onPrev) || (mx < 0 && !onNext)
+    setDx(blocked ? mx * 0.25 : mx) // pas de photo de ce côté : petit effet élastique
+  }
+  const onTouchEnd = () => {
+    const t = touch.current
+    touch.current = null
+    if (!t || t.dir !== 'h') { setAnim(true); setDx(0); return }
+    const fast = Math.abs(dx) / Math.max(1, Date.now() - t.t) > 0.5
+    if ((Math.abs(dx) > window.innerWidth * 0.22 || (fast && Math.abs(dx) > 30)) && (dx < 0 ? onNext : onPrev)) go(dx < 0 ? 1 : -1)
+    else { setAnim(true); setDx(0) }
+  }
   const fileName = `${name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'photo'}.jpg`
   const url = usePhotoUrl(src) // photo du stockage : lien signé
   const download = async () => {
@@ -446,13 +487,19 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLa
     if (tmp) setTimeout(() => URL.revokeObjectURL(tmp), 2000)
   }
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose()
+      else if (e.key === 'ArrowRight') go(1)
+      else if (e.key === 'ArrowLeft') go(-1)
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, go])
   return createPortal(
-    <div className="fixed inset-0 z-[70] bg-black flex items-center justify-center sheet-scrim" onClick={onClose}>
-      {url && <img src={url} alt="" className="max-w-full max-h-full object-contain select-none" style={{ touchAction: 'pinch-zoom' }} onClick={e => e.stopPropagation()} />}
+    <div className="fixed inset-0 z-[70] bg-black flex items-center justify-center sheet-scrim" onClick={onClose}
+      onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
+      {url && <img src={url} alt="" draggable={false} className="max-w-full max-h-full object-contain select-none" onClick={e => e.stopPropagation()}
+        style={{ touchAction: 'pinch-zoom', transform: dx ? `translateX(${dx}px)` : undefined, opacity: 1 - Math.min(0.5, Math.abs(dx) / window.innerWidth), transition: anim ? 'transform .18s ease-out, opacity .18s ease-out' : 'none' }} />}
       <div className="absolute top-0 inset-x-0 flex items-center justify-between p-4" style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
         <button onClick={onClose} style={NOMIN} className="w-11 h-11 rounded-full bg-white/10 backdrop-blur flex items-center justify-center" aria-label="Fermer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>

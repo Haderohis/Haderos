@@ -157,7 +157,7 @@ function Browser({ status, onReset }) {
   const [sharing, setSharing] = useState(null) // photo dont on règle le partage
   const [upload, setUpload] = useState(null) // { done, total }
   const [menu, setMenu] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [msg, setMsg] = useToast()
   const [uses, setUses] = useState({}) // photos de l'app → où elles sont utilisées
   const [quota, setQuota] = useState(null) // { used, available }
   const loadQuota = useCallback(() => { ncQuota().then(setQuota).catch(() => setQuota(null)) }, [])
@@ -300,7 +300,6 @@ function Browser({ status, onReset }) {
           </div>
         </div>
         {quota && <QuotaBar {...quota} />}
-        {msg && <p className="text-[12px] text-muted">{msg}</p>}
       </section>
 
       {!data ? (
@@ -381,6 +380,7 @@ function Browser({ status, onReset }) {
         </label>
       </div>}
 
+      <Toast msg={msg} onDone={() => setMsg('')} />
       {viewer && (() => {
         const u = uses[appRef(viewer.name)] ?? []
         const where = [...new Set(u.map(x => SOURCE[x.kind]))].join(' et ')
@@ -456,6 +456,26 @@ function UploadTray({ items, finished, leaving }) {
         ))}
       </div>
       <svg width="0" height="0" className="absolute"><defs><linearGradient id="upl-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7FD4F0" /><stop offset="1" stopColor="#FF8A4C" /></linearGradient></defs></svg>
+    </div>
+  )
+}
+
+// Messages d'info (ajout, suppression, partage) en toast au-dessus du bouton du bas, comme dans les objectifs.
+// msg = { text, n } : n change à chaque message, pour rejouer l'animation même si le texte est le même.
+function useToast() {
+  const [msg, set] = useState(null)
+  return [msg, (text) => set(text ? { text, n: Date.now() } : null)]
+}
+function Toast({ msg, onDone }) {
+  if (!msg) return null
+  const error = /échoué|impossible|réessaie/i.test(msg.text)
+  return (
+    <div key={msg.n} role="status" onAnimationEnd={onDone}
+      className="sync-toast fixed left-4 right-4 bottom-[76px] z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
+      style={error ? { color: '#FF6B5E', borderColor: '#FF6B5E55', animationDuration: '7s' } : { borderColor: 'var(--c-line-strong, rgba(255,255,255,0.12))' }}>
+      <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${error ? '' : 'bg-aurora'}`} style={error ? { background: '#FF6B5E' } : undefined} />
+      <span className={`flex-1 ${error ? '' : 'text-dark'}`}>{msg.text}</span>
+      <button onClick={onDone} className="text-muted" style={NOMIN} aria-label="Fermer">×</button>
     </div>
   )
 }
@@ -563,7 +583,7 @@ function SharedView() {
   const [items, setItems] = useState(null)
   const [people, setPeople] = useState({})
   const [viewer, setViewer] = useState(null)
-  const [msg, setMsg] = useState('')
+  const [msg, setMsg] = useToast()
   const unshare = async (it) => {
     await ncUnshare(it.id)
     setItems(list => list.filter(x => x.id !== it.id))
@@ -581,7 +601,7 @@ function SharedView() {
     }).catch(() => setItems([]))
   }, [])
   if (!items) return <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
-  if (!items.length) return <>{msg && <p className="text-[12px] text-muted">{msg}</p>}<EmptyState kicker="Partage" title="Rien pour l’instant" subtitle="Les photos que d’autres comptes te partagent apparaîtront ici." /></>
+  if (!items.length) return <><Toast msg={msg} onDone={() => setMsg('')} /><EmptyState kicker="Partage" title="Rien pour l’instant" subtitle="Les photos que d’autres comptes te partagent apparaîtront ici." /></>
   const groups = []
   for (const it of items) {
     const g = groups.find(x => x.from === it.from)
@@ -589,7 +609,7 @@ function SharedView() {
   }
   return (
     <>
-      {msg && <p className="text-[12px] text-muted">{msg}</p>}
+      <Toast msg={msg} onDone={() => setMsg('')} />
       {groups.map(g => (
         <section key={g.from} className="flex flex-col gap-2">
           <p className="text-[13px] font-semibold text-dark">De {displayName(people[g.from])}</p>

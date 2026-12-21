@@ -32,11 +32,12 @@ Deno.serve(async (req) => {
     const { data: { user } } = await asUser.auth.getUser()
     if (!user) return json({ error: 'not_signed_in' })
 
-    const { alarm_id } = await req.json()
+    const { alarm_id, test } = await req.json()
     const { data: alarm } = await asUser.from('rest_alarms').select('id, fire_at').eq('id', alarm_id).maybeSingle()
     if (!alarm) return json({ error: 'alarm_not_found' })
 
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    const { count: devices } = await admin.from('push_subscriptions').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
     const wait = Math.max(0, Math.min(MAX_WAIT_MS, new Date(alarm.fire_at).getTime() - Date.now()))
 
     const task = (async () => {
@@ -45,11 +46,15 @@ Deno.serve(async (req) => {
       const { data: still } = await admin.from('rest_alarms').delete().eq('id', alarm.id).select('id')
       if (!still?.length) return
       const { data: subs } = await admin.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', user.id)
-      const payload = JSON.stringify({ title: 'Repos terminé', body: 'C’est reparti pour la série suivante 💪', tag: 'rest-timer', url: '/tools/sport', kind: 'rest' })
+      // test = bouton « Tester » de Paramètres → Notifications : affichée même si l'app est à l'écran
+      const payload = JSON.stringify(test
+        ? { title: 'Test de notification', body: 'Les notifications de fin de repos marchent ✅', tag: 'rest-test', url: '/tools/settings', kind: 'test' }
+        : { title: 'Repos terminé', body: 'C’est reparti pour la série suivante 💪', tag: 'rest-timer', url: '/tools/sport', kind: 'rest' })
       await Promise.all((subs ?? []).map(async (s) => {
         try {
           await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 60, urgency: 'high' })
         } catch (e) {
+          console.error('push failed', (e as { statusCode?: number }).statusCode, String(e))
           // Abonnement expiré : on le supprime
           const code = (e as { statusCode?: number }).statusCode
           if (code === 404 || code === 410) await admin.from('push_subscriptions').delete().eq('id', s.id)
@@ -58,7 +63,7 @@ Deno.serve(async (req) => {
     })()
     // @ts-ignore EdgeRuntime est fourni par Supabase
     if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(task); else await task
-    return json({ scheduled: true, wait })
+    return json({ scheduled: true, wait, devices: devices ?? 0 })
   } catch (e) {
     return json({ error: String(e) })
   }

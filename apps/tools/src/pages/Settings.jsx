@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useProfile, setCachedProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import AppHeader from '../components/AppHeader'
+import PushCheck from '../components/PushCheck'
 import { TextField } from '../components/FormFields'
 import { useTheme, THEMES } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
@@ -109,6 +110,8 @@ export default function Settings() {
         <TabsSection />
 
         {/* Section Stockage : place utilisée (base + fichiers) et déplacement des photos */}
+        <PushCheck />
+
         <StorageSection />
 
         {/* Section Thème */}

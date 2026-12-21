@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import AnimatedNumber from '../components/AnimatedNumber'
 import GoalsCard from '../components/GoalsCard'
+import DailyMessage from '../components/DailyMessage'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
@@ -209,6 +210,9 @@ export default function Home() {
               </h2>
             </div>
           </section>
+
+          {/* ── Mot du jour (partage global, Paramètres → Partage) ── */}
+          <DailyMessage user={user} profile={profile} />
 
           {/* ── Rappel : événement(s) demain (n'apparaît que s'il y en a) ── */}
           {tomorrowEvents.length > 0 && <TomorrowCard events={tomorrowEvents} onClick={() => navigate('/calendar')} />}

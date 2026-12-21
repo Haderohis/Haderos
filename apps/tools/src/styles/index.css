@@ -353,3 +353,20 @@
 .del-pending { animation: del-pending 1s ease-in-out infinite; pointer-events: none }
 .del-lid { transform-box: fill-box; transform-origin: left bottom; animation: del-lid .35s ease-out both }
 @media (prefers-reduced-motion: reduce) { .del-out, .del-pending, .del-lid { animation: none } }
+
+/* Mot du jour (components/MessageVisual.jsx) */
+.dm-blob { filter: blur(34px); opacity: .75; animation: dm-blob 16s ease-in-out infinite alternate; }
+.dm-star { animation: dm-star 3.6s ease-in-out infinite; }
+.dm-sun { animation: dm-sun 7s ease-in-out infinite alternate; }
+.dm-petal { animation: dm-petal 12s linear infinite; }
+.dm-heart { animation: dm-heart 12s linear infinite; }
+@keyframes dm-blob { from { transform: translate(-8%, -6%) scale(.95) } to { transform: translate(12%, 10%) scale(1.12) } }
+@keyframes dm-star { 0%, 100% { opacity: .95 } 50% { opacity: .25 } }
+@keyframes dm-sun { from { transform: translateY(5px) } to { transform: translateY(-5px) } }
+@keyframes dm-petal { from { transform: translate(0, 0) rotate(0) } to { transform: translate(70px, 380px) rotate(420deg) } }
+@keyframes dm-heart { 0% { transform: translateY(0) } 50% { transform: translate(14px, -190px) } 100% { transform: translateY(-380px) } }
+@media (prefers-reduced-motion: reduce) {
+  .dm-blob, .dm-star, .dm-sun { animation: none }
+  /* figés à mi-parcours pour que le décor ne soit pas vide */
+  .dm-petal, .dm-heart { animation-play-state: paused }
+}

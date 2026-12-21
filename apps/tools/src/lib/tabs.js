@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react'
 
 // Onglets affichables / masquables par l'utilisateur (Réglages → Onglets).
-// Accueil et Calendrier sont obligatoires. Masquer Sport ou Objectifs retire aussi leur carte de l'accueil.
+// Accueil et Agenda (Calendrier, Timeline, Voyage) sont obligatoires. Masquer Sport ou Objectifs retire aussi leur carte de l'accueil.
 // Choix enregistré sur l'appareil (localStorage tools_hidden_tabs).
 export const REQUIRED_TABS = [
   { path: '/', label: 'Accueil' },
-  { path: '/calendar', label: 'Calendrier' },
+  { path: '/calendar', label: 'Agenda' },
 ]
 export const OPTIONAL_TABS = [
   { path: '/photos', label: 'Photos' },
-  { path: '/timeline', label: 'Timeline' },
   { path: '/games', label: 'Jeux' },
   { path: '/collection', label: 'Collection' },
   { path: '/sport', label: 'Sport', home: true },

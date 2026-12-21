@@ -103,7 +103,7 @@ export default function NotificationBell({ notifications, unreadCount, onOpen, o
           ) : (
             <ul className="max-h-[400px] overflow-y-auto divide-y divide-line">
               {notifications.map(n =>
-                (n.type === 'collection_share_request' || n.type === 'calendar_share_request') ? (
+                ['collection_share_request', 'calendar_share_request', 'global_share_request'].includes(n.type) ? (
                   <ShareRequestItem
                     key={n.id}
                     n={n}

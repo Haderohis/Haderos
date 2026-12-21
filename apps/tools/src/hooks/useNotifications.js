@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { acceptGlobal, stopGlobal } from '../lib/globalShare'
 
 export function useNotifications(userId) {
   const [notifications, setNotifications] = useState([])
@@ -41,6 +42,15 @@ export function useNotifications(userId) {
     const ownerId = notification.data?.owner_id
     if (!shareId) return
 
+    if (notification.type === 'global_share_request') {
+      const error = await acceptGlobal(shareId, ownerId, notification.data?.recipient_name ?? 'Un utilisateur')
+      if (error) return
+      await supabase.from('notifications').delete().eq('id', notification.id)
+      setNotifications(prev => prev.filter(n => n.id !== notification.id))
+      window.dispatchEvent(new Event('global-share-change'))
+      return
+    }
+
     const isCalendar = notification.type === 'calendar_share_request'
     const table = isCalendar ? 'calendar_shares' : 'collection_shares'
 
@@ -78,6 +88,14 @@ export function useNotifications(userId) {
   const declineShare = useCallback(async (notification) => {
     const shareId = notification.data?.share_id
     if (!shareId) return
+
+    if (notification.type === 'global_share_request') {
+      if (await stopGlobal(shareId)) return
+      await supabase.from('notifications').delete().eq('id', notification.id)
+      setNotifications(prev => prev.filter(n => n.id !== notification.id))
+      window.dispatchEvent(new Event('global-share-change'))
+      return
+    }
 
     const table = notification.type === 'calendar_share_request' ? 'calendar_shares' : 'collection_shares'
 

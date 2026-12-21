@@ -331,12 +331,74 @@ function Stat({ label, value, accent, critical }) {
   )
 }
 
-// Courbe du rang (échelle LP) partie par partie, avec repères de tier
+// Périodes du graphique de progression (demande utilisateur 2026-12-21) :
+// fenêtres calendaires (jour, semaine lun.–dim., mois, 3 mois) qu'on parcourt avec ‹ ›.
+const CHART_RANGES = [
+  { id: '1d', label: '1 j' },
+  { id: '7d', label: '7 j' },
+  { id: '1m', label: '1 m' },
+  { id: '3m', label: '3 m' },
+]
+
+// Fenêtre [from, to[ de la période `id`, décalée de `offset` périodes (0 = la période en cours)
+function chartWindow(id, offset, now = new Date()) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (id === '1d') {
+    const from = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset)
+    return { from, to: new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1) }
+  }
+  if (id === '7d') {
+    const monday = d.getDate() - ((d.getDay() + 6) % 7) + offset * 7
+    const from = new Date(d.getFullYear(), d.getMonth(), monday)
+    return { from, to: new Date(from.getFullYear(), from.getMonth(), from.getDate() + 7) }
+  }
+  const months = id === '3m' ? 3 : 1
+  const endMonth = d.getMonth() + 1 + offset * months
+  return { from: new Date(d.getFullYear(), endMonth - months, 1), to: new Date(d.getFullYear(), endMonth, 1) }
+}
+
+function windowLabel(id, offset, { from, to }) {
+  const last = new Date(to.getFullYear(), to.getMonth(), to.getDate() - 1)
+  const sameYear = from.getFullYear() === new Date().getFullYear()
+  const dm = (x, opts = {}) => x.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...opts }).replace('.', '')
+  if (id === '1d') {
+    if (offset === 0) return "Aujourd'hui"
+    if (offset === -1) return 'Hier'
+    const s = from.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })
+    return s.charAt(0).toUpperCase() + s.slice(1)
+  }
+  if (id === '7d') {
+    if (offset === 0) return 'Cette semaine'
+    const a = from.getMonth() === last.getMonth() ? String(from.getDate()) : dm(from)
+    return `${a} – ${dm(last, sameYear ? {} : { year: 'numeric' })}`
+  }
+  if (id === '1m') {
+    const s = from.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+    return s.charAt(0).toUpperCase() + s.slice(1)
+  }
+  const m = (x) => x.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')
+  return `${m(from)} – ${m(last)} ${last.getFullYear()}`
+}
+
+// Courbe du rang (échelle LP) partie par partie, avec repères de tier,
+// sur une période choisie (1 j / 7 j / 1 m / 3 m) qu'on peut faire défiler.
 function LadderChart({ list, start }) {
   const [sel, setSel] = useState(null)
-  const pts = list.map(g => g.value)
-  const sv = ladder(start)
-  const all = sv != null ? [sv, ...pts] : pts
+  const [rangeId, setRangeId] = useState('7d')
+  const [offset, setOffset] = useState(0)
+  useEffect(() => setSel(null), [rangeId, offset])
+  const win = chartWindow(rangeId, offset)
+  const inWin = (g) => { const t = new Date(g.played_at); return t >= win.from && t < win.to }
+  const shown = list.filter(inWin)
+  const before = list.filter(g => new Date(g.played_at) < win.from)
+  // Point de départ de la période : dernière partie avant elle (sinon le rang de départ de l'objectif)
+  const base = before.length ? before[before.length - 1].value : ladder(start)
+  const ghost = shown.length && base != null ? 1 : 0
+  const canPrev = list.length > 0 && new Date(list[0].played_at) < win.from
+  const canNext = offset < 0
+  const gained = shown.length && base != null ? shown[shown.length - 1].value - base : null
+  const pts = [...(ghost ? [base] : []), ...shown.map(g => g.value)]
+  const all = pts.length ? pts : [base ?? ladder(start) ?? 0]
   const lo = Math.floor((Math.min(...all) - 20) / 100) * 100
   const hi = Math.max(Math.ceil((Math.max(...all) + 20) / 100) * 100, lo + 200)
   const W = 320, H = 150, PAD = 10
@@ -344,7 +406,7 @@ function LadderChart({ list, start }) {
   const x = (i) => nPts > 1 ? PAD + (i / (nPts - 1)) * (W - 2 * PAD) : W / 2
   const y = (v) => H - ((v - lo) / (hi - lo)) * H
   const path = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
-  const pctX = (i) => (x(i) / W) * 100
+  const pctX = (i) => (x(i + ghost) / W) * 100 // i = indice dans `shown`
   const pctY = (v) => (y(v) / H) * 100
   // Lignes de tier (tous les 400) visibles dans la plage
   const tierLines = []
@@ -352,13 +414,51 @@ function LadderChart({ list, start }) {
   // Rangs intermédiaires (III, II, I) en pointillés fins, sous Master (demande utilisateur)
   const divLines = []
   for (let v = Math.ceil(lo / 100) * 100; v <= hi; v += 100) if (v % 400 !== 0 && v < MASTER_VALUE) divLines.push(v)
-  const selG = sel != null ? list[sel] : null
+  const selG = sel != null ? shown[sel] : null
   const tip = selG && { pct: pctX(sel), label: dateTime(selG.played_at), value: `${selG.placement}${selG.placement === 1 ? 're' : 'e'} · ${rankLabel(selG)}` }
-  const labels = labelIndices(nPts, 4).map(i => ({ pct: pctX(i), text: shortDate(list[i].played_at) }))
+  const hour = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  const labels = labelIndices(shown.length, 4).map(i => ({ pct: pctX(i), text: rangeId === '1d' ? hour(shown[i].played_at) : shortDate(shown[i].played_at) }))
+  const arrow = 'w-9 h-9 rounded-full flex items-center justify-center text-dark disabled:opacity-30'
 
   return (
     <section className="rounded-[24px] bg-surface border border-line p-4">
-      <p className="text-[12px] text-muted">Progression du rang</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[12px] text-muted">Progression du rang</p>
+        {gained != null && (
+          <p className="text-[12px] font-semibold" style={gained < 0 ? { color: CORAL } : undefined}>
+            <span className={gained > 0 ? 'text-aurora' : gained < 0 ? '' : 'text-muted'}>{gained > 0 ? '+' : gained < 0 ? '−' : ''}{Math.abs(gained)} LP</span>
+          </p>
+        )}
+      </div>
+      <div className="flex p-1 mt-2.5 rounded-full bg-base border border-line" role="tablist" aria-label="Période du graphique">
+        {CHART_RANGES.map(r => (
+          <button
+            key={r.id}
+            role="tab"
+            aria-selected={r.id === rangeId}
+            onClick={() => { setRangeId(r.id); setOffset(0) }}
+            className={`flex-1 h-8 rounded-full text-[13px] font-medium transition-colors ${r.id === rangeId ? 'bg-primary text-on-primary' : 'text-muted'}`}
+            style={NOMIN}
+          >
+            {r.label}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center justify-between mt-2">
+        <button type="button" onClick={() => setOffset(o => o - 1)} disabled={!canPrev} className={arrow} style={NOMIN} aria-label="Période précédente">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
+        <p className="text-[13px] font-semibold text-dark">{windowLabel(rangeId, offset, win)}</p>
+        <button type="button" onClick={() => setOffset(o => Math.min(0, o + 1))} disabled={!canNext} className={arrow} style={NOMIN} aria-label="Période suivante">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
+        </button>
+      </div>
+      {shown.length === 0 ? (
+        <div className="h-[150px] mt-2 rounded-[16px] border border-dashed border-line flex flex-col items-center justify-center gap-1 text-center px-4">
+          <p className="text-[13px] font-medium text-dark">Aucune partie sur cette période</p>
+          {canPrev && <p className="text-[11px] text-muted">Touche ‹ pour remonter dans le temps.</p>}
+        </div>
+      ) : (<>
       <TipRow tip={tip} hint="Touche un point pour le détail" className="mt-1" />
       <div className="relative h-[150px]">
         {divLines.map(v => (
@@ -379,7 +479,14 @@ function LadderChart({ list, start }) {
           </defs>
           {nPts > 1 && <path d={path} fill="none" stroke="url(#tft-line)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
         </svg>
-        {list.map((g, i) => (
+        {ghost ? (
+          <span
+            className="absolute w-[7px] h-[7px] -ml-[3.5px] -mt-[3.5px] rounded-full pointer-events-none border border-line-strong bg-surface"
+            style={{ left: `${(x(0) / W) * 100}%`, top: `${pctY(base)}%` }}
+            title="Rang avant la période"
+          />
+        ) : null}
+        {shown.map((g, i) => (
           <span
             key={g.id}
             className="absolute w-[7px] h-[7px] -ml-[3.5px] -mt-[3.5px] rounded-full pointer-events-none"
@@ -387,9 +494,10 @@ function LadderChart({ list, start }) {
           />
         ))}
         {selG && <Marker pctX={pctX(sel)} pctY={pctY(selG.value)} />}
-        <HitZones points={list.map((_, i) => ({ pct: pctX(i) }))} selected={sel} onSelect={setSel} label={(k) => `Partie du ${dateTime(list[k].played_at)}`} />
+        <HitZones points={shown.map((_, i) => ({ pct: pctX(i) }))} selected={sel} onSelect={setSel} label={(k) => `Partie du ${dateTime(shown[k].played_at)}`} />
       </div>
       <AxisRow labels={labels} />
+      </>)}
     </section>
   )
 }

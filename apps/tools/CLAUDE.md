@@ -10,7 +10,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 - **Backend/BDD** : Supabase (PostgreSQL + Auth + Storage)
 - **Mobile** : PWA installable (voir plus bas) · Capacitor (Android/iOS) configuré mais pas utilisé
 - **Drag & drop** : @dnd-kit
-- **Design** : thème **Kaizen** par défaut (fond noir, cartes `#0E0E10`, bordures `#1C1C1F`, accent dégradé « aurore », police Inter Tight, boutons pilule). Thèmes Violet et Cottagecore (glassmorphism clair) toujours sélectionnables dans Paramètres.
+- **Design** : thème **Kaizen** par défaut (fond noir, cartes `#0E0E10`, bordures `#1C1C1F`, accent dégradé « aurore », police Inter Tight, boutons pilule). Thèmes Violet et Cottagecore (glassmorphism clair) toujours dans le code, mais plus sélectionnables depuis 2026-12-21.
 - **Couleurs = tokens de thème** (`src/styles/index.css`, `[data-theme]`) : `bg-base`, `bg-surface` (cartes), `bg-elevated` (menus, modales), `border-line`, `border-line-strong`, `bg-soft` (champs), `text-dark` / `text-muted` / `text-accent`, `bg-primary` + `text-on-primary`, `bg-scrim`, `bg-aurora` / `text-aurora`. Ne pas écrire de couleurs en dur (`bg-white`, `#6c63ff`…) : elles cassent le thème sombre.
 
 ## Routes
@@ -45,7 +45,7 @@ src/
 │   ├── ResetPassword.jsx    # <ResetPasswordPage> de @haderos/auth
 │   ├── Checklist.jsx        # Deux modes : Worklist (DnD, filtres, tags, liens) + Checklist (groupes simples, persistant)
 │   ├── Expenses.jsx         # Dépenses partagées + remboursements
-│   ├── Settings.jsx         # Placeholder
+│   ├── Settings.jsx         # Profil, onglets, partage global
 │   ├── Dashboard.jsx
 │   ├── Collection.jsx       # Collection perso (mangas + comics) avec partage
 │   ├── Sport.jsx            # Suivi sport : calendrier semaine, exercices, séries
@@ -192,10 +192,20 @@ Toutes les tables ont RLS activé.
 - **Upsert** : utiliser `onConflict` pour les tables avec contrainte unique
 - **Images locales** : resize canvas → base64 JPEG (max 200×280, qualité 0.82) stocké dans `cover_url`
 
-## Onglets masquables (Réglages → Onglets)
+## Paramètres (`/settings`)
 
-- `lib/tabs.js` : `REQUIRED_TABS` (Accueil, Calendrier, toujours affichés) et `OPTIONAL_TABS` (Timeline, Collection, Sport, Cuisine, Objectifs). `useHiddenTabs()` lit/écrit localStorage `tools_hidden_tabs` (par appareil).
+Demande utilisateur 2026-12-21 : seulement Profil, Onglets et Partage. **Retirés « pour le moment »**, code gardé pour les remettre : `components/StorageSection.jsx`, `components/ThemeSection.jsx` (+ `THEME_CHOICE` dans `ThemeContext.jsx`, Kaizen imposé en attendant), `components/PushCheck.jsx`.
+
+### Onglets masquables
+
+- `lib/tabs.js` : `REQUIRED_TABS` (Accueil, Agenda, toujours affichés) et `OPTIONAL_TABS`. `useHiddenTabs()` lit/écrit localStorage `tools_hidden_tabs` (par appareil). Affichage = grille compacte d'icônes (4 par ligne ; la liste à interrupteurs était jugée trop grande), icônes prises dans `NAV_ITEMS` de Drawer.
 - Drawer filtre aussi par `isHidden` (en plus de `VISIBLE_PATHS`). Accueil : Sport masqué → pas de `SportCard` ; Objectifs masqué → pas de `GoalsCard`. Un nouvel onglet optionnel s'ajoute dans `OPTIONAL_TABS`.
+
+### Partage global (`GlobalShareSection.jsx`, `lib/globalShare.js`, `supabase/global_share.sql`)
+
+- Une invitation (`global_shares`, une ligne par paire, notification `global_share_request`) ; à l'acceptation, la fonction SQL `accept_global_share` ouvre `calendar_shares` et `collection_shares` dans les deux sens. `stop_global_share` = refuser, annuler ou arrêter (un partage accepté coupe aussi l'agenda et la collection). Timeline, voyages et photos restent partagés élément par élément.
+- **Mot du jour** (`DailyMessage.jsx` sur l'accueil, table `daily_messages`) : 160 caractères, un par personne, destinataire et jour, visible seulement par le destinataire et l'auteur, modifiable / effaçable, notification `daily_message` au premier envoi. Remise à zéro : on n'affiche que `day` = aujourd'hui (relu à minuit et au retour dans l'app), les anciens sont effacés. Décors animés en CSS dans `MessageVisual.jsx` (aurore, nuit, soleil, pétales, cœurs ; classes `.dm-*`).
+- SQL pas lancé : consigne dans Paramètres, rien sur l'accueil.
 
 ## États vides (règle permanente)
 

@@ -10,7 +10,7 @@ import BottomSheet from './BottomSheet'
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
 const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/photos', '/games', '/collection', '/sport', '/kitchen']
 
-const NAV_ITEMS = [
+export const NAV_ITEMS = [
   {
     path: '/',
     label: 'Accueil',

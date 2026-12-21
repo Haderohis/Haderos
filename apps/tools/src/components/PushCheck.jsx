@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { diagnosePush, pushSupported } from '../lib/push'
 
-// Paramètres → Notifications : teste la chaîne des notifications de fin de repos (Sport)
+// Retiré de Paramètres le 2026-12-21 (« pour le moment », demande utilisateur). Gardé pour le remettre.
+// Teste la chaîne des notifications de fin de repos (Sport)
 // et dit quel maillon casse (autorisation, tables, fonction, secrets).
 export default function PushCheck() {
   const [steps, setSteps] = useState(null)

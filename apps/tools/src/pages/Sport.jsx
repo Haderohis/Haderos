@@ -930,7 +930,7 @@ export default function Sport() {
                 const precText = getPrecText(perf, set.set_number, exo.type)
                 const editing = editingSet[set.id]
                 return (
-                  <SwipeToDelete key={set.id} disabled={sessionDone} onDelete={() => handleDeleteSet(exo, set.id)}>
+                  <SwipeToDelete key={set.id} disabled onDelete={() => handleDeleteSet(exo, set.id)}>
                   <div className="flex items-center gap-1 px-4 py-[6px] bg-surface" style={{ backgroundImage: 'linear-gradient(rgb(var(--color-primary) / 0.08), rgb(var(--color-primary) / 0.08))' }}>
                     <span className="w-6 text-[14px] font-semibold text-dark shrink-0">{idx + 1}</span>
                     <div className="flex-1 flex justify-center">

@@ -337,10 +337,10 @@ function Browser({ status, onReset }) {
               <button onClick={() => setFilter(NO_FILTER)} className="h-11 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark">Retirer les filtres</button>
             </div>
           )}
-          {/* Rangées par mois de prise de vue (la plus récente en haut) */}
-          {byMonth(media.slice(0, shown)).map(g => (
-            <section key={g.key} className="flex flex-col gap-2">
-              <p className="text-[13px] font-semibold text-dark px-0.5">{g.label}</p>
+          {/* Rangées par jour de prise de vue (la plus récente en haut), comme la galerie du téléphone */}
+          {byDay(media.slice(0, shown)).map(g => (
+            <section key={g.key} data-day={g.full} className="flex flex-col gap-2">
+              <p className="text-[15px] font-semibold text-dark px-0.5 pt-1">{g.label}</p>
               <div className="grid grid-cols-3 gap-1.5">
                 {g.items.map(m => <Tile key={m.path} item={m} source={uses[appRef(m.name)]?.[0]?.kind}
                   selecting={!!sel} selected={!!sel?.has(m.path)} vanish={vanish[m.path]}
@@ -349,11 +349,9 @@ function Browser({ status, onReset }) {
               </div>
             </section>
           ))}
-          {media.length > shown && (
-            <button onClick={() => setShown(s => s + PAGE)} className="h-11 rounded-full bg-surface border border-line text-[13px] font-semibold text-dark">
-              Afficher plus ({media.length - shown})
-            </button>
-          )}
+          {/* Chargement de la suite en arrivant en bas (et pendant le glisser de la poignée) */}
+          {media.length > shown && <LoadMore onVisible={() => setShown(s => s + PAGE)} />}
+          {media.length > 24 && <FastScroller />}
         </>
       )}
 
@@ -579,20 +577,96 @@ function applyFilter(list, f, sourceOf) {
     return true
   })
 }
-const MONTH_FMT = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
-function byMonth(list) {
+const DAY_FMT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
+const DAY_YEAR_FMT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+const FULL_FMT = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+// Groupes par jour : « 5 mars » (l'année en plus si ce n'est pas cette année) ; full = « 5 mars 2026 » pour la bulle
+function byDay(list) {
   const groups = []
+  const year = String(new Date().getFullYear())
   for (const m of list) {
-    const key = takenOf(m).slice(0, 7)
+    const key = takenOf(m).slice(0, 10)
     const last = groups[groups.length - 1]
-    if (last?.key === key) last.items.push(m)
-    else {
-      const l = MONTH_FMT.format(new Date(key + '-15T12:00:00'))
-      groups.push({ key, label: l[0].toUpperCase() + l.slice(1), items: [m] })
-    }
+    if (last?.key === key) { last.items.push(m); continue }
+    const d = new Date(key + 'T12:00:00')
+    groups.push({ key, label: (key.startsWith(year) ? DAY_FMT : DAY_YEAR_FMT).format(d), full: FULL_FMT.format(d), items: [m] })
   }
   return groups
 }
+
+function LoadMore({ onVisible }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) onVisible() }, { rootMargin: '800px' })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [onVisible])
+  return <div ref={ref} className="h-px" />
+}
+
+// Poignée de défilement rapide à droite (comme la galerie du téléphone) : apparaît quand on fait défiler,
+// se glisse du doigt, et une bulle montre la date des photos en haut de l'écran.
+const TRACK_TOP = 96, TRACK_BOTTOM = 92, THUMB = 52
+function FastScroller() {
+  const [visible, setVisible] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [pos, setPos] = useState(0) // 0..1
+  const [label, setLabel] = useState('')
+  const hide = useRef(null)
+  const drag = useRef(false)
+  const raf = useRef(0)
+  const update = useCallback(() => {
+    const max = document.documentElement.scrollHeight - window.innerHeight
+    setPos(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0)
+    let cur = ''
+    for (const el of document.querySelectorAll('[data-day]')) {
+      if (el.getBoundingClientRect().top > 140) break
+      cur = el.dataset.day
+    }
+    setLabel(cur || document.querySelector('[data-day]')?.dataset.day || '')
+  }, [])
+  useEffect(() => {
+    const onScroll = () => {
+      cancelAnimationFrame(raf.current)
+      raf.current = requestAnimationFrame(update)
+      setVisible(true)
+      clearTimeout(hide.current)
+      hide.current = setTimeout(() => { if (!drag.current) setVisible(false) }, 1500)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { window.removeEventListener('scroll', onScroll); clearTimeout(hide.current); cancelAnimationFrame(raf.current) }
+  }, [update])
+  const scrollTo = (clientY) => {
+    const track = window.innerHeight - TRACK_TOP - TRACK_BOTTOM - THUMB
+    const p = Math.min(1, Math.max(0, (clientY - TRACK_TOP - THUMB / 2) / track))
+    window.scrollTo({ top: p * (document.documentElement.scrollHeight - window.innerHeight), behavior: 'instant' }) // le html a scroll-behavior: smooth
+  }
+  const onDown = (e) => {
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = true; setDragging(true); setVisible(true); clearTimeout(hide.current)
+  }
+  const onMove = (e) => { if (drag.current) scrollTo(e.clientY) }
+  const onUp = () => {
+    drag.current = false; setDragging(false)
+    hide.current = setTimeout(() => setVisible(false), 1200)
+  }
+  const top = `calc(${TRACK_TOP}px + ${pos} * (100dvh - ${TRACK_TOP + TRACK_BOTTOM + THUMB}px))`
+  return (
+    <div className={`fixed right-1.5 z-20 flex items-center gap-2 transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0 pointer-events-none'}`} style={{ top }}>
+      {label && (
+        <span className={`h-11 px-4 rounded-full bg-elevated/95 backdrop-blur border border-line text-[15px] font-semibold text-dark flex items-center whitespace-nowrap shadow-[0_10px_24px_-8px_rgb(0_0_0/0.8)] transition-all duration-200 ${dragging ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-2'}`}>{label}</span>
+      )}
+      <button aria-label="Faire défiler par date" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        className="w-10 rounded-[14px] bg-elevated/95 backdrop-blur border border-line flex flex-col items-center justify-center gap-1 text-dark shadow-[0_10px_24px_-8px_rgb(0_0_0/0.8)]"
+        style={{ ...NOMIN, height: THUMB, touchAction: 'none' }}>
+        <svg width="12" height="8" viewBox="0 0 12 8" fill="currentColor"><path d="M6 0l6 8H0z" /></svg>
+        <svg width="12" height="8" viewBox="0 0 12 8" fill="currentColor"><path d="M6 8L0 0h12z" /></svg>
+      </button>
+    </div>
+  )
+}
+
 const filterCount = (f) => (f.src !== 'all' ? 1 : 0) + (f.from || f.to ? 1 : 0)
 function FilterSheet({ value, all, sourceOf, onClose, onApply }) {
   const [f, setF] = useState(value)

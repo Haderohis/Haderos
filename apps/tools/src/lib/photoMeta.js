@@ -26,6 +26,20 @@ export async function readPhotoMeta(file) {
   }
 }
 
+// Date de prise de vue en secondes (EXIF DateTimeOriginal, sinon date du fichier) : envoyée au serveur pour que
+// le fichier garde cette date dans Nextcloud (tri et filtres par date dans l'onglet Photos). null si inconnue.
+export async function takenEpoch(file) {
+  let ms = null
+  try {
+    const exifr = (await import('exifr/dist/lite.esm.mjs')).default
+    const d = await exifr.parse(file, { ifd0: true, exif: true, gps: false, ifd1: false, interop: false, xmp: false, icc: false, iptc: false, jfif: false })
+    const t = d?.DateTimeOriginal ?? d?.CreateDate
+    if (t instanceof Date && !isNaN(t)) ms = t.getTime()
+  } catch { /* pas d'EXIF */ }
+  if (ms == null && file.lastModified > 0) ms = file.lastModified
+  return ms != null && ms > 946684800000 && ms < Date.now() + 864e5 ? Math.round(ms / 1000) : null
+}
+
 // Coordonnées → nom du lieu en français (« Temple Sensō-ji, Tokyo »), via OpenStreetMap (Nominatim).
 const geoCache = new Map()
 export async function placeName(lat, lng) {

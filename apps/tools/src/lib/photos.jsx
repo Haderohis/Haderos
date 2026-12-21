@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { takenEpoch } from './photoMeta'
 import { supabase } from './supabase'
 
 // Photos de l'app (Timeline, Voyage).
@@ -48,9 +49,9 @@ async function token() {
 }
 
 // Appel à l'API photos du serveur (JSON en réponse)
-async function api(action, { method = 'GET', body, type } = {}) {
+async function api(action, { method = 'GET', body, type, query = '' } = {}) {
   const { access_token } = await token()
-  const res = await fetch(`${API}?a=${action}`, {
+  const res = await fetch(`${API}?a=${action}${query}`, {
     method,
     headers: { Authorization: `Bearer ${access_token}`, ...(type ? { 'Content-Type': type } : {}) },
     body,
@@ -61,8 +62,9 @@ async function api(action, { method = 'GET', body, type } = {}) {
 const apiJson = (action, data) => api(action, { method: 'POST', body: JSON.stringify(data), type: 'application/json' })
 
 // Envoie une image (Blob) sur le serveur → « hd:… »
-export async function uploadToServer(blob) {
-  const { ref } = await api('upload', { method: 'POST', body: blob, type: blob.type || 'image/jpeg' })
+// mtime (secondes, optionnel) = date de prise de vue : le fichier la garde dans Nextcloud
+export async function uploadToServer(blob, mtime) {
+  const { ref } = await api('upload', { method: 'POST', body: blob, type: blob.type || 'image/jpeg', query: mtime ? `&mtime=${mtime}` : '' })
   if (!isServerPhoto(ref)) throw new Error('serveur photos')
   return ref
 }
@@ -87,10 +89,11 @@ export async function uploadPhoto(dataUrl) {
 // Si le serveur ne répond pas : version réduite (1000 px) dans Supabase, sinon en base64, pour ne rien bloquer.
 const ORIGINAL_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 export async function storePhoto(file) {
+  const mtime = await takenEpoch(file)
   if (ORIGINAL_TYPES.includes(file.type) && file.size <= 20 * 1024 * 1024) {
-    try { return await uploadToServer(file) } catch { /* repli */ }
+    try { return await uploadToServer(file, mtime) } catch { /* repli */ }
   }
-  try { return await uploadToServer(await dataUrlToBlob(await resizePhoto(file, 2048, 0.85))) } catch { /* repli */ }
+  try { return await uploadToServer(await dataUrlToBlob(await resizePhoto(file, 2048, 0.85)), mtime) } catch { /* repli */ }
   const small = await resizePhoto(file)
   try { return await uploadToSupabase(small) } catch { return small }
 }

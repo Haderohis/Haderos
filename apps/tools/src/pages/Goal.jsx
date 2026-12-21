@@ -332,12 +332,13 @@ function Stat({ label, value, accent, critical }) {
 }
 
 // Périodes du graphique de progression (demande utilisateur 2026-12-21) :
-// fenêtres calendaires (jour, semaine lun.–dim., mois, 3 mois) qu'on parcourt avec ‹ ›.
+// fenêtres calendaires (jour, semaine lun.–dim., mois) qu'on parcourt avec ‹ ›, ou Total
+// (toutes les parties, période par défaut ; a remplacé « 3 m », demande 2026-12-21).
 const CHART_RANGES = [
   { id: '1d', label: '1 j' },
   { id: '7d', label: '7 j' },
   { id: '1m', label: '1 m' },
-  { id: '3m', label: '3 m' },
+  { id: 'all', label: 'Total' },
 ]
 
 // Fenêtre [from, to[ de la période `id`, décalée de `offset` périodes (0 = la période en cours)
@@ -352,9 +353,9 @@ function chartWindow(id, offset, now = new Date()) {
     const from = new Date(d.getFullYear(), d.getMonth(), monday)
     return { from, to: new Date(from.getFullYear(), from.getMonth(), from.getDate() + 7) }
   }
-  const months = id === '3m' ? 3 : 1
-  const endMonth = d.getMonth() + 1 + offset * months
-  return { from: new Date(d.getFullYear(), endMonth - months, 1), to: new Date(d.getFullYear(), endMonth, 1) }
+  if (id === 'all') return { from: new Date(0), to: new Date(8.64e15) }
+  const endMonth = d.getMonth() + 1 + offset
+  return { from: new Date(d.getFullYear(), endMonth - 1, 1), to: new Date(d.getFullYear(), endMonth, 1) }
 }
 
 function windowLabel(id, offset, { from, to }) {
@@ -372,19 +373,16 @@ function windowLabel(id, offset, { from, to }) {
     const a = from.getMonth() === last.getMonth() ? String(from.getDate()) : dm(from)
     return `${a} – ${dm(last, sameYear ? {} : { year: 'numeric' })}`
   }
-  if (id === '1m') {
-    const s = from.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
-    return s.charAt(0).toUpperCase() + s.slice(1)
-  }
-  const m = (x) => x.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')
-  return `${m(from)} – ${m(last)} ${last.getFullYear()}`
+  if (id === 'all') return 'Depuis le début'
+  const s = from.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+  return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
 // Courbe du rang (échelle LP) partie par partie, avec repères de tier,
-// sur une période choisie (1 j / 7 j / 1 m / 3 m) qu'on peut faire défiler.
+// sur une période choisie (1 j / 7 j / 1 m, qu'on peut faire défiler, ou Total).
 function LadderChart({ list, start }) {
   const [sel, setSel] = useState(null)
-  const [rangeId, setRangeId] = useState('7d')
+  const [rangeId, setRangeId] = useState('all')
   const [offset, setOffset] = useState(0)
   useEffect(() => setSel(null), [rangeId, offset])
   const win = chartWindow(rangeId, offset)
@@ -394,7 +392,7 @@ function LadderChart({ list, start }) {
   // Point de départ de la période : dernière partie avant elle (sinon le rang de départ de l'objectif)
   const base = before.length ? before[before.length - 1].value : ladder(start)
   const ghost = shown.length && base != null ? 1 : 0
-  const canPrev = list.length > 0 && new Date(list[0].played_at) < win.from
+  const canPrev = rangeId !== 'all' && list.length > 0 && new Date(list[0].played_at) < win.from
   const canNext = offset < 0
   const gained = shown.length && base != null ? shown[shown.length - 1].value - base : null
   const pts = [...(ghost ? [base] : []), ...shown.map(g => g.value)]
@@ -445,11 +443,11 @@ function LadderChart({ list, start }) {
         ))}
       </div>
       <div className="flex items-center justify-between mt-2">
-        <button type="button" onClick={() => setOffset(o => o - 1)} disabled={!canPrev} className={arrow} style={NOMIN} aria-label="Période précédente">
+        <button type="button" onClick={() => setOffset(o => o - 1)} disabled={!canPrev} className={`${arrow} ${rangeId === 'all' ? 'invisible' : ''}`} style={NOMIN} aria-label="Période précédente">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
         <p className="text-[13px] font-semibold text-dark">{windowLabel(rangeId, offset, win)}</p>
-        <button type="button" onClick={() => setOffset(o => Math.min(0, o + 1))} disabled={!canNext} className={arrow} style={NOMIN} aria-label="Période suivante">
+        <button type="button" onClick={() => setOffset(o => Math.min(0, o + 1))} disabled={!canNext} className={`${arrow} ${rangeId === 'all' ? 'invisible' : ''}`} style={NOMIN} aria-label="Période suivante">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
         </button>
       </div>

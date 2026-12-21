@@ -39,11 +39,12 @@ function nc_old_path(string $p): string { return NC_OLD . '/' . $p; }
 function nc_lower_path(string $p): string { return '/photos-site/' . str_replace('/', '_', $p); }
 
 // Envoie une photo dans Nextcloud (si relié). true si elle y est.
-function nc_put(string $p, string $data): bool {
+function nc_put(string $p, string $data, int $mtime = 0): bool {
   $c = nc_conf();
   if (!$c) return false;
   if (!nc_mkdirs($c, dirname(nc_path($p)))) return false;
-  [$code] = nc_request($c, 'PUT', dav_url($c, nc_path($p)), ['Content-Type: application/octet-stream'], $data);
+  // X-OC-MTime : le fichier garde la date de prise de vue (tri et filtres de l'onglet Photos)
+  [$code] = nc_request($c, 'PUT', dav_url($c, nc_path($p)), array_merge(['Content-Type: application/octet-stream'], $mtime ? ["X-OC-MTime: $mtime"] : []), $data);
   return $code === 201 || $code === 204;
 }
 
@@ -162,11 +163,14 @@ if ($a === 'upload' && $method === 'POST') {
   $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
   $id = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
   $path = "$uid/$id.$ext";
+  $mt = (int) ($_GET['mtime'] ?? 0); // date de prise de vue envoyée par l'app (secondes)
+  if ($mt < 946684800 || $mt > time() + 86400) $mt = 0;
   // Nextcloud relié → la photo y va ; sinon (ou s'il ne répond pas) sur le disque du serveur
-  if (nc_put($path, $data)) out(200, ['ref' => 'hd:' . $path, 'size' => strlen($data), 'where' => 'nextcloud']);
+  if (nc_put($path, $data, $mt)) out(200, ['ref' => 'hd:' . $path, 'size' => strlen($data), 'where' => 'nextcloud']);
   $dir = photos_root() . '/' . $uid;
   if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) out(500, ['error' => 'storage']);
   if (file_put_contents(photos_root() . '/' . $path, $data, LOCK_EX) !== strlen($data)) out(500, ['error' => 'write']);
+  if ($mt) @touch(photos_root() . '/' . $path, $mt);
   out(200, ['ref' => 'hd:' . $path, 'size' => strlen($data), 'where' => 'server']);
 }
 

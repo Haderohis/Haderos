@@ -9,6 +9,7 @@ import BottomSheet from '../components/BottomSheet'
 import { displayName } from '../components/TravelParts'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
+import { takenEpoch } from '../lib/photoMeta'
 
 // Photos (onglet à part du menu). Tous les comptes : chacun son dossier dans le Nextcloud du propriétaire,
 // partage photo par photo (« Partagées avec moi »). : les photos du Nextcloud de l'utilisateur (offre o2switch),
@@ -253,7 +254,7 @@ function Browser({ status, onReset }) {
     for (const [i, f] of files.entries()) {
       const id = list[i].id
       patch(id, { state: 'send' })
-      try { await ncUpload(shownPath, f, p => patch(id, { p })); ok++; patch(id, { p: 1, state: 'done' }) }
+      try { await ncUpload(shownPath, f, p => patch(id, { p }), await takenEpoch(f)); ok++; patch(id, { p: 1, state: 'done' }) }
       catch { patch(id, { state: 'error' }) }
     }
     setUpload(u => u && { ...u, finished: true })
@@ -309,24 +310,6 @@ function Browser({ status, onReset }) {
         {quota && <QuotaBar {...quota} />}
       </section>
 
-      {/* Filtres : sous le bloc, au-dessus de la grille (demande utilisateur) */}
-      {data?.items && allMedia.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button onClick={() => setFiltersOpen(true)} style={NOMIN}
-              className={`h-8 pl-2.5 pr-3 rounded-full text-[12px] font-semibold flex items-center gap-1.5 border ${activeFilters ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-dark border-line'}`}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-              Filtres{activeFilters ? ` · ${activeFilters}` : ''}
-            </button>
-            {filterChips(filter).map(c => (
-              <span key={c.key} className="h-8 pl-3 pr-1.5 rounded-full bg-soft border border-line text-[12px] font-medium text-dark flex items-center gap-1">
-                {c.label}
-                <button onClick={() => setFilter(f => ({ ...f, ...c.clear }))} style={NOMIN} aria-label={`Retirer ${c.label}`} className="w-5 h-5 rounded-full bg-elevated flex items-center justify-center text-muted">
-                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
 
       {!data ? (
         <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 12 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
@@ -354,14 +337,18 @@ function Browser({ status, onReset }) {
               <button onClick={() => setFilter(NO_FILTER)} className="h-11 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark">Retirer les filtres</button>
             </div>
           )}
-          {media.length > 0 && (
-            <div className="grid grid-cols-3 gap-1.5">
-              {media.slice(0, shown).map(m => <Tile key={m.path} item={m} source={uses[appRef(m.name)]?.[0]?.kind}
-                selecting={!!sel} selected={!!sel?.has(m.path)} vanish={vanish[m.path]}
-                onLongPress={() => { if (!sel) setSel(new Set([m.path])); else toggle(m) }}
-                onOpen={() => sel ? toggle(m) : m.type.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
-            </div>
-          )}
+          {/* Rangées par mois de prise de vue (la plus récente en haut) */}
+          {byMonth(media.slice(0, shown)).map(g => (
+            <section key={g.key} className="flex flex-col gap-2">
+              <p className="text-[13px] font-semibold text-dark px-0.5">{g.label}</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {g.items.map(m => <Tile key={m.path} item={m} source={uses[appRef(m.name)]?.[0]?.kind}
+                  selecting={!!sel} selected={!!sel?.has(m.path)} vanish={vanish[m.path]}
+                  onLongPress={() => { if (!sel) setSel(new Set([m.path])); else toggle(m) }}
+                  onOpen={() => sel ? toggle(m) : m.type.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
+              </div>
+            </section>
+          ))}
           {media.length > shown && (
             <button onClick={() => setShown(s => s + PAGE)} className="h-11 rounded-full bg-surface border border-line text-[13px] font-semibold text-dark">
               Afficher plus ({media.length - shown})
@@ -443,7 +430,8 @@ function Browser({ status, onReset }) {
       {/* Bouton d'ajout fixé en bas, comme sur les autres pages ; pendant l'envoi, panneau animé au-dessus */}
       {!sel && <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
         {upload && <UploadTray {...upload} />}
-        <label className={`relative overflow-hidden w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${upload ? 'pointer-events-none' : ''}`}>
+        <div className="flex items-center gap-2">
+        <label className={`relative overflow-hidden flex-1 h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${upload ? 'pointer-events-none' : ''}`}>
           {upload && <span className="absolute inset-y-0 left-0 bg-aurora opacity-50 transition-[width] duration-300 ease-out" style={{ width: `${overall(upload.items) * 100}%` }} />}
           <span className="relative flex items-center gap-2">
             {upload
@@ -454,6 +442,17 @@ function Browser({ status, onReset }) {
           </span>
           <input type="file" accept="image/*,video/*" multiple className="hidden" onChange={e => { const f = [...(e.target.files ?? [])]; e.target.value = ''; onFiles(f) }} />
         </label>
+        {/* Filtres : icône seule, avec le nombre de filtres actifs */}
+        {allMedia.length > 0 && (
+          <button onClick={() => setFiltersOpen(true)} aria-label={activeFilters ? `Filtres (${activeFilters} actifs)` : 'Filtres'} style={NOMIN}
+            className={`relative w-12 h-12 shrink-0 rounded-full flex items-center justify-center border ${activeFilters ? 'bg-primary text-on-primary border-transparent' : 'bg-surface text-dark border-line'}`}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+            {activeFilters > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-aurora text-black text-[11px] font-bold flex items-center justify-center upl-pop">{activeFilters}</span>
+            )}
+          </button>
+        )}
+        </div>
       </div>}
 
       <Toast msg={msg} onDone={() => setMsg('')} />
@@ -580,24 +579,21 @@ function applyFilter(list, f, sourceOf) {
     return true
   })
 }
-const filterCount = (f) => (f.src !== 'all' ? 1 : 0) + (f.from || f.to ? 1 : 0)
-const frDay = (s) => new Date(s + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
-function periodLabel(from, to) {
-  if (from && to && from.slice(0, 4) === to.slice(0, 4) && from.endsWith('-01-01') && to.endsWith('-12-31')) return from.slice(0, 4)
-  if (from && to && from.slice(0, 7) === to.slice(0, 7) && from.endsWith('-01')) {
-    const s = new Date(from + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
-    return s[0].toUpperCase() + s.slice(1)
+const MONTH_FMT = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
+function byMonth(list) {
+  const groups = []
+  for (const m of list) {
+    const key = takenOf(m).slice(0, 7)
+    const last = groups[groups.length - 1]
+    if (last?.key === key) last.items.push(m)
+    else {
+      const l = MONTH_FMT.format(new Date(key + '-15T12:00:00'))
+      groups.push({ key, label: l[0].toUpperCase() + l.slice(1), items: [m] })
+    }
   }
-  if (from && to) return `${frDay(from)} → ${frDay(to)}`
-  return from ? `Depuis le ${frDay(from)}` : `Jusqu’au ${frDay(to)}`
+  return groups
 }
-function filterChips(f) {
-  const c = []
-  if (f.src !== 'all') c.push({ key: 'src', label: SOURCES.find(s => s[0] === f.src)[1], clear: { src: 'all' } })
-  if (f.from || f.to) c.push({ key: 'date', label: periodLabel(f.from, f.to), clear: { from: '', to: '' } })
-  return c
-}
-
+const filterCount = (f) => (f.src !== 'all' ? 1 : 0) + (f.from || f.to ? 1 : 0)
 function FilterSheet({ value, all, sourceOf, onClose, onApply }) {
   const [f, setF] = useState(value)
   const count = applyFilter(all, f, sourceOf).length

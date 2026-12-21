@@ -319,7 +319,11 @@ if ($a === 'upload' && $method === 'POST') {
   }
   $in = fopen('php://input', 'rb');
   $type = $_SERVER['CONTENT_TYPE'] ?? 'application/octet-stream';
-  [$code, , $err] = nc_request($c, 'PUT', dav_url($c, $target), ["Content-Type: $type"], $in);
+  // X-OC-MTime : le fichier garde la date de prise de vue envoyée par l'app (tri et filtres par date)
+  $mt = (int) ($_GET['mtime'] ?? 0);
+  $hdr = ["Content-Type: $type"];
+  if ($mt >= 946684800 && $mt <= time() + 86400) $hdr[] = "X-OC-MTime: $mt";
+  [$code, , $err] = nc_request($c, 'PUT', dav_url($c, $target), $hdr, $in);
   if ($code !== 201 && $code !== 204) out(502, ['error' => 'nextcloud', 'detail' => $err ?: "HTTP $code"]);
   out(200, ['path' => $target]);
 }

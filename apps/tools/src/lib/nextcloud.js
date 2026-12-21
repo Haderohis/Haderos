@@ -43,10 +43,10 @@ export async function ncList(path) {
 }
 
 // Envoi avec suivi de progression (XHR : fetch ne donne pas l'avancement de l'envoi). onProgress(0..1)
-export async function ncUpload(path, file, onProgress) {
+export async function ncUpload(path, file, onProgress, mtime) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session?.access_token) throw new NcError('auth', 401)
-  const qs = new URLSearchParams({ a: 'upload', path, name: file.name || 'photo.jpg' }).toString()
+  const qs = new URLSearchParams({ a: 'upload', path, name: file.name || 'photo.jpg', ...(mtime ? { mtime } : {}) }).toString()
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest()
     x.open('POST', `${API}?${qs}`)

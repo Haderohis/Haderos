@@ -24,6 +24,9 @@ export default {
       fontFamily: {
         sans: ['var(--font-sans)'],
       },
+      transitionTimingFunction: {
+        app: 'var(--ease-app)',
+      },
       minHeight: {
         'touch': '44px',
       },

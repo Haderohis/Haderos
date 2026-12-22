@@ -1,4 +1,6 @@
 ﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+import Pill from '../components/Pill'
+import RevealText from '../components/RevealText'
 import { useBackClose } from '../hooks/useBackClose'
 import AnimatedNumber from '../components/AnimatedNumber'
 import { scrollToTop } from '../lib/scroll'
@@ -162,7 +164,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
             </button>
-            <h1 className="flex-1 min-w-0 text-[18px] font-semibold tracking-tight text-dark truncate">{item.title}</h1>
+            <h1 className="flex-1 min-w-0 text-[18px] font-semibold tracking-tight text-dark truncate"><RevealText text={item.title} /></h1>
           </header>
 
           <div className="flex-1 overflow-y-auto">
@@ -1049,14 +1051,16 @@ export default function Collection() {
           />
 
           {/* Collection / Envies */}
-          <div className="flex p-1 rounded-full bg-surface border border-line" role="tablist">
+          <div className="relative flex p-1 rounded-full bg-surface border border-line" role="tablist">
+            <Pill className="inset-y-1 rounded-full bg-primary" />
             {['collection', 'envies'].map(mode => (
               <button
                 key={mode}
                 role="tab"
                 aria-selected={viewMode === mode}
+                data-on={viewMode === mode}
                 onClick={() => { setViewMode(mode); scrollToTop() }}
-                className={`flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${viewMode === mode ? 'bg-primary text-on-primary' : 'text-muted'}`}
+                className={`relative flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${viewMode === mode ? 'text-on-primary' : 'text-muted'}`}
               >
                 {mode === 'collection' ? 'Collection' : 'Envies'}
               </button>

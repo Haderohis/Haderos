@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useRef, useMemo } from 'react'
+import Pill from '../components/Pill'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
@@ -817,11 +818,12 @@ export default function Checklist() {
 
         {/* Switch Checklist / Worklist */}
         <div className="px-4 pt-3">
-          <div className="flex bg-soft rounded-full p-[3px] gap-[2px] h-9">
+          <div className="relative flex bg-soft rounded-full p-[3px] gap-[2px] h-9">
+            <Pill className="inset-y-[3px] rounded-full bg-primary shadow-sm" />
             {[['checklist','Checklist'],['worklist','Worklist']].map(([mode, label]) => (
-              <button key={mode} onClick={() => setViewMode(mode)}
+              <button key={mode} data-on={viewMode === mode} onClick={() => setViewMode(mode)}
                 style={{ minWidth: 0, minHeight: 0 }}
-                className={`flex-1 text-[12px] font-semibold rounded-full transition-colors ${viewMode === mode ? 'bg-primary text-on-primary shadow-sm' : 'text-muted'}`}>
+                className={`relative flex-1 text-[12px] font-semibold rounded-full transition-colors ${viewMode === mode ? 'text-on-primary' : 'text-muted'}`}>
                 {label}
               </button>
             ))}

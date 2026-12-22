@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import Pill from './Pill'
+import AnimatedNumber from './AnimatedNumber'
+import RevealText from './RevealText'
 import EmptyState from './EmptyState'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices, longDay } from './ChartKit'
 import { supabase } from '../lib/supabase'
@@ -169,19 +172,21 @@ function ProgressScreen({ history, dayNames, selectedDate, renderIcon, bodyWeigh
         <button onClick={onClose} className="w-11 h-11 rounded-full bg-surface border border-line flex items-center justify-center text-dark" aria-label="Retour">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark">Progression</h1>
+        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap overflow-hidden"><RevealText text="Progression" /></h1>
       </header>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto" data-animate-root>
         <div className="max-w-xl mx-auto px-4 pt-[92px] pb-10 flex flex-col gap-4">
-          <div className="flex p-1 rounded-full bg-surface border border-line" role="tablist" aria-label="Période">
+          <div className="relative flex p-1 rounded-full bg-surface border border-line" role="tablist" aria-label="Période">
+            <Pill className="inset-y-1 rounded-full bg-primary" />
             {RANGES.map(r => (
               <button
                 key={r.id}
                 role="tab"
                 aria-selected={r.id === rangeId}
+                data-on={r.id === rangeId}
                 onClick={() => setRangeId(r.id)}
-                className={`flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${r.id === rangeId ? 'bg-primary text-on-primary' : 'text-muted'}`}
+                className={`relative flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${r.id === rangeId ? 'text-on-primary' : 'text-muted'}`}
               >
                 {r.label}
               </button>
@@ -191,11 +196,11 @@ function ProgressScreen({ history, dayNames, selectedDate, renderIcon, bodyWeigh
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-[20px] bg-surface border border-line p-4">
               <p className="text-[11px] text-muted">Exercices suivis</p>
-              <p className="text-[24px] font-semibold tracking-tight text-dark mt-0.5">{rows.length}</p>
+              <p className="text-[24px] font-semibold tracking-tight text-dark mt-0.5"><AnimatedNumber value={rows.length} /></p>
             </div>
             <div className="rounded-[20px] bg-surface border border-line p-4">
               <p className="text-[11px] text-muted">En progression</p>
-              <p className={`text-[24px] font-semibold tracking-tight mt-0.5 ${up ? 'text-aurora' : 'text-dark'}`}>{up}</p>
+              <p className={`text-[24px] font-semibold tracking-tight mt-0.5 ${up ? 'text-aurora' : 'text-dark'}`}><AnimatedNumber value={up} /></p>
             </div>
           </div>
 
@@ -261,7 +266,7 @@ function ExerciseCard({ ex, renderIcon, bodyWeight, profile }) {
           <p className="text-[12px] text-muted">{pts.length} séance{pts.length > 1 ? 's' : ''} · record {fmt(best)} {last.unit}</p>
         </div>
         <div className="text-right shrink-0">
-          <p className="text-[20px] leading-none font-semibold tracking-tight text-dark">{fmt(last.value)}<span className="text-[12px] text-muted font-medium ml-0.5">{last.unit}</span></p>
+          <p className="text-[20px] leading-none font-semibold tracking-tight text-dark"><AnimatedNumber value={last.value} format={v => fmt(Math.round(v * 10) / 10)} /><span className="text-[12px] text-muted font-medium ml-0.5">{last.unit}</span></p>
           <p className={`text-[12px] font-medium mt-1 ${delta == null ? 'text-accent' : delta > 0 ? 'text-aurora' : delta < 0 ? 'text-[#FF5A5F]' : 'text-muted'}`}>
             {delta == null ? '–' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmt(Math.abs(delta))} ${last.unit}`}
           </p>
@@ -282,8 +287,8 @@ function ExerciseCard({ ex, renderIcon, bodyWeight, profile }) {
       )}
 
       <TipRow tip={tip} className="mt-2" hint="Touche un point pour le détail" />
-      <div className="relative h-[110px]">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-[110px] overflow-visible" aria-hidden="true">
+      <div key={`${pts[0].date}-${pts.length}`} className="relative h-[110px]">
+      <svg data-line viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-[110px] overflow-visible" aria-hidden="true">
         <defs>
           <linearGradient id={gid} x1="0" x2="1" y1="0" y2="0">
             {stops.map((c, i) => <stop key={i} offset={i / (stops.length - 1)} style={{ stopColor: c }} />)}
@@ -299,12 +304,12 @@ function ExerciseCard({ ex, renderIcon, bodyWeight, profile }) {
         {pts.length > 1 && <path d={path} fill="none" stroke={`url(#${gid})`} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
       </svg>
       {pts.map((p, i) => (
-        <span key={p.date} className={`absolute rounded-full bg-[rgb(var(--color-dark))] pointer-events-none ${i === pts.length - 1 ? 'w-[7px] h-[7px] -ml-[3.5px] -mt-[3.5px]' : 'w-[5px] h-[5px] -ml-[2.5px] -mt-[2.5px]'}`} style={{ left: `${pctOf(i)}%`, top: `${(y(p.value) / H) * 100}%` }} />
+        <span key={p.date} data-late className={`absolute rounded-full bg-[rgb(var(--color-dark))] pointer-events-none ${i === pts.length - 1 ? 'w-[7px] h-[7px] -ml-[3.5px] -mt-[3.5px]' : 'w-[5px] h-[5px] -ml-[2.5px] -mt-[2.5px]'}`} style={{ left: `${pctOf(i)}%`, top: `${(y(p.value) / H) * 100}%` }} />
       ))}
       {selP && <Marker pctX={pctOf(sel)} pctY={(y(selP.value) / H) * 100} />}
       <HitZones points={pts.map((_, i) => ({ pct: pctOf(i) }))} selected={sel} onSelect={setSel} label={(k) => `${longDay(pts[k].date)} : ${fmt(pts[k].value)} ${pts[k].unit}`} />
       </div>
-      <AxisRow labels={labels} className="mt-1" />
+      <AxisRow key={`axe-${pts[0].date}-${pts.length}`} labels={labels} className="mt-1" />
     </section>
   )
 }

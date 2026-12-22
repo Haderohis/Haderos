@@ -212,16 +212,23 @@ Demande utilisateur 2026-12-21 : seulement Profil, Onglets et Partage. **Retiré
 
 **Tous** les états vides, actuels et futurs, utilisent `<EmptyState kicker title subtitle size?>` (`src/components/EmptyState.jsx`) : en Kaizen, carte avec le fond chrome liquide (`assets/chrome-liquide.jpg`) comme « Aucun événement » du calendrier ; en Violet/Cottagecore, carte simple centrée. `size="sm"` dans les feuilles et petits panneaux. Ne pas écrire d'état vide en texte gris ou en carte maison. (Demande de l'utilisateur, 2026-12-15.)
 
-## Animations (automatiques, à ne pas refaire page par page)
+## Animations (règle permanente pour tous les écrans, présents et futurs)
 
-Demande de l'utilisateur (2026-12-15) : l'app était trop statique ; tout ce qui est ajouté doit s'animer sans travail en plus.
-- `lib/motion.js` (`installMotion()` dans `main.jsx`) : un MutationObserver anime **toute carte qui apparaît dans un `<main>`** (au chargement ou à l'ajout : nouvel exercice, nouvelle partie, nouveau repas…) : fondu + montée de 14 px, en cascade de 45 ms. Carte = classe `rounded-[16px]` à `rounded-[28px]` ou attribut `data-animate`. Exclure une zone : `data-no-animate`. Les éléments `fixed` et les squelettes `animate-pulse` ne sont pas animés. Les cartes sous l'écran restent cachées et apparaissent quand on descend jusqu'à elles (IntersectionObserver, cascade de 70 ms) : demande utilisateur, tout apparaissait d'un coup à l'ouverture. Ailleurs qu'un `<main>` : `data-animate-root`.
-- Rebond au toucher : CSS global sur `button`, `a`, `[role=button]` (propriété `scale: .97`, se combine aux `translate` Tailwind).
-- Changement de page : fondu (`PageFade` dans `App.jsx`, classe `.page-in`, opacité seulement : un `transform` casserait les éléments `fixed`).
-- Feuilles du bas : `BottomSheet` glisse depuis le bas (`.sheet-panel`) avec fond en fondu (`.sheet-scrim`).
-- Barres de progression : classe `bar-fill` sur la partie pleine → elle se remplit depuis la gauche.
-- Grands chiffres : `<AnimatedNumber value format? />` (`components/AnimatedNumber.jsx`) les fait défiler (streak, LP restants, tomes, stats de l'objectif). À utiliser pour tout nouveau grand chiffre.
-- Tout est coupé si le téléphone demande « réduire les animations ». Les animations se terminent sans laisser de `transform` (fill `backwards`).
+Direction validée par l'utilisateur le 2026-12-22 (« parfaitement ce que j'avais en tête […] garde en mémoire pour les prochains écrans »), d'après une vidéo de tableau de bord. Maquette : https://claude.ai/artifact/TKg6gZJDXNTSb6cpp6PFgr. Une seule courbe d'entrée : `--ease-app` / classe `ease-app` / `EASE_OUT` (`cubic-bezier(.165,.84,.44,1)`). Ne pas en inventer d'autres (seules les célébrations, ex. passage de rang, gardent leur rebond).
+
+**Automatique** (rien à faire) :
+- **Changement de page** (`components/PageTransition.jsx`, remplace `<Routes>` et l'ancien `ScrollToTop`) : l'ancienne page s'efface en 120 ms, puis la nouvelle entre. L'en-tête ne clignote pas. Le contenu d'une page est dans un `<main>`, sinon mettre `data-page` (Calendrier). Pas de `transform` sur la page : ça casserait les éléments `fixed`.
+- **Cartes** (`lib/motion.js`, `installMotion()` dans `main.jsx`, MutationObserver) : toute carte qui apparaît dans un `<main>` ou `[data-animate-root]` arrive (420 ms, 10 px, cascade 60 ms) puis ses blocs se remplissent (380 ms, tous les 45 ms, 8 max). Carte = classe `rounded-[16px]` à `rounded-[28px]` ou `data-animate`. Exclure : `data-no-animate`. Sous l'écran, elles attendent qu'on descende jusqu'à elles (demande utilisateur).
+- Rebond au toucher et changement de couleur (200 ms) sur `button`, `a`, `[role=button]` ; menu (420 ms, lignes en cascade) ; `BottomSheet` (420 ms).
+
+**À utiliser dans un nouvel écran** :
+- **Écran plein écran hors `<main>`** : `data-animate-root` sur la zone qui défile.
+- **Titre** (`h1` d'en-tête, bonjour) : `<RevealText text wrap? />` dans un parent `overflow-hidden`, lettre par lettre (480 ms, 28 ms par lettre). `AppHeader` le fait déjà.
+- **Onglets, sélecteurs, listes de menu** : `<Pill>` en premier enfant du conteneur `relative` ; boutons enfants directs, `relative`, avec `data-on={actif}` et sans fond actif à eux. La pastille s'étire (bord avant 360 ms, bord arrière 550 ms). `SegmentedControl` l'a déjà. Les filtres en puces séparées changent seulement de couleur.
+- **Graphiques** : `data-vbar` sur chaque barre (550 ms, étalées sur 260 ms), `data-line` sur le `<svg>` d'une courbe (800 ms), `data-cell={rang}` sur les cases d'une grille (30 ms par rang), `data-late` sur légendes et points (arrivent en dernier, `AxisRow` l'a déjà). Mettre une `key` qui change avec la période sur la zone du graphique : c'est ce qui le rejoue.
+- **Grands chiffres** : `<AnimatedNumber value format? />` (700 ms, avance avec les barres, part quand il arrive à l'écran ; `format` peut renvoyer du JSX). Barres de progression : classe `bar-fill`.
+
+Tout est coupé si le téléphone demande « réduire les animations » (`reducedMotion()`). Rien ne reste sur l'élément à la fin. Piège : `el.animate([frame])` avec une seule image la prend comme ARRIVÉE ; mettre `offset: 0` pour un départ.
 
 ## Bouton retour du téléphone (`hooks/useBackClose.js`)
 

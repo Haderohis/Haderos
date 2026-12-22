@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import Pill from '../components/Pill'
 import EmptyState from '../components/EmptyState'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
@@ -90,12 +91,14 @@ function isMissingTable(error) {
 
 function Segmented({ value, onChange, options, small }) {
   return (
-    <div className="flex p-1 rounded-full bg-surface border border-line">
+    <div className="relative flex p-1 rounded-full bg-surface border border-line">
+      <Pill className="inset-y-1 rounded-full bg-primary" />
       {options.map(o => (
         <button
           key={o.key}
+          data-on={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`flex-1 rounded-full ${small ? 'h-8 text-[12px]' : 'h-9 text-[13px]'} font-semibold transition-colors ${value === o.key ? 'bg-primary text-on-primary' : 'text-muted'}`}
+          className={`relative flex-1 rounded-full ${small ? 'h-8 text-[12px]' : 'h-9 text-[13px]'} font-semibold transition-colors ${value === o.key ? 'text-on-primary' : 'text-muted'}`}
           style={{ minWidth: 0, minHeight: 0 }}
         >
           {o.label}

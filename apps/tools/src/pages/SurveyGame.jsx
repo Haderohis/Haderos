@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import RevealText from '../components/RevealText'
 import { useNavigate } from 'react-router-dom'
 import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
@@ -66,7 +67,7 @@ export default function SurveyGame() {
         <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/games'))} className="w-11 h-11 rounded-full bg-surface border border-line flex items-center justify-center text-dark" aria-label="Retour">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark">Le Grand Sondage</h1>
+        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap overflow-hidden"><RevealText text="Le Grand Sondage" /></h1>
         {game && (
           <button onClick={quit} style={NOMIN} className="ml-auto h-9 px-3 rounded-full bg-surface border border-line text-[12px] font-semibold text-muted">Quitter</button>
         )}

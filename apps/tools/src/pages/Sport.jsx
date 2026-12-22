@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useRef } from 'react'
+import Pill from '../components/Pill'
 import EmptyState from '../components/EmptyState'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
@@ -1246,13 +1247,14 @@ export default function Sport() {
           />
 
           {/* Toggle muscu / cardio (seulement pour un nouvel exercice) */}
-          <div className={`flex p-1 rounded-full bg-soft border border-line gap-1 ${allExercises.some(e => e.name === newExerciseName) ? 'hidden' : ''}`}>
+          <div className={`relative flex p-1 rounded-full bg-soft border border-line gap-1 ${allExercises.some(e => e.name === newExerciseName) ? 'hidden' : ''}`}>
+            <Pill className="inset-y-1 rounded-full bg-surface border border-line-strong" />
             {[
               ['strength', 'Musculation', 'biceps'],
               ['cardio', 'Cardio', 'cardio'],
             ].map(([val, label, fig]) => (
-              <button key={val} onClick={() => setNewExerciseType(val)}
-                className={`flex-1 h-11 rounded-full text-[13px] font-semibold transition-colors flex items-center justify-center gap-2 ${newExerciseType === val ? 'bg-surface text-dark border border-line-strong' : 'text-muted border border-transparent'}`}>
+              <button key={val} data-on={newExerciseType === val} onClick={() => setNewExerciseType(val)}
+                className={`relative flex-1 h-11 rounded-full text-[13px] font-semibold transition-colors flex items-center justify-center gap-2 ${newExerciseType === val ? 'text-dark' : 'text-muted'}`}>
                 <MuscleFigure muscle={fig} size={26} />
                 {label}
               </button>

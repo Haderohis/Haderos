@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import Pill from './Pill'
 import BottomSheet from './BottomSheet'
 import { BODY_PARTS, LEVELS, SEXES, generateSession, loadSportProfile, saveSportProfile } from '../lib/strengthStandards'
 
@@ -123,10 +124,11 @@ function Segmented({ label, options, value, onChange }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</span>
-      <div className="flex p-1 rounded-full bg-soft" role="radiogroup" aria-label={label}>
+      <div className="relative flex p-1 rounded-full bg-soft" role="radiogroup" aria-label={label}>
+        <Pill className="inset-y-1 rounded-full bg-primary" />
         {options.map(o => (
-          <button key={o.id} role="radio" aria-checked={o.id === value} onClick={() => onChange(o.id)}
-            className={`flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${o.id === value ? 'bg-primary text-on-primary' : 'text-muted'}`}
+          <button key={o.id} role="radio" aria-checked={o.id === value} data-on={o.id === value} onClick={() => onChange(o.id)}
+            className={`relative flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${o.id === value ? 'text-on-primary' : 'text-muted'}`}
             style={{ minHeight: 0 }}>
             {o.label}
           </button>

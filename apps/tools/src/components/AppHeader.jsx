@@ -1,4 +1,5 @@
 ﻿import { useState } from 'react'
+import RevealText from './RevealText'
 import { useAuth } from '../hooks/useAuth'
 import { useNotifications } from '../hooks/useNotifications'
 import Drawer from './Drawer'
@@ -23,7 +24,7 @@ export default function AppHeader({ title, titleExtra, right }) {
         </button>
         {typeof title === 'string' ? (
           <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-2">
-            <h1 className="text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap">{title}</h1>
+            <h1 className="text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap overflow-hidden"><RevealText text={title} /></h1>
             {titleExtra}
           </div>
         ) : (

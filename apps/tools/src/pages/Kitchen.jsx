@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import ContentSwap from '../components/ContentSwap'
 import Pill from '../components/Pill'
 import EmptyState from '../components/EmptyState'
 import AppHeader from '../components/AppHeader'
@@ -111,13 +112,15 @@ function Segmented({ value, onChange, options, small }) {
 
 function UnitChips({ value, onChange }) {
   return (
-    <div className="flex gap-1.5">
+    <div className="relative flex gap-1.5">
+      <Pill axis="xy" className="rounded-full bg-primary" />
       {UNITS.map(u => (
         <button
           key={u}
           type="button"
+          data-on={value === u}
           onClick={() => onChange(u)}
-          className={`h-8 px-3 rounded-full text-[12px] font-semibold border ${value === u ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-muted border-line'}`}
+          className={`relative h-8 px-3 rounded-full text-[12px] font-semibold border ${value === u ? 'text-on-primary border-transparent' : 'bg-soft text-muted border-line'}`}
           style={{ minWidth: 0, minHeight: 0 }}
         >
           {u}
@@ -916,6 +919,7 @@ export default function Kitchen() {
             </div>
           )}
 
+          <ContentSwap id={tab} className="flex flex-col gap-4">
           {missing ? (
             <EmptyState
               kicker="Configuration"
@@ -936,6 +940,7 @@ export default function Kitchen() {
           ) : (
             <MealsTab meals={meals} onOpen={m => setSheet({ kind: 'meal-detail', data: m })} />
           )}
+          </ContentSwap>
         </div>
       </main>
 

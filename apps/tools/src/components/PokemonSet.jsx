@@ -1,4 +1,5 @@
 import { ICON_SCALE } from './GameLogo'
+import ContentSwap from './ContentSwap'
 import Pill from './Pill'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -163,6 +164,7 @@ export default function PokemonMasterSet({ goal, onGoalChange, onDeleted }) {
         ))}
       </div>
 
+      <ContentSwap id={tab} className="flex flex-col gap-4">
       {!data ? (
         <div className="h-[320px] rounded-[24px] bg-surface border border-line animate-pulse" />
       ) : tab === 'binder' ? (
@@ -172,6 +174,7 @@ export default function PokemonMasterSet({ goal, onGoalChange, onDeleted }) {
           onRate={(r) => update(c => ({ ...c, jpy_rate: r }))}
           onSlot={setSlot} onOpen={setOpen} />
       )}
+      </ContentSwap>
 
       {open != null && data && (
         <SlotSheet dex={open} data={data} slot={slots[open] ?? {}} rate={rate}
@@ -222,14 +225,16 @@ function Binder({ data, slots, onOpen }) {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))" className="shrink-0"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Nom ou numéro" className="flex-1 min-w-0 bg-transparent text-[14px] text-dark placeholder:text-accent outline-none" />
         </div>
-        <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+        <div className="relative flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          <Pill axis="xy" className="rounded-full bg-primary" />
           {FILTERS.map(([k, l]) => (
-            <button key={k} onClick={() => setFilter(k)} style={NOMIN}
-              className={`shrink-0 h-8 px-3 rounded-full text-[12px] font-semibold border ${filter === k ? 'bg-primary text-on-primary border-transparent' : 'bg-elevated text-muted border-line-strong'}`}>{l}</button>
+            <button key={k} data-on={filter === k} onClick={() => setFilter(k)} style={NOMIN}
+              className={`relative shrink-0 h-8 px-3 rounded-full text-[12px] font-semibold border ${filter === k ? 'text-on-primary border-transparent' : 'bg-elevated text-muted border-line-strong'}`}>{l}</button>
           ))}
         </div>
       </div>
 
+      <ContentSwap id={filter} className="flex flex-col gap-4">
       {list.length === 0 ? (
         <EmptyState kicker="Classeur" title="Aucune case" subtitle={query ? 'Aucun Pokémon ne correspond.' : 'Rien dans ce filtre pour le moment.'} />
       ) : paged ? (
@@ -237,7 +242,7 @@ function Binder({ data, slots, onOpen }) {
           <section key={i} className="rounded-[24px] bg-surface border border-line p-3" style={{ contentVisibility: 'auto', containIntrinsicSize: '0 560px' }}>
             <p className="text-[11px] text-muted mb-2 px-1">Page {i + 1} · {dexLabel(pg[0])} – {dexLabel(pg[pg.length - 1])}</p>
             <div className="grid grid-cols-4 gap-2">
-              {pg.map(dex => <Slot key={dex} dex={dex} data={data} slot={slots[dex]} onOpen={onOpen} />)}
+              {pg.map((dex, k) => <Slot key={dex} rank={k} dex={dex} data={data} slot={slots[dex]} onOpen={onOpen} />)}
             </div>
           </section>
         ))
@@ -245,10 +250,11 @@ function Binder({ data, slots, onOpen }) {
         <section className="rounded-[24px] bg-surface border border-line p-3">
           <p className="text-[11px] text-muted mb-2 px-1">{list.length} case{list.length > 1 ? 's' : ''}</p>
           <div className="grid grid-cols-4 gap-2">
-            {list.map(dex => <Slot key={dex} dex={dex} data={data} slot={slots[dex]} onOpen={onOpen} />)}
+            {list.map((dex, k) => <Slot key={dex} rank={k} dex={dex} data={data} slot={slots[dex]} onOpen={onOpen} />)}
           </div>
         </section>
       )}
+      </ContentSwap>
     </>
   )
 }
@@ -273,12 +279,13 @@ function RarityBadge({ r, className = '' }) {
   return <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold tracking-wide ${style} ${className}`}>{RARITY_LABEL[r] ?? r}</span>
 }
 
-function Slot({ dex, data, slot, onOpen }) {
+// rank : place dans la page, pour la cascade en diagonale (les 6 premières rangées seulement)
+function Slot({ dex, rank, data, slot, onOpen }) {
   const card = slotCard(slot, data)
   const hasAr = !!data.byDex[dex]
   const name = data.names[dex] ?? dexLabel(dex)
   return (
-    <button onClick={() => onOpen(dex)} className="flex flex-col gap-1 min-w-0 text-left" style={NOMIN} aria-label={`${dexLabel(dex)} ${name}`}>
+    <button data-cell={rank < 24 ? (rank % 4) + Math.floor(rank / 4) : undefined} onClick={() => onOpen(dex)} className="flex flex-col gap-1 min-w-0 text-left" style={NOMIN} aria-label={`${dexLabel(dex)} ${name}`}>
       <div className={`relative w-full aspect-[63/88] rounded-[8px] overflow-hidden ${card ? 'border border-line' : 'border border-dashed border-line-strong'} ${!card && !hasAr ? 'opacity-40' : ''}`}>
         {card ? (
           <CardFace card={card} name={name} dim={!slot.owned} />
@@ -340,10 +347,11 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
         <>
           <p className="text-[12px] text-muted -mb-1">Choisis la carte à mettre dans le classeur</p>
           {(kinds.length > 1 || !othersLoaded) && (
-            <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-1 px-1">
+            <div className="relative flex gap-2 overflow-x-auto [scrollbar-width:none] -mx-1 px-1">
+              <Pill axis="xy" className="rounded-full bg-primary" />
               {['all', ...['SAR', 'AR', 'CHR', 'V', 'FR'].filter(k => kinds.includes(k))].map(k => (
-                <button key={k} onClick={() => setKind(k)} style={NOMIN}
-                  className={`h-8 px-3.5 shrink-0 rounded-full text-[12px] font-semibold whitespace-nowrap ${kind === k ? 'bg-primary text-on-primary' : 'bg-soft text-muted'}`}>
+                <button key={k} data-on={kind === k} onClick={() => setKind(k)} style={NOMIN}
+                  className={`relative h-8 px-3.5 shrink-0 rounded-full text-[12px] font-semibold whitespace-nowrap ${kind === k ? 'text-on-primary' : 'bg-soft text-muted'}`}>
                   {k === 'all' ? `Toutes · ${all.length}` : `${RARITY_LABEL[k]} · ${all.filter(c => c.r === k).length}`}
                 </button>
               ))}
@@ -355,7 +363,7 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
               )}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
+          <ContentSwap id={kind} className="grid grid-cols-2 gap-3">
             {options.map(c => {
               const on = card === c.id
               const pr = prices[c.id]
@@ -378,7 +386,7 @@ function SlotSheet({ dex, data, slot, rate, onClose, onSave }) {
                 </button>
               )
             })}
-          </div>
+          </ContentSwap>
         </>
       )}
 

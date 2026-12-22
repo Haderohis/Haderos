@@ -1,9 +1,11 @@
-﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import ContentSwap from '../components/ContentSwap'
 import Pill from '../components/Pill'
 import RevealText from '../components/RevealText'
 import { useBackClose } from '../hooks/useBackClose'
 import AnimatedNumber from '../components/AnimatedNumber'
 import { scrollToTop } from '../lib/scroll'
+import { PAGE_EXIT, reducedMotion } from '../lib/motion'
 import EmptyState from '../components/EmptyState'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
@@ -175,7 +177,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
                 <div className="flex-1 min-w-0">
                   <p className="text-[12px] text-muted">{ongoing ? 'En cours' : 'Terminée'}</p>
                   <p className="text-[34px] leading-none font-semibold tracking-tight text-dark mt-1">
-                    {ownedCount}<span className="text-[16px] text-muted font-medium ml-1">/ {displayMax} tome{displayMax > 1 ? 's' : ''}</span>
+                    <AnimatedNumber value={ownedCount} /><span className="text-[16px] text-muted font-medium ml-1">/ {displayMax} tome{displayMax > 1 ? 's' : ''}</span>
                   </p>
                   <div className="h-1.5 rounded-full bg-soft overflow-hidden mt-3">
                     <div className="bar-fill h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
@@ -194,6 +196,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
                   {Array.from({ length: displayMax }, (_, i) => i + 1).map(n => (
                     <button
                       key={n}
+                      data-cell={Math.min(Math.floor((n - 1) / 6) + ((n - 1) % 6), 8)}
                       onClick={() => toggleVolume(n)}
                       aria-pressed={myOwned.includes(n)}
                       className={`h-11 flex items-center justify-center rounded-[12px] text-[15px] font-semibold transition-colors ${chipStyle(n)}`}
@@ -743,11 +746,24 @@ function ShareSheet({ onClose }) {
 // ─── CategoryDropdown ─────────────────────────────────────────────────────────
 function CategoryDropdown({ value, onChange }) {
   const [open, setOpen] = useState(false)
+  const menu = useRef(null)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  // Le menu s'efface comme une page ; après un choix, il attend que la pastille ait rejoint la ligne
+  const close = (wait = 0) => {
+    clearTimeout(timer.current)
+    if (reducedMotion()) { setOpen(false); return }
+    timer.current = setTimeout(() => {
+      menu.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: PAGE_EXIT, easing: 'ease-in', fill: 'forwards' })
+      timer.current = setTimeout(() => setOpen(false), PAGE_EXIT)
+    }, wait)
+  }
 
   return (
     <div className="relative">
       <button
-        onClick={() => setOpen(o => !o)}
+        onClick={() => (open ? close() : setOpen(true))}
         className="flex items-center justify-between gap-1 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]"
       >
         <span className="text-[14px] font-medium text-dark">{value}</span>
@@ -757,13 +773,15 @@ function CategoryDropdown({ value, onChange }) {
         </svg>
       </button>
       {open && (
-        <div className="absolute top-[calc(100%+6px)] right-0 min-w-[160px] z-20 bg-elevated backdrop-blur-md border border-line rounded-[16px] shadow-lg overflow-hidden">
+        <div ref={menu} className="absolute top-[calc(100%+6px)] right-0 min-w-[160px] z-20 bg-elevated backdrop-blur-md border border-line rounded-[16px] shadow-lg overflow-hidden">
+          <Pill axis="y" className="bg-soft" />
           {CATEGORIES.map(cat => (
             <button
               key={cat}
-              onClick={() => { onChange(cat); setOpen(false) }}
-              className={`flex items-center justify-between w-full px-4 h-11 text-[14px] font-medium ${
-                cat === value ? 'text-primary bg-soft' : 'text-dark'
+              data-on={cat === value}
+              onClick={() => { onChange(cat); close(260) }}
+              className={`relative flex items-center justify-between w-full px-4 h-11 text-[14px] font-medium ${
+                cat === value ? 'text-primary' : 'text-dark'
               }`}
             >
               {cat}
@@ -1083,6 +1101,7 @@ export default function Collection() {
             <CategoryDropdown value={category} onChange={setCategory} />
           </div>
 
+          <ContentSwap id={`${viewMode}|${category}`}>
           {viewMode === 'collection' ? (
             loading ? (
               <div className="h-[120px] rounded-[24px] bg-surface border border-line animate-pulse" />
@@ -1112,6 +1131,7 @@ export default function Collection() {
               </div>
             )
           )}
+          </ContentSwap>
         </div>
       </main>
 

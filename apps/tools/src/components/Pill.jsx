@@ -8,7 +8,7 @@ import { EASE_IN_OUT, EASE_OUT, reducedMotion } from '../lib/motion'
 //     {options.map(o => <button data-on={o.id === value} className="relative …">…</button>)}
 //   </div>
 // Les boutons sont des enfants directs, en `relative` (au-dessus de la pastille), sans fond actif à eux.
-// axis="y" : liste verticale. remember="clé" : le mouvement continue si la barre est recréée par un
+// axis="y" : liste verticale. axis="xy" : puces sur plusieurs lignes (la pastille prend aussi leur hauteur). remember="clé" : le mouvement continue si la barre est recréée par un
 // changement de page (onglets de l'Agenda).
 const LEAD = 360
 const TRAIL = 550
@@ -30,7 +30,12 @@ export default function Pill({ axis = 'x', remember, className = '' }) {
     const to = axis === 'y'
       ? [item.offsetTop, box.clientHeight - item.offsetTop - item.offsetHeight]
       : [item.offsetLeft, box.clientWidth - item.offsetLeft - item.offsetWidth]
-    const same = (a, b) => a && Math.abs(a[0] - b[0]) < 0.5 && Math.abs(a[1] - b[1]) < 0.5
+    if (axis === 'xy') {
+      names.push('top')
+      to.push(item.offsetTop)
+      pill.style.height = `${item.offsetHeight}px`
+    }
+    const same = (a, b) => a && a.every((v, i) => Math.abs(v - b[i]) < 0.5)
     const prev = pos.current
     if (same(prev, to)) return
     pos.current = to
@@ -49,7 +54,7 @@ export default function Pill({ axis = 'x', remember, className = '' }) {
     if (!animate || !start || reducedMotion() || !pill.animate) return
     const forward = to[0] > start[0]
     names.forEach((n, i) => {
-      const lead = forward ? i === 1 : i === 0
+      const lead = i === 2 || (forward ? i === 1 : i === 0) // changement de ligne : avec le bord avant
       const a = pill.animate(
         [{ [n]: `${start[i]}px` }, { [n]: `${to[i]}px` }],
         { duration: lead ? LEAD : TRAIL, easing: lead ? EASE_OUT : EASE_IN_OUT },

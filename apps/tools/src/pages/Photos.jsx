@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import ContentSwap from '../components/ContentSwap'
 import Pill from '../components/Pill'
 import AppHeader from '../components/AppHeader'
 import EmptyState from '../components/EmptyState'
@@ -82,7 +83,9 @@ export default function Photos() {
                     className={`relative rounded-full ${tab === k ? 'text-on-primary' : 'text-muted'}`}>{l}</button>
                 ))}
               </div>
-              {tab === 'mine' ? <Browser status={status} onReset={loadStatus} /> : <SharedView />}
+              <ContentSwap id={tab} className="flex flex-col gap-4">
+                {tab === 'mine' ? <Browser status={status} onReset={loadStatus} /> : <SharedView />}
+              </ContentSwap>
             </>
           )}
         </div>
@@ -312,7 +315,7 @@ function Browser({ status, onReset }) {
         {quota && <QuotaBar {...quota} />}
       </section>
 
-
+      <ContentSwap id={`${path}|${filter.src}|${filter.from}|${filter.to}`} className="flex flex-col gap-4">
       {!data ? (
         <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 12 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
       ) : data.error ? (
@@ -340,11 +343,11 @@ function Browser({ status, onReset }) {
             </div>
           )}
           {/* Rangées par jour de prise de vue (la plus récente en haut), comme la galerie du téléphone */}
-          {byDay(media.slice(0, shown)).map(g => (
+          {ranked(byDay(media.slice(0, shown))).map(g => (
             <section key={g.key} data-day={g.full} className="flex flex-col gap-2">
-              <p className="text-[15px] font-semibold text-dark px-0.5 pt-1">{g.label}</p>
+              <p data-animate className="text-[15px] font-semibold text-dark px-0.5 pt-1">{g.label}</p>
               <div className="grid grid-cols-3 gap-1.5">
-                {g.items.map(m => <Tile key={m.path} item={m} source={uses[appRef(m.name)]?.[0]?.kind}
+                {g.items.map((m, i) => <Tile key={m.path} rank={g.start + i} item={m} source={uses[appRef(m.name)]?.[0]?.kind}
                   selecting={!!sel} selected={!!sel?.has(m.path)} vanish={vanish[m.path]}
                   onLongPress={() => { if (!sel) setSel(new Set([m.path])); else toggle(m) }}
                   onOpen={() => sel ? toggle(m) : m.type.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
@@ -356,6 +359,7 @@ function Browser({ status, onReset }) {
           {media.length > 24 && <FastScroller />}
         </>
       )}
+      </ContentSwap>
 
       {sharing && <ShareSheet items={Array.isArray(sharing) ? sharing : [sharing]} onClose={() => setSharing(null)}
         onSaved={(shares, text) => {
@@ -486,9 +490,11 @@ function QuotaBar({ mine = 0, others = 0, used = 0, available }) {
   const warn = !unlimited && pct(used) > 90
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="h-2 rounded-full bg-elevated overflow-hidden flex">
+      <div className="h-2 rounded-full bg-elevated overflow-hidden">
+        <div className="bar-fill h-full flex">
         {mine > 0 && <div className={`h-full ${warn ? '' : 'bg-aurora'}`} style={{ width: `${Math.max(pct(mine), 1.5)}%`, ...(warn ? { background: '#FF6B5E' } : {}) }} />}
         {others > 0 && <div className="h-full" style={{ width: `${Math.max(pct(others), 1.5)}%`, background: '#5A5A66' }} />}
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
         <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full bg-aurora" />Moi <span className="text-dark font-semibold">{fmtBytes(mine)}</span></span>
@@ -594,6 +600,12 @@ function byDay(list) {
     groups.push({ key, label: (key.startsWith(year) ? DAY_FMT : DAY_YEAR_FMT).format(d), full: FULL_FMT.format(d), items: [m] })
   }
   return groups
+}
+
+// Rang de la première photo de chaque groupe, pour que la cascade continue d'un groupe à l'autre
+function ranked(groups) {
+  let start = 0
+  return groups.map(g => { const r = { ...g, start }; start += g.items.length; return r })
 }
 
 function LoadMore({ onVisible }) {
@@ -703,12 +715,13 @@ function FilterSheet({ value, all, sourceOf, onClose, onApply }) {
         </div>
         <div className="flex flex-col gap-2">
           <p className="text-[12px] font-semibold text-muted">Date de prise de vue</p>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="relative flex flex-wrap gap-1.5">
+            <Pill axis="xy" className="rounded-full bg-primary" />
             {quick.map(q => {
               const on = f.from === q.from && f.to === q.to
               return (
-                <button key={q.label} onClick={() => setF(x => ({ ...x, from: q.from, to: q.to }))} style={NOMIN}
-                  className={`h-8 px-3 rounded-full text-[12px] font-semibold border ${on ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-dark border-line'}`}>{q.label}</button>
+                <button key={q.label} data-on={on} onClick={() => setF(x => ({ ...x, from: q.from, to: q.to }))} style={NOMIN}
+                  className={`relative h-8 px-3 rounded-full text-[12px] font-semibold border ${on ? 'text-on-primary border-transparent' : 'bg-soft text-dark border-line'}`}>{q.label}</button>
               )
             })}
           </div>
@@ -739,8 +752,11 @@ const SOURCE_ICON = {
 }
 SOURCE_ICON.item = SOURCE_ICON.trip
 
+// Rang des photos animées à l'ouverture (l'écran en montre une quinzaine) ; les suivantes sont déjà là
+const CASCADE = 18
+
 // Appui long = passer en sélection (comme la galerie Android) ; en sélection, une touche coche/décoche
-function Tile({ item, source, onOpen, onLongPress, selecting, selected, vanish }) {
+function Tile({ item, rank, source, onOpen, onLongPress, selecting, selected, vanish }) {
   const [failed, setFailed] = useState(false)
   const video = item.type.startsWith('video/')
   const press = useRef(null)
@@ -753,7 +769,7 @@ function Tile({ item, source, onOpen, onLongPress, selecting, selected, vanish }
   const move = (e) => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) clearTimeout(p.t) }
   const end = () => clearTimeout(press.current?.t)
   return (
-    <button onClick={() => { if (press.current?.long) { press.current = null; return } onOpen() }}
+    <button data-cell={rank < CASCADE ? rank : undefined} onClick={() => { if (press.current?.long) { press.current = null; return } onOpen() }}
       onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onPointerLeave={end}
       onContextMenu={e => onLongPress && e.preventDefault()}
       style={{ ...NOMIN, WebkitTouchCallout: 'none', userSelect: 'none' }}
@@ -899,11 +915,11 @@ function SharedView() {
   return (
     <>
       <Toast msg={msg} onDone={() => setMsg('')} />
-      {groups.map(g => (
+      {ranked(groups).map(g => (
         <section key={g.from} className="flex flex-col gap-2">
-          <p className="text-[13px] font-semibold text-dark">De {displayName(people[g.from])}</p>
+          <p data-animate className="text-[13px] font-semibold text-dark">De {displayName(people[g.from])}</p>
           <div className="grid grid-cols-3 gap-1.5">
-            {g.items.map(m => <Tile key={m.id} item={m} onOpen={() => m.type?.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
+            {g.items.map((m, i) => <Tile key={m.id} rank={g.start + i} item={m} onOpen={() => m.type?.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
           </div>
         </section>
       ))}

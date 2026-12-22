@@ -102,12 +102,24 @@ export async function fetchDailyMessages(userId) {
   return { received: data.filter(m => m.to_id === userId), sent: data.filter(m => m.from_id === userId) }
 }
 
+/** → { error } ou { push } : push = promesse du résultat de la notification, null pour une simple modification. */
 export async function sendDailyMessage({ userId, myName, toId, body, visual, isNew }) {
-  const { error } = await supabase.from('daily_messages').upsert(
+  const { data, error } = await supabase.from('daily_messages').upsert(
     { from_id: userId, to_id: toId, day: toDateStr(new Date()), body, visual },
-    { onConflict: 'from_id,to_id,day' })
-  if (!error && isNew) await notify(toId, 'daily_message', `${myName} t’a laissé un mot sur ton accueil.`)
-  return error
+    { onConflict: 'from_id,to_id,day' }).select('id').single()
+  if (error) return { error }
+  if (!isNew) return { push: null }
+  await notify(toId, 'daily_message', `${myName} t’a laissé un mot sur ton accueil.`)
+  return { push: pushDailyMessage(data.id) }
+}
+
+/** Notification sur le téléphone du destinataire → 'sent' | 'no_device' | 'failed' (le mot, lui, est déjà envoyé). */
+async function pushDailyMessage(messageId) {
+  try {
+    const { data, error } = await supabase.functions.invoke('daily-message', { body: { message_id: messageId } })
+    if (error || data?.error) { console.warn('daily-message', data?.error ?? error); return 'failed' }
+    return data.sent > 0 ? 'sent' : data.devices > 0 ? 'failed' : 'no_device'
+  } catch { return 'failed' }
 }
 
 export async function deleteDailyMessage(id) {

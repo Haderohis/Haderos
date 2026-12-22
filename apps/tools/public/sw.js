@@ -58,6 +58,7 @@ self.addEventListener('fetch', (event) => {
 })
 
 // Notifications push : payload JSON { title, body, url, tag, kind }
+// kind 'message' (mot du jour) : prévient aussi l'app ouverte.
 // kind 'rest' (fin du minuteur de repos) : si l'app est déjà à l'écran, elle bipe elle-même → pas de notification.
 self.addEventListener('push', (event) => {
   let data = {}
@@ -67,6 +68,10 @@ self.addEventListener('push', (event) => {
       const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       const visible = list.filter((c) => c.visibilityState === 'visible')
       if (visible.length) { visible.forEach((c) => c.postMessage({ type: 'rest-done' })); return }
+    }
+    if (data.kind === 'message') { // mot du jour : l'accueil déjà ouvert se met à jour
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      list.forEach((c) => c.postMessage({ type: 'daily-message' }))
     }
     await self.registration.showNotification(data.title || 'HadeTools', {
       body: data.body || '',

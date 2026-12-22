@@ -1,4 +1,5 @@
-﻿import { useRef } from 'react'
+import Pill from './Pill'
+import { useRef } from 'react'
 
 export function FieldLabel({ children, required }) {
   return (
@@ -71,13 +72,15 @@ export function SegmentedControl({ label, options, value, onChange }) {
   return (
     <div className="flex flex-col gap-1">
       {label && <FieldLabel>{label}</FieldLabel>}
-      <div className="flex bg-soft rounded-full h-12 p-1 gap-1">
+      <div className="relative flex bg-soft rounded-full h-12 p-1 gap-1">
+        <Pill className="inset-y-1 rounded-full bg-primary" />
         {options.map(opt => (
           <button
             key={opt.value}
+            data-on={value === opt.value}
             onClick={() => onChange(opt.value)}
-            className={`flex-1 rounded-full text-[13px] font-semibold transition-colors ${
-              value === opt.value ? 'bg-primary text-on-primary' : 'text-muted'
+            className={`relative flex-1 rounded-full text-[13px] font-semibold transition-colors ${
+              value === opt.value ? 'text-on-primary' : 'text-muted'
             }`}
           >
             {opt.label}

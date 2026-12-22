@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import Pill from './Pill'
+import RevealText from './RevealText'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { addDays, fmtDuration, fmtTime, fmtKg, sleepTone, avg } from '../lib/health'
+import AnimatedNumber from './AnimatedNumber'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices, longDay } from './ChartKit'
 
 // Écran récap plein écran pour le sommeil ou le poids :
@@ -68,22 +71,24 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm }) 
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark">
-          {kind === 'sleep' ? 'Sommeil' : 'Poids'}
+        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap overflow-hidden">
+          <RevealText text={kind === 'sleep' ? 'Sommeil' : 'Poids'} />
         </h1>
       </header>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto" data-animate-root>
         <div className="max-w-xl mx-auto px-4 pt-[92px] pb-10 flex flex-col gap-4">
-          <div className="flex p-1 rounded-full bg-surface border border-line" role="tablist" aria-label="Période">
+          <div className="relative flex p-1 rounded-full bg-surface border border-line" role="tablist" aria-label="Période">
+            <Pill className="inset-y-1 rounded-full bg-primary" />
             {RANGES.map(r => (
               <button
                 key={r.id}
                 role="tab"
                 aria-selected={r.id === rangeId}
+                data-on={r.id === rangeId}
                 onClick={() => setRangeId(r.id)}
-                className={`flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${
-                  r.id === rangeId ? 'bg-primary text-on-primary' : 'text-muted'
+                className={`relative flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${
+                  r.id === rangeId ? 'text-on-primary' : 'text-muted'
                 }`}
               >
                 {r.label}
@@ -230,7 +235,10 @@ function SleepRecap({ logs, buckets, range, today }) {
         <p className="text-[12px] text-muted">Moyenne · {periodLabel(range)}</p>
         {d ? (
           <p className={`text-[40px] leading-none font-semibold tracking-tight mt-1 ${sleepTone(mean).text}`}>
-            {d.h}<span className="text-[20px] text-muted font-medium mx-0.5">h</span>{d.m}
+            <AnimatedNumber value={Math.round(mean)} format={v => {
+              const t = fmtDuration(Math.round(v))
+              return <>{t.h}<span className="text-[20px] text-muted font-medium mx-0.5">h</span>{t.m}</>
+            }} />
           </p>
         ) : (
           <p className="text-[40px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
@@ -243,7 +251,7 @@ function SleepRecap({ logs, buckets, range, today }) {
               <span className="absolute -top-[9px] right-0 text-[10px] text-accent bg-surface pl-1">{h} h</span>
             </div>
           ))}
-          <div className="absolute inset-0 right-7 flex items-end">
+          <div key={range.id} className="absolute inset-0 right-7 flex items-end">
             {buckets.map((b, i) => (
               <button
                 key={i}
@@ -254,6 +262,7 @@ function SleepRecap({ logs, buckets, range, today }) {
                 aria-label={`${bucketDate(b, range)} : ${b.value != null ? durText(Math.round(b.value)) : 'pas de donnée'}`}
               >
                 <span
+                  data-vbar
                   className={`block w-full rounded-[3px] transition-opacity ${b.value == null ? 'bg-soft' : sleepTone(b.value).bar} ${sel != null && sel !== i ? 'opacity-35' : ''} ${sel === i ? 'ring-2 ring-dark/80' : ''}`}
                   style={{ height: b.value == null ? 3 : `${Math.min(100, Math.max(4, (b.value / MAX_SLEEP) * 100))}%` }}
                 />
@@ -261,9 +270,9 @@ function SleepRecap({ logs, buckets, range, today }) {
             ))}
           </div>
         </div>
-        <AxisRow labels={labels} className="mr-7" />
+        <AxisRow key={`axe-${range.id}`} labels={labels} className="mr-7" />
 
-        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-[11px] text-muted">
+        <div data-late className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-[11px] text-muted">
           <Legend className="bg-aurora" label="8 h et +" />
           <Legend className="bg-primary" label="6 – 8 h" />
           <Legend className="bg-[#FF5A5F]" label="moins de 6 h" />
@@ -381,7 +390,7 @@ function WeightRecap({ logs, buckets, range, today }) {
         <p className="text-[12px] text-muted">Moyenne · {periodLabel(range)}</p>
         <div className="flex items-baseline gap-3 mt-1">
           <p className="text-[40px] leading-none font-semibold tracking-tight text-dark">
-            {mean != null ? fmtKg(mean) : '–'}<span className="text-[18px] text-muted font-medium ml-1">kg</span>
+            <AnimatedNumber value={mean ?? '–'} format={fmtKg} /><span className="text-[18px] text-muted font-medium ml-1">kg</span>
           </p>
           {delta != null && <DeltaChip delta={delta} />}
         </div>
@@ -404,8 +413,8 @@ function WeightRecap({ logs, buckets, range, today }) {
           )}
           {pts.length > 0 && <TipRow tip={tip} tall={single}  />}
           {pts.length ? (
-            <div className="relative h-[150px]">
-            <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[150px] overflow-visible" preserveAspectRatio="none">
+            <div key={range.id} className="relative h-[150px]">
+            <svg data-line viewBox={`0 0 ${W} ${H}`} className="w-full h-[150px] overflow-visible" preserveAspectRatio="none">
               <defs>
                 <linearGradient id="wr-line" x1="0" x2="1" y1="0" y2="0">
                   {stops.map((c, i) => <stop key={i} offset={i / (stops.length - 1)} style={{ stopColor: c }} />)}
@@ -427,9 +436,9 @@ function WeightRecap({ logs, buckets, range, today }) {
               <span key={f} className="absolute left-0 -translate-y-full text-[9px] text-accent pointer-events-none tabular-nums" style={{ top: `${f * 100}%` }}>{Math.round(vAt(H * f))} kg</span>
             ))}
             {lines.map(l => l.pts.length <= 31 && l.pts.map(q => (
-              <span key={l.key + q.i} className="absolute w-[5px] h-[5px] -ml-[2.5px] -mt-[2.5px] rounded-full pointer-events-none" style={{ left: `${pctOf(q.i)}%`, top: `${(l.y(q.v) / H) * 100}%`, background: single ? 'rgb(var(--color-dark))' : l.color }} />
+              <span key={l.key + q.i} data-late className="absolute w-[5px] h-[5px] -ml-[2.5px] -mt-[2.5px] rounded-full pointer-events-none" style={{ left: `${pctOf(q.i)}%`, top: `${(l.y(q.v) / H) * 100}%`, background: single ? 'rgb(var(--color-dark))' : l.color }} />
             )))}
-            {sel == null && lines.map(l => { const q = l.pts[l.pts.length - 1]; return q && <Marker key={l.key} pctX={pctOf(q.i)} pctY={(l.y(q.v) / H) * 100} hideLine /> })}
+            {sel == null && lines.map(l => { const q = l.pts[l.pts.length - 1]; return q && <Marker key={l.key} pctX={pctOf(q.i)} pctY={(l.y(q.v) / H) * 100} hideLine late /> })}
             {selI != null && <Marker pctX={pctOf(selI)} pctY={null} />}
             {selI != null && lines.map(l => { const q = l.pts.find(q => q.i === selI); return q && <Marker key={l.key} pctX={pctOf(selI)} pctY={(l.y(q.v) / H) * 100} hideLine /> })}
             <HitZones
@@ -444,7 +453,7 @@ function WeightRecap({ logs, buckets, range, today }) {
               Aucune pesée sur cette période
             </div>
           )}
-          <AxisRow labels={labels} />
+          <AxisRow key={`axe-${range.id}`} labels={labels} />
         </div>
       </section>
 

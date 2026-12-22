@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import AnimatedNumber from '../components/AnimatedNumber'
+import RevealText from '../components/RevealText'
 import GoalsCard from '../components/GoalsCard'
 import DailyMessage from '../components/DailyMessage'
 import { useNavigate } from 'react-router-dom'
@@ -205,8 +206,8 @@ export default function Home() {
             {todayEvents && <TodayEventBadge events={todayEvents} onClick={() => navigate('/calendar')} />}
             <div className="relative h-full flex flex-col justify-end p-5">
               <p className="text-[12px] font-medium text-white/70 first-letter:uppercase">{dateLabel}</p>
-              <h2 className="text-[34px] leading-[1.05] font-semibold tracking-tight text-white">
-                Bonjour{firstName ? ` ${firstName}` : ''}
+              <h2 className="text-[34px] leading-[1.05] font-semibold tracking-tight text-white overflow-hidden pb-1.5 -mb-1.5">
+                <RevealText text={firstName ? `Bonjour ${firstName}` : 'Bonjour'} wrap />
               </h2>
             </div>
           </section>
@@ -398,7 +399,10 @@ function SleepCard({ logs, today, onEdit, onBed }) {
       <p className="text-[12px] text-muted">Sommeil</p>
       {d ? (
         <p className={`text-[26px] leading-none font-semibold tracking-tight mt-1 ${sleepTone(last.sleep_minutes).text}`}>
-          {d.h}<span className="text-[15px] text-muted font-medium mx-0.5">h</span>{d.m}
+          <AnimatedNumber value={last.sleep_minutes} format={v => {
+            const t = fmtDuration(Math.round(v))
+            return <>{t.h}<span className="text-[15px] text-muted font-medium mx-0.5">h</span>{t.m}</>
+          }} />
         </p>
       ) : (
         <p className="text-[26px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
@@ -416,13 +420,14 @@ function SleepCard({ logs, today, onEdit, onBed }) {
           return (
             <div
               key={i}
+              data-vbar
               className={`flex-1 rounded-[3px] ${m == null ? 'bg-soft' : sleepTone(m).bar} ${m != null && !isLast ? 'opacity-50' : ''}`}
               style={{ height: h }}
             />
           )
         })}
       </div>
-      <p className="text-[10px] text-accent text-right mb-2">7 dernières nuits</p>
+      <p data-late className="text-[10px] text-accent text-right mb-2">7 dernières nuits</p>
 
       {(() => {
         // Coucher déjà noté pour la nuit qui vient (ou en cours) ? Seulement une vraie heure de coucher
@@ -474,7 +479,7 @@ function WeightCard({ logs, today, onEdit, onWeigh }) {
       <p className="text-[12px] text-muted truncate">Poids · moy. 7 j</p>
       {mean != null ? (
         <p className="text-[26px] leading-none font-semibold tracking-tight text-dark mt-1">
-          {fmtKg(mean)}<span className="text-[13px] text-muted font-medium ml-0.5">kg</span>
+          <AnimatedNumber value={mean} format={fmtKg} /><span className="text-[13px] text-muted font-medium ml-0.5">kg</span>
         </p>
       ) : (
         <p className="text-[26px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
@@ -487,7 +492,7 @@ function WeightCard({ logs, today, onEdit, onWeigh }) {
 
       <div className="h-[38px] mt-2">
         {path ? (
-          <svg viewBox="0 0 100 34" preserveAspectRatio="none" className="w-full h-full overflow-visible">
+          <svg data-line viewBox="0 0 100 34" preserveAspectRatio="none" className="w-full h-full overflow-visible">
             <defs>
               <linearGradient id="weight-aurora" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="#7FD4F0" />
@@ -505,7 +510,7 @@ function WeightCard({ logs, today, onEdit, onWeigh }) {
           </div>
         )}
       </div>
-      <p className="text-[10px] text-accent text-right mb-2">14 derniers jours</p>
+      <p data-late className="text-[10px] text-accent text-right mb-2">14 derniers jours</p>
 
       {weighedToday ? (
         <div className="mt-auto h-9 rounded-full bg-soft flex items-center justify-center gap-1.5 text-[12px] text-muted">
@@ -596,7 +601,7 @@ function SportCard({ sessionDates, todayProgress, recoveryDates, today, onGo, on
       <div>
         <div className="flex justify-between">
           {week.map((d, i) => (
-            <div key={d.ds} className="flex flex-col items-center gap-1.5 flex-1">
+            <div key={d.ds} data-cell={i} className="flex flex-col items-center gap-1.5 flex-1">
               <span className={`text-[10px] font-medium ${d.isToday ? 'text-dark' : 'text-accent'}`}>{DAY_LETTERS[i]}</span>
               <span className={`w-7 h-7 rounded-full flex items-center justify-center ${
                 d.done ? 'bg-aurora'

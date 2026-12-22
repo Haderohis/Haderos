@@ -1,8 +1,8 @@
 import { Component, lazy as reactLazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Route } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
-import ScrollToTop from './components/ScrollToTop'
+import PageTransition from './components/PageTransition'
 import RestTimerHost from './components/RestTimer'
 
 // Après une mise en prod, les anciens fichiers de pages (noms hashés) n'existent plus sur le serveur :
@@ -49,12 +49,10 @@ export default function App() {
   return (
     <ThemeProvider>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <ScrollToTop />
       <RestTimerHost />
       <PageErrorBoundary>
       <Suspense fallback={null}>
-        <PageFade>
-        <Routes>
+        <PageTransition>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/reset-password" element={<ResetPassword />} />
@@ -82,19 +80,12 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-        </Routes>
-        </PageFade>
+        </PageTransition>
       </Suspense>
       </PageErrorBoundary>
     </BrowserRouter>
     </ThemeProvider>
   )
-}
-
-// Fondu à chaque changement de page (la clé relance l'animation CSS)
-function PageFade({ children }) {
-  const { pathname } = useLocation()
-  return <div key={pathname} className="page-in">{children}</div>
 }
 
 // Filet de sécurité : si une page plante quand même, on propose de recharger au lieu d'un écran noir

@@ -1,4 +1,5 @@
 import { ICON_SCALE } from './GameLogo'
+import Pill from './Pill'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
@@ -154,10 +155,11 @@ export default function PokemonMasterSet({ goal, onGoalChange, onDeleted }) {
       {saveError && (
         <p className="text-[12px] text-[#FF5A5F] px-1 -mb-1">Tes changements n’ont pas pu être enregistrés. Vérifie ta connexion : on réessaie au prochain changement.</p>
       )}
-      <div className="flex p-1 rounded-full bg-surface border border-line" role="tablist">
+      <div className="relative flex p-1 rounded-full bg-surface border border-line" role="tablist">
+        <Pill className="inset-y-1 rounded-full bg-primary" />
         {[['binder', 'Classeur'], ['guide', 'Guide d’achat']].map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => switchTab(k)}
-            className={`flex-1 h-9 rounded-full text-[13px] font-medium ${tab === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{l}</button>
+          <button key={k} role="tab" aria-selected={tab === k} data-on={tab === k} onClick={() => switchTab(k)}
+            className={`relative flex-1 h-9 rounded-full text-[13px] font-medium ${tab === k ? 'text-on-primary' : 'text-muted'}`}>{l}</button>
         ))}
       </div>
 
@@ -421,10 +423,11 @@ function PriceInput({ label, price, currency, onPrice, onCurrency, rate, base })
       <div className="flex gap-2">
         <input type="number" inputMode="decimal" min="0" value={price} onChange={e => onPrice(e.target.value)} placeholder={currency === 'JPY' ? '3000' : '20'}
           className="flex-1 min-w-0 h-11 rounded-[14px] bg-elevated border border-line px-3 text-[15px] text-dark outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" />
-        <div className="flex p-1 rounded-full bg-elevated border border-line">
+        <div className="relative flex p-1 rounded-full bg-elevated border border-line">
+          <Pill className="inset-y-1 rounded-full bg-primary" />
           {[['JPY', '¥'], ['EUR', '€']].map(([k, l]) => (
-            <button key={k} onClick={() => onCurrency(k)} style={NOMIN}
-              className={`w-10 rounded-full text-[14px] font-semibold ${currency === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{l}</button>
+            <button key={k} data-on={currency === k} onClick={() => onCurrency(k)} style={NOMIN}
+              className={`relative w-10 rounded-full text-[14px] font-semibold ${currency === k ? 'text-on-primary' : 'text-muted'}`}>{l}</button>
           ))}
         </div>
       </div>

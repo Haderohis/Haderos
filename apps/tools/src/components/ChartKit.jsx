@@ -36,7 +36,7 @@ export function AxisRow({ labels, className = '', minGap = 11 }) {
   })
   labels = kept
   return (
-    <div className={`relative h-4 mt-2 text-[10px] text-accent ${className}`}>
+    <div data-late className={`relative h-4 mt-2 text-[10px] text-accent ${className}`}>
       {labels.map((l, i) => (
         <span
           key={i}
@@ -75,12 +75,14 @@ export function HitZones({ points, selected, onSelect, label }) {
 }
 
 // Repère vertical + point mis en avant (position en % dans la zone du graphique)
-export function Marker({ pctX, pctY, hideLine = false }) {
+// late : arrive après la courbe (dernier point, sans sélection)
+export function Marker({ pctX, pctY, hideLine = false, late = false }) {
   return (
     <>
       {!hideLine && <div className="absolute top-0 bottom-0 w-px bg-line-strong pointer-events-none" style={{ left: `${pctX}%` }} />}
       {pctY != null && (
         <div
+          data-late={late ? '' : undefined}
           className="absolute w-3 h-3 -ml-1.5 -mt-1.5 rounded-full bg-base border-2 border-[rgb(var(--color-dark))] pointer-events-none"
           style={{ left: `${pctX}%`, top: `${pctY}%` }}
         />

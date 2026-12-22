@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import Pill from './Pill'
+import RevealText from './RevealText'
 import BottomSheet from './BottomSheet'
 import { useBackClose } from '../hooks/useBackClose'
 import ExerciseSuggestions from './ExerciseSuggestions'
@@ -285,9 +287,9 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
         <button onClick={onClose} className="w-11 h-11 shrink-0 rounded-full bg-surface border border-line flex items-center justify-center text-dark" aria-label="Retour">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
-        <h1 className="flex-1 min-w-0 text-[18px] font-semibold tracking-tight text-dark truncate">{template?.id ? 'Modifier la séance type' : 'Nouvelle séance type'}</h1>
+        <h1 className="flex-1 min-w-0 text-[18px] font-semibold tracking-tight text-dark truncate"><RevealText text={template?.id ? 'Modifier la séance type' : 'Nouvelle séance type'} /></h1>
       </header>
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto" data-animate-root>
       <div className="max-w-xl mx-auto px-4 pt-2 pb-28 flex flex-col gap-4">
 
       <input value={name} onChange={e => setName(e.target.value)} placeholder="Nom (ex. Bras)" className={inputCls} />
@@ -362,10 +364,11 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
         {exoName.trim() && !suggestions.some(s => s.name.toLowerCase() === exoName.trim().toLowerCase()) && (
           <>
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Nouvel exercice</p>
-            <div className="flex bg-soft rounded-full p-[3px] h-9">
+            <div className="relative flex bg-soft rounded-full p-[3px] h-9">
+              <Pill className="inset-y-[3px] rounded-full bg-primary" />
               {[['strength', 'Muscu'], ['cardio', 'Cardio']].map(([k, l]) => (
-                <button key={k} onClick={() => setExoType(k)} style={{ minWidth: 0, minHeight: 0 }}
-                  className={`flex-1 rounded-full text-[12px] font-semibold ${exoType === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{l}</button>
+                <button key={k} data-on={exoType === k} onClick={() => setExoType(k)} style={{ minWidth: 0, minHeight: 0 }}
+                  className={`relative flex-1 rounded-full text-[12px] font-semibold ${exoType === k ? 'text-on-primary' : 'text-muted'}`}>{l}</button>
               ))}
             </div>
             {exoType === 'strength' && (

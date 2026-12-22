@@ -39,6 +39,7 @@
   --aurora:        linear-gradient(90deg, #7FD4F0 0%, #B7A9F7 38%, #F3A6C8 68%, #FF8A4C 100%);
   --progress:      var(--aurora);
   --aurora-v:      linear-gradient(0deg, #7FD4F0 0%, #B7A9F7 38%, #F3A6C8 68%, #FF8A4C 100%);
+  --ease-app:      cubic-bezier(.165, .84, .44, 1);
   --font-sans:     'Inter Tight Variable', 'Inter Tight', ui-sans-serif, system-ui, sans-serif;
   color-scheme: dark;
 }
@@ -264,7 +265,7 @@
 @layer base {
   /* Rebond au toucher sur tout ce qui se clique (propriété « scale » : se combine aux translate Tailwind) */
   button, a, [role="button"], label:has(> input[type="checkbox"]) {
-    transition: scale 0.22s cubic-bezier(.2, .8, .2, 1);
+    transition: scale 0.22s var(--ease-app), color 0.2s, background-color 0.2s, border-color 0.2s;
   }
   button:not(:disabled):active, a:active, [role="button"]:active {
     scale: 0.97;
@@ -287,26 +288,34 @@
 .riot-badge { animation: riot-badge 1.2s ease-in-out 1.9s infinite; }
 @keyframes bar-grow { from { transform: scaleX(0) } to { transform: none } }
 
-/* Changement de page : fondu (pas de transform, sinon les éléments « fixed » de la page bougent) */
-.page-in { animation: page-in 0.32s ease-out backwards; }
+/* Changement de page (PageTransition) : le contenu entre en fondu court, l'en-tête ne clignote pas
+   (pas de transform, sinon les éléments « fixed » de la page bougent) */
+.page-in main, .page-in [data-page], .page-in:not(:has(main, [data-page])) { animation: page-in 0.2s ease-out backwards; }
+/* Titre lettre par lettre (RevealText) */
+@keyframes reveal-letter { from { transform: translateY(110%) } to { transform: none } }
+.reveal-letter { display: inline-block; white-space: pre; animation: reveal-letter 0.48s var(--ease-app) backwards; }
+/* Lignes du menu, en cascade à l'ouverture */
+@keyframes menu-item { from { opacity: 0; transform: translateX(-14px) } to { opacity: 1; transform: none } }
+.menu-item { animation: menu-item 0.36s var(--ease-app) backwards; }
+[data-vbar] { transform-origin: bottom; }
 /* Feuilles du bas (BottomSheet) */
 .sheet-scrim { animation: scrim-in 0.22s ease-out backwards; }
-.sheet-panel { animation: sheet-up 0.42s cubic-bezier(.16, 1, .3, 1) backwards; }
+.sheet-panel { animation: sheet-up 0.42s var(--ease-app) backwards; }
 /* Remplissage d'une barre de progression : ajouter la classe bar-fill sur la partie pleine */
 .bar-dot { animation: bar-dot 0.35s cubic-bezier(.2, .8, .2, 1.4) backwards; }
 @keyframes bar-dot { from { opacity: 0; transform: scale(0) } to { opacity: 1; transform: none } }
-.bar-fill { transform-origin: left center; animation: bar-grow 0.9s cubic-bezier(.2, .8, .2, 1) backwards; }
+.bar-fill { transform-origin: left center; animation: bar-grow 0.7s var(--ease-app) backwards; }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-in, .sheet-scrim, .sheet-panel, .bar-fill, .bar-dot, .streak-pop, .streak-glow, .riot-ring, .riot-key, .riot-badge { animation: none; }
+  .page-in main, .page-in [data-page], .page-in:not(:has(main, [data-page])), .reveal-letter, .menu-item, .sheet-scrim, .sheet-panel, .bar-fill, .bar-dot, .streak-pop, .streak-glow, .riot-ring, .riot-key, .riot-badge { animation: none; }
   button:not(:disabled):active, a:active, [role="button"]:active { scale: none; }
 }
 
 /* Calendrier : glissement de la grille au changement de mois (swipe ou flèches) */
 @keyframes cal-slide-next { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 @keyframes cal-slide-prev { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
-.cal-slide-next { animation: cal-slide-next 260ms cubic-bezier(.2,.8,.2,1); }
-.cal-slide-prev { animation: cal-slide-prev 260ms cubic-bezier(.2,.8,.2,1); }
+.cal-slide-next { animation: cal-slide-next 260ms var(--ease-app); }
+.cal-slide-prev { animation: cal-slide-prev 260ms var(--ease-app); }
 @media (prefers-reduced-motion: reduce) { .cal-slide-next, .cal-slide-prev { animation: none; } }
 
 /* Bulle de message temporaire (synchro Master TFT) : apparaît, reste ~4 s, disparaît ; onAnimationEnd la retire */
@@ -336,11 +345,11 @@
 @keyframes upl-pop { 0% { transform: scale(0) } 60% { transform: scale(1.25) } 100% { transform: scale(1) } }
 @keyframes upl-draw { from { stroke-dashoffset: 24 } to { stroke-dashoffset: 0 } }
 @keyframes upl-arrow { 0%, 100% { transform: translateY(1px) } 50% { transform: translateY(-2px) } }
-.upl-in { animation: upl-in .32s cubic-bezier(.2,.8,.2,1) both }
+.upl-in { animation: upl-in .32s var(--ease-app) both }
 .upl-out { animation: upl-out .3s ease-in both }
-.upl-card { animation: upl-card .38s cubic-bezier(.2,.8,.2,1) both }
+.upl-card { animation: upl-card .38s var(--ease-app) both }
 .upl-fly { animation: upl-fly .7s cubic-bezier(.5,0,.6,1) both }
-.upl-pop { animation: upl-pop .4s cubic-bezier(.2,.8,.2,1) both }
+.upl-pop { animation: upl-pop .4s var(--ease-app) both }
 .upl-check { stroke-dasharray: 24; animation: upl-draw .35s .12s ease-out both }
 .upl-arrow { animation: upl-arrow .9s ease-in-out infinite }
 @media (prefers-reduced-motion: reduce) { .upl-in, .upl-out, .upl-card, .upl-fly, .upl-pop, .upl-check, .upl-arrow { animation: none } }

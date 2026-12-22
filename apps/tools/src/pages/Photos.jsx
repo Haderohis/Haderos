@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import Pill from '../components/Pill'
 import AppHeader from '../components/AppHeader'
 import EmptyState from '../components/EmptyState'
 import { TextField } from '../components/FormFields'
@@ -74,10 +75,11 @@ export default function Photos() {
             <SetupCard onDone={loadStatus} />
           ) : (
             <>
-              <div className="h-11 p-1 rounded-full bg-surface border border-line grid grid-cols-2 text-[13px] font-semibold">
+              <div className="relative h-11 p-1 rounded-full bg-surface border border-line grid grid-cols-2 text-[13px] font-semibold">
+                <Pill className="inset-y-1 rounded-full bg-primary" />
                 {[['mine', 'Mes photos'], ['shared', 'Partagées avec moi']].map(([k, l]) => (
-                  <button key={k} onClick={() => setTab(k)} style={NOMIN}
-                    className={`rounded-full ${tab === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{l}</button>
+                  <button key={k} data-on={tab === k} onClick={() => setTab(k)} style={NOMIN}
+                    className={`relative rounded-full ${tab === k ? 'text-on-primary' : 'text-muted'}`}>{l}</button>
                 ))}
               </div>
               {tab === 'mine' ? <Browser status={status} onReset={loadStatus} /> : <SharedView />}
@@ -691,10 +693,11 @@ function FilterSheet({ value, all, sourceOf, onClose, onApply }) {
         </div>
         <div className="flex flex-col gap-2">
           <p className="text-[12px] font-semibold text-muted">Provenance</p>
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-full bg-soft border border-line">
+          <div className="relative grid grid-cols-4 gap-1 p-1 rounded-full bg-soft border border-line">
+            <Pill className="inset-y-1 rounded-full bg-primary" />
             {SOURCES.map(([k, label]) => (
-              <button key={k} onClick={() => setF(x => ({ ...x, src: k }))} style={NOMIN}
-                className={`h-9 rounded-full text-[12px] font-semibold transition-colors ${f.src === k ? 'bg-primary text-on-primary' : 'text-muted'}`}>{label}</button>
+              <button key={k} data-on={f.src === k} onClick={() => setF(x => ({ ...x, src: k }))} style={NOMIN}
+                className={`relative h-9 rounded-full text-[12px] font-semibold transition-colors ${f.src === k ? 'text-on-primary' : 'text-muted'}`}>{label}</button>
             ))}
           </div>
         </div>

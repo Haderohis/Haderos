@@ -962,7 +962,7 @@ export default function Calendar() {
           onToday={() => { const t = new Date(); setCurrentMonth(new Date(t.getFullYear(), t.getMonth(), 1)); setSelectedDay(today); setShowMonthPicker(false) }} />
       )}
 
-      <div className="pt-[124px]">
+      <div className="pt-[124px]" data-page data-animate-root>
         {/* Navigation mois */}
         <div className="sticky top-[124px] z-10 bg-base/90 backdrop-blur-sm px-4 py-2 flex items-center justify-between border-b border-line">
           <button onClick={prevMonth} className="w-8 h-8 flex items-center justify-center" style={{ minWidth:0, minHeight:0 }}>
@@ -1010,7 +1010,7 @@ export default function Calendar() {
                     const isPresent = presentielDays.has(ds)
                     const hasBday = !!birthdayDays[ds]
                     return (
-                      <div key={di} className="flex flex-col items-center py-1 cursor-pointer" onClick={() => handleDayTap(d)}>
+                      <div key={di} data-cell={slideDir ? undefined : weekIdx + di} className="flex flex-col items-center py-1 cursor-pointer" onClick={() => handleDayTap(d)}>
                         <div className={`relative w-8 h-8 flex items-center justify-center rounded-full transition-colors
                           ${isSelected ? 'bg-primary' : isToday ? 'border border-primary' : 'active:bg-soft'}`}
                         >

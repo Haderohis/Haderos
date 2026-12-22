@@ -1,4 +1,6 @@
 import RiotKeyModal from '../components/RiotKeyModal'
+import Pill from '../components/Pill'
+import RevealText from '../components/RevealText'
 import RankUpModal from '../components/RankUpModal'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import AnimatedNumber from '../components/AnimatedNumber'
@@ -57,7 +59,7 @@ export default function Goal() {
         <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/goals'))} className="w-11 h-11 rounded-full bg-surface border border-line flex items-center justify-center text-dark" aria-label="Retour">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark max-w-[60%] truncate">{goal ? goalTitle(goal) : 'Objectif'}</h1>
+        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark max-w-[60%] truncate"><RevealText text={goal ? goalTitle(goal) : 'Objectif'} /></h1>
       </header>
 
       <main className="pt-[92px] pb-28 px-4">
@@ -428,14 +430,16 @@ function LadderChart({ list, start }) {
           </p>
         )}
       </div>
-      <div className="flex p-1 mt-2.5 rounded-full bg-base border border-line" role="tablist" aria-label="Période du graphique">
+      <div className="relative flex p-1 mt-2.5 rounded-full bg-base border border-line" role="tablist" aria-label="Période du graphique">
+        <Pill className="inset-y-1 rounded-full bg-primary" />
         {CHART_RANGES.map(r => (
           <button
             key={r.id}
             role="tab"
             aria-selected={r.id === rangeId}
+            data-on={r.id === rangeId}
             onClick={() => { setRangeId(r.id); setOffset(0) }}
-            className={`flex-1 h-8 rounded-full text-[13px] font-medium transition-colors ${r.id === rangeId ? 'bg-primary text-on-primary' : 'text-muted'}`}
+            className={`relative flex-1 h-8 rounded-full text-[13px] font-medium transition-colors ${r.id === rangeId ? 'text-on-primary' : 'text-muted'}`}
             style={NOMIN}
           >
             {r.label}
@@ -458,7 +462,7 @@ function LadderChart({ list, start }) {
         </div>
       ) : (<>
       <TipRow tip={tip} hint="Touche un point pour le détail" className="mt-1" />
-      <div className="relative h-[150px]">
+      <div key={`${rangeId}${offset}`} className="relative h-[150px]">
         {divLines.map(v => (
           <div key={'d' + v} className="absolute left-0 right-0 border-t border-dashed border-line-strong/60" style={{ top: `${pctY(v)}%` }}>
             <span className="absolute left-0 -top-[14px] text-[10px] text-accent">{DIVISIONS[Math.floor((v % 400) / 100)]}</span>
@@ -469,7 +473,7 @@ function LadderChart({ list, start }) {
             <span className={`absolute right-0 text-[10px] text-accent ${pctY(v) < 12 ? 'top-[3px] left-0 right-auto' : '-top-[15px]'}`}>{v >= MASTER_VALUE ? 'Master' : tierAt(v)}</span>
           </div>
         ))}
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full overflow-visible" aria-hidden="true">
+        <svg data-line viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full overflow-visible" aria-hidden="true">
           <defs>
             <linearGradient id="tft-line" x1="0" x2="1" y1="0" y2="0">
               <stop offset="0" stopColor="#7FD4F0" /><stop offset="0.5" stopColor="#F3A6C8" /><stop offset="1" stopColor="#FF8A4C" />
@@ -487,6 +491,7 @@ function LadderChart({ list, start }) {
         {shown.map((g, i) => (
           <span
             key={g.id}
+            data-late
             className="absolute w-[7px] h-[7px] -ml-[3.5px] -mt-[3.5px] rounded-full pointer-events-none"
             style={{ left: `${pctX(i)}%`, top: `${pctY(g.value)}%`, background: g.placement <= 4 ? 'rgb(var(--color-dark))' : CORAL }}
           />
@@ -494,7 +499,7 @@ function LadderChart({ list, start }) {
         {selG && <Marker pctX={pctX(sel)} pctY={pctY(selG.value)} />}
         <HitZones points={shown.map((_, i) => ({ pct: pctX(i) }))} selected={sel} onSelect={setSel} label={(k) => `Partie du ${dateTime(shown[k].played_at)}`} />
       </div>
-      <AxisRow labels={labels} />
+      <AxisRow key={`axe-${rangeId}${offset}`} labels={labels} />
       </>)}
     </section>
   )

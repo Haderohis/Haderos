@@ -183,32 +183,38 @@ function CheckCircleOutline({ onClick, disabled }) {
 }
 
 // Ligne de série : glisser vers la gauche pour la supprimer (remplace la croix)
+// Glisser une ligne vers la gauche révèle « Supprimer » ; seul le toucher du bouton supprime
+// (demande utilisateur 2026-12-22). Glisser vers la droite ou toucher la ligne referme.
+const SWIPE_OPEN = -116
 function SwipeToDelete({ children, onDelete, disabled = false }) {
   const [dx, setDx] = useState(0)
   const [gone, setGone] = useState(false)
   const start = useRef(null)
   if (disabled) return children
-  const onStart = (e) => { const t = e.touches[0]; start.current = { x: t.clientX, y: t.clientY, lock: null } }
+  const onStart = (e) => { const t = e.touches[0]; start.current = { x: t.clientX, y: t.clientY, lock: null, base: dx } }
   const onMove = (e) => {
     const s0 = start.current; if (!s0) return
     const t = e.touches[0], mx = t.clientX - s0.x, my = t.clientY - s0.y
     if (s0.lock === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) s0.lock = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'
-    if (s0.lock === 'x') { e.stopPropagation(); setDx(Math.max(-160, Math.min(0, mx))) }
+    if (s0.lock === 'x') { e.stopPropagation(); s0.cur = Math.max(-170, Math.min(0, s0.base + mx)); setDx(s0.cur) }
   }
   const onEnd = (e) => {
     const s0 = start.current; start.current = null
     if (s0?.lock === 'x') e.stopPropagation()
-    if (dx < -90) { setGone(true); setDx(-480); setTimeout(onDelete, 180) } else setDx(0)
+    if (s0?.lock === 'x') setDx((s0.cur ?? s0.base) < SWIPE_OPEN / 2 ? SWIPE_OPEN : 0)
   }
+  const remove = () => { setGone(true); setDx(-480); setTimeout(onDelete, 180) }
   return (
     <div className="relative overflow-hidden" style={gone ? { maxHeight: 0, transition: 'max-height .18s ease .1s' } : { maxHeight: 80 }}>
-      <div className="absolute inset-0 flex items-center justify-end pr-5 bg-[#FF5A5F]" style={{ opacity: Math.min(1, -dx / 60) }}>
-        <span className="flex items-center gap-1.5 text-white text-[12px] font-semibold">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" /></svg>
-          Supprimer
-        </span>
-      </div>
+      <button type="button" onClick={remove} tabIndex={dx ? 0 : -1} aria-hidden={!dx}
+        className="absolute inset-y-0 right-0 flex items-center justify-center gap-1.5 bg-[#FF5A5F] text-white text-[12px] font-semibold"
+        style={{ width: -SWIPE_OPEN, opacity: Math.min(1, -dx / 60), minHeight: 0 }}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" /></svg>
+        Supprimer
+      </button>
       <div onTouchStart={onStart} onTouchMove={onMove} onTouchEnd={onEnd}
+        onClickCapture={(e) => { if (dx) { e.stopPropagation(); e.preventDefault(); setDx(0) } }}
+        className="relative"
         style={{ transform: `translateX(${dx}px)`, transition: start.current ? 'none' : 'transform .2s ease', touchAction: 'pan-y' }}>
         {children}
       </div>
@@ -930,7 +936,7 @@ export default function Sport() {
                 const precText = getPrecText(perf, set.set_number, exo.type)
                 const editing = editingSet[set.id]
                 return (
-                  <SwipeToDelete key={set.id} disabled onDelete={() => handleDeleteSet(exo, set.id)}>
+                  <SwipeToDelete key={set.id} disabled={sessionDone} onDelete={() => handleDeleteSet(exo, set.id)}>
                   <div className="flex items-center gap-1 px-4 py-[6px] bg-surface" style={{ backgroundImage: 'linear-gradient(rgb(var(--color-primary) / 0.08), rgb(var(--color-primary) / 0.08))' }}>
                     <span className="w-6 text-[14px] font-semibold text-dark shrink-0">{idx + 1}</span>
                     <div className="flex-1 flex justify-center">

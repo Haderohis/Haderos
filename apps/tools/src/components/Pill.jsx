@@ -1,17 +1,16 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { EASE_IN_OUT, EASE_OUT, reducedMotion } from '../lib/motion'
+import { EASE_OUT, reducedMotion } from '../lib/motion'
 
-// Pastille de sélection qui s'étire jusqu'à l'élément choisi : le bord avant part vite, le bord arrière
-// rattrape. À mettre en premier enfant du conteneur (`relative`) d'un sélecteur ou d'un menu :
+// Pastille de sélection qui glisse jusqu'à l'élément choisi, d'un bloc : elle ne s'étire pas en route
+// (demande utilisateur 2026-12-22). À mettre en premier enfant du conteneur (`relative`) d'un sélecteur ou d'un menu :
 //   <div className="relative flex p-1 …">
 //     <Pill className="inset-y-1 rounded-full bg-primary" />
 //     {options.map(o => <button data-on={o.id === value} className="relative …">…</button>)}
 //   </div>
 // Les boutons sont des enfants directs, en `relative` (au-dessus de la pastille), sans fond actif à eux.
-// axis="y" : liste verticale. axis="xy" : puces sur plusieurs lignes (la pastille prend aussi leur hauteur). remember="clé" : le mouvement continue si la barre est recréée par un
-// changement de page (onglets de l'Agenda).
-const LEAD = 360
-const TRAIL = 550
+// axis="y" : liste verticale. axis="xy" : puces sur plusieurs lignes (la pastille prend aussi
+// leur hauteur). remember="clé" : le mouvement continue si la barre est recréée par un changement de page (onglets de l'Agenda).
+const SLIDE = 360 // ms
 const memory = new Map()
 
 export default function Pill({ axis = 'x', remember, className = '' }) {
@@ -47,20 +46,14 @@ export default function Pill({ axis = 'x', remember, className = '' }) {
     const kept = remember && !prev ? memory.get(remember) : null
     if (kept) {
       const running = performance.now() - kept.at
-      if (same(kept.to, to)) { if (kept.from && running < TRAIL) { start = kept.from; elapsed = running } }
+      if (same(kept.to, to)) { if (kept.from && running < SLIDE) { start = kept.from; elapsed = running } }
       else start = kept.to
     }
     if (remember) memory.set(remember, { from: start, to, at: performance.now() - elapsed })
     if (!animate || !start || reducedMotion() || !pill.animate) return
-    const forward = to[0] > start[0]
-    names.forEach((n, i) => {
-      const lead = i === 2 || (forward ? i === 1 : i === 0) // changement de ligne : avec le bord avant
-      const a = pill.animate(
-        [{ [n]: `${start[i]}px` }, { [n]: `${to[i]}px` }],
-        { duration: lead ? LEAD : TRAIL, easing: lead ? EASE_OUT : EASE_IN_OUT },
-      )
-      a.currentTime = elapsed
-    })
+    const at = (p) => Object.fromEntries(names.map((n, i) => [n, `${p[i]}px`]))
+    const a = pill.animate([at(start), at(to)], { duration: SLIDE, easing: EASE_OUT })
+    a.currentTime = elapsed
   }
 
   // À chaque rendu du parent : l'élément actif a pu changer

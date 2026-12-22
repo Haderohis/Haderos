@@ -9,7 +9,6 @@
 //   en dernier). Rejoués quand ils sont recréés : mettre une `key` qui change avec la période.
 // Exclure une zone : data-no-animate sur un parent. Désactivé si « réduire les animations » est actif.
 export const EASE_OUT = 'cubic-bezier(.165,.84,.44,1)' // tout ce qui entre
-export const EASE_IN_OUT = 'cubic-bezier(.77,0,.175,1)' // bord arrière d'une pastille
 export const PAGE_EXIT = 120 // ms, effacement de l'ancienne page
 
 const CARD = [

@@ -121,9 +121,10 @@ let closingSince = -Infinity
 export default function Drawer({ open, onClose }) {
   const panelRef = useRef(null)
   const scrimRef = useRef(null)
-  const [picked, setPicked] = useState(null) // page touchée : la pastille s'y étire avant que le menu se ferme
+  const [picked, setPicked] = useState(null) // page touchée : la pastille y glisse avant que le menu se ferme
   const pickTimer = useRef(null)
   useEffect(() => () => clearTimeout(pickTimer.current), [])
+  useEffect(() => { if (open) setPicked(null) }, [open])
   useLayoutEffect(() => {
     const elapsed = performance.now() - closingSince
     if (elapsed > CLOSE_MS || reducedMotion() || !panelRef.current?.animate) return
@@ -161,7 +162,8 @@ export default function Drawer({ open, onClose }) {
 
   const handleNav = (path) => {
     clearTimeout(pickTimer.current)
-    const go = () => { closingSince = performance.now(); onClose(); setPicked(null); navigate(path) }
+    // `picked` reste en place : l'ancienne page est encore là 120 ms, la pastille y repartirait en arrière
+    const go = () => { closingSince = performance.now(); onClose(); navigate(path) }
     if (isActive(path) || reducedMotion()) { go(); return }
     setPicked(path)
     pickTimer.current = setTimeout(go, 260)

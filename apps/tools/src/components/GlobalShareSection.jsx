@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import PushOptIn from './PushOptIn'
 import { useProfile } from '../hooks/useProfile'
 import {
   fetchGlobalShares, fetchTabPartners, searchPeople, inviteGlobal, acceptGlobal, stopGlobal,
@@ -140,6 +141,7 @@ export default function GlobalShareSection({ user }) {
           )}
         </>
       )}
+      {shares?.some(s => s.status === 'accepted') && <PushOptIn />}
       {msg && <p className="mt-2 text-[12px] text-[#FF5A5F]" role="alert">{msg}</p>}
     </div>
   )

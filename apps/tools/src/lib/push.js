@@ -1,6 +1,6 @@
 // Notifications push (PWA) : abonnement de l'appareil, enregistré dans push_subscriptions.
-// Utilisé pour la fin du minuteur de repos (Sport) : la notification arrive même app fermée.
-// Clé VAPID publique (la clé privée est uniquement dans les secrets Supabase de la fonction rest-alarm).
+// Utilisé pour la fin du minuteur de repos (Sport) et le mot du jour (accueil) : la notification arrive même app fermée.
+// Clé VAPID publique (la clé privée est uniquement dans les secrets Supabase, communs à rest-alarm et daily-message).
 import { supabase } from './supabase'
 
 export const VAPID_PUBLIC_KEY = 'BJYakykJaVv-uGXqqsDb18I5p0t6-9h8XUN7XtSc-9jk3fMXVMm_NxEU5vEsptRdrTKKHSJ1xYRJQ2U-_O_fVIg'
@@ -18,6 +18,13 @@ function b64ToUint8(b64) {
 export function askPushPermission() {
   if (!pushSupported() || Notification.permission !== 'default') return
   try { Notification.requestPermission().then((p) => { if (p === 'granted') ensurePushSubscription() }) } catch { /* rien */ }
+}
+
+// Activer depuis un bouton : demande l'autorisation puis enregistre l'appareil. → true si tout est prêt.
+export async function enablePush() {
+  if (!pushSupported()) return false
+  if (Notification.permission === 'default') { try { await Notification.requestPermission() } catch { /* rien */ } }
+  return ensurePushSubscription()
 }
 
 let ensured = null

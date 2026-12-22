@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import BottomSheet from './BottomSheet'
+import PushOptIn from './PushOptIn'
+import { ensurePushSubscription } from '../lib/push'
 import MessageVisual, { MESSAGE_VISUALS, messageTextClass } from './MessageVisual'
 import { useBackClose } from '../hooks/useBackClose'
 import {
@@ -16,6 +18,7 @@ export default function DailyMessage({ user, profile }) {
   const [messages, setMessages] = useState({ received: [], sent: [] })
   const [ready, setReady] = useState(false)
   const [composeFor, setComposeFor] = useState(null) // id de la personne
+  const [toast, setToast] = useState(null)
 
   const load = useCallback(async () => {
     if (!user) return
@@ -33,15 +36,40 @@ export default function DailyMessage({ user, profile }) {
     const onVisible = () => { if (!document.hidden) load() }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('global-share-change', load)
+    // Notification reçue pendant que l'app est ouverte (public/sw.js) : le mot apparaît tout de suite
+    const onPush = (e) => { if (e.data?.type === 'daily-message') load() }
+    navigator.serviceWorker?.addEventListener('message', onPush)
     const now = new Date()
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2)
     const t = setTimeout(load, midnight - now)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('global-share-change', load)
+      navigator.serviceWorker?.removeEventListener('message', onPush)
       clearTimeout(t)
     }
   }, [load])
+
+  // Notifications déjà autorisées sur ce téléphone : s'assurer que l'appareil est bien enregistré
+  const hasPartner = partners.length > 0
+  useEffect(() => { if (hasPartner) ensurePushSubscription() }, [hasPartner])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 4500)
+    return () => clearTimeout(t)
+  }, [toast])
+
+  // Le mot est envoyé : dire si le téléphone de l'autre a été prévenu
+  const onSent = async (push, person) => {
+    setComposeFor(null); load()
+    if (!push) return
+    const name = personFirstName(person)
+    const result = await push
+    setToast(result === 'sent' ? `Mot envoyé, ${name} reçoit une notification`
+      : result === 'no_device' ? `Mot envoyé. ${name} n’a pas encore activé les notifications`
+      : 'Mot envoyé, mais la notification n’est pas partie')
+  }
 
   useBackClose(composeFor != null, () => setComposeFor(null))
 
@@ -94,6 +122,14 @@ export default function DailyMessage({ user, profile }) {
         </button>
       )}
 
+      <PushOptIn home name={partners.length === 1 ? personFirstName(partners[0]) : 'on'} />
+
+      {toast && (
+        <div className="fixed inset-x-0 bottom-6 z-40 px-4 flex justify-center pointer-events-none">
+          <p key={toast} role="status" className="sync-toast rounded-[20px] bg-elevated border border-line-strong px-4 py-2.5 text-[13px] font-medium text-dark text-center">{toast}</p>
+        </div>
+      )}
+
       {composeFor && byId(composeFor) && (
         <ComposeSheet
           key={composeFor}
@@ -105,22 +141,28 @@ export default function DailyMessage({ user, profile }) {
           onPick={setComposeFor}
           onClose={() => setComposeFor(null)}
           onDone={() => { setComposeFor(null); load() }}
+          onSent={onSent}
         />
       )}
     </>
   )
 }
 
-function ComposeSheet({ user, myName, partners, person, current, onPick, onClose, onDone }) {
+function ComposeSheet({ user, myName, partners, person, current, onPick, onClose, onDone, onSent }) {
   const [body, setBody] = useState(current?.body ?? '')
   const [visual, setVisual] = useState(current?.visual ?? 'aurore')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  const run = async (action) => {
+  const fail = () => { setError('Ça n’a pas marché. Vérifie ta connexion et réessaie.'); setBusy(false) }
+  const remove = async () => {
     setBusy(true); setError('')
-    if (await action()) { setError('Ça n’a pas marché. Vérifie ta connexion et réessaie.'); setBusy(false) }
-    else onDone()
+    if (await deleteDailyMessage(current.id)) fail(); else onDone()
+  }
+  const send = async () => {
+    setBusy(true); setError('')
+    const { error, push } = await sendDailyMessage({ userId: user.id, myName, toId: person.id, body: text, visual, isNew: !current })
+    if (error) fail(); else onSent(push, person)
   }
   const text = body.trim()
 
@@ -161,11 +203,10 @@ function ComposeSheet({ user, myName, partners, person, current, onPick, onClose
       {error && <p className="text-[12px] text-[#FF5A5F]" role="alert">{error}</p>}
       <div className="flex gap-2">
         {current && (
-          <button disabled={busy} onClick={() => run(() => deleteDailyMessage(current.id))}
+          <button disabled={busy} onClick={remove}
             className="h-12 px-5 rounded-full bg-soft border border-line text-[14px] font-semibold text-dark disabled:opacity-50">Effacer</button>
         )}
-        <button disabled={busy || !text}
-          onClick={() => run(() => sendDailyMessage({ userId: user.id, myName, toId: person.id, body: text, visual, isNew: !current }))}
+        <button disabled={busy || !text} onClick={send}
           className="h-12 flex-1 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-50">
           {busy ? 'Envoi…' : current ? 'Enregistrer' : 'Envoyer'}
         </button>

@@ -140,6 +140,7 @@ RLS : SELECT/UPDATE par `user_id` ; INSERT par tout utilisateur authentifié.
 ### `manga_collection`
 `id` · `user_id` · `mal_id` (int) · `title` · `total_volumes` (int, null si inconnu) · `owned_volumes` (int[]) · `cover_url` (text, peut être base64) · `ongoing` (bool) · `category` (text default 'Mangas') · `created_at`
 Contrainte unique : `(user_id, mal_id)`
+`places` (text[], migration `manga_collection_places.sql`) : cases du mur d'étagères où la série est rangée, identifiants de `src/lib/shelves.js` (ne pas les renommer). Écrit sur la ligne de chacun des deux comptes (même mur). Affiché sous les tomes dans la fiche (`components/ShelfWall.jsx`) : le mur est dessiné, mesures estimées d'après des photos. Règles de l'utilisateur : un montant dépasse toujours au-dessus et en dessous de sa planche ; une planche s'arrête à ses montants.
 RLS : CRUD par `user_id` + policy `shared_collection_read` (select si partage accepté)
 
 ### `collection_wishlist`

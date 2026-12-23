@@ -122,6 +122,22 @@
   color-scheme: light;
 }
 
+/* Mur d'étagères (Collection → Emplacement) */
+:root {
+  --shelf-side: rgb(var(--color-soft) / 0.45);
+  --shelf-plank: rgb(var(--color-muted)); --shelf-post: rgb(var(--color-accent));
+  --shelf-book-0: rgb(var(--color-accent) / 0.65); --shelf-book-1: rgb(var(--color-accent) / 0.4); --shelf-book-2: rgb(var(--color-accent) / 0.85);
+}
+[data-theme="kaizen"] { --shelf-plank: #85858F; --shelf-post: #6A6A74; --shelf-book-0: #4A4A52; --shelf-book-1: #36363C; --shelf-book-2: #5C5C66; }
+[data-theme="ciel"] { --shelf-plank: #7FA9B6; --shelf-post: #5F8C9D; --shelf-book-0: #38657A; --shelf-book-1: #2A4F60; --shelf-book-2: #4A7A8E; }
+.shelf-side { fill: var(--shelf-side); }
+.shelf-plank { fill: var(--shelf-plank); }
+.shelf-post { fill: var(--shelf-post); }
+.shelf-free { stroke: var(--c-line-strong); }
+.shelf-book-0 { fill: var(--shelf-book-0); } .shelf-book-1 { fill: var(--shelf-book-1); } .shelf-book-2 { fill: var(--shelf-book-2); }
+.shelf-hit { outline: none; }
+.shelf-hit:focus-visible polygon { stroke: rgb(var(--color-primary)); stroke-width: 1.2; }
+
 /* Tomes possédés (Collection) */
 .vol-mine { background: rgb(var(--color-accent)); color: #000; }
 .vol-both { background: rgb(var(--color-primary)); color: rgb(var(--color-on-primary)); }

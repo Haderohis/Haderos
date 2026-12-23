@@ -480,7 +480,7 @@ function GameView({ game, people, userId, onClose, onPhotos, onRename, onDate, o
           <div className="polaroid polaroid-tilt rounded-[10px] p-[14px] pb-3">
             <div className="relative">
               {n || sending ? (
-                <PhotoTrack track={track} game={game} preview={sending ? preview : null} active={active} onActive={setIndex} onOpen={() => setZoom(true)} />
+                <PhotoTrack track={track} game={game} preview={sending ? preview : null} active={active} onActive={i => { if (i !== active) setConfirm(c => (c === 'date' ? null : c)); setIndex(i) }} onOpen={() => setZoom(true)} />
               ) : (
                 <FileButton onFiles={send} disabled={busy} className="polaroid-hole w-full aspect-square rounded-[4px] flex flex-col items-center justify-center gap-3 text-white/80">
                   <Camera size={36} /><span className="text-[14px] font-semibold">Ajouter vos photos</span>

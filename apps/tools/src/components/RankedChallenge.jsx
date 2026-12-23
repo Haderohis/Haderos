@@ -6,7 +6,7 @@ import { DivisionBar, PointsStepper, TierCarousel, targetRules, useTargetAboveSt
 import EmptyState from './EmptyState'
 import RiotKeyModal from './RiotKeyModal'
 import { INCIDENTS, IncidentChip } from './TftParts'
-import { MoreStatsButton, RankedDetailStats } from './ChallengeStats'
+import { StatsCard, RankedDetailStats } from './ChallengeStats'
 import { useInfiniteList } from '../hooks/useInfiniteList'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
@@ -413,7 +413,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
 
       {missing && <EmptyState kicker="Configuration" title="Table à créer" subtitle="Lance supabase/ranked_games.sql dans Supabase pour enregistrer tes parties." />}
 
-      <section className="grid grid-cols-3 gap-2">
+      <StatsCard onMore={n > 0 ? () => setSheet({ kind: 'stats' }) : null}>
         <Stat label="Parties" value={n || '0'} />
         <Stat label="Victoires" value={s.winRate != null ? `${s.winRate} %` : '–'} accent={s.winRate >= 50} />
         <Stat label="KDA moyen" value={s.kda != null ? s.kda.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) : '–'} />
@@ -425,9 +425,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
           accent={s.streak > 1}
           critical={s.streak < -1}
         />
-      </section>
-
-      {n > 0 && <MoreStatsButton text={def.game === 'lol' ? 'Champions, positions, objets' : 'Agents, cartes, armes'} onClick={() => setSheet({ kind: 'stats' })} />}
+      </StatsCard>
 
       {last10.length > 0 && (
         <section className="rounded-[24px] bg-surface border border-line p-4">
@@ -505,7 +503,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
 
 function Stat({ label, value, accent, critical }) {
   return (
-    <div className="rounded-[20px] bg-surface border border-line px-3 py-3 min-w-0">
+    <div className="min-w-0">
       <p className={`text-[20px] font-semibold tracking-tight leading-none truncate ${accent ? 'text-aurora w-fit' : 'text-dark'}`} style={critical ? { color: CORAL } : undefined}>{typeof value === 'number' ? <AnimatedNumber value={value} /> : value}</p>
       <p className="text-[11px] text-muted mt-1.5 truncate">{label}</p>
     </div>

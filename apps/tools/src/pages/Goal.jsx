@@ -17,7 +17,7 @@ import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TargetPicker, TierEmble
 import { useChampions } from '../lib/tftChampions'
 import { useDdragon } from '../lib/ddragon'
 import { compLabel } from '../lib/challengeStats'
-import { MoreStatsButton, TftStats } from '../components/ChallengeStats'
+import { StatsCard, TftStats } from '../components/ChallengeStats'
 import { useInfiniteList } from '../hooks/useInfiniteList'
 import { TftIcon } from '../components/GoalsCard'
 import { RankedGoal } from '../components/RankedChallenge'
@@ -253,7 +253,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
       )}
 
       {/* Bilan */}
-      <section className="grid grid-cols-3 gap-2">
+      <StatsCard onMore={n > 0 ? () => setSheet({ kind: 'stats' }) : null}>
         <Stat label="Parties" value={n || '0'} />
         <Stat label="Top 4" value={top4Rate != null ? `${top4Rate} %` : '–'} accent={top4Rate >= 50} />
         <Stat label="Place moy." value={s.avgPlace != null ? s.avgPlace.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : '–'} />
@@ -265,9 +265,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
           accent={s.streak > 1}
           critical={s.streak < -1}
         />
-      </section>
-
-      {n > 0 && <MoreStatsButton text="Places, compos, champions, objets" onClick={() => setSheet({ kind: 'stats' })} />}
+      </StatsCard>
 
       {last10.length > 0 && (
         <section className="rounded-[24px] bg-surface border border-line p-4">
@@ -346,7 +344,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
 
 function Stat({ label, value, accent, critical }) {
   return (
-    <div className="rounded-[20px] bg-surface border border-line px-3 py-3 min-w-0">
+    <div className="min-w-0">
       <p className={`text-[20px] font-semibold tracking-tight leading-none truncate ${accent ? 'text-aurora w-fit' : 'text-dark'}`} style={critical ? { color: CORAL } : undefined}>{typeof value === 'number' ? <AnimatedNumber value={value} /> : value}</p>
       <p className="text-[11px] text-muted mt-1.5 truncate">{label}</p>
     </div>

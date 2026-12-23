@@ -371,8 +371,10 @@ function GameView({ game, person, mine, onClose, onPhoto, onRename, onRemovePhot
   const [zoom, setZoom] = useState(false)
   const [error, setError] = useState(null)
   const preview = useFilePreview(pending)
+  const [editing, setEditing] = useState(false)
   const card = useRef(null)
-  useBackClose(true, onClose)
+  const nameInput = useRef(null)
+  const savedName = useRef(game.name)
   useBackClose(zoom, () => setZoom(false))
   useHoloShift(card, { tilt: true })
   const who = personFirstName(person)
@@ -386,18 +388,25 @@ function GameView({ game, person, mine, onClose, onPhoto, onRename, onRemovePhot
     if (await run(() => onPhoto(file))) setStamped(true)
     setPending(null)
   }
+  // Les deux personnes peuvent renommer un jeu, même ajouté par l'autre
   const saveName = () => {
     const clean = name.trim()
-    if (!clean) { setName(game.name); return }
-    if (clean !== game.name) run(() => onRename(clean)).then(ok => { if (!ok) setName(game.name) })
+    if (!clean) { setName(savedName.current); return }
+    if (clean === savedName.current) return
+    const before = savedName.current
+    savedName.current = clean
+    run(() => onRename(clean)).then(ok => { if (!ok) { savedName.current = before; setName(before) } })
   }
+  const rename = () => { nameInput.current?.focus(); nameInput.current?.select() }
+  const close = () => { saveName(); onClose() } // retour du téléphone : le champ n'a pas encore été quitté
+  useBackClose(true, close)
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={game.name} data-animate-root className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md overflow-y-auto sheet-scrim">
-      <button onClick={onClose} aria-label="Fermer" className="fixed top-4 right-4 z-10 w-11 h-11 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white">
+      <button onClick={close} aria-label="Fermer" className="fixed top-4 right-4 z-10 w-11 h-11 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
-      <div className="min-h-full flex flex-col items-center justify-center gap-6 px-5 pt-20 pb-8" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="min-h-full flex flex-col items-center justify-center gap-6 px-5 pt-20 pb-8" onClick={e => { if (e.target === e.currentTarget) close() }}>
         <div ref={card} data-animate className="w-full max-w-[360px]">
           <div className="polaroid polaroid-tilt rounded-[10px] p-[14px] pb-3">
             <div className="relative">
@@ -418,9 +427,18 @@ function GameView({ game, person, mine, onClose, onPhoto, onRename, onRemovePhot
                   ring={`PLAY TOGETHER • ${ringDate(game.photo_at)} •`} className="!absolute -right-5 -bottom-9 pointer-events-none" style={{ rotate: '-12deg' }} />
               )}
             </div>
-            <input value={name} maxLength={DUO_NAME_MAX} aria-label="Nom du jeu" onChange={e => setName(e.target.value)} onBlur={saveName}
-              onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
-              className={`mt-3 h-11 w-full bg-transparent text-[20px] font-semibold tracking-tight outline-none ${game.photo ? 'pr-[84px]' : 'text-center'}`} />
+            <div className={`mt-3 flex items-center gap-1 ${game.photo ? 'pr-[84px]' : ''}`}>
+              <input ref={nameInput} value={name} maxLength={DUO_NAME_MAX} aria-label="Nom du jeu" enterKeyHint="done"
+                onChange={e => setName(e.target.value)} onFocus={() => setEditing(true)} onBlur={() => { setEditing(false); saveName() }}
+                onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                className={`h-11 flex-1 min-w-0 bg-transparent border-b-2 text-[20px] font-semibold tracking-tight text-ellipsis outline-none transition-colors ${editing ? 'border-[#211738]' : 'border-transparent'}`} />
+              <button type="button" onPointerDown={e => e.preventDefault()} onClick={() => (editing ? nameInput.current?.blur() : rename())}
+                aria-label={editing ? 'Valider le nom' : 'Renommer le jeu'} className="w-11 h-11 shrink-0 -mr-2 rounded-full flex items-center justify-center text-[#211738]/70">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  {editing ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20zM14.5 6l3.5 3.5" />}
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
 

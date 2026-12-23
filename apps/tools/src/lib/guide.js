@@ -36,6 +36,22 @@ export function useGuide(query) {
   return { data: own.data ?? null, at: own.at, stale: own.stale, failed: !!own.failed, retry }
 }
 
+/** Champions qui portent le plus chaque objet : { id: [ids de champions] }. Un objet pas encore chargé (ou raté) est absent. */
+export function useCarriers(ids, top = 5) {
+  const [found, setFound] = useState({})
+  const key = [...new Set(ids)].sort().join()
+  useEffect(() => {
+    let alive = true
+    for (const id of key ? key.split(',') : []) {
+      fetchGuide(`action=tft-item&id=${id}`)
+        .then(({ data }) => { if (alive) setFound(f => ({ ...f, [id]: data.slice(0, top).map(c => c.characterId) })) })
+        .catch(() => { /* le tri se passe de cet objet */ })
+    }
+    return () => { alive = false }
+  }, [key, top])
+  return found
+}
+
 // Recherche sans accents, majuscules ni ponctuation : « epee » trouve « Épée », « kaisa » trouve « Kai'Sa »
 export const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9+]/g, '')
 /** Correspond au nom français OU anglais (demande utilisateur 2026-12-23) */

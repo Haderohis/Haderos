@@ -19,8 +19,14 @@ export function buildTft(data, dd) {
     items[i.apiName] = {
       id: i.apiName, name: nbsp(i.name), en: i.en, category: i.category, desc: cleanDesc(i.desc),
       url: dd?.['tft-item']?.[i.apiName.toLowerCase()]?.url,
-      from: i.category === 'component' ? null : i.composition.map(n => byName.get(n)),
+      from: i.composition?.length ? i.composition.map(n => byName.get(n)) : null,
     }
+  }
+  for (const i of Object.values(items)) {
+    // Un radiant remplit la place de sa version normale : les compos d'OP.GG ne citent que celle-ci
+    if (i.category === 'radiant') i.base = items[i.id.replace(/_?Radiant$/, '')]?.id
+    // Trait donné par un emblème (« Emblème de Rock »)
+    if (i.category === 'emblem') i.trait = Object.entries(traits).find(([id, t]) => !/uniquetrait/.test(id) && plain(i.name).endsWith(plain(t.name)))?.[0]
   }
   const all = Object.values(items)
   const components = all.filter(i => i.category === 'component').sort((a, b) => orderOf(a.id) - orderOf(b.id))
@@ -59,7 +65,8 @@ export function buildTft(data, dd) {
     return cache.get(id)
   }
 
-  return { items, components, recipes, decks, augments, citesOf }
+  const finished = all.filter(i => i.category !== 'component')
+  return { items, components, recipes, finished, decks, augments, citesOf }
 }
 
 /** Objets faisables avec les composants notés ; used = nombre de compos du moment qui s'en servent */
@@ -72,9 +79,9 @@ export function craftable(guide, bag, deck) {
 }
 
 /** Une compo face à ce que le joueur a : objets prêts (déjà faits ou faisables ENSEMBLE), et citations des augments */
-export function fit(guide, deck, { bag, made, augments }) {
+export function fit(guide, deck, { bag, made, augments, carriers }) {
   const left = { ...bag }
-  const pool = [...made]
+  const pool = made.map(id => guide.items[id].base ?? id)
   const ready = new Set() // « unité:rang »
   let score = 0
   const slots = deck.units.flatMap(u => u.items.map((id, k) => ({ id, key: `${u.id}:${k}`, core: u.core })))
@@ -96,11 +103,24 @@ export function fit(guide, deck, { bag, made, augments }) {
     for (const c of guide.citesOf(id)) {
       const hit = c.kind === 'champ' ? deck.units.some(u => u.id.toLowerCase() === c.id)
         : c.kind === 'trait' ? deck.traits.some(t => shortId(t.id) === c.id && t.n >= 3)
-          : guide.items[c.id].category !== 'component' && deck.units.some(u => u.items.includes(c.id))
+          : guide.items[c.id].category !== 'component' && deck.units.some(u => u.items.includes(guide.items[c.id].base ?? c.id))
       if (hit) reasons.set(c.kind + c.id, c.name)
     }
   }
-  return { deck, ready, slots: slots.length, reasons: [...reasons.values()], score: score + reasons.size }
+  // Artefacts, objets de soutien et emblèmes ne figurent pas dans les objets des compos d'OP.GG. On regarde donc
+  // si la compo a un porteur d'objets parmi les champions qui portent le plus l'artefact, ou le trait de l'emblème.
+  const extras = new Map()
+  for (const id of new Set(made)) {
+    const item = guide.items[id]
+    if (item.category === 'emblem') {
+      const t = !deck.units.some(u => u.items.includes(id)) && deck.traits.find(x => shortId(x.id) === item.trait && x.n >= 3)
+      if (t) extras.set(id, `${item.name} (${t.n} ${t.name})`)
+    } else if (carriers?.[id]) {
+      const u = deck.units.find(x => x.items.length && carriers[id].includes(x.id))
+      if (u) extras.set(id, `${item.name} sur ${u.name}`)
+    }
+  }
+  return { deck, ready, slots: slots.length, reasons: [...reasons.values()], extras: [...extras.values()], score: score + reasons.size + extras.size }
 }
 
 export const rankDecks = (guide, mine) => guide.decks.map(d => fit(guide, d, mine)).sort((a, b) => b.score - a.score || a.deck.avg - b.deck.avg)

@@ -1,0 +1,236 @@
+// Supabase Edge Function « fitbit-sync » : récupère les pas et le sommeil d'une Google Fitbit dans health_logs,
+// par l'API Google Health (https://developers.google.com/health), qui remplace l'ancienne API Fitbit.
+// Secrets : GOOGLE_HEALTH_CLIENT_ID et GOOGLE_HEALTH_CLIENT_SECRET (jamais dans le code ni dans l'app).
+// Appel depuis l'app : supabase.functions.invoke('fitbit-sync', { body: { action, … } })
+//   start      { redirect_uri, state }       → { url } (page d'autorisation Google)
+//   connect    { redirect_uri, code, today } → relie le compte puis importe 1 an d'historique
+//   sync       { today, force? }             → relit les derniers jours
+//   disconnect
+// `today` = date locale de la personne (AAAA-MM-JJ). Réponse toujours en 200 :
+// { connected, last_sync, days } (days = jours ajoutés ou modifiés) ou { error: 'no_key' | 'reconnect' | … }
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { ...CORS, 'Content-Type': 'application/json' } })
+
+const API = 'https://health.googleapis.com/v4/users/me/dataTypes'
+const SCOPES = ['activity_and_fitness', 'sleep'].map((s) => `https://www.googleapis.com/auth/googlehealth.${s}.readonly`)
+const HISTORY_DAYS = 365
+const REREAD_DAYS = 3  // la montre envoie parfois ses données en retard, et Google recalcule les nuits
+const ROLLUP_DAYS = 90 // période maximale d'une demande de pas
+const AUTO_EVERY = 10 * 60 * 1000
+const FORCED_EVERY = 60 * 1000 // bouton « Actualiser »
+
+class GoogleError extends Error { constructor(public status: number, public reason: string) { super(`google ${status} ${reason}`) } }
+class AppError extends Error { constructor(public code: string, public detail?: string) { super(code) } }
+
+const isBusy = (s: number) => s === 429 || s >= 500
+
+async function google(url: string, init: RequestInit) {
+  const r = await fetch(url, init)
+  const data = await r.json().catch(() => null)
+  if (r.ok) return data
+  // Jetons : { error: 'invalid_grant' } ; API : { error: { status, message, details: [{ reason }] } }
+  const e = data?.error
+  const reason = typeof e === 'string' ? e : e?.details?.find((d: any) => d.reason)?.reason ?? e?.message ?? ''
+  throw new GoogleError(r.status, reason)
+}
+
+const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 86400_000).toISOString().slice(0, 10)
+const toCivil = (day: string) => {
+  const [year, month, date] = day.split('-').map(Number)
+  return { date: { year, month, day: date } }
+}
+// Google n'envoie pas les valeurs à zéro (minuit = pas de « hours »)
+const pad = (n = 0) => String(n).padStart(2, '0')
+const civilDay = (c: any) => `${c.date.year}-${pad(c.date.month)}-${pad(c.date.day)}`
+const civilTime = (c: any) => `${pad(c.time?.hours)}:${pad(c.time?.minutes)}`
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+  try {
+    const clientId = Deno.env.get('GOOGLE_HEALTH_CLIENT_ID')?.trim()
+    const clientSecret = Deno.env.get('GOOGLE_HEALTH_CLIENT_SECRET')?.trim()
+    if (!clientId || !clientSecret) return json({ error: 'no_key' })
+
+    // `db` agit au nom de la personne (RLS) ; `admin` ne sert qu'à la table des jetons
+    const url = Deno.env.get('SUPABASE_URL')!
+    const db = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    })
+    const { data: { user } } = await db.auth.getUser()
+    if (!user) return json({ error: 'not_signed_in' })
+    const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+
+    const { action, code, redirect_uri, state, force, today } = await req.json()
+
+    const { data: account, error: accountErr } = await admin.from('fitbit_accounts').select('*').eq('user_id', user.id).maybeSingle()
+    if (accountErr) return json({ error: 'no_table' })
+
+    const requestToken = (params: Record<string, string>) =>
+      google('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, ...params }),
+      })
+    const expiry = (t: any) => new Date(Date.now() + t.expires_in * 1000).toISOString()
+
+    if (action === 'start') {
+      if (!redirect_uri || !state) return json({ error: 'bad_request' })
+      // offline + consent : Google ne donne un jeton de renouvellement qu'avec les deux
+      const q = new URLSearchParams({
+        response_type: 'code', client_id: clientId, scope: SCOPES.join(' '), redirect_uri, state,
+        access_type: 'offline', prompt: 'consent',
+      })
+      return json({ url: `https://accounts.google.com/o/oauth2/v2/auth?${q}` })
+    }
+
+    if (action === 'disconnect') {
+      const { error } = await admin.from('fitbit_accounts').delete().eq('user_id', user.id)
+      if (error) throw new AppError('db', error.message)
+      // Retire aussi l'accès côté Google ; sans conséquence si ça échoue (accès déjà retiré)
+      if (account) {
+        await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', body: new URLSearchParams({ token: account.refresh_token }) }).catch(() => {})
+      }
+      return json({ connected: false })
+    }
+
+    if (action !== 'connect' && action !== 'sync') return json({ error: 'bad_request' })
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(today ?? '')) return json({ error: 'bad_request' })
+
+    let current = account
+    if (action === 'connect') {
+      if (!code || !redirect_uri) return json({ error: 'bad_request' })
+      let t
+      try {
+        t = await requestToken({ grant_type: 'authorization_code', code, redirect_uri })
+      } catch (err) {
+        if (err instanceof GoogleError && !isBusy(err.status)) return json({ error: 'code_refused', message: err.reason })
+        throw err
+      }
+      // L'écran de Google laisse décocher chaque accès
+      const granted = String(t.scope ?? '').split(' ')
+      if (!SCOPES.every((s) => granted.includes(s))) return json({ error: 'missing_scope' })
+      if (!t.refresh_token) return json({ error: 'code_refused', message: 'no refresh_token' })
+      const { data, error } = await admin.from('fitbit_accounts')
+        .upsert({ user_id: user.id, access_token: t.access_token, refresh_token: t.refresh_token, expires_at: expiry(t), last_sync: null }, { onConflict: 'user_id' })
+        .select().single()
+      if (error) throw new AppError('db', error.message)
+      current = data
+    }
+
+    if (!current) return json({ connected: false })
+    const age = current.last_sync ? Date.now() - new Date(current.last_sync).getTime() : Infinity
+    if (age < (force ? FORCED_EVERY : AUTO_EVERY)) return json({ connected: true, last_sync: current.last_sync, days: 0 })
+
+    // Jeton d'accès : 1 h. Le jeton de renouvellement reste le même, sauf si Google en envoie un nouveau.
+    if (new Date(current.expires_at).getTime() < Date.now() + 5 * 60_000) {
+      let t
+      try {
+        t = await requestToken({ grant_type: 'refresh_token', refresh_token: current.refresh_token })
+      } catch (err) {
+        if (err instanceof GoogleError && err.reason === 'invalid_grant') throw new AppError('reconnect')
+        throw err
+      }
+      current = { ...current, access_token: t.access_token, refresh_token: t.refresh_token ?? current.refresh_token }
+      const { error } = await admin.from('fitbit_accounts')
+        .update({ access_token: current.access_token, refresh_token: current.refresh_token, expires_at: expiry(t) }).eq('user_id', user.id)
+      if (error) throw new AppError('db', error.message)
+    }
+    const auth = { Authorization: `Bearer ${current.access_token}` }
+
+    // Première fois : 1 an. Ensuite : depuis la dernière synchro, avec quelques jours relus.
+    const from = current.last_sync ? addDays(current.last_sync.slice(0, 10), -REREAD_DAYS) : addDays(today, -HISTORY_DAYS)
+    const [steps, nights] = await Promise.all([fetchSteps(auth, from, today), fetchNights(auth, from)])
+
+    const days = [...new Set([...Object.keys(steps), ...Object.keys(nights)])].sort()
+    let changed = 0
+    if (days.length) {
+      const { data: existing, error: readErr } = await db.from('health_logs')
+        .select('log_date, steps, bed_time, wake_time, sleep_minutes, fitbit_sleep_minutes')
+        .eq('user_id', user.id).gte('log_date', days[0]).lte('log_date', days[days.length - 1])
+      if (readErr) throw new AppError('db', readErr.message)
+      const old = Object.fromEntries((existing ?? []).map((l: any) => [l.log_date, l]))
+      const now = new Date().toISOString()
+      const rows = days.flatMap((d) => {
+        const o = old[d]
+        const byHand = o?.sleep_minutes != null && o.sleep_minutes !== o.fitbit_sleep_minutes
+        const night = !byHand && nights[d]
+        const row = {
+          steps: steps[d] ?? o?.steps ?? null,
+          bed_time: night ? night.bed : o?.bed_time ?? null,
+          wake_time: night ? night.wake : o?.wake_time ?? null,
+          sleep_minutes: night ? night.minutes : o?.sleep_minutes ?? null,
+          fitbit_sleep_minutes: night ? night.minutes : o?.fitbit_sleep_minutes ?? null,
+        }
+        const same = o && o.steps === row.steps && o.sleep_minutes === row.sleep_minutes
+          && o.fitbit_sleep_minutes === row.fitbit_sleep_minutes
+          && o.bed_time?.slice(0, 5) === row.bed_time?.slice(0, 5) && o.wake_time?.slice(0, 5) === row.wake_time?.slice(0, 5)
+        return same ? [] : [{ user_id: user.id, log_date: d, updated_at: now, ...row }]
+      })
+      changed = rows.length
+      if (changed) {
+        const { error } = await db.from('health_logs').upsert(rows, { onConflict: 'user_id,log_date' })
+        if (error) throw new AppError('db', error.message)
+      }
+    }
+
+    const last_sync = new Date().toISOString()
+    const { error: saveErr } = await admin.from('fitbit_accounts').update({ last_sync }).eq('user_id', user.id)
+    if (saveErr) throw new AppError('db', saveErr.message)
+    return json({ connected: true, last_sync, days: changed })
+  } catch (err) {
+    if (err instanceof AppError) return json({ error: err.code, message: err.detail })
+    if (err instanceof GoogleError) {
+      const error = isBusy(err.status) ? 'busy'
+        : err.status === 401 ? 'reconnect' // accès retiré depuis le compte Google
+        : err.reason === 'SERVICE_DISABLED' ? 'api_disabled'
+        : 'google'
+      return json({ error, status: err.status, message: err.reason })
+    }
+    return json({ error: 'internal', message: String(err) })
+  }
+})
+
+// { 'AAAA-MM-JJ': pas }, total par jour calculé par Google (sources dédoublonnées)
+async function fetchSteps(auth: Record<string, string>, from: string, today: string) {
+  const out: Record<string, number> = {}
+  const end = addDays(today, 1) // fin exclue
+  for (let start = from; start < end; start = addDays(start, ROLLUP_DAYS)) {
+    const stop = addDays(start, ROLLUP_DAYS)
+    const data = await google(`${API}/steps/dataPoints:dailyRollUp`, {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ range: { start: toCivil(start), end: toCivil(stop < end ? stop : end) }, windowSizeDays: 1 }),
+    })
+    for (const p of data.rollupDataPoints ?? []) {
+      const count = Number(p.steps?.countSum ?? 0)
+      if (count > 0) out[civilDay(p.civilStartTime)] = count
+    }
+  }
+  return out
+}
+
+// { 'AAAA-MM-JJ': nuit }, au jour du réveil. Une nuit par jour : le sommeil principal, sans les siestes.
+async function fetchNights(auth: Record<string, string>, from: string) {
+  const out: Record<string, { bed: string; wake: string; minutes: number; main: boolean }> = {}
+  let pageToken = ''
+  do {
+    const q = new URLSearchParams({ filter: `sleep.interval.civil_end_time >= "${from}"`, pageSize: '25', ...(pageToken ? { pageToken } : {}) })
+    const data = await google(`${API}/sleep/dataPoints:reconcile?${q}`, { headers: auth })
+    for (const { sleep } of data.dataPoints ?? []) {
+      const minutes = Number(sleep?.summary?.minutesAsleep ?? 0)
+      if (!minutes || sleep.metadata?.nap) continue // sieste, ou nuit encore en cours de calcul
+      const main = !!sleep.metadata?.mainSleep
+      const day = civilDay(sleep.interval.civilEndTime)
+      const kept = out[day]
+      if (kept && (kept.main !== main ? kept.main : kept.minutes >= minutes)) continue
+      out[day] = { bed: civilTime(sleep.interval.civilStartTime), wake: civilTime(sleep.interval.civilEndTime), minutes, main }
+    }
+    pageToken = data.nextPageToken ?? ''
+  } while (pageToken)
+  return out
+}

@@ -19,8 +19,9 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 |---|---|---|
 | `/` | Home | Non |
 | `/login` | Login | Non |
-| `/health` | Santé (connexions, sommeil, poids) | Oui |
+| `/health` | Santé (connexions, sommeil, poids, pas) | Oui |
 | `/withings` | Retour d'autorisation de la balance Withings | Non (gère la connexion elle-même) |
+| `/fitbit` | Retour d'autorisation Google (Fitbit) | Non (gère la connexion elle-même) |
 | `/checklist` | Checklist | Non |
 | `/expenses` | Dépenses | Non |
 | `/settings` | Paramètres | Non |
@@ -171,10 +172,23 @@ Contrainte unique : `(user_id, log_date)` · RLS : CRUD par `user_id` · Migrati
 RLS sans aucune policy : lue et écrite seulement par la fonction `withings-sync` (service_role). Migration : `supabase/withings.sql`.
 
 #### Balance Withings → `health_logs` (demande utilisateur 2026-12-23)
-- Fonction `withings-sync` (secrets `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`), appelée par `lib/withings.js` : à l'ouverture de l'accueil et au retour dans l'app (10 min minimum entre deux demandes à Withings), et par « Actualiser » dans `ConnectionsBar` (Santé → Connexions). Un compte Withings par utilisateur. Pas de webhook.
+- Fonction `withings-sync` (secrets `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`), appelée par `lib/withings.js` (code commun aux connexions : `lib/connection.js`, page de retour `components/ConnectionReturn.jsx`) : à l'ouverture de l'accueil et au retour dans l'app (10 min minimum entre deux demandes à Withings), et par « Actualiser » dans `ConnectionsBar` (Santé → Connexions). Un compte Withings par utilisateur. Pas de webhook.
 - Adresse de retour à déclarer chez Withings, à l'identique : `https://haderos.com/tools/withings`.
 - Première connexion : 1 an d'historique, sans remplacer les valeurs saisies à la main. Ensuite, une nouvelle pesée remplace la valeur du jour ; la dernière pesée du jour gagne. Une correction à la main faite après l'import reste (seules les mesures nouvelles sont relues).
 - Mesures `attrib = 1` (la balance hésite entre deux personnes) ignorées.
+
+### `fitbit_accounts`
+`user_id` (PK) · `access_token` · `refresh_token` · `expires_at` · `last_sync` · `created_at`
+RLS sans aucune policy, comme `withings_accounts`. Migration : `supabase/fitbit.sql`, qui ajoute aussi `health_logs.steps` et `health_logs.fitbit_sleep_minutes`.
+
+#### Google Fitbit → `health_logs` (demande utilisateur 2026-12-23)
+- Fonction `fitbit-sync` (secrets `GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET`), API Google Health v4 (l'ancienne API web Fitbit est remplacée). Description complète de l'API : `https://health.googleapis.com/$discovery/rest?version=v4`. Même rythme que Withings.
+- Adresse de retour à déclarer chez Google, à l'identique : `https://haderos.com/tools/fitbit`.
+- Pas : `steps/dataPoints:dailyRollUp` (90 jours max par demande). Sommeil : `sleep/dataPoints:reconcile` (25 par page), sommeil principal du jour du réveil, siestes ignorées ; durée = temps endormi, sans les éveils.
+- Première connexion : 1 an. Ensuite les 3 jours avant la dernière synchro sont relus (données en retard, nuits recalculées).
+- **Une nuit saisie ou corrigée à la main n'est jamais remplacée** : `sleep_minutes` ≠ `fitbit_sleep_minutes` = saisie à la main.
+- Google n'envoie pas les valeurs à zéro (minuit = pas de `hours`) et envoie les entiers 64 bits en texte.
+- L'app Google doit être « In production » (non vérifiée, 100 personnes max) : en « Testing », l'accord expire au bout de 7 jours.
 
 ### `presentiel_days`
 `id` · `user_id` · `day_date` (date) · `created_at`
@@ -307,9 +321,9 @@ signUp(email, password, { pseudo, firstName, lastName })
 
 ## Page Santé (`/health`)
 
-Demande utilisateur 2026-12-23 : reprend des encarts **tout en les gardant sur l'accueil**, d'autres suivront, et chaque utilisateur y met en place ses connexions. Aujourd'hui Sommeil et Poids ; Sport retiré « pour le moment » (`sport: false`), il reste sur l'accueil.
-- `components/HealthCards.jsx` : `useHealthCards()` → `{ cards, sheets, refresh }`, utilisé par Home et Health. Modifier un encart ou une saisie là, jamais dans une seule page. La modale du matin ne s'ouvre que sur l'accueil (`morning`).
-- `ConnectionsBar` **tout en haut** : bandeau fin, un cercle par connexion actuelle (point rouge si erreur) ; au toucher, une fenêtre liste les connexions actuelles et possibles. Un nouveau service = un hook au format de `useWithings` ajouté à `services`, avec ses jetons par utilisateur, illisibles depuis l'app.
+Demande utilisateur 2026-12-23 : reprend des encarts **tout en les gardant sur l'accueil**, d'autres suivront, et chaque utilisateur y met en place ses connexions. Aujourd'hui Sommeil, Poids et Pas (`steps: true`, seulement dans Santé) ; Sport retiré « pour le moment » (`sport: false`), il reste sur l'accueil.
+- `components/HealthCards.jsx` : `useHealthCards()` → `{ cards, sheets, refresh }`, utilisé par Home et Health. Modifier un encart ou une saisie là, jamais dans une seule page. La modale du matin ne s'ouvre que sur l'accueil (`morning`), et jamais si une Fitbit est reliée (la nuit arrive toute seule).
+- `ConnectionsBar` **tout en haut** : bandeau fin, un cercle par connexion actuelle (point rouge si erreur) ; au toucher, une fenêtre liste les connexions actuelles et possibles. Un nouveau service = une ligne dans `SERVICES` + un `createConnection` (`lib/connection.js`) + une page de retour, avec ses jetons par utilisateur, illisibles depuis l'app.
 
 ## Page Home (`/`)
 

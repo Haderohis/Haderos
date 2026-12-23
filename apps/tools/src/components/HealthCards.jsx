@@ -8,10 +8,11 @@ import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { computeDayStreak, streakAtRisk, STREAK_BREAK_DAYS } from '../lib/streak'
 import { useHiddenTabs } from '../lib/tabs'
-import { addDays, fmtDuration, fmtTime, fmtKg, sleepTone, avg } from '../lib/health'
-import { syncWithings } from '../lib/withings'
+import { addDays, fmtDuration, fmtTime, fmtKg, fmtSteps, sleepTone, avg } from '../lib/health'
+import { withings } from '../lib/withings'
+import { fitbit } from '../lib/fitbit'
 
-// Encarts Sommeil, Poids et Sport de l'accueil ; l'onglet Santé reprend Sommeil et Poids.
+// Encarts Sommeil, Poids et Sport de l'accueil ; l'onglet Santé reprend Sommeil et Poids, avec les Pas en plus.
 // useHealthCards charge les données et renvoie { cards, sheets, refresh } :
 // `cards` se place dans la page, `sheets` (récaps et saisies plein écran) hors du <main>.
 
@@ -50,8 +51,8 @@ const MORNING_KEY = 'home_morning_prompt'
 
 // ─── Données et encarts ───────────────────────────────────────────────────────
 
-/** `morning` : propose la modale du matin (accueil seulement). `sport` : affiche l'encart Sport. */
-export function useHealthCards({ user, today, firstName, morning = false, sport = true }) {
+/** `morning` : propose la modale du matin (accueil seulement). `sport`, `steps` : affichent l'encart Sport, l'encart Pas. */
+export function useHealthCards({ user, today, firstName, morning = false, sport = true, steps = false }) {
   const navigate = useNavigate()
   const { isHidden } = useHiddenTabs()
   const todayStr = toDateStr(today)
@@ -61,8 +62,9 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
   const [healthError, setHealthError] = useState(false)
   const [sessionDates, setSessionDates] = useState(null) // Set des jours où la séance est finie (tous les exercices ont une série)
   const [todayProgress, setTodayProgress] = useState(null) // { done, total } si la séance du jour est commencée mais pas finie
-  const [sheet, setSheet] = useState(null)        // 'sleep-recap' | 'weight-recap' | 'morning' | null
+  const [sheet, setSheet] = useState(null)        // 'sleep-recap' | 'weight-recap' | 'steps-recap' | 'morning' | null
   const [logsLoaded, setLogsLoaded] = useState(false)
+  const [fitbitState, setFitbitState] = useState(null) // réponse de la dernière synchro Fitbit
   const [recoveryDates, setRecoveryDates] = useState(new Set()) // jours de récup déclarés
   const [recoveryError, setRecoveryError] = useState(false)
 
@@ -84,12 +86,14 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
 
   useEffect(fetchLogs, [user])
 
-  // Balance Withings : nouvelles pesées à l'ouverture et au retour dans l'app
-  // (la fonction limite elle-même à une demande toutes les 10 min). Les erreurs s'affichent dans l'onglet Santé.
+  // Balance Withings et Fitbit : nouvelles données à l'ouverture et au retour dans l'app
+  // (les fonctions limitent elles-mêmes à une demande toutes les 10 min). Les erreurs s'affichent dans l'onglet Santé.
   useEffect(() => {
     if (!user) return
     const pull = () => {
-      if (document.visibilityState === 'visible') syncWithings().then(r => { if (r?.days > 0) fetchLogs() })
+      if (document.visibilityState !== 'visible') return
+      withings.sync().then(r => { if (r?.days > 0) fetchLogs() })
+      fitbit.sync().then(r => { if (r?.days > 0) fetchLogs(); setFitbitState(r ?? {}) })
     }
     pull()
     document.addEventListener('visibilitychange', pull)
@@ -97,9 +101,9 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
   }, [user])
 
   // Modale du matin : à la première ouverture de la journée (entre 4 h et 14 h),
-  // tant que la nuit n'est pas renseignée.
+  // tant que la nuit n'est pas renseignée. Avec une Fitbit reliée, la nuit arrive toute seule : pas de modale.
   useEffect(() => {
-    if (!morning || !logsLoaded || healthError) return
+    if (!morning || !logsLoaded || healthError || !fitbitState || fitbitState.connected) return
     const hour = new Date().getHours()
     if (hour < 4 || hour >= 14) return
     if (localStorage.getItem(MORNING_KEY) === todayStr) return
@@ -107,7 +111,7 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
     if (tonight?.sleep_minutes != null) return
     localStorage.setItem(MORNING_KEY, todayStr)
     setSheet('morning')
-  }, [logsLoaded])
+  }, [logsLoaded, fitbitState])
 
   const fetchRecovery = () => {
     if (!user || !sport) return
@@ -164,6 +168,8 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
         <WeightCard logs={logs} today={today} onEdit={() => setSheet('weight-recap')} />
       </div>
 
+      {steps && <StepsCard logs={logs} today={today} onEdit={() => setSheet('steps-recap')} />}
+
       {healthError && (
         <p className="text-[11px] text-muted px-1">
           Le suivi sommeil / poids n'est pas encore activé : lance <code className="text-dark">supabase/health_logs_migration.sql</code> dans Supabase.
@@ -213,6 +219,9 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
             />
           )}
         />
+      )}
+      {sheet === 'steps-recap' && (
+        <HealthRecap kind="steps" user={user} today={today} onClose={() => setSheet(null)} />
       )}
       {sheet === 'morning' && (
         <MorningSheet
@@ -351,6 +360,49 @@ function WeightCard({ logs, today, onEdit }) {
         )}
       </div>
       <p data-late className="text-[10px] text-accent text-right">14 derniers jours</p>
+    </CardShell>
+  )
+}
+
+function StepsCard({ logs, today, onEdit }) {
+  const byDate = Object.fromEntries(logs.map(l => [l.log_date, l.steps]))
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(today, i - 6)
+    return { letter: DAY_LETTERS[(d.getDay() + 6) % 7], steps: byDate[toDateStr(d)] ?? null }
+  })
+  const hasSteps = logs.some(l => l.steps != null)
+  const mean = avg(days.slice(0, 6).map(d => d.steps).filter(v => v != null)) // sans aujourd'hui, pas fini
+  const max = Math.max(...days.map(d => d.steps ?? 0), 1)
+
+  return (
+    <CardShell onClick={onEdit} label="Voir le récap des pas">
+      <div className="flex items-end gap-4">
+        <div className="flex-1 min-w-0 flex flex-col gap-1">
+          <p className="text-[12px] text-muted">Pas · aujourd'hui</p>
+          {hasSteps ? (
+            <p className="text-[26px] leading-none font-semibold tracking-tight text-dark mt-1">
+              <AnimatedNumber value={days[6].steps ?? 0} format={fmtSteps} />
+            </p>
+          ) : (
+            <p className="text-[26px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
+          )}
+          <p className="text-[11px] text-muted">
+            {!hasSteps ? 'Connecte ta Fitbit pour les voir' : mean != null ? `Moyenne ${fmtSteps(mean)} par jour` : 'Synchronisés avec ta Fitbit'}
+          </p>
+        </div>
+        <div className="w-1/2 shrink-0">
+          <div className="flex items-end gap-[5px] h-[46px]">
+            {days.map((d, i) => (
+              <div key={i} data-vbar
+                className={`flex-1 rounded-[3px] ${d.steps == null ? 'bg-soft' : i === 6 ? 'bg-aurora-v' : 'bg-primary opacity-50'}`}
+                style={{ height: d.steps == null ? 4 : Math.max(6, (d.steps / max) * 46) }} />
+            ))}
+          </div>
+          <div data-late className="flex gap-[5px] mt-1.5">
+            {days.map((d, i) => <span key={i} className="flex-1 text-center text-[10px] text-accent">{d.letter}</span>)}
+          </div>
+        </div>
+      </div>
     </CardShell>
   )
 }

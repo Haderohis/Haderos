@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import BottomSheet from './BottomSheet'
 import { useBackClose } from '../hooks/useBackClose'
-import { syncWithings, startWithings, disconnectWithings, withingsMessage } from '../lib/withings'
+import { withings } from '../lib/withings'
+import { fitbit } from '../lib/fitbit'
 
 const NOMIN = { minWidth: 0, minHeight: 0 }
 
@@ -9,6 +10,14 @@ function ScaleGlyph({ size = 14 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="3" width="18" height="18" rx="5" /><path d="M8.5 9a5 5 0 0 1 7 0M12 9l1.2-1.6" />
+    </svg>
+  )
+}
+
+function WatchGlyph({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="6" y="6.5" width="12" height="11" rx="3.5" /><path d="M9 6.5 9.6 2.5h4.8l.6 4M9 17.5l.6 4h4.8l.6-4M12 10v2.2l1.4.9" />
     </svg>
   )
 }
@@ -21,40 +30,43 @@ function lastSyncText(iso) {
   return `Dernière synchro ${day} à ${time}`
 }
 
-// État et actions de la balance Withings. Chaque personne relie son propre compte.
-function useWithings(onSynced) {
-  const [state, setState] = useState(null) // dernière réponse de withings-sync
+const SERVICES = [
+  { id: 'withings', name: 'Balance Withings', Icon: ScaleGlyph, api: withings, pitch: 'Poids, muscle et graisse se remplissent tout seuls' },
+  { id: 'fitbit', name: 'Google Fitbit', Icon: WatchGlyph, api: fitbit, pitch: 'Pas et sommeil se remplissent tout seuls' },
+]
+
+// État et actions d'une connexion. Chaque personne relie son propre compte.
+function useService({ api, pitch, ...service }, onSynced) {
+  const [state, setState] = useState(null) // dernière réponse de la fonction de synchro
   const [busy, setBusy] = useState(true)
   const run = async (job) => {
     setBusy(true)
     const res = await job()
     setState(prev => ({ connected: prev?.connected, last_sync: prev?.last_sync, ...res, error: res.error }))
     if (res.days > 0) onSynced()
-    if (!res.url) setBusy(false) // sinon la page Withings est en train de s'ouvrir
+    if (!res.url) setBusy(false) // sinon la page d'autorisation est en train de s'ouvrir
   }
-  useEffect(() => { run(() => syncWithings()) }, [])
+  useEffect(() => { run(() => api.sync()) }, [])
 
-  // « reconnect » : le compte était relié mais Withings redemande l'accord → toujours dans « Actuelles », avec un bouton
+  // « reconnect » : le compte était relié mais le service redemande l'accord → toujours dans « Actuelles », avec un bouton
   const expired = state?.error === 'reconnect'
   return {
-    id: 'withings',
-    name: 'Balance Withings',
-    Icon: ScaleGlyph,
+    ...service,
     connected: !!state?.connected || expired,
     expired,
     failed: !!state?.error,
     busy,
-    text: !state ? 'Vérification…' : state.error ? withingsMessage(state.error) : state.connected ? lastSyncText(state.last_sync) : 'Poids, muscle et graisse se remplissent tout seuls',
-    connect: () => run(startWithings),
-    refresh: () => run(() => syncWithings(true)),
-    disconnect: () => run(disconnectWithings),
+    text: !state ? 'Vérification…' : state.error ? api.message(state.error) : state.connected ? lastSyncText(state.last_sync) : pitch,
+    connect: () => run(api.start),
+    refresh: () => run(() => api.sync(true)),
+    disconnect: () => run(api.disconnect),
   }
 }
 
 // Bandeau fin en haut de Santé : un cercle par connexion actuelle ; au toucher, la fenêtre des
-// connexions actuelles et possibles. Nouveau service = un hook du même format ajouté à `services`.
+// connexions actuelles et possibles. Nouveau service = une ligne de plus dans SERVICES.
 export default function ConnectionsBar({ onSynced }) {
-  const services = [useWithings(onSynced)]
+  const services = SERVICES.map(s => useService(s, onSynced)) // liste fixe : l'ordre des hooks ne change jamais
   const [open, setOpen] = useState(false)
   useBackClose(open, () => setOpen(false))
   const current = services.filter(s => s.connected)

@@ -63,6 +63,10 @@ const hex = (c: unknown) => (/^#?[0-9a-f]{6}/i.test(String(c ?? '')) ? '#' + Str
 const round1 = (n: number) => Math.round(n * 10) / 10
 
 // Impression terminée (status 2) ou arrêtée (3) → ce dont l'app a besoin ; en cours ou inconnue → null
+// `ams` = numéro d'emplacement à plat (AMS × 4 + emplacement). `amsId` / `slotId` restent souvent à 0 : ne pas s'y fier.
+// → 1 à 16 = emplacement (1 à 4 sur le premier AMS), 0 = support externe (254 / 255), null = inconnu
+const slotOf = (ams: unknown) => typeof ams !== 'number' ? null : ams >= 0 && ams < 16 ? ams + 1 : ams === 254 || ams === 255 ? 0 : null
+
 function simplify(t: any) {
   if (t.status !== 2 && t.status !== 3) return null
   const start = Date.parse(t.startTime), end = Date.parse(t.endTime)
@@ -76,7 +80,7 @@ function simplify(t: any) {
   const share = failed && planned ? Math.min(1, real / planned) : 1
   const used = (t.amsDetailMapping ?? []).filter((f: any) => Number(f.weight) > 0)
   const filaments = used.length
-    ? used.map((f: any) => ({ material: (f.targetFilamentType || f.filamentType) ? String(f.targetFilamentType || f.filamentType).toUpperCase() : 'Inconnu', color: hex(f.targetColor || f.sourceColor), grams: round1(Number(f.weight) * share) }))
+    ? used.map((f: any) => ({ material: (f.targetFilamentType || f.filamentType) ? String(f.targetFilamentType || f.filamentType).toUpperCase() : 'Inconnu', color: hex(f.targetColor || f.sourceColor), grams: round1(Number(f.weight) * share), slot: slotOf(f.ams) }))
     : Number(t.weight) > 0 ? [{ material: 'Inconnu', color: '#808080', grams: round1(Number(t.weight) * share) }] : []
   return {
     id: String(t.id), title: String(t.title || t.designTitle || 'Impression').trim() || 'Impression', cover: t.cover || null,

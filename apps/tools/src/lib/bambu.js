@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import { jobGrams, matchSpool } from './print3d'
+import { assignSpools, jobGrams } from './print3d'
 
 // Compte Bambu Lab, par la fonction Supabase bambu-sync (la clé de connexion reste côté serveur).
 // La fonction renvoie l'historique ; c'est l'app qui l'enregistre et choisit les bobines.
@@ -59,11 +59,14 @@ export function planImport(tasks, jobs, spools) {
     if (twin >= 0) { links.push({ id: manual[twin].id, external_id: t.id }); manual.splice(twin, 1); continue }
     rows.push({
       external_id: t.id, title: t.title, printed_at: t.ended_at, duration_minutes: t.minutes, failed: t.failed, link: t.link,
-      filaments: t.filaments.map(f => {
-        const s = matchSpool(f, stock.filter(x => new Date(x.created_at) <= new Date(t.started_at)))
-        if (!s) return { spool_id: null, material: f.material, color_name: null, color: f.color, grams: f.grams }
-        s.left = Math.max(0, s.left - f.grams)
-        return { spool_id: s.id, material: s.material, color_name: s.color_name, color: s.color, grams: f.grams }
+      filaments: t.filaments.flatMap(f => {
+        const known = (date) => stock.filter(s => new Date(s.created_at) <= new Date(date))
+        const parts = assignSpools(f, known(t.started_at), known(t.ended_at))
+        if (!parts.length) return { spool_id: null, material: f.material, color_name: null, color: f.color, grams: f.grams }
+        return parts.map(({ spool, grams: g }) => {
+          spool.left = Math.max(0, Math.round((spool.left - g) * 10) / 10)
+          return { spool_id: spool.id, material: spool.material, color_name: spool.color_name, color: spool.color, grams: g }
+        })
       }),
     })
   }

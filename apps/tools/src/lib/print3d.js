@@ -61,6 +61,28 @@ export function matchSpool(filament, spools) {
   return same.sort((a, b) => score(a) - score(b) || a.left - b.left)[0] ?? null
 }
 
+/**
+ * Filament d'une impression importée → bobines à débiter : [{ spool, grams }], [] si aucune ne convient.
+ * `slot` : emplacement de l'AMS donné par Bambu Lab (0 = support externe, null = inconnu). La bobine qui y est rangée
+ * dans l'app passe d'abord, sauf si son type ou sa couleur montre que l'app n'est pas à jour.
+ * Bobine finie en cours de route : le surplus passe sur la suivante (`later`) du même type et de la même couleur.
+ */
+export function assignSpools({ slot, grams, ...f }, spools, later = spools) {
+  const inSlot = slot > 0 && spools.find(s => s.left > 0 && s.ams_slot === slot && s.material.toUpperCase() === f.material && distance(s.color, f.color) < 140)
+  const outside = slot === 0 && matchSpool(f, spools.filter(s => !s.ams_slot))
+  const first = inSlot || outside || matchSpool(f, spools)
+  if (!first) return []
+  const parts = [{ spool: first, grams: Math.min(grams, first.left) }]
+  let rest = round1(grams - parts[0].grams)
+  while (rest > 0) {
+    const next = matchSpool({ material: first.material.toUpperCase(), color: first.color }, later.filter(s => distance(s.color, first.color) < 40 && !parts.some(p => p.spool.id === s.id)))
+    if (!next) { parts.at(-1).grams = round1(parts.at(-1).grams + rest); break } // plus de bobine : la dernière tombe à zéro
+    parts.push({ spool: next, grams: Math.min(rest, next.left) })
+    rest = round1(rest - parts.at(-1).grams)
+  }
+  return parts
+}
+
 /** Consommation de la période, par tranche et par couleur ou type. */
 export function consumption(jobs, range, now = new Date()) {
   const buckets = []

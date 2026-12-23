@@ -246,7 +246,7 @@ export default function Print3D() {
 
       {sheet?.kind === 'job' && sheet.job?.external_id && (
         <ImportedSheet job={sheet.job} photo={thumbs[sheet.job.id]} spools={stock} onClose={close}
-          onRename={title => write(supabase.from('print_jobs').update({ title }).eq('id', sheet.job.id))}
+          onSave={values => write(supabase.from('print_jobs').update(values).eq('id', sheet.job.id))}
           onDelete={() => write(supabase.from('print_jobs').update({ hidden: true }).eq('id', sheet.job.id))} /> // masquée, sinon elle reviendrait à la prochaine synchro
       )}
       {sheet?.kind === 'job' && !sheet.job?.external_id && (

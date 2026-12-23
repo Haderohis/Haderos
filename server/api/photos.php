@@ -77,6 +77,7 @@ function readable_by(array $paths, string $jwt): array {
   $seen = [];
   foreach ((supabase_get("/rest/v1/timeline_moments?select=photo&photo=in.$in", $jwt) ?? []) as $r) $seen[$r['photo'] ?? ''] = true;
   foreach ((supabase_get("/rest/v1/duo_games?select=photo&photo=in.$in", $jwt) ?? []) as $r) $seen[$r['photo'] ?? ''] = true;
+  foreach ((supabase_get("/rest/v1/duo_photos?select=photo&photo=in.$in", $jwt) ?? []) as $r) $seen[$r['photo'] ?? ''] = true;
   foreach ((supabase_get("/rest/v1/trips?select=cover&cover=in.$in", $jwt) ?? []) as $r) $seen[$r['cover'] ?? ''] = true;
   foreach ((supabase_get("/rest/v1/trip_items?select=photos&photos=ov.$arr", $jwt) ?? []) as $r) {
     foreach (($r['photos'] ?? []) as $p) $seen[$p] = true;

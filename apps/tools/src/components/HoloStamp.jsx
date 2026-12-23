@@ -47,19 +47,19 @@ export function useHoloShift(ref, { tilt = false } = {}) {
   useEffect(() => {
     if (reducedMotion()) return
     let raf = 0
-    let x = 0.5, y = 0.5, lean = 0
+    let x = 0.5, y = 0.5, lean = 0, mouse = false
     const paint = () => {
       raf = 0
       const el = ref.current
       if (!el) return
       el.style.setProperty('--holo', (x * 0.6 + y * 0.4 + lean + window.scrollY / 600).toFixed(3))
-      if (tilt) {
+      if (tilt && mouse) { // au doigt, on fait défiler les photos : le polaroid reste droit
         el.style.setProperty('--tilt-x', `${((0.5 - y) * 10).toFixed(2)}deg`)
         el.style.setProperty('--tilt-y', `${((x - 0.5) * 12).toFixed(2)}deg`)
       }
     }
     const ask = () => { raf ||= requestAnimationFrame(paint) }
-    const onMove = (e) => { x = e.clientX / window.innerWidth; y = e.clientY / window.innerHeight; ask() }
+    const onMove = (e) => { mouse = e.pointerType === 'mouse'; x = e.clientX / window.innerWidth; y = e.clientY / window.innerHeight; ask() }
     const onLean = (e) => {
       if (e.gamma == null) return
       const next = (e.gamma + (e.beta ?? 0)) / 60

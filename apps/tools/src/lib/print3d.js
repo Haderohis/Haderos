@@ -24,7 +24,7 @@ export const DEFAULT_TASKS = [
   { key: 'lead_screws', name: 'Nettoyer et graisser les vis de l’axe Z', every_hours: 450, every_days: 90, notes: 'Essuyer l’ancienne graisse, en remettre, puis monter et descendre le plateau. Bambu Lab : tous les 3 mois.' },
   { key: 'rust', name: 'Protéger les tiges lisses contre la rouille', every_hours: 450, every_days: 90, notes: 'Huile antirouille sur les axes Y et Z, pas sur les tiges carbone. Bambu Lab : tous les 3 mois.' },
   { key: 'ptfe', name: 'Vérifier les tubes PTFE vers l’extrudeur', every_grams: 10000, notes: 'Les remplacer s’ils sont usés. Bambu Lab : toutes les 10 bobines, 5 en filament abrasif.' },
-  { key: 'filter', name: 'Changer le filtre à charbon', every_hours: 720, notes: 'Bambu Lab (fiche X1) : tous les 3 mois à 8 h d’impression par jour.' },
+  { key: 'filter', name: 'Changer le filtre à charbon', every_hours: 1440, notes: 'Bambu Lab (fiche X1) : 1440 h d’impression.' },
   { key: 'ams_dry', name: 'Contrôler le dessiccant de l’AMS 2', every_days: 30, notes: 'Le sécher ou le changer quand il est saturé. Repère : pas de fréquence officielle.' },
   { key: 'ams_ptfe', name: 'Vérifier les tubes PTFE de l’AMS 2', every_hours: 300, every_days: 60, notes: 'Bambu Lab (fiche du premier AMS) : tous les 2 mois.' },
 ]
@@ -136,3 +136,12 @@ export function taskStatus(task, jobs, rhythm, now = Date.now()) {
 export const everyText = (t) => [
   t.every_hours && `${Number(t.every_hours)} h`, t.every_grams && fmtGrams(Number(t.every_grams)), t.every_days && `${t.every_days} jours`,
 ].filter(Boolean).join(' ou ')
+
+/** Entretiens suivis, le plus avancé d'abord. */
+export function careList(tasks, jobs, rhythm = pace(jobs)) {
+  return tasks.filter(t => t.active)
+    // premières listes créées avec 720 h, corrigé d'après la fiche de Bambu Lab
+    .map(t => (t.key === 'filter' && Number(t.every_hours) === 720 ? { ...t, every_hours: 1440 } : t))
+    .map(t => ({ ...t, status: taskStatus(t, jobs, rhythm) }))
+    .sort((a, b) => b.status.ratio - a.status.ratio)
+}

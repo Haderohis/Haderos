@@ -1,4 +1,5 @@
 ﻿import { useState, useRef, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import EmptyState from './EmptyState'
 import { teinte } from '../lib/palette'
 
@@ -54,9 +55,25 @@ function ShareRequestItem({ n, onAccept, onDecline }) {
   )
 }
 
-export default function NotificationBell({ notifications, unreadCount, onOpen, onAcceptShare, onDeclineShare, onDelete, onDeleteAll }) {
+// Rappel fixe : pas de croix, il part quand les entretiens sont notés comme faits (lib/printCare.js)
+function PrintCareItem({ names, onOpen }) {
+  return (
+    <button onClick={onOpen} className="w-full flex items-start gap-3 px-4 py-3 text-left border-b border-line bg-soft/60">
+      <span className="mt-1 w-2 h-2 rounded-full shrink-0 bg-warn" />
+      <span className="flex-1 min-w-0">
+        <span className="block text-[13px] font-semibold text-dark leading-snug">Imprimante 3D : {names.length > 1 ? `${names.length} entretiens` : 'un entretien'} à faire</span>
+        <span className="block text-[12px] text-muted leading-snug mt-0.5">{names.slice(0, 3).join(', ')}{names.length > 3 && ` et ${names.length - 3} de plus`}</span>
+      </span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="text-muted shrink-0 mt-1"><path d="M9 6l6 6-6 6" /></svg>
+    </button>
+  )
+}
+
+export default function NotificationBell({ printCare = [], notifications, unreadCount: unread, onOpen, onAcceptShare, onDeclineShare, onDelete, onDeleteAll }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
+  const navigate = useNavigate()
+  const unreadCount = unread + (printCare.length ? 1 : 0)
 
   useEffect(() => {
     const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
@@ -97,7 +114,8 @@ export default function NotificationBell({ notifications, unreadCount, onOpen, o
               </button>
             )}
           </div>
-          {notifications.length === 0 ? (
+          {printCare.length > 0 && <PrintCareItem names={printCare} onOpen={() => { setOpen(false); navigate('/impression-3d', { state: { tab: 'care' } }) }} />}
+          {notifications.length === 0 ? !printCare.length && (
             <div className="p-3">
               <EmptyState size="sm" kicker="Notifications" title="Tout est lu" subtitle="Aucune notification pour le moment" />
             </div>

@@ -222,7 +222,7 @@ Toutes les tables ont RLS activé.
 
 ## Paramètres (`/settings`)
 
-Demande utilisateur 2026-12-21 : seulement Profil, Onglets et Partage, plus **Thème** (Liquid Chrome / Ciel doré, vignettes = accueil en miniature) depuis 2026-12-23. **Retirés « pour le moment »**, code gardé pour les remettre : `components/StorageSection.jsx`, `components/PushCheck.jsx`.
+Demande utilisateur 2026-12-21 : seulement Profil, Onglets et Partage, plus **Thème** (Liquid Chrome / Ciel doré, rangée qui défile, visuel + titre, 2 thèmes et demi visibles) depuis 2026-12-23. **Retirés « pour le moment »**, code gardé pour les remettre : `components/StorageSection.jsx`, `components/PushCheck.jsx`.
 
 ### Onglets masquables
 

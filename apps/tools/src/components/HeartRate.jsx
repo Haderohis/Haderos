@@ -12,9 +12,14 @@ import { clockOf, heartPoints, sessionName, sessionSeconds } from '../lib/sessio
 const H = 100
 const STOPS = ['#7FD4F0', '#B7A9F7', '#F3A6C8', '#FF8A4C']
 
-/** pts : [{ pct, value }]. Échelle calée sur les valeurs, avec 2 à 4 repères ronds : { yOf (position en %), ticks }. */
-function scale(pts) {
-  let lo = Math.min(...pts.map(p => p.value)), hi = Math.max(...pts.map(p => p.value))
+// Plage habituelle au repos chez l'adulte, en bande transparente (demande utilisateur). Pas d'alerte en dehors :
+// moins de 60 est courant pendant le sommeil et chez les sportifs. Jamais sur une courbe de séance.
+const NORMAL = { lo: 60, hi: 100 }
+
+/** pts : [{ pct, value }], `include` : valeurs à garder visibles. Échelle avec 2 à 4 repères ronds : { yOf (position en %), ticks }. */
+function scale(pts, include = []) {
+  const values = [...pts.map(p => p.value), ...include]
+  let lo = Math.min(...values), hi = Math.max(...values)
   if (hi - lo < 4) { lo -= 2; hi += 2 }
   const step = [2, 5, 10, 20, 50].find(s => Math.ceil(hi / s) - Math.floor(lo / s) <= 3) ?? 100
   lo = Math.floor(lo / step) * step
@@ -24,11 +29,15 @@ function scale(pts) {
   return { yOf: (v) => ((hi - v) / (hi - lo)) * 100, ticks }
 }
 
-/** Zone d'un graphique : repères en bpm à droite, courbe à gauche. `children(yOf)` se pose par-dessus la courbe. */
-function Chart({ id, pts, height, children }) {
-  const { yOf, ticks } = scale(pts)
+/** Zone d'un graphique : repères en bpm à droite, courbe à gauche. `children(yOf)` se pose par-dessus la courbe. `include` (bpm à garder visibles) ajoute la bande NORMAL. */
+function Chart({ id, pts, height, include, children }) {
+  const { yOf, ticks } = scale(pts, include)
+  const top = Math.max(0, yOf(NORMAL.hi)), bottom = Math.min(100, yOf(NORMAL.lo))
   return (
     <div className="relative" style={{ height }}>
+      {include && bottom > top && (
+        <div data-late className="absolute left-0 right-9 rounded-[6px] pointer-events-none" style={{ top: `${top}%`, height: `${bottom - top}%`, background: BAND }} />
+      )}
       {ticks.map(v => (
         <div key={v} className="absolute left-0 right-0 border-t border-dashed border-line-strong" style={{ top: `${yOf(v)}%` }}>
           <span className="absolute -top-[9px] right-0 text-[10px] text-accent bg-surface pl-1 tabular-nums">{v}</span>
@@ -39,6 +48,17 @@ function Chart({ id, pts, height, children }) {
         {children?.(yOf)}
       </div>
     </div>
+  )
+}
+
+const BAND = 'rgba(127, 212, 240, 0.13)'
+
+function NormalLegend() {
+  return (
+    <p data-late className="flex items-center gap-1.5 text-[11px] text-muted mt-2">
+      <span className="w-3 h-2.5 shrink-0 rounded-[3px]" style={{ background: 'rgba(127, 212, 240, 0.35)' }} />
+      Plage habituelle au repos : {NORMAL.lo} à {NORMAL.hi} bpm
+    </p>
   )
 }
 
@@ -75,14 +95,14 @@ const curveOf = (session, max) => {
 }
 
 /** Courbe sans interaction (encart). */
-export function HeartSpark({ session, height = 76 }) {
+export function HeartSpark({ session, height = 76, normal = false }) {
   const pts = curveOf(session, 60)
   if (pts.length < 2) return null
-  return <div><Chart id="heart-spark" pts={pts} height={height} /><TimeAxis session={session} /></div>
+  return <div><Chart id="heart-spark" pts={pts} height={height} include={normal ? [NORMAL.lo, NORMAL.hi] : undefined} /><TimeAxis session={session} />{normal && <NormalLegend />}</div>
 }
 
 /** Courbe d'une séance : toucher un point donne l'heure et le pouls. */
-function SessionCurve({ session }) {
+function SessionCurve({ session, normal = false }) {
   const [sel, setSel] = useState(null)
   const pts = useMemo(() => curveOf(session, 40), [session])
   if (pts.length < 2) return null
@@ -92,11 +112,12 @@ function SessionCurve({ session }) {
   return (
     <div className="pb-1">
       <TipRow className="mr-9" tip={p && { pct: p.pct, label: at(p), value: `${Math.round(p.value)} bpm` }} hint="Touche la courbe pour le détail" />
-      <Chart id={`heart-${session.id}`} pts={pts} height={110}>{yOf => <>
+      <Chart id={`heart-${session.id}`} pts={pts} height={110} include={normal ? [NORMAL.lo, NORMAL.hi] : undefined}>{yOf => <>
         {p && <Marker pctX={p.pct} pctY={yOf(p.value)} />}
         <HitZones points={pts} selected={sel} onSelect={setSel} label={i => `${at(pts[i])} : ${Math.round(pts[i].value)} battements par minute`} />
       </>}</Chart>
       <TimeAxis session={session} />
+      {normal && <NormalLegend />}
     </div>
   )
 }
@@ -133,7 +154,7 @@ export function HeartRecap({ user, logs, buckets, range, today, axisLabels, buck
       {day && (
         <section className="rounded-[24px] bg-surface border border-line p-5">
           <p className="text-[12px] text-muted">Dans la journée</p>
-          <SessionCurve session={day} />
+          <SessionCurve session={day} normal />
         </section>
       )}
 
@@ -145,11 +166,12 @@ export function HeartRecap({ user, logs, buckets, range, today, axisLabels, buck
         {pts.length ? (
           <>
             <TipRow className="mt-3 mr-9" tip={p && { pct: p.pct, label: bucketDate(p.b, range), value: `${range.weekly ? 'Moy. ' : ''}${Math.round(p.value)} bpm` }} hint="Touche un point pour le détail" />
-            <Chart key={range.id} id="heart-rest" pts={pts} height={130}>{yOf => <>
+            <Chart key={range.id} id="heart-rest" pts={pts} height={130} include={[NORMAL.lo]}>{yOf => <>
               {p ? <Marker pctX={p.pct} pctY={yOf(p.value)} /> : <Marker pctX={pts.at(-1).pct} pctY={yOf(pts.at(-1).value)} hideLine late />}
               <HitZones points={pts} selected={sel} onSelect={setSel} label={i => `${bucketDate(pts[i].b, range)} : ${Math.round(pts[i].value)} battements par minute`} />
             </>}</Chart>
             <AxisRow key={`axe-${range.id}`} labels={axisLabels(buckets, range, pctOf)} className="mr-9" />
+            <NormalLegend />
           </>
         ) : (
           <div className="mt-4 h-[110px] rounded-[16px] bg-soft/50 flex items-center justify-center text-[13px] text-muted">Aucune mesure sur cette période</div>

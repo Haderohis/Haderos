@@ -16,7 +16,7 @@ import AnimatedNumber from './AnimatedNumber'
 import BottomSheet from './BottomSheet'
 import { ShareSheet } from './Share'
 import EmptyState from './EmptyState'
-import HoloStamp, { useHoloShift } from './HoloStamp'
+import HoloStamp, { useHoloShift, useTilt } from './HoloStamp'
 import { ICON_SCALE } from './GameLogo'
 import { PhotoViewer } from '../pages/Timeline'
 import { FOND_BAS } from '../lib/visuels'
@@ -426,7 +426,8 @@ function GameView({ game, people, userId, onClose, onPhotos, onRename, onDate, o
   const card = useRef(null)
   const nameInput = useRef(null)
   const savedName = useRef(game.name)
-  useHoloShift(card, { tilt: true })
+  useHoloShift(card)
+  useTilt(card)
   const track = useRef(null)
   const photos = game.photos
   const n = photos.length
@@ -471,14 +472,14 @@ function GameView({ game, people, userId, onClose, onPhotos, onRename, onDate, o
   useBackClose(true, close)
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={game.name} data-animate-root className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md overflow-y-auto sheet-scrim">
+    <div role="dialog" aria-modal="true" aria-label={game.name} data-animate-root className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md overflow-y-auto overflow-x-hidden overscroll-contain sheet-scrim">
       <button onClick={close} aria-label="Fermer" className="fixed top-4 right-4 z-10 w-11 h-11 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
       <div className="min-h-full flex flex-col items-center justify-center gap-6 px-5 pt-20 pb-8" onClick={e => { if (e.target === e.currentTarget) close() }}>
         <div ref={card} data-animate className="w-full max-w-[360px]">
           <div className="polaroid polaroid-tilt rounded-[10px] p-[14px] pb-3">
-            <div className="relative">
+            <div className="relative [transform-style:preserve-3d]">
               {n || sending ? (
                 <PhotoTrack track={track} game={game} preview={sending ? preview : null} active={active} onActive={i => { if (i !== active) setConfirm(c => (c === 'date' ? null : c)); setIndex(i) }} onOpen={() => setZoom(true)} />
               ) : (
@@ -492,7 +493,7 @@ function GameView({ game, people, userId, onClose, onPhotos, onRename, onDate, o
               {pending && <p role="status" className="absolute inset-0 flex items-center justify-center text-[14px] font-semibold text-white pointer-events-none [text-shadow:0_1px_6px_#000]">{pending.total > 1 ? `Envoi ${pending.step} / ${pending.total}…` : 'Envoi de la photo…'}</p>}
               {shown && !pending && (
                 <HoloStamp key={shown.photo} initials={personInitials(person)} size={104} phase={seed(shown.photo)} stamped={stamped === active} label={`Photo ajoutée par ${who}`}
-                  ring={`PLAY TOGETHER • ${ringDate(shown.photo_at)} •`} className="!absolute -right-5 -bottom-9 pointer-events-none" style={{ rotate: '-12deg' }} />
+                  ring={`PLAY TOGETHER • ${ringDate(shown.photo_at)} •`} className="!absolute -right-5 -bottom-9 pointer-events-none" style={{ rotate: '-12deg', translate: '0 0 40px' }} />
               )}
             </div>
             <div className={`mt-3 flex items-center gap-1 ${n ? 'pr-[84px]' : ''}`}>

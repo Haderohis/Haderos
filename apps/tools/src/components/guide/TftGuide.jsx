@@ -10,7 +10,7 @@ import { dec, GuideFailed, GuideIcon, GuideLoading, GuideSheet, GuideSource, NOM
 // Guide TFT : on note ses composants, objets et augments ; la page montre les objets faisables et les compos
 // du moment qui s'en servent. Toujours plusieurs choix, jamais les adversaires (règles de Riot, voir CLAUDE.md).
 
-const LINKS = [['TFTable', 'https://tftable.cc/units'], ['OP.GG', 'https://op.gg/fr/tft/meta-trends/comps']]
+const LINKS = [['OP.GG', 'https://op.gg/fr/tft/meta-trends/comps']]
 const FILES = ['tft-champion', 'tft-trait', 'tft-item', 'tft-augments']
 const TIERS = [['silver', 'Argent'], ['gold', 'Or'], ['prism', 'Prismatique']]
 const tierLabel = (t) => TIERS.find(x => x[0] === t)?.[1] ?? ''

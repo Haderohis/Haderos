@@ -138,7 +138,7 @@ export function HeartRecap({ user, logs, buckets, range, today, axisLabels, buck
       )}
 
       <section className="rounded-[24px] bg-surface border border-line p-5">
-        <p className="text-[12px] text-muted">Au repos · {periodLabel(range)}</p>
+        <p className="text-[12px] text-muted">Au repos, calculé par Google · {periodLabel(range)}</p>
         <p className={`text-[40px] leading-none font-semibold tracking-tight mt-1 ${mean == null ? 'text-accent' : 'text-dark'}`}>
           <AnimatedNumber value={mean ?? '–'} />{mean != null && <span className="text-[18px] text-muted font-medium ml-1.5">bpm</span>}
         </p>

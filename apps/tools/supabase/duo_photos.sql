@@ -1,5 +1,6 @@
 -- Play Together : plusieurs photos par jeu, chacune avec son tampon (qui l'a ajoutée).
--- À exécuter une fois dans Supabase → SQL Editor, après duo_goal.sql. Sans risque à relancer.
+-- À exécuter dans Supabase → SQL Editor, après duo_goal.sql. Sans risque à relancer.
+-- 2026-12-23 (soir) : la date d'une photo est modifiable → à relancer si une version d'avant a déjà été lancée.
 -- Les photos déjà dans l'album sont reprises, avec leur tampon et leur date.
 
 create table if not exists public.duo_photos (
@@ -32,8 +33,8 @@ begin
   if tg_op = 'INSERT' then
     new.photo_by := auth.uid(); new.photo_at := now();
   else
-    -- seul changement possible : déplacer le fichier de SA photo
-    new.game_id := old.game_id; new.photo_by := old.photo_by; new.photo_at := old.photo_at;
+    -- changements possibles : la date (les deux personnes), et déplacer le fichier de SA photo
+    new.game_id := old.game_id; new.photo_by := old.photo_by;
     if new.photo is distinct from old.photo and old.photo_by is distinct from auth.uid() then
       raise exception 'photo refusée' using errcode = '42501';
     end if;

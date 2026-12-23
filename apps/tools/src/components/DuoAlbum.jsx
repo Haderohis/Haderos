@@ -8,8 +8,9 @@ import { Img, autoSharePhotos, isServerPhoto } from '../lib/photos'
 import { notify, personFirstName, personInitials, personName } from '../lib/globalShare'
 import {
   DUO_NAME_MAX, addDuoGame, addDuoPhoto, deleteDuoGame, duoError, fetchDuoGames, fetchDuoPeople,
-  notifyPartner, removeDuoPhoto, renameDuoGame,
+  notifyPartner, removeDuoPhoto, renameDuoGame, setDuoPhotoDate,
 } from '../lib/duo'
+import { toDateStr } from '../lib/date'
 import { useSharePeople } from '../lib/shares'
 import AnimatedNumber from './AnimatedNumber'
 import BottomSheet from './BottomSheet'
@@ -272,6 +273,7 @@ export default function DuoAlbum({ goal, user, onGoalChange, onShare, onDeleted 
           onClose={() => { setOpenId(null); setStampedId(null) }}
           onPhotos={(files, onStep) => addPhotos(open, files, onStep)}
           onRename={async name => { await renameDuoGame(open.id, name); put({ ...open, name }) }}
+          onDate={async (item, day) => { const next = await setDuoPhotoDate(open, item, day); put(next); return next }}
           onRemovePhoto={async item => put(await removeDuoPhoto(open, item, user.id))}
           onDelete={async () => { await deleteDuoGame(open, user.id); setOpenId(null); setGames(list => list.filter(g => g.id !== open.id)) }}
         />
@@ -409,13 +411,14 @@ const Arrow = ({ dir, onClick }) => (
 )
 
 // Un jeu en grand : photos à ajouter, à faire défiler, à voir en entier, et nom modifiable sur le polaroid
-function GameView({ game, people, userId, onClose, onPhotos, onRename, onRemovePhoto, onDelete }) {
+function GameView({ game, people, userId, onClose, onPhotos, onRename, onDate, onRemovePhoto, onDelete }) {
   const [name, setName] = useState(game.name)
   const [pending, setPending] = useState(null) // envoi en cours : { file, step, total }
   const [stamped, setStamped] = useState(null) // photo dont le tampon vient d'être posé
   const [index, setIndex] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [confirm, setConfirm] = useState(null) // 'photo' | 'game'
+  const [confirm, setConfirm] = useState(null) // 'photo' | 'game' | 'date'
+  const [day, setDay] = useState('') // date en cours de modification
   const [zoom, setZoom] = useState(false)
   const [error, setError] = useState(null)
   const preview = useFilePreview(pending?.file)
@@ -444,6 +447,16 @@ function GameView({ game, people, userId, onClose, onPhotos, onRename, onRemoveP
     if (await run(() => onPhotos(files, i => setPending({ file: files[i], step: i + 1, total })))) setStamped(n + total - 1)
     setPending(null)
   }
+  const today = toDateStr(new Date())
+  const saveDate = async (e) => {
+    e.preventDefault()
+    let at = active
+    setStamped(null)
+    if (await run(async () => { at = (await onDate(shown, day)).photos.findIndex(p => p.photo === shown.photo) })) {
+      setConfirm(null)
+      requestAnimationFrame(() => go(at, 'instant')) // les photos sont rangées par date : on reste sur la même
+    }
+  }
   // Les deux personnes peuvent renommer un jeu, même ajouté par l'autre
   const saveName = () => {
     const clean = name.trim()
@@ -467,7 +480,7 @@ function GameView({ game, people, userId, onClose, onPhotos, onRename, onRemoveP
           <div className="polaroid polaroid-tilt rounded-[10px] p-[14px] pb-3">
             <div className="relative">
               {n || sending ? (
-                <PhotoTrack track={track} game={game} preview={sending ? preview : null} active={active} onActive={setIndex} onOpen={() => setZoom(true)} />
+                <PhotoTrack track={track} game={game} preview={sending ? preview : null} active={active} onActive={i => { if (i !== active) setConfirm(c => (c === 'date' ? null : c)); setIndex(i) }} onOpen={() => setZoom(true)} />
               ) : (
                 <FileButton onFiles={send} disabled={busy} className="polaroid-hole w-full aspect-square rounded-[4px] flex flex-col items-center justify-center gap-3 text-white/80">
                   <Camera size={36} /><span className="text-[14px] font-semibold">Ajouter vos photos</span>
@@ -506,10 +519,27 @@ function GameView({ game, people, userId, onClose, onPhotos, onRename, onRemoveP
             ))}
           </div>
         )}
-        {shown && !pending && <p className="text-[13px] text-white/70">Ajoutée par {shown.photo_by === userId ? 'toi' : who} le {longDate(shown.photo_at)}</p>}
+        {shown && !pending && confirm !== 'date' && (
+          <button disabled={busy} onClick={() => { setDay(toDateStr(new Date(shown.photo_at))); setError(null); setConfirm('date') }} aria-label={`Ajoutée le ${longDate(shown.photo_at)}, modifier la date`}
+            className="-my-3 h-11 px-3 text-[13px] text-white/70 flex items-center gap-1.5">
+            Ajoutée par {shown.photo_by === userId ? 'toi' : who} le {longDate(shown.photo_at)}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20zM14.5 6l3.5 3.5" /></svg>
+          </button>
+        )}
         {error && <p role="alert" className="text-[13px] text-center" style={{ color: CORAL }}>{error}</p>}
 
-        {confirm ? (
+        {confirm === 'date' && shown ? (
+          <form onSubmit={saveDate} className="w-full max-w-[360px] flex flex-col gap-3">
+            <label className="flex flex-col gap-1.5 text-[13px] text-white/80">Date de la photo
+              <input type="date" required value={day} max={today} onChange={e => setDay(e.target.value)}
+                className="h-12 w-full rounded-[14px] bg-white/10 border border-white/15 px-3.5 text-[15px] text-white outline-none [color-scheme:dark]" />
+            </label>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => { setConfirm(null); setError(null) }} className="flex-1 h-11 rounded-full bg-white/10 text-white text-[13px] font-semibold">Annuler</button>
+              <button type="submit" disabled={busy || !day || day > today} className="flex-1 h-11 rounded-full bg-white text-black text-[13px] font-semibold disabled:opacity-50">Enregistrer</button>
+            </div>
+          </form>
+        ) : confirm && confirm !== 'date' ? (
           <div className="w-full max-w-[360px] flex flex-col gap-3">
             <p className="text-[13px] text-white/80 text-center">{confirm === 'photo' ? 'Retirer la photo affichée ? Le jeu reste dans l’album.' : `Supprimer ce jeu${n > 1 ? ` et ses ${n} photos` : n ? ' et sa photo' : ''} de l’album ?`}</p>
             <div className="flex gap-2">

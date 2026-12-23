@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import BottomSheet from '../BottomSheet'
-import { useBackClose } from '../../hooks/useBackClose'
 import { teinte } from '../../lib/palette'
 
 // Pièces du guide « Lancer une game » (TFT ; LoL et Valorant plus tard)
@@ -44,7 +43,6 @@ export function SearchField({ value, onChange, placeholder, autoFocus }) {
 }
 
 export function GuideSheet({ title, subtitle, icon, onClose, fill = false, children }) {
-  useBackClose(true, onClose)
   return (
     <BottomSheet onClose={onClose} innerClassName={fill ? 'overflow-hidden h-[85dvh]' : undefined}>
       <div className="flex items-center gap-3">

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import AnimatedNumber from '../components/AnimatedNumber'
 import PokemonMasterSet from '../components/PokemonSet'
 import { useNavigate, useParams } from 'react-router-dom'
+import { leaveOverlays } from '../hooks/useBackClose'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { recall } from '../lib/remember'
@@ -53,6 +54,8 @@ export default function Goal() {
   const { id } = useParams()
   const { user } = useAuth()
   const navigate = useNavigate()
+  // Objectif supprimé : on remplace sa page, un retour n'y revient pas
+  const leave = () => leaveOverlays(() => navigate('/goals', { replace: true }))
   const [goal, setGoal] = useState(undefined)
   const [sharing, setSharing] = useState(false) // objectif à deux
   // Titre connu grâce à la liste ; sinon vide en attendant (un titre provisoire rejouait l'animation)
@@ -76,7 +79,7 @@ export default function Goal() {
           <div className="ml-auto"><ShareButton label="Partager l’objectif" shared={!!goal.partner_id} onClick={() => setSharing(true)} /></div>
         )}
       </header>
-      {sharing && goal && <DuoShareSheet goal={goal} user={user} onClose={() => setSharing(false)} onGoalChange={load} onLeft={() => navigate('/goals')} />}
+      {sharing && goal && <DuoShareSheet goal={goal} user={user} onClose={() => setSharing(false)} onGoalChange={load} onLeft={leave} />}
 
       <main className="pt-[92px] pb-28 px-4">
         <div className="max-w-xl mx-auto flex flex-col gap-4">
@@ -85,13 +88,13 @@ export default function Goal() {
           ) : goal === null ? (
             <EmptyState kicker="Objectif" title="Introuvable" subtitle="Cet objectif n'existe plus." />
           ) : goal.kind === 'pokemon_master_set' ? (
-            <PokemonMasterSet goal={goal} onGoalChange={load} onDeleted={() => navigate('/goals')} />
+            <PokemonMasterSet goal={goal} onGoalChange={load} onDeleted={leave} />
           ) : goal.kind === DUO_KIND ? (
-            <DuoAlbum goal={goal} user={user} onGoalChange={load} onShare={() => setSharing(true)} onDeleted={() => navigate('/goals')} />
+            <DuoAlbum goal={goal} user={user} onGoalChange={load} onShare={() => setSharing(true)} onDeleted={leave} />
           ) : isRankedKind(goal.kind) ? (
-            <RankedGoal goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/goals')} />
+            <RankedGoal goal={goal} user={user} onGoalChange={load} onDeleted={leave} />
           ) : goal.kind === 'tft_master' ? (
-            <TftMaster goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/goals')} />
+            <TftMaster goal={goal} user={user} onGoalChange={load} onDeleted={leave} />
           ) : (
             <EmptyState kicker="Objectif" title="Bientôt" subtitle="Ce type d'objectif n'a pas encore d'écran." />
           )}

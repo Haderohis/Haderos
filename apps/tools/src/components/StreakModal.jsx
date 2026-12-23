@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { FOND_BAS } from '../lib/visuels'
 import { AURORE } from '../lib/palette'
+import { useBackClose } from '../hooks/useBackClose'
 
 // Modale de fin de séance : le nombre de séances d'affilée passe de `before` à `after`
 // (l'ancien chiffre monte et sort, le nouveau arrive par le bas, puis un halo pulse).
 export default function StreakModal({ before, after, onClose }) {
+  useBackClose(true, onClose)
   const [rolled, setRolled] = useState(false)
   useEffect(() => {
     const t = setTimeout(() => setRolled(true), 650)

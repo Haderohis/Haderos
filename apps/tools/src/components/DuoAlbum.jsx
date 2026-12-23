@@ -313,7 +313,6 @@ function AddGameSheet({ games, onClose, onAdd }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const preview = useFilePreview(file)
-  useBackClose(true, onClose)
   const clean = name.trim()
   const exists = games.some(g => g.name.toLowerCase() === clean.toLowerCase())
 
@@ -361,7 +360,6 @@ function GameView({ game, person, mine, onClose, onPhoto, onRename, onRemovePhot
   const card = useRef(null)
   const nameInput = useRef(null)
   const savedName = useRef(game.name)
-  useBackClose(zoom, () => setZoom(false))
   useHoloShift(card, { tilt: true })
   const who = personFirstName(person)
 
@@ -465,7 +463,6 @@ function DuoSettings({ goal, user, games, onClose, onSaved, onDeleted }) {
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  useBackClose(true, onClose)
 
   const run = async (request, after) => {
     setBusy(true); setError(null)

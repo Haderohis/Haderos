@@ -11,6 +11,7 @@ import { HeartRecap } from './HeartRate'
 import AnimatedNumber from './AnimatedNumber'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices, longDay } from './ChartKit'
 import { AURORE, teinte } from '../lib/palette'
+import { useBackClose } from '../hooks/useBackClose'
 
 // Écran récap plein écran pour le sommeil, le poids, les pas ou la fréquence cardiaque :
 // sélecteur de période, graphique, chiffres clés, puis formulaire du jour (renderForm, sauf pour les pas et le cœur).
@@ -51,6 +52,7 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm, he
 
   useEffect(() => { fetchLogs() }, [fetchLogs])
 
+  useBackClose(true, onClose)
   // Bloque le scroll de la page en dessous + Échap pour fermer
   useEffect(() => {
     const prev = document.body.style.overflow

@@ -3,6 +3,7 @@ import { FOND_BAS } from '../lib/visuels'
 import { TierEmblem } from './TftParts'
 import { TIERS, TIER_COLORS, isApex, targetLabel, tierIndex } from '../lib/tft'
 import { AURORE } from '../lib/palette'
+import { useBackClose } from '../hooks/useBackClose'
 
 // Célébration d'un passage de palier en Challenge TFT (même famille que StreakModal).
 // - Palier normal : l'ancien emblème s'efface, le nouveau arrive en tournant, halo + éclats à sa couleur.
@@ -12,6 +13,7 @@ export default function RankUpModal({ from, to, target, onClose }) {
   const goalTier = target?.tier ?? 'MASTER'
   const master = tierIndex(to) > tierIndex(goalTier) || (tierIndex(to) === tierIndex(goalTier) && (isApex(goalTier) || (target?.division ?? 'IV') === 'IV'))
   const goalName = target ? targetLabel(target) : 'Master'
+  useBackClose(true, onClose)
   const [phase, setPhase] = useState(0) // 0 ancien emblème, 1 transition, 2 nouveau
   useEffect(() => {
     const a = setTimeout(() => setPhase(1), 700)

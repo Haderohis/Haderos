@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useBackClose } from '../hooks/useBackClose'
 import { personFirstName, personInitials, personName, searchPeople } from '../lib/globalShare'
 import BottomSheet from './BottomSheet'
 
@@ -153,7 +152,6 @@ export function SharePanel({ userId, shares, failed, onRetry, onAdd, onStop, onA
 
 /** La fenêtre. Posée au-dessus de tout (y compris d'une photo en plein écran ou d'une autre fenêtre). */
 export function ShareSheet({ title, onClose, ...panel }) {
-  useBackClose(true, onClose)
   return createPortal(
     <div className="relative z-[80]">
       <BottomSheet onClose={onClose}>

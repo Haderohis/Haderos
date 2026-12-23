@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { FOND_BAS } from '../lib/visuels'
 import { AURORE, teinte } from '../lib/palette'
+import { useBackClose } from '../hooks/useBackClose'
 
 // Modale « clé API Riot expirée » (Challenge TFT) : visuel animé (clé + compte à rebours qui se vide),
 // explications et liens pour renouveler la clé. La clé n'est jamais saisie dans l'app : elle vit
 // seulement dans le secret Supabase RIOT_API_KEY.
 export default function RiotKeyModal({ onClose, onRetry, kicker = 'Challenge TFT' }) {
   const [retrying, setRetrying] = useState(false)
+  useBackClose(true, onClose)
   const retry = async () => { setRetrying(true); await onRetry(); setRetrying(false) }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-5" role="dialog" aria-modal="true" aria-label="Clé API Riot expirée">

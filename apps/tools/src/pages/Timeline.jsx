@@ -20,6 +20,7 @@ import { countryName } from '../lib/travel'
 import AgendaSwitch from '../components/AgendaSwitch'
 import { ThemePicker, themeKey } from '../lib/eventThemes'
 import { teinte } from '../lib/palette'
+import { useBackClose } from '../hooks/useBackClose'
 
 // Timeline : moments de vie (film, série, activité, jeu vidéo, livre), partageables.
 // Inspiré de la maquette Figma « timelife » (heatmap de l'année, compteurs par type,
@@ -434,6 +435,7 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
 // deleteLabels = { idle, confirm, busy } pour renommer le bouton (ex. retirer un partage)
 // onPrev / onNext (optionnels) : swipe gauche/droite (et flèches du clavier) pour changer de photo ; preload = liens des voisines
 export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLabels, onShare, shared, onPrev, onNext, preload }) {
+  useBackClose(true, onClose)
   const [confirmDel, setConfirmDel] = useState(false)
   const [deleting, setDeleting] = useState(false)
   // Swipe : la photo suit le doigt, puis glisse hors de l'écran et la suivante arrive du côté opposé

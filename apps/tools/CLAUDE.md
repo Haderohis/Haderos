@@ -273,7 +273,12 @@ Tout est coupé si le téléphone demande « réduire les animations » (`reduce
 
 ## Bouton retour du téléphone (`hooks/useBackClose.js`)
 
-Tout écran plein ou fenêtre ouvert par un état local (pas une route) doit appeler `useBackClose(open, () => setOpen(false))` : il ajoute une entrée d'historique à l'ouverture, le retour Android ferme l'écran au lieu de quitter l'onglet, et une fermeture par bouton retire l'entrée. Utilisé par l'écran détail d'un manga (Collection).
+**Règle permanente (demande utilisateur 2026-12-23)** : depuis un écran secondaire (graphique, « Plus de stats », fenêtre, photo…), le retour ramène à l'onglet où on était, jamais à l'onglet d'avant.
+
+- Tout écran plein ouvert par un état local (pas une route) appelle `useBackClose(open, () => setOpen(false))` : une entrée d'historique est ajoutée à l'ouverture, le retour ferme l'écran, une fermeture par bouton retire l'entrée.
+- `<BottomSheet>` et `<PhotoViewer>` l'appellent déjà : ne pas le remettre autour (sinon deux retours).
+- Entrées périmées (écran quitté en changeant de page) sautées toutes seules ; fermeture refusée (enregistrement en cours) = entrée remise.
+- Quitter la page depuis une fenêtre ouverte (élément supprimé) : `leaveOverlays(() => navigate(…, { replace: true }))`.
 
 ## Composants réutilisables
 

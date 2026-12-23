@@ -1191,7 +1191,7 @@ export default function Sport() {
             disabled={loading}
             className={`flex-1 h-full bg-primary rounded-full text-on-primary text-[14px] font-semibold${isCottagecore ? ' border-2 cc-border' : ''}`}
           >
-            {loading ? '' : !dayExercises.length ? 'Ajouter une séance' : timed ? 'Reprendre la séance' : 'Commencer une séance'}
+            {loading ? '' : !dayExercises.length ? 'Ajouter une séance' : timed ? 'Reprendre la séance' : 'Commencer la séance'}
           </button>
           )}
           {!sessionDone && <button

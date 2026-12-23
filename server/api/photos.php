@@ -7,7 +7,7 @@
 // La référence en base (« hd:<uid>/<uuid>.jpg ») est la même dans les deux cas.
 // - Qui est connecté ? On demande à Supabase (/auth/v1/user) avec le jeton de session envoyé par l'app.
 // - Qui peut voir une photo ? Son propriétaire, et toute personne qui voit un moment de Timeline,
-//   un voyage ou un élément de voyage qui l'utilise (vérifié en lisant ces tables avec le jeton
+//   un jeu d'un objectif à deux, un voyage ou un élément de voyage qui l'utilise (vérifié en lisant ces tables avec le jeton
 //   de la personne : les règles RLS de Supabase décident, comme pour le reste de l'app).
 // - Affichage : liens signés (HMAC) valables ~1 h, comme les liens signés Supabase.
 //   La clé de signature est créée toute seule au premier appel (~/haderos-photos/.secret).
@@ -75,6 +75,7 @@ function readable_by(array $paths, string $jwt): array {
   $arr = rawurlencode('{' . implode(',', array_map(fn($r) => '"' . $r . '"', $refs)) . '}');
   $seen = [];
   foreach ((supabase_get("/rest/v1/timeline_moments?select=photo&photo=in.$in", $jwt) ?? []) as $r) $seen[$r['photo'] ?? ''] = true;
+  foreach ((supabase_get("/rest/v1/duo_games?select=photo&photo=in.$in", $jwt) ?? []) as $r) $seen[$r['photo'] ?? ''] = true;
   foreach ((supabase_get("/rest/v1/trips?select=cover&cover=in.$in", $jwt) ?? []) as $r) $seen[$r['cover'] ?? ''] = true;
   foreach ((supabase_get("/rest/v1/trip_items?select=photos&photos=ov.$arr", $jwt) ?? []) as $r) {
     foreach (($r['photos'] ?? []) as $p) $seen[$p] = true;
@@ -94,7 +95,9 @@ if ($a === 'view' && ($method === 'GET' || $method === 'HEAD')) {
   $type = array_search($ext, EXT, true) ?: 'application/octet-stream';
   // &d=1 : version d'affichage (aperçu Nextcloud 2048 px) au lieu de l'original, plus légère pour les listes
   $display = ($_GET['d'] ?? '') === '1';
-  $etag = '"' . md5($p . ($display ? '|d' : '')) . '"'; // une photo ne change jamais (nom aléatoire, jamais réécrit)
+  // &w=512 en plus : miniature (grille de l'objectif à deux)
+  $side = ($_GET['w'] ?? '') === '512' ? 512 : 2048;
+  $etag = '"' . md5($p . ($display ? '|d' . ($side === 512 ? '512' : '') : '')) . '"'; // une photo ne change jamais (nom aléatoire, jamais réécrit)
   header('Cache-Control: private, max-age=' . max(0, $e - time()));
   header('ETag: ' . $etag);
   header('X-Content-Type-Options: nosniff');
@@ -138,7 +141,7 @@ if ($a === 'view' && ($method === 'GET' || $method === 'HEAD')) {
   $code = 0;
   if ($display) {
     foreach ($cands as $alt) {
-      $u = rtrim($c['url'], '/') . '/index.php/core/preview.png?' . http_build_query(['file' => $alt, 'x' => 2048, 'y' => 2048, 'a' => 1, 'forceIcon' => 0]);
+      $u = rtrim($c['url'], '/') . '/index.php/core/preview.png?' . http_build_query(['file' => $alt, 'x' => $side, 'y' => $side, 'a' => 1, 'forceIcon' => 0]);
       if (($code = $stream($u, 'image/jpeg')) === 200) exit;
     }
   }

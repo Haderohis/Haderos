@@ -16,6 +16,8 @@ import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TargetPicker, TierEmble
 import { useChampions } from '../lib/tftChampions'
 import { TftIcon } from '../components/GoalsCard'
 import { RankedGoal } from '../components/RankedChallenge'
+import DuoAlbum from '../components/DuoAlbum'
+import { DUO_KIND } from '../lib/duo'
 import { isRankedKind } from '../lib/ranked'
 import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, goalTitle, ladder, pastSets, rankLabel, targetLabel, targetOf, tacticsUrl, tftStats, tierAt, tierIndex } from '../lib/tft'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
@@ -48,7 +50,7 @@ export default function Goal() {
 
   const load = useCallback(async () => {
     if (!user) return
-    const { data } = await supabase.from('goals').select('*').eq('id', id).eq('user_id', user.id).maybeSingle()
+    const { data } = await supabase.from('goals').select('*').eq('id', id).maybeSingle() // les miens, et ceux à deux où on m'a ajouté (RLS)
     setGoal(data ?? null)
   }, [id, user])
   useEffect(() => { load() }, [load])
@@ -70,6 +72,8 @@ export default function Goal() {
             <EmptyState kicker="Objectif" title="Introuvable" subtitle="Cet objectif n'existe plus." />
           ) : goal.kind === 'pokemon_master_set' ? (
             <PokemonMasterSet goal={goal} onGoalChange={load} onDeleted={() => navigate('/goals')} />
+          ) : goal.kind === DUO_KIND ? (
+            <DuoAlbum goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/goals')} />
           ) : isRankedKind(goal.kind) ? (
             <RankedGoal goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/goals')} />
           ) : goal.kind === 'tft_master' ? (

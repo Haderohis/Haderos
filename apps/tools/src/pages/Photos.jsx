@@ -32,12 +32,14 @@ async function findUses(refs) {
   const add = (ref, u) => { (uses[ref] ??= []).push(u) }
   for (let i = 0; i < refs.length; i += 80) {
     const chunk = refs.slice(i, i + 80)
-    const [tl, tr, it] = await Promise.all([
+    const [tl, tr, it, duo] = await Promise.all([
       supabase.from('timeline_moments').select('id, title, photo').in('photo', chunk),
       supabase.from('trips').select('id, title, cover').in('cover', chunk),
       supabase.from('trip_items').select('id, title, photos').overlaps('photos', chunk),
+      supabase.from('duo_games').select('id, name, photo').in('photo', chunk),
     ])
     for (const r of tl.data ?? []) add(r.photo, { kind: 'timeline', id: r.id, title: r.title })
+    for (const r of duo.data ?? []) add(r.photo, { kind: 'duo', id: r.id, title: r.name })
     for (const r of tr.data ?? []) add(r.cover, { kind: 'trip', id: r.id, title: r.title })
     for (const r of it.data ?? []) for (const p of r.photos ?? []) if (chunk.includes(p)) add(p, { kind: 'item', id: r.id, title: r.title, photos: r.photos })
   }
@@ -48,11 +50,12 @@ async function findUses(refs) {
 async function detach(ref, list) {
   for (const u of list) {
     if (u.kind === 'timeline') await supabase.from('timeline_moments').update({ photo: null }).eq('id', u.id)
+    else if (u.kind === 'duo') await supabase.from('duo_games').update({ photo: null }).eq('id', u.id)
     else if (u.kind === 'trip') await supabase.from('trips').update({ cover: null }).eq('id', u.id)
     else await supabase.from('trip_items').update({ photos: u.photos.filter(p => p !== ref) }).eq('id', u.id)
   }
 }
-const SOURCE = { timeline: 'la Timeline', trip: 'un voyage', item: 'un voyage' }
+const SOURCE = { timeline: 'la Timeline', duo: 'un objectif à deux', trip: 'un voyage', item: 'un voyage' }
 
 export default function Photos() {
   const [status, setStatus] = useState(null) // { configured, owner, url, user } | { error }
@@ -194,9 +197,9 @@ function Browser({ status, onReset }) {
     if (refs.length) findUses(refs).then(setUses).catch(() => {})
   }, [allMedia])
 
-  const [filter, setFilter] = useState(NO_FILTER) // { src: 'all'|'photos'|'timeline'|'trip', from: 'AAAA-MM-JJ'|'', to }
+  const [filter, setFilter] = useState(NO_FILTER) // { src: 'all'|'photos'|'timeline'|'trip'|'duo', from: 'AAAA-MM-JJ'|'', to }
   const [filtersOpen, setFiltersOpen] = useState(false)
-  const sourceOf = useCallback((m) => { const k = uses[appRef(m.name)]?.[0]?.kind; return k === 'timeline' ? 'timeline' : k ? 'trip' : 'photos' }, [uses])
+  const sourceOf = useCallback((m) => { const k = uses[appRef(m.name)]?.[0]?.kind; return k === 'timeline' || k === 'duo' ? k : k ? 'trip' : 'photos' }, [uses])
   const media = useMemo(() => applyFilter(allMedia, filter, sourceOf), [allMedia, filter, sourceOf])
   const activeFilters = filterCount(filter)
 
@@ -567,7 +570,7 @@ function Toast({ msg, onDone }) {
 
 // ─── Filtres : date de prise de vue + provenance ─────────────────────────────
 const NO_FILTER = { src: 'all', from: '', to: '' }
-const SOURCES = [['all', 'Tout'], ['photos', 'Photos'], ['timeline', 'Timeline'], ['trip', 'Voyages']]
+const SOURCES = [['all', 'Tout'], ['photos', 'Photos'], ['timeline', 'Timeline'], ['trip', 'Voyages'], ['duo', 'À deux']]
 const pad = (n) => String(n).padStart(2, '0')
 const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 // « AAAA-MM-JJ HH:MM:SS » : date de prise de vue (EXIF) si connue, sinon date du fichier
@@ -749,6 +752,7 @@ function FilterSheet({ value, all, sourceOf, onClose, onApply }) {
 const SOURCE_ICON = {
   timeline: <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M6 3v18" /><circle cx="6" cy="7" r="2.2" fill="#fff" /><circle cx="6" cy="17" r="2.2" /><path d="M11 7h9M11 17h6" /></svg>,
   trip: <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /></svg>,
+  duo: <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinejoin="round"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M4 16h16" /></svg>,
 }
 SOURCE_ICON.item = SOURCE_ICON.trip
 
@@ -783,7 +787,7 @@ function Tile({ item, rank, source, onOpen, onLongPress, selecting, selected, va
         </span>
       )}
       {source && (
-        <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-black/55 backdrop-blur flex items-center justify-center" title={source === 'timeline' ? 'Timeline' : 'Voyage'}>
+        <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-black/55 backdrop-blur flex items-center justify-center" title={{ timeline: 'Timeline', duo: 'Objectif à deux' }[source] ?? 'Voyage'}>
           {SOURCE_ICON[source]}
         </span>
       )}

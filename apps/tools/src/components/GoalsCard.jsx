@@ -12,10 +12,14 @@ import chromeLiquide from '../assets/chrome-liquide.jpg'
 import { PokeballIcon, pokemonProgress } from './PokemonSet'
 import { MAX_DEX } from '../lib/pokemon'
 import { RANKED, RANKED_KINDS, isRankedKind } from '../lib/ranked'
+import { DuoIcon, DuoTile, PartnerPicker } from './DuoAlbum'
+import { DUO_KIND, DUO_NAME, duoError, fetchDuoGames, fetchJoinedGoals, notifyPartner } from '../lib/duo'
+import { personName } from '../lib/globalShare'
+import { useProfile } from '../hooks/useProfile'
 import { RankChooser, RankedIcon, RankedTile, rankedConfig, rankedNewDefaults } from './RankedChallenge'
 
-export const KNOWN_KINDS = ['tft_master', ...RANKED_KINDS, 'pokemon_master_set']
-export const TypeIcon = ({ kind, size }) => (kind === 'pokemon_master_set' ? <PokeballIcon size={size} /> : isRankedKind(kind) ? <RankedIcon kind={kind} size={size} /> : <TftIcon size={size} />)
+export const KNOWN_KINDS = ['tft_master', ...RANKED_KINDS, 'pokemon_master_set', DUO_KIND]
+export const TypeIcon = ({ kind, size }) => (kind === DUO_KIND ? <DuoIcon size={size} /> : kind === 'pokemon_master_set' ? <PokeballIcon size={size} /> : isRankedKind(kind) ? <RankedIcon kind={kind} size={size} /> : <TftIcon size={size} />)
 
 // Objectifs : carrousel de l'accueil, cartes visuelles réutilisées par la page /goals, création.
 // Chaque type d'objectif a son propre affichage (ici : tft_master). Un type ne peut exister qu'une fois.
@@ -24,6 +28,7 @@ export const GOAL_TYPES = [
   { kind: 'tft_master', label: 'Challenge TFT', text: 'Monter jusqu’au rang de ton choix sur Teamfight Tactics, avec une review de chaque partie.', short: 'Ton rang visé sur TFT', ready: true },
   ...RANKED_KINDS.map(k => ({ kind: k, label: RANKED[k].title, text: RANKED[k].text, short: k === 'lol_challenge' ? 'Ton rang visé en classée LoL' : 'Ton rang visé sur Valorant', ready: true })),
   { kind: 'pokemon_master_set', label: 'Master Set Pokémon', text: 'Une carte japonaise (AR, SAR, CHR ou V full art) de chaque Pokémon, rangée dans un classeur.', short: 'Une carte japonaise par Pokémon', ready: true },
+  { kind: DUO_KIND, label: DUO_NAME, text: 'Une photo de vous deux dans chaque jeu auquel vous jouez ensemble.', short: 'À deux : une photo par jeu', ready: true },
   { kind: 'soon', label: 'D’autres objectifs', text: 'Bientôt.', ready: false },
 ]
 
@@ -42,18 +47,18 @@ export function useGoals(user) {
     if (!user) return
     const g = await supabase.from('goals').select('*').eq('user_id', user.id).eq('archived', false).order('position').order('created_at')
     if (isMissingTable(g.error)) { setMissing(true); setGoals([]); return }
-    setGoals(g.data ?? [])
-    const ids = (g.data ?? []).filter(x => x.kind === 'tft_master').map(x => x.id)
-    if (ids.length) {
-      const t = await supabase.from('tft_games').select('id, goal_id, placement, tier, division, lp, played_at').in('goal_id', ids).order('played_at')
-      setGames(t.data ?? [])
-    } else setGames([])
-    // Parties LoL / Valorant (table ranked_games ; ignorée si pas encore créée)
-    const rids = (g.data ?? []).filter(x => isRankedKind(x.kind)).map(x => x.id)
-    if (rids.length) {
-      const r = await supabase.from('ranked_games').select('id, goal_id, result, tier, division, lp, played_at').in('goal_id', rids).order('played_at')
-      if (!r.error) setGames(prev => [...prev, ...(r.data ?? [])])
-    }
+    const all = [...(g.data ?? []), ...await fetchJoinedGoals(user.id)]
+    setGoals(all)
+    // Tout est réuni avant d'être affiché : deux chargements en même temps ne doublent pas les parties
+    const idsOf = (test) => all.filter(x => test(x.kind)).map(x => x.id)
+    const tftIds = idsOf(k => k === 'tft_master'), rankedIds = idsOf(isRankedKind), duoIds = idsOf(k => k === DUO_KIND)
+    const [tft, ranked, duo] = await Promise.all([
+      tftIds.length ? supabase.from('tft_games').select('id, goal_id, placement, tier, division, lp, played_at').in('goal_id', tftIds).order('played_at') : null,
+      // LoL / Valorant : ignoré si la table ranked_games n'est pas encore créée
+      rankedIds.length ? supabase.from('ranked_games').select('id, goal_id, result, tier, division, lp, played_at').in('goal_id', rankedIds).order('played_at') : null,
+      duoIds.length ? fetchDuoGames(duoIds) : null,
+    ])
+    setGames([...(tft?.data ?? []), ...(ranked?.data ?? []), ...(duo?.games ?? [])])
   }, [user])
   useEffect(() => { load() }, [load])
   return { goals, games, missing, reload: load }
@@ -150,6 +155,7 @@ export function AddGoalTile({ onClick }) {
 
 // Carte visuelle d'un objectif : LP restants + rang actuel, rien d'autre
 export function GoalTile({ goal, games, onOpen }) {
+  if (goal.kind === DUO_KIND) return <DuoTile goal={goal} games={games} onOpen={onOpen} />
   if (goal.kind === 'pokemon_master_set') return <PokemonTile goal={goal} onOpen={onOpen} />
   if (isRankedKind(goal.kind)) return <RankedTile goal={goal} games={games} onOpen={onOpen} />
   return <TftTile goal={goal} games={games} onOpen={onOpen} />
@@ -245,6 +251,8 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
   const rankedDef = isRankedKind(kind) ? RANKED[kind] : null
   const rankedValue = rankedDef ? (ranked?.kind === kind ? ranked.value : rankedNewDefaults(rankedDef)) : null
   const setRankedField = (patch) => setRanked({ kind, value: { ...rankedValue, ...patch } })
+  const [partner, setPartner] = useState(null) // objectif à deux
+  const me = useProfile(user)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const type = GOAL_TYPES.find(t => t.kind === kind)
@@ -259,18 +267,22 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
 
   const submit = async () => {
     if (!kind || taken.has(kind)) { setError('Cet objectif existe déjà.'); return }
+    if (kind === DUO_KIND && !partner) { setError('Choisis la personne avec qui partager l’objectif.'); return }
     setSaving(true)
     const { data, error } = await supabase.from('goals').insert({
       user_id: user.id,
       kind,
       title: title.trim() || type?.label,
-      config: kind === 'pokemon_master_set'
+      ...(kind === DUO_KIND ? { partner_id: partner.id } : {}),
+      config: kind === DUO_KIND ? {}
+        : kind === 'pokemon_master_set'
         ? { slots: {} }
         : rankedDef ? rankedConfig(rankedValue)
         : { riot_name: riotName.trim(), riot_tag: riotTag.trim().replace(/^#/, ''), region, target: { ...target, lp: Number(target.lp) || 0 }, start: { ...start, lp: Number(start.lp) || 0 } },
     }).select('id').single()
     setSaving(false)
-    if (error) { setError(error.message); return }
+    if (error) { setError(kind === DUO_KIND ? duoError(error) : error.message); return }
+    if (kind === DUO_KIND) await notifyPartner(partner.id, personName(me), title.trim() || type?.label)
     onCreated(data.id)
   }
 
@@ -410,6 +422,12 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
                 </FormCard>
               )}
 
+              {kind === DUO_KIND && (
+                <FormCard title="Avec qui ?" hint="Obligatoire : vous ajoutez tous les deux des jeux et des photos.">
+                  <PartnerPicker user={user} value={partner} onChange={p => { setPartner(p); setError(null) }} />
+                </FormCard>
+              )}
+
               {kind === 'pokemon_master_set' && (
                 <FormCard title="Comment ça marche">
                   {[
@@ -437,7 +455,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
       {kind && (
         <div className="shrink-0 px-4 pt-3 pb-4 border-t border-line bg-base">
           <div className="max-w-xl mx-auto">
-            <button onClick={submit} disabled={saving} className="w-full h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
+            <button onClick={submit} disabled={saving || (kind === DUO_KIND && !partner)} className="w-full h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
               {saving ? 'Création…' : 'Créer l’objectif'}
             </button>
           </div>

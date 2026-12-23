@@ -28,8 +28,8 @@
         <h2>Les données utilisées</h2>
         <ul>
           <li><strong>Compte</strong> : adresse e-mail, mot de passe (stocké chiffré de façon irréversible), prénom, nom et pseudo.</li>
-          <li><strong>Ce que tu saisis dans HadeTools</strong> : événements, anniversaires, souvenirs, voyages et billets, séances de sport, repas et courses, collections, objectifs, dépenses et listes.</li>
-          <li><strong>Santé</strong> : sommeil, poids, masse musculaire, masse grasse, jours de récupération et pas, saisis par toi ou venus des appareils que tu relies.</li>
+          <li><strong>Ce que tu saisis dans HadeTools</strong> : événements, anniversaires, souvenirs, voyages et billets, séances de sport et leur durée, repas et courses, collections, objectifs, dépenses et listes.</li>
+          <li><strong>Santé</strong> : sommeil, poids, masse musculaire, masse grasse, jours de récupération, pas et fréquence cardiaque, saisis par toi ou venus des appareils que tu relies.</li>
           <li><strong>Photos</strong> : celles que tu ajoutes, avec leur date et leur lieu de prise de vue s'ils figurent dans le fichier.</li>
           <li><strong>HadeParty</strong> : soirées, participants, objets à apporter, couchages et réponses aux jeux.</li>
           <li><strong>Notifications</strong> : l'identifiant technique de ton appareil, si tu les actives.</li>
@@ -37,12 +37,13 @@
         </ul>
 
         <h2 id="google">Données Google Health (Fitbit)</h2>
-        <p>Relier ta Google Fitbit est facultatif. L'accès demandé est en lecture seule et porte sur deux types de données :</p>
+        <p>Relier ta Google Fitbit est facultatif. L'accès demandé est en lecture seule et porte sur trois types de données :</p>
         <ul>
           <li><strong>Activité</strong> : ton nombre de pas par jour.</li>
           <li><strong>Sommeil</strong> : l'heure de coucher, l'heure de réveil, la durée de la nuit, ses phases et les réveils.</li>
+          <li><strong>Fréquence cardiaque</strong> (accès facultatif) : ta fréquence au repos chaque jour, et ton pouls pendant les séances que tu chronomètres dans Sport. Le reste de la journée n'est pas lu.</li>
         </ul>
-        <p>Elles servent uniquement à afficher tes encarts et tes récaps Pas et Sommeil. La première connexion importe jusqu'à un an d'historique, puis les nouvelles données arrivent quand tu ouvres l'app. HadeTools conserve aussi les jetons qui autorisent cet accès ; ils restent sur le serveur et l'app elle-même ne peut pas les lire.</p>
+        <p>Elles servent uniquement à afficher tes encarts et tes récaps Pas, Sommeil et Fréquence cardiaque, et le résumé de tes séances. La première connexion importe jusqu'à un an d'historique, puis les nouvelles données arrivent quand tu ouvres l'app. HadeTools conserve aussi les jetons qui autorisent cet accès ; ils restent sur le serveur et l'app elle-même ne peut pas les lire.</p>
         <p>Ces données ne sont :</p>
         <ul>
           <li>ni vendues, ni transmises à des tiers, en dehors de l'hébergeur de la base de données (Supabase) ;</li>

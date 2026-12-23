@@ -188,6 +188,7 @@ RLS sans aucune policy, comme `withings_accounts`. Migrations : `supabase/fitbit
 - Première connexion : 1 an. Ensuite les 3 jours avant la dernière synchro sont relus (données en retard, nuits recalculées).
 - **Une nuit saisie ou corrigée à la main n'est jamais remplacée** : `sleep_minutes` ≠ `fitbit_sleep_minutes` = saisie à la main.
 - **Détail des nuits** : `sleep_detail` (jsonb, format et couleurs des phases dans `lib/sleep.js`), écrit même pour une nuit saisie à la main (bouton « Utiliser la mesure » dans le récap). Tant qu'aucune nuit n'a son détail, la synchro relit 1 an.
+- **Fréquence cardiaque** (demande utilisateur 2026-12-23, `supabase/sport_heart.sql`) : accès Google **facultatif** `googlehealth.health_metrics_and_measurements`. Repos : `daily-resting-heart-rate:reconcile` → `health_logs.resting_hr`. Séances chronométrées : `heart-rate:rollUp` par tranches de 15 s → `sport_sessions.hr` ; celles des 3 derniers jours sont relues (montre synchronisée en retard). Le reste de la journée n'est pas lu. `fitbit_accounts.heart = false` = pas autorisée → bouton « Autoriser » dans l'encart. Une erreur ici ne bloque ni pas ni sommeil (`heart_error`).
 - Google n'envoie pas les valeurs à zéro (minuit = pas de `hours`) et envoie les entiers 64 bits en texte.
 - L'app Google doit être « In production » (non vérifiée, 100 personnes max) : en « Testing », l'accord expire au bout de 7 jours.
 
@@ -197,7 +198,7 @@ Contrainte unique : `(user_id, day_date)`
 RLS : CRUD par `user_id`
 
 ### `sport_sessions`
-`id` · `user_id` · `session_date` (date) · `name` (text, optionnel) · `created_at`
+`id` · `user_id` · `session_date` (date) · `name` (text, optionnel) · `started_at` / `ended_at` (chrono) · `hr` (jsonb `{ avg, max, min, step, bpm: [] }`) · `created_at` — les trois colonnes du chrono viennent de `supabase/sport_heart.sql`
 RLS : CRUD par `user_id`. Créée automatiquement au premier exercice du jour.
 
 ### `sport_exercises`
@@ -322,7 +323,7 @@ signUp(email, password, { pseudo, firstName, lastName })
 
 ## Page Santé (`/health`)
 
-Demande utilisateur 2026-12-23 : reprend des encarts **tout en les gardant sur l'accueil**, d'autres suivront, et chaque utilisateur y met en place ses connexions. Aujourd'hui (`detailed: true`) Pas et Poids côte à côte, puis la dernière nuit en grand (`NightCard`, demande utilisateur 2026-12-23) ; l'accueil garde Sommeil et Poids ; Sport retiré « pour le moment » (`sport: false`), il reste sur l'accueil.
+Demande utilisateur 2026-12-23 : reprend des encarts **tout en les gardant sur l'accueil**, d'autres suivront, et chaque utilisateur y met en place ses connexions. Aujourd'hui (`detailed: true`) Pas et Poids côte à côte, puis la dernière nuit en grand (`NightCard`, demande utilisateur 2026-12-23) et la fréquence cardiaque au repos / en séance (`HeartCard`, récap `HeartRecap` dans `components/HeartRate.jsx`) ; l'accueil garde Sommeil et Poids ; Sport retiré « pour le moment » (`sport: false`), il reste sur l'accueil.
 - `components/HealthCards.jsx` : `useHealthCards()` → `{ cards, sheets, refresh }`, utilisé par Home et Health. Modifier un encart ou une saisie là, jamais dans une seule page. La modale du matin ne s'ouvre que sur l'accueil (`morning`), et jamais si une Fitbit est reliée (la nuit arrive toute seule).
 - `ConnectionsBar` **tout en haut** : bandeau fin, un cercle par connexion actuelle (point rouge si erreur ; les cercles se chevauchent un peu, logos entièrement visibles, demande utilisateur) ; au toucher, une fenêtre liste les connexions actuelles et possibles. Un nouveau service = une ligne dans `SERVICES` + un `createConnection` (`lib/connection.js`) + une page de retour, avec ses jetons par utilisateur, illisibles depuis l'app.
 
@@ -527,8 +528,9 @@ Liste de souhaits sans notion de tomes ni de partage.
 
 ## Page Sport
 
-- Exercices en **carrousel** (scroll-snap horizontal, un exercice par écran, points sous le carrousel, `activeExo`) : en-tête (nom + Conseils, modifier/supprimer), **visuel** au milieu (`MuscleFigure full`, corps entier avec le muscle en aurore, cœur pour le cardio ; toucher = conseils), bouton **« Lancer le repos »** (`startRest`), puis les séries (modifier/ajouter). Demande utilisateur 2026-12-18.
-- Séance terminée (`sessionDone` : chaque exercice a au moins une série, rien en attente) = **verrouillée** : pas de modifier/supprimer d'exercice, pas de « Lancer le repos », pas d'« Ajouter une série », séries non modifiables, boutons d'ajout du bas masqués (demande utilisateur).
+- Exercices en **carrousel** (scroll-snap horizontal, un exercice par écran, points sous le carrousel, `activeExo`) : en-tête (nom + Conseils, modifier/supprimer), **visuel** au milieu (`MuscleFigure full`, corps entier avec le muscle en aurore, cœur pour le cardio ; toucher = conseils), puis les séries (modifier/ajouter). Demande utilisateur 2026-12-18. Le bouton « Lancer le repos » a été retiré à sa demande le 2026-12-23 ; le repos démarre toujours tout seul après une série validée.
+- **Chrono de séance** (demande utilisateur 2026-12-23) : le grand bouton du bas vaut « Ajouter une séance » (jour vide) → « Commencer une séance » (exercices présents) → chrono + « Terminer » (`SessionRunningBar`, 2e toucher s'il reste des séries) → « Reprendre la séance » si arrêtée avant la fin. La dernière série validée arrête le chrono. Heures en base (`sport_sessions.started_at` / `ended_at`), donc il survit à la fermeture de l'app. Oubli (8 h sans activité) : fermé à la dernière série, ou remis à zéro sans série (`closeForgottenSessions`, `lib/sessionTime.js`). Durée et pouls affichés sur la séance du jour (`SessionTimeRow`).
+- Séance terminée (`sessionDone` : chaque exercice a au moins une série, rien en attente) = **verrouillée** : pas de modifier/supprimer d'exercice, pas d'« Ajouter une série », séries non modifiables, boutons d'ajout du bas masqués (demande utilisateur).
 - Création/modification de séance type = **page plein écran** (`TemplateEditor`, retour du téléphone = fermer via `useBackClose`, bouton Enregistrer fixé en bas). Filtre par muscle (chips Tous / muscles / Cardio, seulement ceux qui ont des exercices). Liste = exercices déjà faits + catalogue `CATALOG` de `lib/exerciseGuide.js`.
 - Séries : plus de croix, **glisser une ligne vers la gauche révèle un bouton corail « Supprimer », seul son toucher supprime** (`SwipeToDelete`, demande utilisateur 2026-12-22 ; glisser à droite ou toucher la ligne referme ; **seulement les lignes en attente : une série validée ne se supprime jamais**, demande utilisateur 2026-12-21, elle reste modifiable ; `touch-action: pan-y` sur la ligne pour ne pas faire défiler le carrousel). Séance terminée : pas de coche à droite des séries, pas de swipe. Numéro affiché = position (idx+1) ; nouvelle série = max(set_number)+1.
 - Jour de récupération déclaré (`health_logs.is_recovery`) sans exercice → `RecoveryCard` (lune, « Récupération · Jour de repos »), différent de la journée vide (état vide chrome « Rien de prévu · Aucun exercice »).
@@ -548,7 +550,7 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 - Choix d'exercice (éditeur et ajout seul) : `components/ExerciseSuggestions.jsx`, liste **visible** des exercices déjà faits filtrée en tapant (pas de `<datalist>` ni de menu flottant : invisibles sur iPhone). Lignes hautes (≥ 60 px, nom + muscle). Un toucher **sélectionne** l'exercice (bordure + coche aurore, champ rempli, re-toucher = désélectionner), puis on valide avec « Ajouter » (demande de l'utilisateur).
 - Noms d'exercice affichés en entier (pas de `truncate`).
 - « Séance validée » (carte aurore en haut) quand chaque exercice a ≥ 1 série et plus aucune ligne en attente ; « Terminé · N séries » sous le nom. × sur les lignes en attente pour retirer une série prévue.
-- En bas : grand bouton « Ajouter une séance » (→ `TemplatesSheet`) + bouton rond haltère avec pastille « + » aurore (ajout d'un seul exercice, ancien flux).
+- En bas : grand bouton « Ajouter une séance » (→ `TemplatesSheet`, puis chrono, voir plus haut) + bouton rond haltère avec pastille « + » aurore (ajout d'un seul exercice, ancien flux).
 - Glisser une séance type vers la gauche (`SwipeRow`, pointer events, `touch-action: pan-y`) révèle « Supprimer » (une seule ligne ouverte à la fois).
 - `TemplatesSheet` : liste des séances types, clic = copie leurs exercices dans le jour sélectionné (`ensureSession`, saute les exercices déjà présents par nom, puis `reloadKey` relance le chargement du jour). Crayon → `TemplateEditor` (nom, liste d'exercices, ajout nom + muscu/cardio + muscle, suppression). Un seul bouton en bas : « Nouvelle séance type » (pilule primaire, sans icône) ; les boutons « Créer depuis mes séances passées » / « Enregistrer la séance du jour » ont été retirés à la demande de l'utilisateur.
 - Première ouverture avec une table vide : séances types créées **d'après les séances passées** (`templatesFromHistory` : séances regroupées par ensemble de muscles travaillés, ex. « Pectoraux · Triceps », exercices les plus fréquents, 8 max), sinon `DEFAULT_TEMPLATES`. Une seule fois (`localStorage('sport_templates_seeded_<uid>')`). Bouton « Créer depuis mes séances passées » pour relancer (même nom = exercices mis à jour).

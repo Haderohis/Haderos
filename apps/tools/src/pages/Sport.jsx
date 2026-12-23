@@ -19,6 +19,9 @@ import { TemplatesSheet, TemplateEditor, DEFAULT_TEMPLATES, templatesFromHistory
 import ExerciseSuggestions from '../components/ExerciseSuggestions'
 import SportProgress from '../components/SportProgress'
 import { exerciseGuide } from '../lib/exerciseGuide'
+import { SessionRunningBar, SessionTimeRow } from '../components/SessionTime'
+import { closeForgottenSessions } from '../lib/sessionTime'
+import { fitbit } from '../lib/fitbit'
 
 function getWeekStart(date) {
   const d = new Date(date)
@@ -257,6 +260,10 @@ export default function Sport() {
   const [streakStatus, setStreakStatus] = useState(null) // { streak, atRisk } : alerte du 3e jour sans sport
   const [dayExercises, setDayExercises] = useState([])
   const [daySessionId, setDaySessionId] = useState(null)
+  const [timing, setTiming] = useState(null) // { started_at, ended_at, hr } de la séance du jour affiché
+  const [timingError, setTimingError] = useState('')
+  const [heartNote, setHeartNote] = useState('')
+  const justFinished = useRef(false)
   const [showAddExercise, setShowAddExercise] = useState(false)
   const [newExerciseName, setNewExerciseName] = useState('')
   const [newExerciseType, setNewExerciseType] = useState('strength')
@@ -324,6 +331,30 @@ export default function Sport() {
       .then(({ data }) => { const w = Number(data?.[0]?.weight_kg); if (w > 0) setBodyWeight(w) })
   }, [user])
 
+  // Chronos oubliés (app fermée sans terminer) : refermés à l'ouverture de Sport
+  useEffect(() => {
+    if (!user) return
+    closeForgottenSessions(user.id).then(changed => { if (changed) setReloadKey(k => k + 1) }).catch(() => {})
+  }, [user])
+
+  // Séance finie depuis peu et sans pouls : on le demande à la Fitbit (il arrive quand la montre s'est synchronisée)
+  useEffect(() => {
+    setHeartNote('')
+    if (!daySessionId || !timing?.ended_at || timing.hr || Date.now() - Date.parse(timing.ended_at) > 3 * 86400_000) return
+    let gone = false
+    const force = justFinished.current
+    justFinished.current = false
+    fitbit.sync(force).then(async r => {
+      if (gone || !r?.connected) return
+      if (r.heart === false) { setHeartNote('Pour voir ton pouls ici, autorise la fréquence cardiaque dans Santé.'); return }
+      const { data } = await supabase.from('sport_sessions').select('hr').eq('id', daySessionId).maybeSingle()
+      if (gone) return
+      if (data?.hr) setTiming(t => ({ ...t, hr: data.hr }))
+      else if (r.heart) setHeartNote('Ton pouls arrivera après la synchro de ta montre.')
+    }).catch(() => {})
+    return () => { gone = true }
+  }, [daySessionId, timing?.ended_at])
+
   // Fetch exercises for selected day + their last perfs
   useEffect(() => {
     if (!user) return
@@ -331,13 +362,15 @@ export default function Sport() {
     pendingReady.current = null
     setDayExercises([])
     setDaySessionId(null)
+    setTiming(null)
+    setTimingError('')
     setLastPerfs({})
     setAddingSet({})
     setEditingSet({})
 
     supabase
       .from('sport_sessions')
-      .select('id')
+      .select('*') // * : reste valide tant que sport_heart.sql n'est pas lancé
       .eq('user_id', user.id)
       .eq('session_date', selectedDate)
       .order('created_at')
@@ -346,6 +379,7 @@ export default function Sport() {
         if (!sessions?.length) { setLoading(false); return }
         const sid = sessions[0].id
         setDaySessionId(sid)
+        setTiming(sessions[0])
 
         const { data: exercises } = await supabase
           .from('sport_exercises')
@@ -542,11 +576,28 @@ export default function Sport() {
       .select().single()
     if (data) {
       setDaySessionId(data.id)
+      setTiming(data)
       setWeekSessions(prev => [...prev, data])
       return data.id
     }
     return null
   }
+
+  // ── Chrono de la séance ──
+  const saveTiming = async (patch) => {
+    const before = timing
+    setTimingError('')
+    setTiming(t => ({ ...t, ...patch })) // le chrono part tout de suite
+    const { error } = await supabase.from('sport_sessions').update(patch).eq('id', daySessionId)
+    if (!error) return
+    setTiming(before)
+    setTimingError(/started_at|ended_at|'hr'/.test(error.message ?? '')
+      ? 'Pour activer le chrono, lance supabase/sport_heart.sql dans Supabase.'
+      : 'Le chrono n’a pas pu être enregistré. Réessaie.')
+  }
+  const startSession = () => saveTiming({ started_at: new Date().toISOString(), ended_at: null, hr: null })
+  const resumeSession = () => saveTiming({ ended_at: null, hr: null })
+  const finishSession = () => { justFinished.current = true; return saveTiming({ ended_at: new Date().toISOString() }) }
 
   const handleAddExercise = async (picked) => {
     const name = (picked?.name ?? newExerciseName).trim()
@@ -668,11 +719,15 @@ export default function Sport() {
         return { ...prev, [exo.id]: next }
       })
       if (nowDone) {
+        if (running) finishSession() // dernière série validée : le chrono s'arrête tout seul
         // Pas de récup après la dernière série ; on fête la série de jours si c'est aujourd'hui
         if (!wasDone && selectedDate === TODAY) fetchStreakChange(user.id).then(setStreakModal).catch(() => {})
       } else if (exo.type === 'strength') startRest()
     }
   }
+
+  const running = !!timing?.started_at && !timing.ended_at
+  const timed = !!timing?.started_at && !!timing.ended_at
 
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
 
@@ -798,6 +853,7 @@ export default function Sport() {
 
         {!loading && sessionDone && (
           <SessionDoneCard exercises={dayExercises}>
+            {timed && <SessionTimeRow session={timing} note={heartNote} />}
             {/* Progression : seulement sur la carte de séance validée */}
             {user && (
               <SportProgress
@@ -812,6 +868,14 @@ export default function Sport() {
             )}
           </SessionDoneCard>
         )}
+
+        {/* Séance arrêtée avant la fin : son temps reste visible */}
+        {!loading && timed && !sessionDone && dayExercises.length > 0 && (
+          <div className="rounded-[24px] border border-line bg-surface p-4">
+            <SessionTimeRow session={timing} note={heartNote} />
+          </div>
+        )}
+        {timingError && <p role="alert" className="text-[12px] text-[#FF5A5F] text-center">{timingError}</p>}
 
         {!loading && dayExercises.length > 0 && (
         <div className="flex flex-col gap-3">
@@ -912,14 +976,7 @@ export default function Sport() {
                 <span className="absolute bottom-2.5 right-3 text-[11px] text-muted">{exoIdx + 1} / {dayExercises.length}</span>
               </button>
 
-              {/* Repos : lance le minuteur de récupération (pas sur une séance terminée) */}
-              {sessionDone ? <div className="h-3" /> : <div className="px-4 pt-3 pb-2">
-                <button type="button" onClick={() => { primeRestAudio(); startRest() }}
-                  className="w-full h-11 rounded-full bg-soft border border-line-strong text-dark text-[14px] font-semibold flex items-center justify-center gap-2" style={{ minWidth: 0, minHeight: 0 }}>
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9.5 2.5h5" /></svg>
-                  Lancer le repos
-                </button>
-              </div>}
+              <div className="h-3" />
 
               {/* Column headers */}
               {showHeaders && (
@@ -1122,17 +1179,22 @@ export default function Sport() {
       </div>
       </main>
 
-      {/* Bouton ajouter exercice (pas sur un jour passé) */}
-      {selectedDate >= TODAY && !sessionDone && (
+      {/* Séance : ajouter → commencer → chrono (pas sur un jour passé, sauf chrono encore en cours) */}
+      {((selectedDate >= TODAY && !sessionDone) || running) && (
       <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
         <div className="flex gap-2 h-full">
+          {running ? (
+            <SessionRunningBar key={daySessionId} session={timing} unfinished={!sessionDone} onFinish={finishSession} />
+          ) : (
           <button
-            onClick={openTemplates}
+            onClick={!dayExercises.length ? openTemplates : timed ? resumeSession : startSession}
+            disabled={loading}
             className={`flex-1 h-full bg-primary rounded-full text-on-primary text-[14px] font-semibold${isCottagecore ? ' border-2 cc-border' : ''}`}
           >
-            Ajouter une séance
+            {loading ? '' : !dayExercises.length ? 'Ajouter une séance' : timed ? 'Reprendre la séance' : 'Commencer une séance'}
           </button>
-          <button
+          )}
+          {!sessionDone && <button
             onClick={() => setShowAddExercise(true)}
             className={`relative h-full aspect-square shrink-0 rounded-full bg-elevated/80 backdrop-blur-md border border-line-strong flex items-center justify-center${isCottagecore ? ' border-2 cc-border' : ''}`}
             aria-label="Ajouter un exercice seul"
@@ -1142,7 +1204,7 @@ export default function Sport() {
             <span className="absolute -top-0.5 -right-0.5 w-[18px] h-[18px] rounded-full bg-aurora flex items-center justify-center ring-2 ring-base">
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
             </span>
-          </button>
+          </button>}
         </div>
         {isCottagecore && <>
           <LeafBig    width={24} rotate={-30} style={{ position:'absolute', left:-6,    top:-10,    zIndex:11, pointerEvents:'none' }} />

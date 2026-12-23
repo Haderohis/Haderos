@@ -1,4 +1,5 @@
-// Supabase Edge Function « fitbit-sync » : récupère les pas et le sommeil d'une Google Fitbit dans health_logs,
+// Supabase Edge Function « fitbit-sync » : récupère les pas, le sommeil et la fréquence cardiaque d'une Google Fitbit
+// (health_logs, et sport_sessions.hr pour les séances chronométrées),
 // par l'API Google Health (https://developers.google.com/health), qui remplace l'ancienne API Fitbit.
 // Secrets : GOOGLE_HEALTH_CLIENT_ID et GOOGLE_HEALTH_CLIENT_SECRET (jamais dans le code ni dans l'app).
 // Appel depuis l'app : supabase.functions.invoke('fitbit-sync', { body: { action, … } })
@@ -7,7 +8,8 @@
 //   sync       { today, force? }             → relit les derniers jours
 //   disconnect
 // `today` = date locale de la personne (AAAA-MM-JJ). Réponse toujours en 200 :
-// { connected, last_sync, days } (days = jours ajoutés ou modifiés) ou { error: 'no_key' | 'reconnect' | … }
+// { connected, last_sync, days, heart, heart_error? } (days = jours et séances ajoutés ou modifiés ;
+// heart = false si la personne n'a pas autorisé la fréquence cardiaque) ou { error: 'no_key' | 'reconnect' | … }
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const CORS = {
@@ -18,11 +20,16 @@ const CORS = {
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { ...CORS, 'Content-Type': 'application/json' } })
 
 const API = 'https://health.googleapis.com/v4/users/me/dataTypes'
-const SCOPES = ['activity_and_fitness', 'sleep'].map((s) => `https://www.googleapis.com/auth/googlehealth.${s}.readonly`)
+const scope = (s: string) => `https://www.googleapis.com/auth/googlehealth.${s}.readonly`
+const REQUIRED = ['activity_and_fitness', 'sleep'].map(scope)
+const HEART_SCOPE = scope('health_metrics_and_measurements') // facultatif : pas et sommeil marchent sans
+const SCOPES = [...REQUIRED, HEART_SCOPE]
 const HISTORY_DAYS = 365
 const REREAD_DAYS = 3  // la montre envoie parfois ses données en retard, et Google recalcule les nuits
 const ROLLUP_DAYS = 90 // période maximale d'une demande de pas
 const AUTO_EVERY = 10 * 60 * 1000
+const HR_STEP = 15       // secondes entre deux points du pouls d'une séance
+const HR_POINTS = 720    // au plus : une séance de plus de 3 h a des points plus espacés
 const FORCED_EVERY = 60 * 1000 // bouton « Actualiser »
 
 class GoogleError extends Error { constructor(public status: number, public reason: string) { super(`google ${status} ${reason}`) } }
@@ -120,10 +127,10 @@ Deno.serve(async (req) => {
       }
       // L'écran de Google laisse décocher chaque accès
       const granted = String(t.scope ?? '').split(' ')
-      if (!SCOPES.every((s) => granted.includes(s))) return json({ error: 'missing_scope' })
+      if (!REQUIRED.every((s) => granted.includes(s))) return json({ error: 'missing_scope' })
       if (!t.refresh_token) return json({ error: 'code_refused', message: 'no refresh_token' })
       const { data, error } = await admin.from('fitbit_accounts')
-        .upsert({ user_id: user.id, access_token: t.access_token, refresh_token: t.refresh_token, expires_at: expiry(t), last_sync: null }, { onConflict: 'user_id' })
+        .upsert({ user_id: user.id, access_token: t.access_token, refresh_token: t.refresh_token, expires_at: expiry(t), last_sync: null, heart: granted.includes(HEART_SCOPE) }, { onConflict: 'user_id' })
         .select().single()
       if (error) throw new AppError('db', error.message)
       current = data
@@ -131,7 +138,7 @@ Deno.serve(async (req) => {
 
     if (!current) return json({ connected: false })
     const age = current.last_sync ? Date.now() - new Date(current.last_sync).getTime() : Infinity
-    if (age < (force ? FORCED_EVERY : AUTO_EVERY)) return json({ connected: true, last_sync: current.last_sync, days: 0 })
+    if (age < (force ? FORCED_EVERY : AUTO_EVERY)) return json({ connected: true, last_sync: current.last_sync, days: 0, heart: current.heart })
 
     // Jeton d'accès : 1 h. Le jeton de renouvellement reste le même, sauf si Google en envoie un nouveau.
     if (new Date(current.expires_at).getTime() < Date.now() + 5 * 60_000) {
@@ -155,13 +162,14 @@ Deno.serve(async (req) => {
       .eq('user_id', user.id).not('sleep_detail', 'is', null).limit(1)
     if (detailErr) throw new AppError('db', detailErr.message)
     const from = current.last_sync && detailed.length ? addDays(current.last_sync.slice(0, 10), -REREAD_DAYS) : addDays(today, -HISTORY_DAYS)
-    const [steps, nights] = await Promise.all([fetchSteps(auth, from, today), fetchNights(auth, from)])
+    const [steps, nights, pulse] = await Promise.all([fetchSteps(auth, from, today), fetchNights(auth, from), fetchHeart(auth, db, user.id, from, current.heart)])
+    const resting = pulse.resting
 
-    const days = [...new Set([...Object.keys(steps), ...Object.keys(nights)])].sort()
+    const days = [...new Set([...Object.keys(steps), ...Object.keys(nights), ...Object.keys(resting)])].sort()
     let changed = 0
     if (days.length) {
       const { data: existing, error: readErr } = await db.from('health_logs')
-        .select('log_date, steps, bed_time, wake_time, sleep_minutes, fitbit_sleep_minutes, sleep_detail')
+        .select('log_date, steps, bed_time, wake_time, sleep_minutes, fitbit_sleep_minutes, sleep_detail, resting_hr')
         .eq('user_id', user.id).gte('log_date', days[0]).lte('log_date', days[days.length - 1])
       if (readErr) throw new AppError('db', readErr.message)
       const old = Object.fromEntries((existing ?? []).map((l: any) => [l.log_date, l]))
@@ -177,8 +185,9 @@ Deno.serve(async (req) => {
           sleep_minutes: night ? night.minutes : o?.sleep_minutes ?? null,
           fitbit_sleep_minutes: night ? night.minutes : o?.fitbit_sleep_minutes ?? null,
           sleep_detail: nights[d]?.detail ?? o?.sleep_detail ?? null, // gardé aussi pour une nuit saisie à la main
+          resting_hr: resting[d] ?? o?.resting_hr ?? null,
         }
-        const same = o && o.steps === row.steps && o.sleep_minutes === row.sleep_minutes
+        const same = o && o.steps === row.steps && o.resting_hr === row.resting_hr && o.sleep_minutes === row.sleep_minutes
           && o.fitbit_sleep_minutes === row.fitbit_sleep_minutes && sameDetail(o.sleep_detail, row.sleep_detail)
           && o.bed_time?.slice(0, 5) === row.bed_time?.slice(0, 5) && o.wake_time?.slice(0, 5) === row.wake_time?.slice(0, 5)
         return same ? [] : [{ user_id: user.id, log_date: d, updated_at: now, ...row }]
@@ -191,9 +200,9 @@ Deno.serve(async (req) => {
     }
 
     const last_sync = new Date().toISOString()
-    const { error: saveErr } = await admin.from('fitbit_accounts').update({ last_sync }).eq('user_id', user.id)
+    const { error: saveErr } = await admin.from('fitbit_accounts').update({ last_sync, heart: pulse.heart }).eq('user_id', user.id)
     if (saveErr) throw new AppError('db', saveErr.message)
-    return json({ connected: true, last_sync, days: changed })
+    return json({ connected: true, last_sync, days: changed + pulse.sessions, heart: pulse.heart, heart_error: pulse.error })
   } catch (err) {
     console.error(err) // visible dans Supabase → Edge Functions → fitbit-sync → Logs
     if (err instanceof AppError) return json({ error: err.code, message: err.detail })
@@ -275,6 +284,90 @@ function phases(sleep: any) {
     ...(staged ? { deep: total.D ?? 0, light: total.L ?? 0, rem: total.R ?? 0 } : {}),
     ...(seg.length ? { wakes: seg.filter(([l]) => l === 'A').length, seg: seg.map(([l, n]) => l + n).join(' ') } : {}),
   }
+}
+
+// Fréquence cardiaque : au repos par jour, et pendant les séances chronométrées (écrite dans sport_sessions.hr).
+// Une erreur ici ne bloque jamais les pas ni le sommeil : elle est renvoyée à part.
+async function fetchHeart(auth: Record<string, string>, db: any, userId: string, from: string, allowed: boolean | null) {
+  const out = { resting: {} as Record<string, number>, sessions: 0, heart: allowed, error: undefined as string | undefined }
+  if (allowed === false) return out // il faut une nouvelle autorisation (action « connect »)
+  try {
+    out.resting = await fetchResting(auth, from)
+    out.heart = true
+    out.sessions = await fillSessions(auth, db, userId, from)
+  } catch (err) {
+    if (err instanceof GoogleError && err.status === 403 && err.reason !== 'SERVICE_DISABLED') return { ...out, heart: false }
+    console.error('heart', err)
+    out.error = err instanceof GoogleError ? `${err.status} ${err.reason}` : String((err as any)?.message ?? err)
+  }
+  return out
+}
+
+async function fetchResting(auth: Record<string, string>, from: string) {
+  const out: Record<string, number> = {}
+  let pageToken = ''
+  do {
+    const q = new URLSearchParams({ filter: `daily_resting_heart_rate.date >= "${from}"`, pageSize: '1000', ...(pageToken ? { pageToken } : {}) })
+    const data = await google(`${API}/daily-resting-heart-rate/dataPoints:reconcile?${q}`, { headers: auth })
+    for (const { dailyRestingHeartRate: r } of data.dataPoints ?? []) {
+      const bpm = Math.round(Number(r?.beatsPerMinute ?? 0))
+      if (r?.date && bpm > 0) out[civilDay(r)] = bpm
+    }
+    pageToken = data.nextPageToken ?? ''
+  } while (pageToken)
+  return out
+}
+
+// Séances terminées depuis `from`. Les récentes sont relues : la montre envoie parfois la fin plus tard.
+async function fillSessions(auth: Record<string, string>, db: any, userId: string, from: string) {
+  const { data, error } = await db.from('sport_sessions').select('id, started_at, ended_at, hr')
+    .eq('user_id', userId).not('started_at', 'is', null).gte('ended_at', from)
+    .order('ended_at', { ascending: false }).limit(60)
+  if (error) throw new Error(error.message)
+  const recent = Date.now() - REREAD_DAYS * 86400_000
+  let changed = 0
+  for (const s of data ?? []) {
+    if (s.hr && Date.parse(s.ended_at) < recent) continue
+    const hr = await fetchPulse(auth, s.started_at, s.ended_at)
+    if (!hr || (s.hr && s.hr.avg === hr.avg && s.hr.max === hr.max && String(s.hr.bpm) === String(hr.bpm))) continue
+    // Même début et même fin : la séance a pu être reprise pendant la lecture
+    const { error: saveErr } = await db.from('sport_sessions').update({ hr }).eq('id', s.id).eq('started_at', s.started_at).eq('ended_at', s.ended_at)
+    if (saveErr) throw new Error(saveErr.message)
+    changed++
+  }
+  return changed
+}
+
+// Pouls entre deux instants, moyenné par tranches ; null si la montre n'a rien mesuré
+async function fetchPulse(auth: Record<string, string>, started: string, ended: string) {
+  const start = Date.parse(started), end = Date.parse(ended)
+  const seconds = (end - start) / 1000
+  if (!(seconds >= HR_STEP)) return null
+  const step = Math.max(HR_STEP, Math.ceil(seconds / HR_POINTS))
+  const bpm: (number | null)[] = Array(Math.ceil(seconds / step)).fill(null)
+  let sum = 0, count = 0, max = 0, min = Infinity, pageToken = ''
+  do {
+    const data = await google(`${API}/heart-rate/dataPoints:rollUp`, {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        range: { startTime: new Date(start).toISOString(), endTime: new Date(end).toISOString() },
+        windowSize: `${step}s`, pageSize: 2000, ...(pageToken ? { pageToken } : {}),
+      }),
+    })
+    for (const p of data.rollupDataPoints ?? []) {
+      const v = Number(p.heartRate?.beatsPerMinuteAvg ?? 0)
+      const i = Math.round((Date.parse(p.startTime) - start) / 1000 / step)
+      if (!(v > 0) || !(i >= 0 && i < bpm.length)) continue
+      bpm[i] = Math.round(v)
+      sum += v
+      count++
+      max = Math.max(max, Number(p.heartRate.beatsPerMinuteMax ?? v))
+      min = Math.min(min, Number(p.heartRate.beatsPerMinuteMin ?? v))
+    }
+    pageToken = data.nextPageToken ?? ''
+  } while (pageToken)
+  return count ? { avg: Math.round(sum / count), max: Math.round(max), min: Math.round(min), step, bpm } : null
 }
 
 // Postgres ne garde pas l'ordre des clés : on compare valeur par valeur

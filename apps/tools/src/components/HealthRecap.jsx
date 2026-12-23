@@ -7,11 +7,12 @@ import { useTheme } from '../contexts/ThemeContext'
 import { addDays, fmtDuration, fmtTime, fmtKg, fmtSteps, sleepTone, avg } from '../lib/health'
 import { PHASES, hasPhases, phaseShares, shortDuration } from '../lib/sleep'
 import { NightView, SleepDuration } from './SleepNight'
+import { HeartRecap } from './HeartRate'
 import AnimatedNumber from './AnimatedNumber'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices, longDay } from './ChartKit'
 
-// Écran récap plein écran pour le sommeil, le poids ou les pas :
-// sélecteur de période, graphique, chiffres clés, puis formulaire du jour (renderForm, sauf pour les pas).
+// Écran récap plein écran pour le sommeil, le poids, les pas ou la fréquence cardiaque :
+// sélecteur de période, graphique, chiffres clés, puis formulaire du jour (renderForm, sauf pour les pas et le cœur).
 
 const RANGES = [
   { id: '7d', label: '7 j', days: 7, weekly: false },
@@ -22,8 +23,8 @@ const RANGES = [
 
 const NIGHT = { id: 'night', label: 'Nuit' } // sommeil seulement : une nuit à la fois, vue par défaut
 
-const TITLES = { sleep: 'Sommeil', weight: 'Poids', steps: 'Pas' }
-const FIELDS = { sleep: 'sleep_minutes', weight: 'weight_kg', steps: 'steps' }
+const TITLES = { sleep: 'Sommeil', weight: 'Poids', steps: 'Pas', heart: 'Fréquence cardiaque' }
+const FIELDS = { sleep: 'sleep_minutes', weight: 'weight_kg', steps: 'steps', heart: 'resting_hr' }
 
 const SHORT_DAY = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
 
@@ -112,6 +113,9 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm }) 
             <SleepRecap logs={logs} buckets={buckets} range={range} today={today} />
           ) : kind === 'steps' ? (
             <StepsRecap logs={logs} buckets={buckets} range={range} today={today} />
+          ) : kind === 'heart' ? (
+            <HeartRecap user={user} logs={logs} buckets={buckets} range={range} today={today}
+              axisLabels={axisLabels} bucketDate={bucketDate} periodLabel={periodLabel} Stat={Stat} />
           ) : (
             <WeightRecap logs={logs} buckets={buckets} range={range} today={today} />
           )}

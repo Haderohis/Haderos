@@ -32,7 +32,7 @@ function lastSyncText(iso) {
 
 const SERVICES = [
   { id: 'withings', name: 'Balance Withings', Icon: ScaleGlyph, api: withings, pitch: 'Poids, muscle et graisse se remplissent tout seuls' },
-  { id: 'fitbit', name: 'Google Fitbit', Icon: WatchGlyph, api: fitbit, pitch: 'Pas et sommeil se remplissent tout seuls' },
+  { id: 'fitbit', name: 'Google Fitbit', Icon: WatchGlyph, api: fitbit, pitch: 'Pas, sommeil et fréquence cardiaque se remplissent tout seuls' },
 ]
 
 // État et actions d'une connexion. Chaque personne relie son propre compte.

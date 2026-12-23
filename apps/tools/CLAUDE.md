@@ -222,7 +222,7 @@ Toutes les tables ont RLS activé.
 
 ## Paramètres (`/settings`)
 
-Demande utilisateur 2026-12-21 : seulement Profil, Onglets et Partage, plus **Thème** (Kaizen / Ciel doré) depuis 2026-12-23. **Retirés « pour le moment »**, code gardé pour les remettre : `components/StorageSection.jsx`, `components/PushCheck.jsx`.
+Demande utilisateur 2026-12-21 : seulement Profil, Onglets et Partage, plus **Thème** (Liquid Chrome / Ciel doré, vignettes = accueil en miniature) depuis 2026-12-23. **Retirés « pour le moment »**, code gardé pour les remettre : `components/StorageSection.jsx`, `components/PushCheck.jsx`.
 
 ### Onglets masquables
 
@@ -765,7 +765,7 @@ Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniqu
 
 ## Système de thèmes
 
-### Thèmes au choix : `kaizen` (défaut) · `ciel` (« Ciel doré »)
+### Thèmes au choix : `kaizen` (défaut, affiché « Liquid Chrome » depuis 2026-12-23, clé inchangée) · `ciel` (« Ciel doré »)
 - Liste et lecture du choix : `src/lib/palette.js` (`THEMES`, `THEME`, `CIEL`, localStorage `tools_theme`, par appareil ; un ancien choix violet / cottagecore retombe sur Kaizen). `setTheme(id)` **recharge la page**, car les couleurs des graphiques sont calculées au démarrage.
 - `useTheme()` → `{ theme, dark, setTheme }`. `dark` = thème sombre (Kaizen ou Ciel doré) : l'utiliser au lieu de `theme === 'kaizen'`.
 - **Couleurs dans le JS** : `teinte('#FF5A5F')` (accepte aussi #RRGGBBAA, rgba, dégradés), `AURORE[0..3]` pour les dégradés aurore, `selon(kaizen, ciel)` pour une valeur à part. Dans les classes : jetons `danger`, `danger-strong`, `success`, `warn`, `warn-deep`, `shared`. Une nouvelle couleur en dur doit avoir son équivalence dans `palette.js`, sinon elle reste celle de Kaizen.

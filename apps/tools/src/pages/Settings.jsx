@@ -110,7 +110,7 @@ export default function Settings() {
         {/* Section Onglets : afficher / masquer (Accueil et Calendrier obligatoires) */}
         <TabsSection />
 
-        {/* Choix du thème : Kaizen (défaut) ou Ciel doré */}
+        {/* Choix du thème : Liquid Chrome (défaut) ou Ciel doré */}
         <ThemeSection />
 
         {/* Partage global : agenda + collection + mot du jour */}

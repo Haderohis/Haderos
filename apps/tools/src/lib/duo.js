@@ -21,10 +21,11 @@ export async function fetchJoinedGoals(userId) {
 // dans duo_games.photo : elle est encore lue (id null), et reste possible tant que la table manque.
 const NO_PHOTOS_TABLE = ['PGRST200', 'PGRST205', '42P01']
 const PHOTO_COLS = 'id, photo, photo_by, photo_at'
+const byDate = (a, b) => (new Date(a.photo_at) - new Date(b.photo_at))
 const withPhotos = ({ photo, photo_by, photo_at, duo_photos, ...game }) => ({
   ...game,
   photos: [...(photo ? [{ id: null, photo, photo_by, photo_at }] : []), ...(duo_photos ?? [])]
-    .sort((a, b) => (a.photo_at < b.photo_at ? -1 : 1)),
+    .sort(byDate),
 })
 
 /** Jeux des objectifs, chacun avec ses photos ({ id, photo, photo_by, photo_at }), de la plus ancienne à la plus récente. */
@@ -81,6 +82,20 @@ export async function addDuoPhoto(game, file, userId) {
   }
   if (error) { await dropFiles([{ photo, photo_by: userId }], userId); throw error }
   return { ...game, photos: [...game.photos, data] }
+}
+
+/** Change la date d'une photo (day = « AAAA-MM-JJ », l'heure est gardée) → le jeu à jour, photos dans l'ordre des dates. */
+export async function setDuoPhotoDate(game, item, day) {
+  const at = new Date(item.photo_at)
+  const [y, m, d] = day.split('-').map(Number)
+  at.setFullYear(y, m - 1, d)
+  const photo_at = new Date(Math.min(at, Date.now())).toISOString()
+  const tooOld = { message: 'Pour changer la date, relance d’abord supabase/duo_photos.sql dans Supabase.' }
+  if (!item.id) throw tooOld
+  const { data, error } = await supabase.from('duo_photos').update({ photo_at }).eq('id', item.id).select(PHOTO_COLS).single()
+  if (error) throw error
+  if (+new Date(data.photo_at) !== +new Date(photo_at)) throw tooOld // l'ancien SQL remet la date d'origine
+  return { ...game, photos: game.photos.map(p => (p === item ? data : p)).sort(byDate) }
 }
 
 export async function removeDuoPhoto(game, item, userId) {

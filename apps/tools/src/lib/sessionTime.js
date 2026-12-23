@@ -34,6 +34,20 @@ export function whenText(iso) {
 /** Pouls des dernières 24 h (réponse de fitbit-sync) sous la même forme qu'une séance, pour les mêmes courbes. */
 export const heartDay = (latest) => (latest?.points ? { id: 'day', started_at: latest.start, ended_at: latest.end, hr: { step: latest.step, bpm: latest.points } } : null)
 
+/** Dernier pouls hors séance { at, bpm }, considéré comme le pouls au repos (demande utilisateur). `windows` : séances récentes. */
+export function restPulse(latest, windows = []) {
+  if (!latest?.at) return null
+  const inSport = (t) => windows.some(s => t >= Date.parse(s.started_at) && t <= (s.ended_at ? Date.parse(s.ended_at) : Infinity))
+  if (!inSport(Date.parse(latest.at))) return { at: latest.at, bpm: latest.bpm }
+  const start = Date.parse(latest.start)
+  for (let i = (latest.points?.length ?? 0) - 1; i >= 0; i--) {
+    const t = start + i * latest.step * 1000
+    // Tranche entière hors séance
+    if (latest.points[i] != null && !inSport(t) && !inSport(t + latest.step * 1000)) return { at: new Date(t).toISOString(), bpm: latest.points[i] }
+  }
+  return null
+}
+
 const LABELS = { pectoraux: 'Pectoraux', biceps: 'Biceps', triceps: 'Triceps', dos: 'Dos', jambes: 'Jambes', epaules: 'Épaules', abdos: 'Abdos' }
 /** Muscles travaillés : 'Pectoraux · Triceps · Cardio' */
 export function sessionName(exercises) {

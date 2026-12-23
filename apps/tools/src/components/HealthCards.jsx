@@ -12,7 +12,7 @@ import { addDays, fmtDuration, fmtTime, fmtKg, fmtSteps, sleepTone, avg } from '
 import { hasPhases, phaseShares, shortDuration } from '../lib/sleep'
 import { Hypnogram, SleepDuration } from './SleepNight'
 import { HeartSpark } from './HeartRate'
-import { heartDay, sessionName, sessionSeconds, whenText } from '../lib/sessionTime'
+import { heartDay, restPulse, sessionName, sessionSeconds, whenText } from '../lib/sessionTime'
 import { withings } from '../lib/withings'
 import { fitbit } from '../lib/fitbit'
 
@@ -68,6 +68,7 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
   const [todayProgress, setTodayProgress] = useState(null) // { done, total } si la séance du jour est commencée mais pas finie
   const [sheet, setSheet] = useState(null)        // 'sleep-recap' | 'weight-recap' | 'steps-recap' | 'heart-recap' | 'morning' | null
   const [heartSession, setHeartSession] = useState(null) // dernière séance avec un pouls (Santé)
+  const [sportWindows, setSportWindows] = useState([]) // dernières séances chronométrées, même en cours : pas du repos
   const [logsLoaded, setLogsLoaded] = useState(false)
   const [fitbitState, setFitbitState] = useState(null) // réponse de la dernière synchro Fitbit
   const [recoveryDates, setRecoveryDates] = useState(new Set()) // jours de récup déclarés
@@ -101,7 +102,17 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
       .then(({ data }) => setHeartSession(data?.[0] ?? null)) // data null = sport_heart.sql pas encore lancé
   }
 
-  const refresh = () => { fetchLogs(); fetchHeart() }
+  const fetchWindows = () => {
+    if (!user || !detailed) return
+    supabase
+      .from('sport_sessions')
+      .select('started_at, ended_at')
+      .eq('user_id', user.id)
+      .gte('started_at', addDays(new Date(), -2).toISOString())
+      .then(({ data }) => setSportWindows(data ?? []))
+  }
+
+  const refresh = () => { fetchLogs(); fetchHeart(); fetchWindows() }
   useEffect(refresh, [user])
 
   // Balance Withings et Fitbit : nouvelles données à l'ouverture et au retour dans l'app
@@ -188,7 +199,7 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
       </div>
 
       {detailed && <NightCard logs={logs} today={today} onEdit={() => setSheet('sleep-recap')} />}
-      {detailed && <HeartCard logs={logs} today={today} session={heartSession} fitbitState={fitbitState} onEdit={() => setSheet('heart-recap')} />}
+      {detailed && <HeartCard logs={logs} today={today} session={heartSession} windows={sportWindows} fitbitState={fitbitState} onEdit={() => setSheet('heart-recap')} />}
 
       {healthError && (
         <p className="text-[11px] text-muted px-1">
@@ -468,12 +479,13 @@ function heartProblem(f) {
   return null
 }
 
-/** Santé : fréquence cardiaque au repos et pendant la dernière séance chronométrée (dernier pouls s'il n'y en a pas encore). */
-function HeartCard({ logs, today, session, fitbitState, onEdit }) {
+/** Santé : deux chiffres (demande utilisateur 2026-12-23), le dernier pouls hors séance = au repos, et celui de la dernière séance. */
+function HeartCard({ logs, today, session, windows, fitbitState, onEdit }) {
   const [authError, setAuthError] = useState('')
   const [opening, setOpening] = useState(false)
-  const last = [...logs].reverse().find(l => l.resting_hr != null)
+  const last = [...logs].reverse().find(l => l.resting_hr != null) // valeur du jour de Google, en secours
   const latest = fitbitState?.latest
+  const rest = restPulse(latest, windows)
   const problem = authError || heartProblem(fitbitState)
   const day = heartDay(latest)
   const curve = day ?? session // la journée par défaut ; la courbe de chaque séance est dans le récap
@@ -501,11 +513,11 @@ function HeartCard({ logs, today, session, fitbitState, onEdit }) {
     <CardShell onClick={onEdit} label="Voir le récap de la fréquence cardiaque">
       <p className="text-[12px] text-muted">Fréquence cardiaque</p>
       <div className="flex gap-4 mt-2">
-        {block('Au repos', last?.resting_hr, last ? dayOf(last.log_date) : !fitbitState ? '' : !fitbitState.connected ? 'Connecte ta Fitbit' : latest?.at ? 'Pas encore calculé par Google' : 'Pas encore de mesure')}
+        {rest
+          ? block('Au repos', rest.bpm, whenText(rest.at))
+          : block('Au repos', last?.resting_hr, last ? dayOf(last.log_date) : !fitbitState ? '' : fitbitState.connected ? 'Pas encore de mesure' : 'Connecte ta Fitbit')}
         <div className="w-px bg-line" />
-        {!session && latest?.at
-          ? block('Dernier pouls', latest.bpm, whenText(latest.at))
-          : block('En séance', session?.hr.avg, session ? `max ${session.hr.max} bpm` : 'Lance le chrono dans Sport')}
+        {block('Pendant le sport', session?.hr.avg, session ? `max ${session.hr.max} bpm` : 'Lance le chrono dans Sport')}
       </div>
       {curve && (
         <div className="mt-4">
@@ -515,7 +527,6 @@ function HeartCard({ logs, today, session, fitbitState, onEdit }) {
           </p>
         </div>
       )}
-      {session && latest?.at && <p className="text-[11px] text-muted mt-1">Dernier pouls reçu : {latest.bpm} bpm, {whenText(latest.at)}</p>}
       {problem && <p role="alert" className="text-[12px] text-[#FF5A5F] mt-3 break-words">{problem}</p>}
       {fitbitState?.heart === false && (
         <button onClick={authorize} disabled={opening} className="mt-3 h-11 rounded-full bg-primary text-on-primary text-[13px] font-semibold disabled:opacity-50">

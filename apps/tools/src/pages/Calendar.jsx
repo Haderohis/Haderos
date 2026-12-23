@@ -18,6 +18,7 @@ const TL_COLOR = Object.fromEntries(TL_KINDS.map(k => [k.key, k.color]))
 const DAYS_FR = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
 const MONTHS_FR = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre']
 import { EVENT_COLORS, EVENT_THEMES, ThemeIcon, ThemePicker, getEventColor, themeKey } from '../lib/eventThemes'
+import { teinte } from '../lib/palette'
 
 function fmtDateRange(startDate, endDate) {
   const s = new Date(startDate + 'T12:00:00')
@@ -35,7 +36,7 @@ function weekday(date) {
 }
 
 const STATUS_LABEL = { pending: 'En attente', accepted: 'Accepté', declined: 'Refusé' }
-const STATUS_COLOR = { pending: 'text-[#f59e0b]', accepted: 'text-primary', declined: 'text-[#ef4444]' }
+const STATUS_COLOR = { pending: 'text-warn', accepted: 'text-primary', declined: 'text-danger-strong' }
 
 // Décorations cottagecore pour les EventCards (4 variantes)
 const EVENT_DECOS = [
@@ -206,7 +207,7 @@ function CalendarShareSheet({ onClose, user }) {
                 </span>
                 <button
                   onClick={() => handleDeleteShare(s)}
-                  className="w-6 h-6 flex items-center justify-center rounded-full bg-elevated text-[#ef4444]"
+                  className="w-6 h-6 flex items-center justify-center rounded-full bg-elevated text-danger-strong"
                 >
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
                     <path d="M18 6L6 18M6 6l12 12" />
@@ -308,7 +309,7 @@ function EventCard({ e, color, partnerFirstName, onEdit, onDelete, activity, act
   const badge = e.isMoment ? null : e.isMine && e.is_shared ? (partnerFirstName ? `${partnerFirstName} participe` : "Partagé") : !e.isMine && e.is_shared ? 'Je participe' : !e.isMine ? e.partnerName : null
   return (
     <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5">
-      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${color.replace(/[\d.]+\)$/, '0.16)')}, transparent 60%)` }} />
+      <div className="voile absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${color.replace(/[\d.]+\)$/, '0.16)')}, transparent 60%)` }} />
       <div className="relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center" style={{ background: color }}>
         <ThemeIcon icon={theme?.icon} size={20} />
       </div>
@@ -339,7 +340,7 @@ function EventCard({ e, color, partnerFirstName, onEdit, onDelete, activity, act
 }
 
 // ─── Anniversaires (récurrence annuelle, table calendar_birthdays) ─────────
-const BDAY_COLOR = '#F3A6C8'
+const BDAY_COLOR = teinte('#F3A6C8')
 const BDAY_COLOR_CC = '#c0707a'
 
 function CakeIcon({ size = 20, color = '#000', strokeWidth = 2.2 }) {
@@ -362,7 +363,7 @@ function BirthdayCard({ b, color, year, onEdit, onDelete }) {
   const age = b.birth_year ? year - b.birth_year : null
   return (
     <div className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5">
-      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${color}2E, transparent 60%)` }} />
+      <div className="voile absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${color}2E, transparent 60%)` }} />
       <div className="relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center" style={{ background: color }}>
         <CakeIcon size={20} color="#000" />
       </div>
@@ -427,7 +428,7 @@ function BirthdayForm({ initial, defaultDate, userId, onDone }) {
         </div>
       </div>
       <p className="text-[11px] text-accent -mt-1">Revient tous les ans à la même date.</p>
-      {error && <p className="text-[12px] text-[#FF5A5F]">{error}</p>}
+      {error && <p className="text-[12px] text-danger">{error}</p>}
       <SubmitButton onClick={save} disabled={saving || !name.trim() || !date}>
         {saving ? 'Enregistrement...' : initial ? 'Enregistrer' : 'Ajouter'}
       </SubmitButton>
@@ -1148,7 +1149,7 @@ export default function Calendar() {
                   if (e.isTrip) return (
                     <button key={e.id} onClick={() => navigate(`/travel/${e.tripId}`)} style={{ minWidth: 0, minHeight: 0 }}
                       className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3.5 text-left">
-                      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${getEventColor('teal', true, isCottagecore).bar.replace(/[\d.]+\)$/, '0.16)')}, transparent 60%)` }} />
+                      <div className="voile absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(120% 140% at 0% 50%, ${getEventColor('teal', true, isCottagecore).bar.replace(/[\d.]+\)$/, '0.16)')}, transparent 60%)` }} />
                       <div className="relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center" style={{ background: getEventColor('teal', true, isCottagecore).bar }}>
                         <ThemeIcon icon="travel" size={20} />
                       </div>
@@ -1186,7 +1187,7 @@ export default function Calendar() {
                             {/* Mon event avec partenaire qui participe */}
                             {e.isMine && e.is_shared && (
                               <span
-                                className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 text-[#d97706]"
+                                className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 text-warn-deep"
                                 style={{ background: 'rgba(251,191,36,0.3)' }}
                               >
                                 {partnerFirstName} participe
@@ -1201,7 +1202,7 @@ export default function Calendar() {
                             {/* Event du partenaire sans participation */}
                             {!e.isMine && !e.is_shared && (
                               <span
-                                className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 text-[#d97706]"
+                                className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 text-warn-deep"
                                 style={{ background: 'rgba(251,191,36,0.3)' }}
                               >
                                 {e.partnerName}

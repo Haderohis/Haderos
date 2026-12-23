@@ -133,7 +133,7 @@ function SwipeRow({ open, onOpenChange, onDelete, deleteLabel, children }) {
     <div className="relative rounded-[20px] overflow-hidden">
       <button
         onClick={onDelete}
-        className="absolute inset-y-0 right-0 w-[84px] bg-[#FF5A5F] text-white flex flex-col items-center justify-center gap-1 text-[11px] font-semibold"
+        className="absolute inset-y-0 right-0 w-[84px] bg-danger text-white flex flex-col items-center justify-center gap-1 text-[11px] font-semibold"
         aria-label={deleteLabel}
         tabIndex={open ? 0 : -1}
         style={{ minWidth: 0, minHeight: 0, visibility: offset < 0 ? 'visible' : 'hidden' }}
@@ -393,10 +393,10 @@ export function TemplateEditor({ template, muscles, suggestions, onSave, onDelet
         confirmDelete ? (
           <div className="flex gap-2">
             <button onClick={() => setConfirmDelete(false)} className="flex-1 h-11 rounded-full bg-soft text-[13px] font-medium text-dark">Annuler</button>
-            <button onClick={() => onDelete(template)} className="flex-1 h-11 rounded-full bg-[#FF5A5F] text-white text-[13px] font-semibold">Supprimer</button>
+            <button onClick={() => onDelete(template)} className="flex-1 h-11 rounded-full bg-danger text-white text-[13px] font-semibold">Supprimer</button>
           </div>
         ) : (
-          <button onClick={() => setConfirmDelete(true)} className="h-11 text-[13px] font-medium text-[#FF5A5F]">Supprimer cette séance type</button>
+          <button onClick={() => setConfirmDelete(true)} className="h-11 text-[13px] font-medium text-danger">Supprimer cette séance type</button>
         )
       )}
       </div>

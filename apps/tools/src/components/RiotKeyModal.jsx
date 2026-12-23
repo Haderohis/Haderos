@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import chromeLiquide from '../assets/chrome-liquide.jpg'
+import { FOND_BAS } from '../lib/visuels'
+import { AURORE, teinte } from '../lib/palette'
 
 // Modale « clé API Riot expirée » (Challenge TFT) : visuel animé (clé + compte à rebours qui se vide),
 // explications et liens pour renouveler la clé. La clé n'est jamais saisie dans l'app : elle vit
@@ -12,8 +13,8 @@ export default function RiotKeyModal({ onClose, onRetry, kicker = 'Challenge TFT
       <div className="sheet-scrim absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div className="streak-pop relative w-full max-w-[380px] max-h-[90dvh] overflow-y-auto rounded-[28px] border border-line bg-surface">
         <div className="relative h-[170px] overflow-hidden">
-          <img src={chromeLiquide} alt="" className="absolute inset-0 w-full h-full object-cover opacity-60" />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/40 to-surface" />
+          <img src={FOND_BAS} alt="" className="absolute inset-0 w-full h-full fond-img opacity-60" />
+          <div className="voile absolute inset-0 bg-gradient-to-b from-black/10 via-black/40 to-surface" />
           <div className="absolute inset-0 flex items-center justify-center">
             <ExpiredKeyVisual />
           </div>
@@ -61,7 +62,7 @@ function ExpiredKeyVisual() {
       <svg viewBox="0 0 112 112" className="absolute inset-0">
         <defs>
           <linearGradient id="riot-ring" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#7FD4F0" /><stop offset="0.5" stopColor="#F3A6C8" /><stop offset="1" stopColor="#FF8A4C" />
+            <stop offset="0" stopColor={AURORE[0]} /><stop offset="0.5" stopColor={AURORE[2]} /><stop offset="1" stopColor={AURORE[3]} />
           </linearGradient>
         </defs>
         <circle cx="56" cy="56" r="50" fill="rgba(0,0,0,.45)" stroke="rgba(255,255,255,.12)" strokeWidth="5" />
@@ -72,7 +73,7 @@ function ExpiredKeyVisual() {
         <circle cx="8" cy="15" r="4.2" />
         <path d="M11 12l8.5-8.5M16.5 6.5l2.5 2.5M14.5 8.5l2 2" />
       </svg>
-      <span className="riot-badge absolute -right-2 -bottom-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-black" style={{ background: '#FF5A5F' }}>24 h</span>
+      <span className="riot-badge absolute -right-2 -bottom-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-black" style={{ background: teinte('#FF5A5F') }}>24 h</span>
     </div>
   )
 }

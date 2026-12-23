@@ -16,7 +16,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import BottomSheet from '../components/BottomSheet'
 import { TextField, FieldLabel } from '../components/FormFields'
-import chromeLiquide from '../assets/chrome-liquide.jpg'
+import { FOND } from '../lib/visuels'
 
 const CATEGORIES = ['Mangas', 'Comics']
 
@@ -49,7 +49,7 @@ function ConfirmSheet({ title, message, confirmLabel = 'Supprimer', onConfirm, o
         <button
           onClick={handleConfirm}
           disabled={busy}
-          className="flex-1 h-12 bg-[#ef4444] text-white font-semibold rounded-full disabled:opacity-40"
+          className="flex-1 h-12 bg-danger-strong text-white font-semibold rounded-full disabled:opacity-40"
         >
           {confirmLabel}
         </button>
@@ -88,7 +88,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
     const theirs = item.theirOwned.includes(n)
     if (mine && theirs) return 'vol-both'
     if (mine) return 'vol-mine'
-    if (theirs) return 'bg-[#fbbf24] text-black'
+    if (theirs) return 'bg-shared text-black'
     return 'bg-soft text-muted'
   }
 
@@ -120,7 +120,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
         <span className="h-6 px-2.5 inline-flex items-center rounded-full border border-line text-[11px] font-medium text-muted whitespace-nowrap">Moi</span>
       )}
       {item.theirName && (
-        <span className="h-6 px-2.5 inline-flex items-center rounded-full bg-[#fbbf24]/15 text-[11px] font-medium text-[#fbbf24] whitespace-nowrap">{item.theirName}</span>
+        <span className="h-6 px-2.5 inline-flex items-center rounded-full bg-shared/15 text-[11px] font-medium text-shared whitespace-nowrap">{item.theirName}</span>
       )}
     </>
   )
@@ -217,7 +217,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
                 <div className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-[11px] text-muted">
                   <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] vol-mine" />À moi</span>
                   {item.theirName && <>
-                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] bg-[#fbbf24]" />À {item.theirName}</span>
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] bg-shared" />À {item.theirName}</span>
                     <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] vol-both" />Aux deux</span>
                   </>}
                   <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] bg-soft" />Manquant</span>
@@ -243,7 +243,7 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
                     Retirer le dernier tome
                   </button>
                   {item.myItemId && (
-                    <button onClick={() => setConfirm({ type: 'series' })} className={`${actionCls} !text-[#FF5A5F]`}>Supprimer la série</button>
+                    <button onClick={() => setConfirm({ type: 'series' })} className={`${actionCls} !text-danger`}>Supprimer la série</button>
                   )}
                 </div>
               </section>
@@ -527,7 +527,7 @@ function AddMangaSheet({ onClose, onSaved, category }) {
 
 // ─── ShareSheet ───────────────────────────────────────────────────────────────
 const STATUS_LABEL = { pending: 'En attente', accepted: 'Accepté', declined: 'Refusé' }
-const STATUS_COLOR = { pending: 'text-[#f59e0b]', accepted: 'text-primary', declined: 'text-[#ef4444]' }
+const STATUS_COLOR = { pending: 'text-warn', accepted: 'text-primary', declined: 'text-danger-strong' }
 
 function ShareSheet({ onClose }) {
   const { user } = useAuth()
@@ -672,7 +672,7 @@ function ShareSheet({ onClose }) {
                 </span>
                 <button
                   onClick={() => handleDeleteShare(s)}
-                  className="w-6 h-6 flex items-center justify-center rounded-full bg-elevated text-[#ef4444]"
+                  className="w-6 h-6 flex items-center justify-center rounded-full bg-elevated text-danger-strong"
                   aria-label="Supprimer"
                 >
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -875,8 +875,8 @@ function CollectionHero({ category, seriesCount, volumesCount, finishedCount, wi
     <section className="relative overflow-hidden rounded-[28px] border border-line bg-surface min-h-[168px] p-5 flex flex-col justify-end">
       {chrome && (
         <>
-          <img src={chromeLiquide} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
+          <img src={FOND} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full fond-img" />
+          <div className="voile absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/10" />
         </>
       )}
       <div className={`relative ${chrome ? 'text-white' : 'text-dark'}`}>
@@ -908,7 +908,7 @@ function HeroPill({ chrome, children }) {
 // ─── Collection (page) ────────────────────────────────────────────────────────
 export default function Collection() {
   const { user } = useAuth()
-  const { theme } = useTheme()
+  const { theme, dark } = useTheme()
   const isCottagecore = theme === 'cottagecore'
   const [mangas, setMangas] = useState([])
   const [loading, setLoading] = useState(true)
@@ -1064,7 +1064,7 @@ export default function Collection() {
             finishedCount={mangas.filter(m => m.ongoing === false).length}
             wishCount={viewMode === 'envies' ? wishlist.length : null}
             loading={loading}
-            chrome={theme === 'kaizen'}
+            chrome={dark}
             shared={mangas.some(m => m.theirName)}
           />
 

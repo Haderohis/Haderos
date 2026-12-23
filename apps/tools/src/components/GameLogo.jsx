@@ -1,6 +1,7 @@
 import tft from '../assets/logos/tft.png'
 import lol from '../assets/logos/lol.png'
 import valorant from '../assets/logos/valorant.png'
+import { AURORE } from '../lib/palette'
 
 // Logos des jeux (fichiers fournis par l'utilisateur, détourés).
 // Tous peints avec le dégradé aurore du site (le fichier sert de masque).
@@ -27,7 +28,7 @@ export function GameLogo({ kind, size = 44 }) {
           aria-hidden="true"
           style={{
             width: inner, height: inner,
-            background: 'linear-gradient(135deg, #7FD4F0, #F3A6C8 50%, #FF8A4C)',
+            background: `linear-gradient(135deg, ${AURORE[0]}, ${AURORE[2]} 50%, ${AURORE[3]})`,
             WebkitMaskImage: `url(${logo.src})`, maskImage: `url(${logo.src})`,
             WebkitMaskSize: 'contain', maskSize: 'contain',
             WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat',

@@ -22,6 +22,16 @@
      --aurora      dégradé d'accent (barres, pastilles, chiffres clés)
    ──────────────────────────────────────────────────────────── */
 :root,
+:root {
+  /* couleurs de signalétique (classes Tailwind danger, success, warn…) */
+  --c-danger:        255 90 95;
+  --c-danger-strong: 239 68 68;
+  --c-success:       63 214 138;
+  --c-warn:          245 158 11;
+  --c-warn-deep:     217 119 6;
+  --c-shared:        251 191 36;
+}
+
 [data-theme="kaizen"] {
   /* Design system « Kaizen » : fond noir, cartes #0E0E10, accent aurore */
   --color-primary:    245 245 247;
@@ -39,6 +49,34 @@
   --aurora:        linear-gradient(90deg, #7FD4F0 0%, #B7A9F7 38%, #F3A6C8 68%, #FF8A4C 100%);
   --progress:      var(--aurora);
   --aurora-v:      linear-gradient(0deg, #7FD4F0 0%, #B7A9F7 38%, #F3A6C8 68%, #FF8A4C 100%);
+  --ease-app:      cubic-bezier(.165, .84, .44, 1);
+  --font-sans:     'Inter Tight Variable', 'Inter Tight', ui-sans-serif, system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+[data-theme="ciel"] {
+  /* « Ciel doré » : nuit bleu pétrole, crème et or. Aplats unis, mêmes emplacements que Kaizen. */
+  --color-primary:    248 236 214;
+  --color-on-primary: 10 22 32;
+  --color-dark:       248 236 214;
+  --color-base:       10 22 32;
+  --color-muted:      166 184 186;
+  --color-soft:       23 49 63;
+  --color-accent:     122 146 152;
+  --c-surface:     #10242F;
+  --c-elevated:    #132A37;
+  --c-line:        #1D3B4A;
+  --c-line-strong: #3C6679;
+  --c-scrim:       rgb(4 11 17 / 0.72);
+  --aurora:        linear-gradient(#F2C078, #F2C078);
+  --progress:      var(--aurora);
+  --aurora-v:      var(--aurora);
+  --c-danger:        219 119 94;
+  --c-danger-strong: 219 119 94;
+  --c-success:       143 183 140;
+  --c-warn:          226 166 80;
+  --c-warn-deep:     226 166 80;
+  --c-shared:        226 166 80;
   --ease-app:      cubic-bezier(.165, .84, .44, 1);
   --font-sans:     'Inter Tight Variable', 'Inter Tight', ui-sans-serif, system-ui, sans-serif;
   color-scheme: dark;
@@ -88,7 +126,8 @@
 .vol-mine { background: rgb(var(--color-accent)); color: #000; }
 .vol-both { background: rgb(var(--color-primary)); color: rgb(var(--color-on-primary)); }
 [data-theme="kaizen"] .vol-mine { background: #F5F5F7; color: #000; }
-[data-theme="kaizen"] .vol-both { background-image: var(--aurora); color: #000; }
+[data-theme="ciel"] .vol-mine { background: #F8ECD6; color: #0A1620; }
+:is([data-theme="kaizen"], [data-theme="ciel"]) .vol-both { background-image: var(--aurora); color: #000; }
 
 /* Carte « héro » : halo aurore discret dans les coins (Kaizen uniquement) */
 [data-theme="kaizen"] .hero-glow {
@@ -100,7 +139,29 @@
 }
 
 /* Les halos colorés des thèmes clairs n'ont pas leur place sur le fond noir */
-[data-theme="kaizen"] .blob { display: none; }
+:is([data-theme="kaizen"], [data-theme="ciel"]) .blob { display: none; }
+
+
+/* Visuel de carte (lib/visuels.js) et son voile de lisibilité */
+.fond { background-size: cover; background-position: center; }
+.fond-img { object-fit: cover; }
+.rest-carte { background: rgb(14 14 16 / 0.95); border-color: #1C1C1F; }
+
+/* « Ciel doré » : fonds unis (ni voile, ni halo, ni flou), nuages à taille réelle calés en bas à droite */
+[data-theme="ciel"] .voile { display: none; }
+[data-theme="ciel"] .hero-glow { background: var(--c-surface); }
+[data-theme="ciel"] .fond { background-size: 720px auto; background-position: right bottom; background-repeat: no-repeat; }
+[data-theme="ciel"] .fond-bas { background-position: right bottom -20px; } /* le bas de la carte porte des légendes */
+[data-theme="ciel"] .fond-img { inset: auto 0 0 auto; width: 720px; height: auto; max-width: none; }
+[data-theme="ciel"] .rest-carte { background: rgb(16 36 47 / 0.97); border-color: var(--c-line); }
+[data-theme="ciel"] .dm-blob { filter: none; opacity: 1; }
+[data-theme="ciel"] .accueil-titre { text-shadow: 0 0 2px rgb(10 22 32 / 0.9), 0 1px 12px rgb(10 22 32 / 0.85); } /* lisible sur les nuages */
+.ciel-soleil { animation: ciel-tourne 180s linear infinite; }
+.ciel-lent { animation: ciel-derive 22s ease-in-out infinite alternate; }
+.ciel-vite { animation: ciel-derive 14s ease-in-out infinite alternate-reverse; }
+@keyframes ciel-tourne { to { transform: rotate(360deg) } }
+@keyframes ciel-derive { from { transform: translateX(-5px) } to { transform: translateX(6px) } }
+@media (prefers-reduced-motion: reduce) { .ciel-soleil, .ciel-lent, .ciel-vite { animation: none } }
 
 [data-theme="cottagecore"] .cc-border {
   border-color: #490D0D;
@@ -118,9 +179,9 @@
     font-family: var(--font-sans);
   }
 
-  [data-theme="kaizen"] h1,
-  [data-theme="kaizen"] h2,
-  [data-theme="kaizen"] h3 {
+  :is([data-theme="kaizen"], [data-theme="ciel"]) h1,
+  :is([data-theme="kaizen"], [data-theme="ciel"]) h2,
+  :is([data-theme="kaizen"], [data-theme="ciel"]) h3 {
     letter-spacing: -0.02em;
   }
 
@@ -205,6 +266,13 @@
     backdrop-filter: blur(28px) saturate(180%);
     border-bottom: 1px solid rgb(255 255 255 / 0.08);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 10px 30px -18px rgb(0 0 0 / 0.8);
+  }
+  [data-theme="ciel"] .glass-header {
+    background: rgb(var(--color-base));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom-color: var(--c-line);
+    box-shadow: none;
   }
   [data-theme="violet"] .glass-header,
   [data-theme="cottagecore"] .glass-header {

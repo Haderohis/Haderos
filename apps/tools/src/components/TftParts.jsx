@@ -3,8 +3,9 @@ import BottomSheet from './BottomSheet'
 import { DivisionBar, PointsStepper, TierCarousel, targetRules, useTargetAboveStart } from './RankSelect'
 import { TIERS, DIVISIONS, TIER_COLORS, APEX_TARGET_LP, MASTER_VALUE, isApex, ladder, rankLabel, targetValue } from '../lib/tft'
 import { champName } from '../lib/tftChampions'
+import { teinte } from '../lib/palette'
 
-const CORAL = '#FF5A5F'
+const CORAL = teinte('#FF5A5F')
 
 // Problème pendant une partie (colonne tft_games.incident, migration tft_games_incident.sql)
 export const INCIDENTS = [
@@ -236,7 +237,7 @@ export function TargetPicker({ value, onChange, start }) {
 
 // Emblème de rang dessiné (bouclier hexagonal aux couleurs du tier, couronne pour Master et plus)
 export function TierEmblem({ tier, division, size = 64 }) {
-  const [light, dark] = TIER_COLORS[tier] ?? ['#3A3A40', '#1C1C1F']
+  const [light, dark] = TIER_COLORS[tier] ?? [teinte('#3A3A40'), teinte('#1C1C1F')]
   const gid = `tier-${tier ?? 'none'}`
   const apex = isApex(tier)
   const pips = apex || !tier ? 0 : 4 - Math.max(0, DIVISIONS.indexOf(division ?? 'IV'))
@@ -248,7 +249,7 @@ export function TierEmblem({ tier, division, size = 64 }) {
         </linearGradient>
       </defs>
       <path d="M32 3l24 13.5v27L32 61 8 43.5v-27z" fill={`url(#${gid})`} opacity={tier ? 1 : 0.4} />
-      <path d="M32 10l18 10.2v20.6L32 54 14 40.8V20.2z" fill="#0B0B0D" opacity="0.55" />
+      <path d="M32 10l18 10.2v20.6L32 54 14 40.8V20.2z" fill={teinte('#0B0B0D')} opacity="0.55" />
       <path d="M32 10l18 10.2v20.6L32 54 14 40.8V20.2z" fill="none" stroke={light} strokeOpacity="0.7" strokeWidth="1.2" />
       {apex ? (
         <path d="M21 39l2.5-13 6 6L32 22l2.5 10 6-6L43 39z" fill={`url(#${gid})`} />
@@ -267,7 +268,7 @@ export function ChampionIcon({ unit, champions, size = 34 }) {
   const [broken, setBroken] = useState(false)
   const hit = champions?.[String(unit.id).toLowerCase()]
   const name = champName(unit.id, champions)
-  const rarityRing = ['#8A8A93', '#3FB97A', '#3F8CE0', '#B04FE0', '#E3A83A', '#E3A83A', '#FF8A4C'][unit.rarity ?? 0] ?? '#8A8A93'
+  const rarityRing = [teinte('#8A8A93'), '#3FB97A', '#3F8CE0', '#B04FE0', '#E3A83A', '#E3A83A', teinte('#FF8A4C')][unit.rarity ?? 0] ?? teinte('#8A8A93')
   return (
     <div className="relative shrink-0" style={{ width: size }} title={name}>
       <div className="rounded-[10px] overflow-hidden bg-soft flex items-center justify-center" style={{ width: size, height: size, boxShadow: `inset 0 0 0 1.5px ${rarityRing}` }}>

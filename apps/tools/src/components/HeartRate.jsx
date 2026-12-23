@@ -6,11 +6,12 @@ import { toDateStr } from '../lib/date'
 import { addDays, avg } from '../lib/health'
 import { shortDuration } from '../lib/sleep'
 import { clockOf, heartPoints, sessionName, sessionSeconds } from '../lib/sessionTime'
+import { AURORE, teinte } from '../lib/palette'
 
 // Fréquence cardiaque : courbe d'une séance (encart de Santé et récap) et récap (repos + séances).
 
 const H = 100
-const STOPS = ['#7FD4F0', '#B7A9F7', '#F3A6C8', '#FF8A4C']
+const STOPS = AURORE
 
 // Plage habituelle au repos chez l'adulte, en bande transparente (demande utilisateur). Pas d'alerte en dehors :
 // moins de 60 est courant pendant le sommeil et chez les sportifs. Jamais sur une courbe de séance.
@@ -51,7 +52,7 @@ function Chart({ id, pts, height, include, children }) {
   )
 }
 
-const BAND = 'rgba(127, 212, 240, 0.13)'
+const BAND = teinte('rgba(127, 212, 240, 0.13)')
 
 /** Heures sous une courbe : heures rondes sur une journée, sinon début, milieu et fin. */
 function TimeAxis({ session }) {

@@ -5,6 +5,7 @@ import { useProfile, setCachedProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
 import AppHeader from '../components/AppHeader'
 import GlobalShareSection from '../components/GlobalShareSection'
+import ThemeSection from '../components/ThemeSection'
 import { NAV_ITEMS } from '../components/Drawer'
 import { TextField } from '../components/FormFields'
 import { useTheme } from '../contexts/ThemeContext'
@@ -108,6 +109,9 @@ export default function Settings() {
 
         {/* Section Onglets : afficher / masquer (Accueil et Calendrier obligatoires) */}
         <TabsSection />
+
+        {/* Choix du thème : Kaizen (défaut) ou Ciel doré */}
+        <ThemeSection />
 
         {/* Partage global : agenda + collection + mot du jour */}
         <GlobalShareSection user={user} />

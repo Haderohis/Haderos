@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
-import chromeLiquide from '../assets/chrome-liquide.jpg'
+import { FOND } from '../lib/visuels'
+import { selon } from '../lib/palette'
 
 // Onglet Jeux : liste des jeux disponibles. Chaque jeu a sa route /games/<slug>.
 const GAMES = [
@@ -14,7 +15,7 @@ const GAMES = [
     slug: 'flags',
     title: 'Red flag ou Green flag ?',
     kicker: 'Jeu de groupe',
-    tint: 'linear-gradient(120deg, rgba(255,90,95,0.9), transparent 50%, rgba(63,214,138,0.85))',
+    tint: selon('linear-gradient(120deg, rgba(255,90,95,0.9), transparent 50%, rgba(63,214,138,0.85))', 'linear-gradient(118deg, #5C3E3A 50%, #3C5449 50%)'),
     desc: '125 situations à juger ensemble : amour, amitié, quotidien, soirée, travail.',
   },
 ]
@@ -29,9 +30,9 @@ export default function Games() {
           {GAMES.map(g => (
             <button key={g.slug} onClick={() => navigate(`/games/${g.slug}`)}
               className="relative overflow-hidden text-left rounded-[24px] border border-line bg-surface min-h-[190px] p-5 flex flex-col justify-end">
-              <div className="absolute inset-0 bg-cover bg-center opacity-80" style={{ backgroundImage: `url(${chromeLiquide})` }} />
+              <div className="absolute inset-0 fond opacity-80" style={{ backgroundImage: `url(${FOND})` }} />
               {g.tint && <div className="absolute inset-0 mix-blend-color" style={{ background: g.tint }} />}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+              <div className="voile absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
               <div className="relative">
                 <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{g.kicker}</p>
                 <p className="text-[26px] font-semibold tracking-tight text-dark leading-tight mt-1">{g.title}</p>

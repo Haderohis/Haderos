@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { askPushPermission, ensurePushSubscription } from '../lib/push'
+import { AURORE } from '../lib/palette'
 
 // Minuteur de récupération GLOBAL : monté une fois dans App.jsx (hors des pages), il reste affiché
 // quand on change d'onglet. L'heure de fin est dans localStorage (rest_timer_end), donc il survit aussi
@@ -135,14 +136,14 @@ function RestTimer({ endAt: end, onClose }) {
 
   return (
     <div className="fixed top-[84px] left-4 right-4 z-[29] max-w-[560px] mx-auto">
-      <div className="bg-[#0E0E10]/95 border border-[#1C1C1F] backdrop-blur-md rounded-[24px] px-5 py-4 flex items-center gap-4 shadow-xl">
+      <div className="rest-carte border backdrop-blur-md rounded-[24px] px-5 py-4 flex items-center gap-4 shadow-xl">
         <div className="relative w-[68px] h-[68px] shrink-0">
           <svg width="68" height="68" viewBox="0 0 68 68">
             <defs>
               <linearGradient id="rest-aurora" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#7FD4F0" />
-                <stop offset="50%" stopColor="#B7A9F7" />
-                <stop offset="100%" stopColor="#FF8A4C" />
+                <stop offset="0%" stopColor={AURORE[0]} />
+                <stop offset="50%" stopColor={AURORE[1]} />
+                <stop offset="100%" stopColor={AURORE[3]} />
               </linearGradient>
             </defs>
             <circle cx="34" cy="34" r={radius} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="4" />

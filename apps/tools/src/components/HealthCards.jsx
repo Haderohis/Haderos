@@ -15,6 +15,7 @@ import { HeartSpark } from './HeartRate'
 import { heartDay, restPulse, sessionName, sessionSeconds, whenText } from '../lib/sessionTime'
 import { withings } from '../lib/withings'
 import { fitbit } from '../lib/fitbit'
+import { AURORE } from '../lib/palette'
 
 // Encarts Sommeil, Poids et Sport de l'accueil ; l'onglet Santé montre Pas, Poids et la dernière nuit en grand.
 // useHealthCards charge les données et renvoie { cards, sheets, refresh } :
@@ -379,10 +380,10 @@ function WeightCard({ logs, today, onEdit }) {
           <svg data-line viewBox="0 0 100 34" preserveAspectRatio="none" className="w-full h-full overflow-visible">
             <defs>
               <linearGradient id="weight-aurora" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#7FD4F0" />
-                <stop offset="40%" stopColor="#B7A9F7" />
-                <stop offset="70%" stopColor="#F3A6C8" />
-                <stop offset="100%" stopColor="#FF8A4C" />
+                <stop offset="0%" stopColor={AURORE[0]} />
+                <stop offset="40%" stopColor={AURORE[1]} />
+                <stop offset="70%" stopColor={AURORE[2]} />
+                <stop offset="100%" stopColor={AURORE[3]} />
               </linearGradient>
             </defs>
             <path d={path} fill="none" stroke="url(#weight-aurora)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
@@ -527,7 +528,7 @@ function HeartCard({ logs, today, session, windows, fitbitState, onEdit }) {
           </p>
         </div>
       )}
-      {problem && <p role="alert" className="text-[12px] text-[#FF5A5F] mt-3 break-words">{problem}</p>}
+      {problem && <p role="alert" className="text-[12px] text-danger mt-3 break-words">{problem}</p>}
       {fitbitState?.heart === false && (
         <button onClick={authorize} disabled={opening} className="mt-3 h-11 rounded-full bg-primary text-on-primary text-[13px] font-semibold disabled:opacity-50">
           {opening ? 'Un instant…' : 'Autoriser la fréquence cardiaque'}
@@ -708,7 +709,7 @@ function SleepSheet({ user, todayStr, current, onSaved }) {
           Soit <span className="text-dark font-semibold">{d.h} h {d.m}</span> de sommeil
         </p>
       )}
-      {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
+      {error && <p className="text-[12px] text-danger-strong">{error}</p>}
       <SaveButton disabled={!minutes} saving={saving} onClick={save} />
     </div>
   )
@@ -783,7 +784,7 @@ function MorningSheet({ user, todayStr, firstName, current, logs, onClose, onSav
           <input type="time" value={wake} onChange={e => setWake(e.target.value)} className={inputCls + ' field-picker'} />
         </label>
       </div>
-      {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
+      {error && <p className="text-[12px] text-danger-strong">{error}</p>}
       <div className="flex gap-2">
         <button onClick={onClose} className="h-12 px-5 rounded-full bg-soft text-muted text-[14px] font-medium">Plus tard</button>
         <button
@@ -867,7 +868,7 @@ function WeightSheet({ user, todayStr, current, last, onSaved }) {
           + Masse musculaire / grasse (optionnel)
         </button>
       )}
-      {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
+      {error && <p className="text-[12px] text-danger-strong">{error}</p>}
       <SaveButton disabled={!valid || !muscleOk || !fatOk} saving={saving} onClick={save} />
     </div>
   )

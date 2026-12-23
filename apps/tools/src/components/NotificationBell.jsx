@@ -1,5 +1,6 @@
 ﻿import { useState, useRef, useEffect } from 'react'
 import EmptyState from './EmptyState'
+import { teinte } from '../lib/palette'
 
 const fmtTime = (iso) => {
   const normalized = iso && !iso.endsWith('Z') && !iso.includes('+') ? iso + 'Z' : iso
@@ -91,7 +92,7 @@ export default function NotificationBell({ notifications, unreadCount, onOpen, o
           <div className="px-4 py-3 border-b border-line flex items-center justify-between">
             <p className="text-[13px] font-semibold text-dark">Notifications</p>
             {notifications.length > 0 && (
-              <button onClick={onDeleteAll} className="text-[11px] text-accent hover:text-[#ef4444] transition-colors">
+              <button onClick={onDeleteAll} className="text-[11px] text-accent hover:text-danger-strong transition-colors">
                 Tout supprimer
               </button>
             )}
@@ -118,7 +119,7 @@ export default function NotificationBell({ notifications, unreadCount, onOpen, o
                       <p className="text-[11px] text-accent mt-0.5">{fmtTime(n.created_at)}</p>
                     </div>
                     <button onClick={() => onDelete(n.id)} className="shrink-0 w-6 h-6 flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity mt-0.5">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="#ef4444">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill={teinte('#ef4444')}>
                         <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
                       </svg>
                     </button>

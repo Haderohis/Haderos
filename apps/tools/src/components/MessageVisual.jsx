@@ -1,3 +1,6 @@
+import { CIEL, selon } from '../lib/palette'
+import { ETOILES_MOT, OMBRE_SOLEIL } from '../lib/cielTraces'
+
 // Décors du mot du jour (fond animé en CSS, classes .dm-* dans styles/index.css).
 export const MESSAGE_VISUALS = [
   { id: 'aurore', label: 'Aurore' },
@@ -16,36 +19,42 @@ const HEARTS = spread(11, 31, 9, 100).map((x, i) => ({ x, s: 12 + (i % 4) * 8, d
 function Decor({ visual, small }) {
   if (small && !['nuit', 'soleil', 'petales', 'coeurs'].includes(visual)) return <div className="absolute inset-0 bg-aurora" /> // flou trop large pour une vignette
   if (visual === 'nuit') return (
-    <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, #070B24 0%, #1B1F4E 60%, #45397A 100%)' }}>
-      {STARS.map((s, i) => (
+    <div className="absolute inset-0" style={{ background: selon('linear-gradient(180deg, #070B24 0%, #1B1F4E 60%, #45397A 100%)', '#132F3E') }}>
+      {CIEL ? (
+        <svg className="absolute right-0 top-0" width="358" height="200" viewBox="0 0 358 200" fill="#F2C078"><path d={ETOILES_MOT} /></svg>
+      ) : STARS.map((s, i) => (
         <span key={i} className="dm-star absolute rounded-full bg-white" style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.r, height: s.r, animationDelay: `${s.d}s` }} />
       ))}
-      <span className="absolute right-6 top-5 w-11 h-11 rounded-full" style={{ background: 'radial-gradient(circle at 38% 38%, #FFFDF2, #F1E4B8 70%)', boxShadow: '0 0 44px 12px rgba(255,240,190,.28)' }} />
+      {CIEL ? (
+        <svg className="absolute right-6 top-5" width="44" height="44" viewBox="78 78 44 44"><circle cx="100" cy="100" r="21" fill="#F4C27C" /><path d={OMBRE_SOLEIL} fill="none" stroke="#6B4420" strokeWidth=".55" /></svg>
+      ) : (
+        <span className="absolute right-6 top-5 w-11 h-11 rounded-full" style={{ background: 'radial-gradient(circle at 38% 38%, #FFFDF2, #F1E4B8 70%)', boxShadow: '0 0 44px 12px rgba(255,240,190,.28)' }} />
+      )}
       <svg className="absolute inset-x-0 bottom-0 w-full h-[38%]" viewBox="0 0 400 90" preserveAspectRatio="none">
-        <path d="M0 62 L60 30 L110 56 L180 14 L250 58 L310 32 L400 66 V90 H0Z" fill="#15153A" opacity=".7" />
-        <path d="M0 78 Q90 48 190 74 T400 68 V90 H0Z" fill="#0A0B24" />
+        <path d="M0 62 L60 30 L110 56 L180 14 L250 58 L310 32 L400 66 V90 H0Z" fill={selon('#15153A', '#2B5A6C')} opacity={selon(0.7, 1)} />
+        <path d="M0 78 Q90 48 190 74 T400 68 V90 H0Z" fill={selon('#0A0B24', '#0A1620')} />
       </svg>
     </div>
   )
   if (visual === 'soleil') return (
-    <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, #4B2A6B 0%, #B8456E 42%, #F07A4C 68%, #F9B263 100%)' }}>
-      <span className="dm-sun absolute right-[9%] bottom-[20%] w-20 h-20 rounded-full" style={{ background: 'linear-gradient(180deg, #FFE9A8, #FF9A5A)', boxShadow: '0 0 60px 16px rgba(255,190,110,.35)' }} />
+    <div className="absolute inset-0" style={{ background: selon('linear-gradient(180deg, #4B2A6B 0%, #B8456E 42%, #F07A4C 68%, #F9B263 100%)', '#A8593F') }}>
+      <span className="dm-sun absolute right-[9%] bottom-[20%] w-20 h-20 rounded-full" style={{ background: selon('linear-gradient(180deg, #FFE9A8, #FF9A5A)', '#F2C078'), boxShadow: selon('0 0 60px 16px rgba(255,190,110,.35)', 'none') }} />
       <svg className="absolute inset-x-0 bottom-0 w-full h-[34%]" viewBox="0 0 400 80" preserveAspectRatio="none">
-        <path d="M0 26 Q50 14 100 26 T200 26 T300 26 T400 26 V80 H0Z" fill="#8E3A68" opacity=".75" />
-        <path d="M0 42 Q50 30 100 42 T200 42 T300 42 T400 42 V80 H0Z" fill="#6A2C62" />
-        <path d="M0 60 Q50 50 100 60 T200 60 T300 60 T400 60 V80 H0Z" fill="#48204F" />
+        <path d="M0 26 Q50 14 100 26 T200 26 T300 26 T400 26 V80 H0Z" fill={selon('#8E3A68', '#7E3F33')} opacity={selon(0.75, 1)} />
+        <path d="M0 42 Q50 30 100 42 T200 42 T300 42 T400 42 V80 H0Z" fill={selon('#6A2C62', '#17394A')} />
+        <path d="M0 60 Q50 50 100 60 T200 60 T300 60 T400 60 V80 H0Z" fill={selon('#48204F', '#0A1620')} />
       </svg>
     </div>
   )
   if (visual === 'petales') return (
-    <div className="absolute inset-0" style={{ background: 'linear-gradient(150deg, #35506B 0%, #6E6496 48%, #B8708F 100%)' }}>
+    <div className="absolute inset-0" style={{ background: selon('linear-gradient(150deg, #35506B 0%, #6E6496 48%, #B8708F 100%)', '#2B5A6C') }}>
       {PETALS.map((p, i) => (
         <span key={i} className="dm-petal absolute -top-8" style={{ left: `${p.x}%`, width: p.s, height: p.s * 0.72, opacity: p.o, animationDelay: `${p.d}s`, animationDuration: `${p.t}s`, background: 'linear-gradient(135deg, #FFF1F5, #F5A9C4)', borderRadius: '100% 0 100% 0' }} />
       ))}
     </div>
   )
   if (visual === 'coeurs') return (
-    <div className="absolute inset-0" style={{ background: 'linear-gradient(160deg, #3A0F2E 0%, #9C2455 55%, #E3566B 100%)' }}>
+    <div className="absolute inset-0" style={{ background: selon('linear-gradient(160deg, #3A0F2E 0%, #9C2455 55%, #E3566B 100%)', '#7A3A34') }}>
       {HEARTS.map((h, i) => (
         <svg key={i} className="dm-heart absolute -bottom-12" style={{ left: `${h.x}%`, opacity: h.o, animationDelay: `${h.d}s`, animationDuration: `${h.t}s` }} width={h.s} height={h.s} viewBox="0 0 24 24" fill="#FFD3DC">
           <path d="M12 21s-7.5-4.7-9.6-9.2C.7 8 2.8 4 6.7 4c2.3 0 4.1 1.3 5.3 3.2C13.2 5.3 15 4 17.3 4c3.9 0 6 4 4.3 7.8C19.5 16.3 12 21 12 21z" />
@@ -55,11 +64,11 @@ function Decor({ visual, small }) {
   )
   // aurore (par défaut)
   return (
-    <div className="absolute inset-0 bg-[#0B1020]">
-      <span className="dm-blob absolute -left-[10%] -top-[30%] w-[70%] h-[120%] rounded-full" style={{ background: '#7FD4F0' }} />
-      <span className="dm-blob absolute left-[25%] top-[20%] w-[60%] h-[110%] rounded-full" style={{ background: '#B7A9F7', animationDelay: '-5s' }} />
-      <span className="dm-blob absolute left-[55%] -top-[20%] w-[60%] h-[100%] rounded-full" style={{ background: '#F3A6C8', animationDelay: '-9s' }} />
-      <span className="dm-blob absolute left-[60%] top-[55%] w-[55%] h-[80%] rounded-full" style={{ background: '#FF8A4C', animationDelay: '-13s' }} />
+    <div className="absolute inset-0" style={{ background: selon('#0B1020', '#17394A') }}>
+      <span className="dm-blob absolute -left-[10%] -top-[30%] w-[70%] h-[120%] rounded-full" style={{ background: selon('#7FD4F0', '#2B5A6C') }} />
+      <span className="dm-blob absolute left-[25%] top-[20%] w-[60%] h-[110%] rounded-full" style={{ background: selon('#B7A9F7', '#17394A'), animationDelay: '-5s' }} />
+      <span className="dm-blob absolute left-[55%] -top-[20%] w-[60%] h-[100%] rounded-full" style={{ background: selon('#F3A6C8', '#E2B77E'), animationDelay: '-9s' }} />
+      <span className="dm-blob absolute left-[60%] top-[55%] w-[55%] h-[80%] rounded-full" style={{ background: selon('#FF8A4C', '#F2C078'), animationDelay: '-13s' }} />
     </div>
   )
 }
@@ -72,7 +81,7 @@ export default function MessageVisual({ visual, small, className = '', children 
   return (
     <div className={`relative overflow-hidden ${className}`}>
       <div className="absolute inset-0" aria-hidden="true"><Decor visual={visual} small={small} /></div>
-      {!small && <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-black/30 to-black/15" />}
+      {!small && <div className="voile absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-black/30 to-black/15" />}
       {children}
     </div>
   )

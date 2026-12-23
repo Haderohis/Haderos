@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { geoOrthographic, geoEquirectangular, geoPath, geoContains, geoCentroid, geoBounds } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { numericToAlpha2 } from '../lib/travel'
+import { AURORE, CIEL, teinte } from '../lib/palette'
 
 // Globe 3D (projection orthographique sur un canvas) : glisser = tourner, pincer / molette / boutons = zoomer,
 // toucher un pays = onPick(code ISO alpha-2). colors : { FR: '#FF8A4C', … } colore les pays.
@@ -49,7 +50,8 @@ function landDots(world) {
 
 // Bords haut/bas en fondu quand on zoome (le globe dépasse du cadre)
 const FADE = 'linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent)'
-const AURORA = ['#7FD4F0', '#B7A9F7', '#F3A6C8', '#FF8A4C']
+const AURORA = AURORE
+const THEMES_SOMBRES = ['kaizen', 'ciel']
 const MIN_ZOOM = 0.9
 const MAX_ZOOM = 8
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -125,7 +127,7 @@ export default function Globe({ colors = {}, selected = null, focus = null, rout
 
     const css = getComputedStyle(document.documentElement)
     const dark = (css.getPropertyValue('--color-dark') || '255 255 255').trim()
-    const isKaizen = (document.documentElement.getAttribute('data-theme') ?? 'kaizen') === 'kaizen'
+    const isKaizen = THEMES_SOMBRES.includes(document.documentElement.getAttribute('data-theme') ?? 'kaizen')
     const rgb = (a) => `rgb(${dark} / ${a})`
     const dots = landDots(world)
     const N = dots.length / 5
@@ -147,13 +149,13 @@ export default function Globe({ colors = {}, selected = null, focus = null, rout
       ctx.save()
       ctx.globalAlpha = 0.55
       const halo = ctx.createRadialGradient(cx, cy, r * 0.96, cx, cy, r * 1.22)
-      halo.addColorStop(0, 'rgba(183,169,247,0.35)'); halo.addColorStop(1, 'rgba(183,169,247,0)')
+      halo.addColorStop(0, `rgba(183,169,247,${CIEL ? 0 : 0.35})`); halo.addColorStop(1, 'rgba(183,169,247,0)')
       ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, r * 1.22, 0, Math.PI * 2); ctx.fill()
       ctx.restore()
 
       // Sphère : noir profond, légèrement plus clair vers la lumière
       const sea = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.45, r * 0.05, cx, cy, r)
-      if (isKaizen) { sea.addColorStop(0, '#1A1A1E'); sea.addColorStop(0.65, '#0B0B0D'); sea.addColorStop(1, '#050506') }
+      if (isKaizen) { sea.addColorStop(0, teinte('#1A1A1E')); sea.addColorStop(0.65, teinte('#0B0B0D')); sea.addColorStop(1, teinte('#050506')) }
       else { sea.addColorStop(0, rgb(0.07)); sea.addColorStop(1, rgb(0.02)) }
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = sea; ctx.fill()
 
@@ -187,7 +189,7 @@ export default function Globe({ colors = {}, selected = null, focus = null, rout
           fill = isFinite(x0) ? auroraGrad(x0, y0, x1, y1) : AURORA[1]
         }
         ctx.save()
-        ctx.shadowColor = c === 'aurora' ? 'rgba(183,169,247,0.8)' : c
+        ctx.shadowColor = c === 'aurora' ? teinte('rgba(183,169,247,0.8)') : c
         ctx.shadowBlur = 14
         ctx.globalAlpha = 0.9
         ctx.fillStyle = fill; ctx.fill()
@@ -214,7 +216,7 @@ export default function Globe({ colors = {}, selected = null, focus = null, rout
         ctx.save()
         ctx.setLineDash([3, 4]); ctx.lineCap = 'round'
         ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,255,255,0.9)'
-        ctx.shadowColor = 'rgba(127,212,240,0.9)'; ctx.shadowBlur = 6
+        ctx.shadowColor = teinte('rgba(127,212,240,0.9)'); ctx.shadowBlur = 6
         ctx.beginPath(); path({ type: 'MultiLineString', coordinates: rts }); ctx.stroke()
         ctx.setLineDash([]); ctx.shadowBlur = 0
         const seen = new Set()
@@ -226,8 +228,8 @@ export default function Globe({ colors = {}, selected = null, focus = null, rout
           if (Math.cos(φ) * Math.cos(λ) * vx + Math.cos(φ) * Math.sin(λ) * vy + Math.sin(φ) * vz < 0.02) continue
           const p = projection(pt)
           if (!p) continue
-          ctx.beginPath(); ctx.arc(p[0], p[1], 3.2, 0, Math.PI * 2); ctx.fillStyle = '#0B0B0D'; ctx.fill()
-          ctx.lineWidth = 1.6; ctx.strokeStyle = '#7FD4F0'; ctx.stroke()
+          ctx.beginPath(); ctx.arc(p[0], p[1], 3.2, 0, Math.PI * 2); ctx.fillStyle = teinte('#0B0B0D'); ctx.fill()
+          ctx.lineWidth = 1.6; ctx.strokeStyle = AURORE[0]; ctx.stroke()
         }
         ctx.restore()
       }
@@ -237,8 +239,8 @@ export default function Globe({ colors = {}, selected = null, focus = null, rout
         if (Math.cos(φ) * Math.cos(λ) * vx + Math.cos(φ) * Math.sin(λ) * vy + Math.sin(φ) * vz < 0.02) continue
         const p = projection(pt)
         if (!p) continue
-        ctx.save(); ctx.shadowColor = '#2EC4B6'; ctx.shadowBlur = 8
-        ctx.beginPath(); ctx.arc(p[0], p[1], 3.6, 0, Math.PI * 2); ctx.fillStyle = '#2EC4B6'; ctx.fill(); ctx.restore()
+        ctx.save(); ctx.shadowColor = teinte('#2EC4B6'); ctx.shadowBlur = 8
+        ctx.beginPath(); ctx.arc(p[0], p[1], 3.6, 0, Math.PI * 2); ctx.fillStyle = teinte('#2EC4B6'); ctx.fill(); ctx.restore()
       }
 
       // Reflet + contour en dégradé aurore

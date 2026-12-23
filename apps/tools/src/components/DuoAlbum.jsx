@@ -16,12 +16,13 @@ import EmptyState from './EmptyState'
 import HoloStamp, { useHoloShift } from './HoloStamp'
 import { ICON_SCALE } from './GameLogo'
 import { PhotoViewer } from '../pages/Timeline'
-import chromeLiquide from '../assets/chrome-liquide.jpg'
+import { FOND_BAS } from '../lib/visuels'
+import { AURORE, teinte } from '../lib/palette'
 
 // Objectif à deux : des jeux en polaroids (4 par ligne), chacun à compléter par une photo des deux personnes.
 // Le tampon holographique porte les initiales de la personne qui a ajouté la photo.
 
-const CORAL = '#FF5A5F'
+const CORAL = teinte('#FF5A5F')
 const NOMIN = { minWidth: 0, minHeight: 0 }
 const INPUT = 'h-12 w-full rounded-[14px] bg-soft border border-line px-3.5 text-[15px] text-dark outline-none placeholder:text-muted/50'
 
@@ -45,7 +46,7 @@ export function DuoIcon({ size = 44 }) {
       <svg width={inner} height={inner} viewBox="1 1 22 22" fill="none" stroke={`url(#${id})`} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <defs>
           <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22">
-            <stop offset="0" stopColor="#7FD4F0" /><stop offset="0.5" stopColor="#F3A6C8" /><stop offset="1" stopColor="#FF8A4C" />
+            <stop offset="0" stopColor={AURORE[0]} /><stop offset="0.5" stopColor={AURORE[2]} /><stop offset="1" stopColor={AURORE[3]} />
           </linearGradient>
         </defs>
         <rect x="3" y="2" width="18" height="20" rx="2.4" />
@@ -60,18 +61,17 @@ export function DuoIcon({ size = 44 }) {
 // ─── Carte de l'accueil ──────────────────────────────────────────────────────
 
 export function DuoTile({ goal, games, onOpen }) {
-  const { theme } = useTheme()
-  const kaizen = theme === 'kaizen'
+  const { dark: kaizen } = useTheme()
   const withPhoto = games.filter(g => g.photo)
   const last = [...withPhoto].sort((a, b) => (a.photo_at < b.photo_at ? 1 : -1)).slice(0, 3)
   const left = games.length - withPhoto.length
   return (
     <button
       onClick={onOpen}
-      className={`relative w-full h-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`}
-      style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}) }}
+      className={`relative w-full h-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'fond fond-bas' : ''}`}
+      style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${FOND_BAS})` } : {}) }}
     >
-      {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
+      {kaizen && <div className="voile absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
       <div className="relative p-5 flex flex-col h-full">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{goal.title}</p>
         <div className="flex items-center gap-3 mt-2">
@@ -154,8 +154,7 @@ export function PartnerPicker({ user, value, onChange }) {
 // ─── Écran de l'objectif ─────────────────────────────────────────────────────
 
 export default function DuoAlbum({ goal, user, onGoalChange, onDeleted }) {
-  const { theme } = useTheme()
-  const kaizen = theme === 'kaizen'
+  const { dark: kaizen } = useTheme()
   const me = useProfile(user)
   const [games, setGames] = useState(null)
   const [people, setPeople] = useState({})
@@ -218,8 +217,8 @@ export default function DuoAlbum({ goal, user, onGoalChange, onDeleted }) {
 
   return (
     <div ref={root} className="flex flex-col gap-5">
-      <section className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`} style={kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}}>
-        {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
+      <section className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'fond fond-bas' : ''}`} style={kaizen ? { backgroundImage: `url(${FOND_BAS})` } : {}}>
+        {kaizen && <div className="voile absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
         <div className="relative p-5 flex flex-col gap-4">
           <div className="flex items-start justify-between gap-3">
             <div>

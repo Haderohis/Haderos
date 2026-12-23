@@ -10,6 +10,7 @@ import { NightView, SleepDuration } from './SleepNight'
 import { HeartRecap } from './HeartRate'
 import AnimatedNumber from './AnimatedNumber'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices, longDay } from './ChartKit'
+import { AURORE, teinte } from '../lib/palette'
 
 // Écran récap plein écran pour le sommeil, le poids, les pas ou la fréquence cardiaque :
 // sélecteur de période, graphique, chiffres clés, puis formulaire du jour (renderForm, sauf pour les pas et le cœur).
@@ -365,7 +366,7 @@ function SleepRecap({ logs, buckets, range, today }) {
           <div data-late className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-[11px] text-muted">
             <Legend className="bg-aurora" label="8 h et +" />
             <Legend className="bg-primary" label="6 – 8 h" />
-            <Legend className="bg-[#FF5A5F]" label="moins de 6 h" />
+            <Legend className="bg-danger" label="moins de 6 h" />
           </div>
         )}
       </section>
@@ -491,13 +492,13 @@ function StepsRecap({ logs, buckets, range, today }) {
 // ── Poids ───────────────────────────────────────────────────────────────
 
 const SERIES = [
-  { key: 'weight_kg', label: 'Poids', short: 'Poids', color: '#B7A9F7' },
-  { key: 'muscle_kg', label: 'Masse musculaire', short: 'Muscle', color: '#7FD4F0' },
-  { key: 'fat_kg', label: 'Masse grasse', short: 'Graisse', color: '#FF8A4C' },
+  { key: 'weight_kg', label: 'Poids', short: 'Poids', color: teinte('#B7A9F7') },
+  { key: 'muscle_kg', label: 'Masse musculaire', short: 'Muscle', color: teinte('#7FD4F0') },
+  { key: 'fat_kg', label: 'Masse grasse', short: 'Graisse', color: teinte('#FF8A4C') },
 ]
 
 function WeightRecap({ logs, buckets, range, today }) {
-  const { theme } = useTheme()
+  const { dark } = useTheme()
   const rows = inRange(logs, today, range).filter(l => l.weight_kg != null)
   const weights = rows.map(l => Number(l.weight_kg))
   const mean = avg(weights)
@@ -541,8 +542,8 @@ function WeightRecap({ logs, buckets, range, today }) {
   useEffect(() => setSel(null), [range.id, visible.length])
   const main = lines[0]
   const area = single && main.pts.length > 1 ? `${main.path} L${x(main.pts[main.pts.length - 1].i).toFixed(1)},${H} L${x(main.pts[0].i).toFixed(1)},${H} Z` : null
-  const stops = theme === 'kaizen'
-    ? ['#7FD4F0', '#B7A9F7', '#F3A6C8', '#FF8A4C']
+  const stops = dark
+    ? AURORE
     : ['rgb(var(--color-primary))', 'rgb(var(--color-primary))']
   const pctOf = (i) => (x(i) / W) * 100
   const labels = axisLabels(buckets, range, pctOf)
@@ -644,7 +645,7 @@ function DeltaChip({ delta, good }) {
   const sign = delta > 0 ? '+' : delta < 0 ? '−' : '±'
   const tone = !good || Math.abs(delta) < 0.05
     ? 'text-muted'
-    : (good === 'up') === (delta > 0) ? 'text-aurora' : 'text-[#FF5A5F]'
+    : (good === 'up') === (delta > 0) ? 'text-aurora' : 'text-danger'
   return (
     <span className={`inline-flex items-center h-6 px-2 rounded-full border border-line text-[11px] font-medium ${tone}`}>
       {sign}{fmtKg(Math.abs(delta))} kg
@@ -658,7 +659,7 @@ function Stat({ label, value, sub, chip, critical }) {
   return (
     <div className="rounded-[20px] bg-surface border border-line p-4 min-w-0">
       <p className="text-[11px] text-muted truncate">{label}</p>
-      <p className={`text-[20px] font-semibold tracking-tight mt-0.5 truncate ${critical ? 'text-[#FF5A5F]' : 'text-dark'}`}>{value}</p>
+      <p className={`text-[20px] font-semibold tracking-tight mt-0.5 truncate ${critical ? 'text-danger' : 'text-dark'}`}>{value}</p>
       {chip && <div className="mt-1">{chip}</div>}
       {sub && <p className="text-[11px] text-accent mt-0.5 truncate">{sub}</p>}
     </div>

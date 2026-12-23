@@ -20,9 +20,10 @@ import DuoAlbum from '../components/DuoAlbum'
 import { DUO_KIND } from '../lib/duo'
 import { isRankedKind } from '../lib/ranked'
 import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, goalTitle, ladder, pastSets, rankLabel, targetLabel, targetOf, tacticsUrl, tftStats, tierAt, tierIndex } from '../lib/tft'
-import chromeLiquide from '../assets/chrome-liquide.jpg'
+import { FOND_BAS } from '../lib/visuels'
+import { AURORE, teinte } from '../lib/palette'
 
-const CORAL = '#FF5A5F'
+const CORAL = teinte('#FF5A5F')
 
 const SYNC_ERRORS = {
   no_key: 'Clé Riot absente : ajoute le secret RIOT_API_KEY dans Supabase (Edge Functions → Secrets).',
@@ -90,7 +91,7 @@ export default function Goal() {
 // ── Challenge TFT (inspiré de dpm.lol/rush-master) ─────────────────────────────
 
 function TftMaster({ goal, user, onGoalChange, onDeleted }) {
-  const { theme } = useTheme()
+  const { dark } = useTheme()
   const [games, setGames] = useState(null)
   const [sheet, setSheet] = useState(null) // { kind: 'game', game } | { kind: 'settings' }
 
@@ -173,10 +174,10 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
     <>
       {/* Encart principal */}
       <section
-        className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${theme === 'kaizen' ? 'bg-cover bg-center' : ''}`}
-        style={theme === 'kaizen' ? { backgroundImage: `url(${chromeLiquide})` } : undefined}
+        className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${dark ? 'fond fond-bas' : ''}`}
+        style={dark ? { backgroundImage: `url(${FOND_BAS})` } : undefined}
       >
-        {theme === 'kaizen' && <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />}
+        {dark && <div className="voile absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />}
         <div className="relative p-5 flex flex-col gap-1">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Objectif · {targetLabel(s.target)}{goal.config?.set_number ? ` · Set ${goal.config.set_number}` : ''}</p>
@@ -480,7 +481,7 @@ function LadderChart({ list, start }) {
         <svg data-line viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 w-full h-full overflow-visible" aria-hidden="true">
           <defs>
             <linearGradient id="tft-line" x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" stopColor="#7FD4F0" /><stop offset="0.5" stopColor="#F3A6C8" /><stop offset="1" stopColor="#FF8A4C" />
+              <stop offset="0" stopColor={AURORE[0]} /><stop offset="0.5" stopColor={AURORE[2]} /><stop offset="1" stopColor={AURORE[3]} />
             </linearGradient>
           </defs>
           {nPts > 1 && <path d={path} fill="none" stroke="url(#tft-line)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}

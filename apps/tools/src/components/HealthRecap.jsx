@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Pill from './Pill'
+import TopTabs from './TopTabs'
 import RevealText from './RevealText'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
@@ -90,23 +91,7 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm, he
 
       <div className="flex-1 overflow-y-auto" data-animate-root>
         <div className="max-w-xl mx-auto px-4 pt-[92px] pb-10 flex flex-col gap-4">
-          <div className="relative flex p-1 rounded-full bg-surface border border-line" role="tablist" aria-label="Période">
-            <Pill className="inset-y-1 rounded-full bg-primary" />
-            {ranges.map(r => (
-              <button
-                key={r.id}
-                role="tab"
-                aria-selected={r.id === rangeId}
-                data-on={r.id === rangeId}
-                onClick={() => setRangeId(r.id)}
-                className={`relative flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${
-                  r.id === rangeId ? 'text-on-primary' : 'text-muted'
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+          <TopTabs label="Période" value={rangeId} onChange={setRangeId} options={ranges.map(r => [r.id, r.label])} />
 
           {!loaded ? (
             <div className="h-[260px] rounded-[24px] bg-surface border border-line animate-pulse" />

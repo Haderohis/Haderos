@@ -1,6 +1,7 @@
 ﻿import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import ContentSwap from '../components/ContentSwap'
 import Pill from '../components/Pill'
+import TopTabs, { UNDER_TOP_TABS } from '../components/TopTabs'
 import RevealText from '../components/RevealText'
 import { useBackClose } from '../hooks/useBackClose'
 import AnimatedNumber from '../components/AnimatedNumber'
@@ -875,24 +876,10 @@ export default function Collection() {
           />
 
           {/* Collection / Envies */}
-          <div className="relative flex p-1 rounded-full bg-surface border border-line" role="tablist">
-            <Pill className="inset-y-1 rounded-full bg-primary" />
-            {['collection', 'envies'].map(mode => (
-              <button
-                key={mode}
-                role="tab"
-                aria-selected={viewMode === mode}
-                data-on={viewMode === mode}
-                onClick={() => { setViewMode(mode); scrollToTop() }}
-                className={`relative flex-1 h-9 rounded-full text-[13px] font-medium transition-colors ${viewMode === mode ? 'text-on-primary' : 'text-muted'}`}
-              >
-                {mode === 'collection' ? 'Collection' : 'Envies'}
-              </button>
-            ))}
-          </div>
+          <TopTabs label="Vue" value={viewMode} onChange={mode => { setViewMode(mode); scrollToTop() }} options={[['collection', 'Collection'], ['envies', 'Envies']]} />
 
-          {/* Recherche + catégorie : restent sous le header quand on fait défiler */}
-          <div className="sticky top-[84px] z-20 flex gap-2">
+          {/* Recherche + catégorie : restent sous le sélecteur quand on fait défiler */}
+          <div className={`sticky ${UNDER_TOP_TABS} z-20 flex gap-2`}>
             <div className="flex-1 min-w-0 flex items-center gap-2 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))" className="shrink-0">
                 <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />

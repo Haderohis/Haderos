@@ -723,6 +723,15 @@ But : une carte **japonaise** par Pokémon, au choix AR (« Illustration rare »
 - Pas de prix pour une carte déjà dans le classeur (demande utilisateur) : pas de « prix payé », pas de total dépensé, pas de prix Cardmarket dans la feuille d'une case possédée.
 - Comparaison prix trouvé vs base : vert #3FD68A si moins cher, corail si plus cher.
 
+## Objectif à deux « Play Together » (`kind = 'duo_games'`)
+
+Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniquement à deux, en le partageant. On ajoute des jeux, puis une photo des deux dans chaque jeu. 4 polaroids par ligne (téléphone compris), nom dessous, tampon holographique aux initiales de la personne qui a ajouté la photo.
+- SQL à lancer : `supabase/duo_goal.sql` → `goals.partner_id`, table `duo_games` (`goal_id`, `name`, `photo`, `photo_by`, `photo_at`, `added_by`), `can_access_duo()`, `leave_duo_goal()`, et `can_read_photo()` redéfinie (la garder à jour avec `photos_storage.sql`). Tant qu'il n'est pas lancé, la création affiche la consigne et le reste de l'app marche.
+- Droits : les deux personnes ajoutent, renomment et suppriment jeux et photos ; seul le créateur renomme ou supprime l'objectif, l'autre peut le quitter. Pas d'invitation à accepter (comme les voyages) : notification simple, `duo_goal` puis `duo_photo` à chaque photo.
+- **Le tampon est posé par la base** (trigger `duo_games_stamp`) : `photo_by` = la personne connectée, et une photo doit être dans son propre dossier. Ne pas l'écrire depuis l'app.
+- Code : `lib/duo.js` (données, `DUO_NAME`), `components/DuoAlbum.jsx` (écran, `DuoTile`, `DuoIcon`, `PartnerPicker`), `components/HoloStamp.jsx` (reflets : variable `--holo`, bougée par `useHoloShift` au défilement, au doigt et à l'inclinaison du téléphone).
+- Photos : mêmes `hd:` que Timeline ; droit de lecture ajouté dans `photos.php` (`readable_by`), miniatures avec `&d=1&w=512` (`<Img thumb>`), provenance « À deux » dans l'onglet Photos.
+
 ## API externes
 
 ### TCGdex (cartes Pokémon, sans clé)

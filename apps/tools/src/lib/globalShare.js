@@ -10,7 +10,7 @@ export const personFirstName = (p) => p?.first_name || p?.display_name || 'Quelq
 export const personInitials = (p) =>
   (((p?.first_name?.[0] ?? '') + (p?.last_name?.[0] ?? '')) || p?.display_name?.slice(0, 2) || '?').toUpperCase()
 
-const PROFILE_COLS = 'id, first_name, last_name, display_name'
+export const PROFILE_COLS = 'id, first_name, last_name, display_name'
 
 const loadProfiles = async (ids) => {
   if (!ids.length) return []
@@ -58,7 +58,7 @@ export async function searchPeople(userId, term) {
   return data ?? []
 }
 
-const notify = (userId, type, message, data) =>
+export const notify = (userId, type, message, data) =>
   supabase.from('notifications').insert({ user_id: userId, type, message, read: false, ...(data ? { data } : {}) })
 
 export async function inviteGlobal(userId, myName, person) {

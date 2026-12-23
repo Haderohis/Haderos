@@ -176,8 +176,10 @@ export function usePhotoUrl(ref) {
 }
 
 // <img> qui comprend les références « hd:… » et « sb:… » (fond neutre le temps du chargement)
-export function Img({ src, alt = '', className = '', style, ...rest }) {
-  const url = usePhotoUrl(src)
+// `thumb` : miniature 512 px (photos du serveur), pour les grilles
+export function Img({ src, alt = '', className = '', style, thumb = false, ...rest }) {
+  const full = usePhotoUrl(src)
+  const url = thumb && isServerPhoto(src) ? full?.replace(/&d=1(?=&|$)/, '&d=1&w=512') : full
   if (!url) return <span aria-hidden="true" className={`block bg-soft ${className}`} style={style} />
   return <img src={url} alt={alt} className={className} style={style} {...rest} />
 }
@@ -205,6 +207,8 @@ export async function migratePhotos(userId, onProgress = () => {}) {
   for (const r of tr.data ?? []) jobs.push({ table: 'trips', id: r.id, field: 'cover' })
   const its = await supabase.from('trip_items').select('id').eq('user_id', userId)
   for (const r of its.data ?? []) jobs.push({ table: 'trip_items', id: r.id, field: 'photos', array: true })
+  const duo = await supabase.from('duo_games').select('id').eq('photo_by', userId).or('photo.like."data:*",photo.like."sb:*"')
+  for (const r of duo.data ?? []) jobs.push({ table: 'duo_games', id: r.id, field: 'photo' })
   const must = toMove(userId)
   let done = 0, moved = 0
   onProgress(0, jobs.length)
@@ -268,6 +272,9 @@ export async function findUnusedPhotos(userId) {
   const its = await supabase.from('trip_items').select('photos')
   if (its.error) throw its.error
   ;(its.data ?? []).forEach(r => (r.photos ?? []).forEach(add))
+  const duo = await supabase.from('duo_games').select('photo').not('photo', 'is', null)
+  if (duo.error && !['42P01', 'PGRST205'].includes(duo.error.code)) throw duo.error // table pas encore créée : rien à protéger
+  ;(duo.data ?? []).forEach(r => add(r.photo))
   const dayAgo = Date.now() - 86400000
   return files
     .filter(f => !used.has(f.ref) && new Date(f.created_at ?? 0).getTime() < dayAgo)

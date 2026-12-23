@@ -1,4 +1,5 @@
 ﻿import { useRef } from 'react'
+import { useBackClose } from '../hooks/useBackClose'
 
 // Ferme uniquement si le pointerdown ET le click ont eu lieu sur le fond lui-même.
 // Évite les fermetures involontaires quand un élément interne (ex. liste
@@ -6,6 +7,7 @@
 // ou quand on sélectionne du texte en relâchant hors de la feuille.
 export default function BottomSheet({ onClose, children, innerClassName }) {
   const pressedOnBackdrop = useRef(false)
+  useBackClose(true, onClose) // retour du téléphone = fermer la fenêtre
 
   return (
     <div

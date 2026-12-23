@@ -9,6 +9,7 @@ import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { averageLoad, loadSportProfile, LEVELS } from '../lib/strengthStandards'
 import { AURORE } from '../lib/palette'
+import { useBackClose } from '../hooks/useBackClose'
 
 // Progression des exercices.
 // - Petite carte sous la semaine (résumé sur 1 mois)
@@ -152,6 +153,7 @@ function ProgressScreen({ history, dayNames, selectedDate, renderIcon, bodyWeigh
   const range = RANGES.find(r => r.id === rangeId)
   const from = addDays(selectedDate, -(range.days - 1))
 
+  useBackClose(true, onClose)
   useEffect(() => {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'

@@ -13,6 +13,7 @@ import { ncStatus, ncSetup, ncReset, ncList, ncUpload, ncDelete, ncQuota, ncShar
 import BottomSheet from '../components/BottomSheet'
 import { displayName } from '../components/TravelParts'
 import { useAuth } from '../hooks/useAuth'
+import { useBackClose } from '../hooks/useBackClose'
 import { supabase } from '../lib/supabase'
 import { takenEpoch } from '../lib/photoMeta'
 import { AURORE, teinte } from '../lib/palette'
@@ -158,6 +159,9 @@ function knownList(path) {
 
 function Browser({ status, onReset }) {
   const [path, setPath] = useState(() => localStorage.getItem(PATH_KEY) || '') // '' = racine (Photos-site)
+  const [trail, setTrail] = useState([]) // dossiers traversés : le retour du téléphone remonte d'un dossier
+  useBackClose(trail.length > 0, () => { setPath(trail.at(-1)); setTrail(trail.slice(0, -1)) })
+  const goUp = (p) => { if (p === path) return; setPath(p); setTrail([]) }
   const [data, setData] = useState(() => knownList(path)) // { path, items } | { error }
   const [shown, setShown] = useState(PAGE)
   const [viewer, setViewer] = useState(null)
@@ -308,11 +312,11 @@ function Browser({ status, onReset }) {
           <div className="min-w-0">
             <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Nextcloud</p>
             <nav className="flex flex-wrap items-center gap-1 mt-1.5 text-[15px] font-semibold tracking-tight">
-              <button onClick={() => setPath(root)} style={NOMIN} className={crumbs.length ? 'text-muted' : 'text-dark'}>Mes photos</button>
+              <button onClick={() => goUp(root)} style={NOMIN} className={crumbs.length ? 'text-muted' : 'text-dark'}>Mes photos</button>
               {crumbs.map((c, i) => (
                 <span key={i} className="flex items-center gap-1 min-w-0">
                   <span className="text-muted">/</span>
-                  <button onClick={() => setPath(root + '/' + crumbs.slice(0, i + 1).join('/'))} style={NOMIN}
+                  <button onClick={() => goUp(root + '/' + crumbs.slice(0, i + 1).join('/'))} style={NOMIN}
                     className={`truncate max-w-[160px] ${i === crumbs.length - 1 ? 'text-dark' : 'text-muted'}`}>{c}</button>
                 </span>
               ))}
@@ -348,7 +352,7 @@ function Browser({ status, onReset }) {
           {folders.length > 0 && (
             <div className="grid grid-cols-2 gap-2">
               {folders.map(f => (
-                <button key={f.path} onClick={() => setPath(f.path)} style={NOMIN}
+                <button key={f.path} onClick={() => { setTrail(t => [...t, path]); setPath(f.path) }} style={NOMIN}
                   className="h-14 rounded-[16px] bg-surface border border-line px-3.5 flex items-center gap-2.5 text-left">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" className="text-muted shrink-0"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
                   <span className="text-[14px] font-semibold text-dark truncate">{f.name}</span>

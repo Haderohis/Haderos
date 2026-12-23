@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import BottomSheet from './BottomSheet'
-import { useBackClose } from '../hooks/useBackClose'
 import { supabase } from '../lib/supabase'
 import { clockOf, whenText } from '../lib/sessionTime'
 import { withings } from '../lib/withings'
@@ -79,7 +78,6 @@ export default function ConnectionsBar({ user, onSynced }) {
   useEffect(loadDays, [user])
   const services = SERVICES.map(s => useService(s, () => { onSynced(); loadDays() }, days)) // liste fixe : l'ordre des hooks ne change jamais
   const [open, setOpen] = useState(false)
-  useBackClose(open, () => setOpen(false))
   const current = services.filter(s => s.connected)
   const updated = current.map(s => s.lastSync).filter(Boolean).sort().at(-1)
   const available = services.filter(s => !s.connected)

@@ -12,7 +12,7 @@ import { TripSheet, StatusChip, Icon, SheetTitle, PhotoInput, NOMIN, CORAL, isMi
 import { PhotoViewer } from './Timeline'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
-import { useBackClose } from '../hooks/useBackClose'
+import { leaveOverlays, useBackClose } from '../hooks/useBackClose'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { parseTicket } from '../lib/ticketParse'
@@ -256,7 +256,7 @@ export default function Trip() {
         onShared={shared_with => { setTrip(t => ({ ...t, shared_with })); load() }} />}
       {editTrip && (
         <TripSheet user={user} me={me} trip={trip} onClose={() => setEditTrip(false)}
-          onSaved={() => { setEditTrip(false); load() }} onDeleted={() => navigate('/travel', { replace: true })} />
+          onSaved={() => { setEditTrip(false); load() }} onDeleted={() => leaveOverlays(() => navigate('/travel', { replace: true }))} />
       )}
       {itemSheet && (
         <ItemSheet user={user} trip={trip} days={days} day={itemSheet.day ?? day} kind={itemSheet.kind} item={itemSheet.item} defaultFrom={itemSheet.from}

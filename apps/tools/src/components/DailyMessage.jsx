@@ -5,7 +5,6 @@ import { ensurePushSubscription } from '../lib/push'
 import MessageVisual, { MESSAGE_VISUALS, messageTextClass } from './MessageVisual'
 import { useRemembered } from '../lib/remember'
 import { toDateStr } from '../lib/date'
-import { useBackClose } from '../hooks/useBackClose'
 import {
   fetchGlobalShares, fetchDailyMessages, sendDailyMessage, deleteDailyMessage,
   personFirstName, personName, MESSAGE_MAX,
@@ -71,8 +70,6 @@ export default function DailyMessage({ user, profile }) {
       : result === 'no_device' ? `Mot envoyé. ${name} n’a pas encore activé les notifications`
       : 'Mot envoyé, mais la notification n’est pas partie')
   }
-
-  useBackClose(composeFor != null, () => setComposeFor(null))
 
   if (!partners.length) return null
 

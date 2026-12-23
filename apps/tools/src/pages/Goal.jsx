@@ -8,6 +8,7 @@ import PokemonMasterSet from '../components/PokemonSet'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
+import { recall } from '../lib/remember'
 import { useTheme } from '../contexts/ThemeContext'
 import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
@@ -48,6 +49,8 @@ export default function Goal() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [goal, setGoal] = useState(undefined)
+  // Titre connu grâce à la liste ; sinon vide en attendant (un titre provisoire rejouait l'animation)
+  const titled = goal ?? recall('goals.list')?.find(g => g.id === id)
 
   const load = useCallback(async () => {
     if (!user) return
@@ -62,7 +65,7 @@ export default function Goal() {
         <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/goals'))} className="w-11 h-11 rounded-full bg-surface border border-line flex items-center justify-center text-dark" aria-label="Retour">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark max-w-[60%] truncate"><RevealText text={goal ? goalTitle(goal) : 'Objectif'} /></h1>
+        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark max-w-[60%] truncate"><RevealText text={titled ? goalTitle(titled) : goal === null ? 'Objectif' : ''} /></h1>
       </header>
 
       <main className="pt-[92px] pb-28 px-4">

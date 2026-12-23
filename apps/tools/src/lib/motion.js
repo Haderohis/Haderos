@@ -26,7 +26,6 @@ export const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motio
 
 let cards = new Set()
 let pieces = new Set()
-let scheduled = false
 
 function collect(node) {
   if (!(node instanceof Element)) return
@@ -43,7 +42,6 @@ function eligible(el) {
 }
 
 function flush() {
-  scheduled = false
   const els = [...cards].filter(eligible)
   let loose = [...pieces].filter(eligible)
   cards = new Set()
@@ -131,10 +129,9 @@ export function installMotion() {
   const obs = new MutationObserver(muts => {
     if (reducedMotion()) return
     for (const m of muts) m.addedNodes.forEach(collect)
-    if ((cards.size || pieces.size) && !scheduled) {
-      scheduled = true
-      requestAnimationFrame(flush)
-    }
+    // Tout de suite, avant que l'image soit dessinée. En attendant l'image suivante, le contenu pouvait
+    // s'afficher une fois, disparaître, puis rejouer son entrée.
+    if (cards.size || pieces.size) flush()
   })
   obs.observe(document.body, { childList: true, subtree: true })
 }

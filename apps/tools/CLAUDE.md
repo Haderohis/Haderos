@@ -846,3 +846,4 @@ Exporte 4 SVG inline réutilisables : `LeafSmall` · `LeafBig` · `Flower` · `M
 - **Pas de `backdrop-blur` sur un fond opaque** (menu, BottomSheet) : invisible, et coûteux pendant les animations.
 - Animer `transform` / `opacity`, pas `left` / `top` (Pill ne le fait plus que si la taille change). Fond animé de l'accueil : 30 images/s. Décors du mot du jour en pause hors de l'écran (`.dm-pause`).
 - Notifications : une seule écoute en direct partagée par toutes les pages (`useNotifications`).
+- **Une seule apparition** : `lib/motion.js` lance les animations dès l'ajout au DOM, avant l'affichage (jamais via `requestAnimationFrame` : le contenu clignotait). Pas de titre provisoire dans `RevealText`, ni de carte affichée avant que tous ses chiffres soient connus : le changement rejouerait l'entrée.

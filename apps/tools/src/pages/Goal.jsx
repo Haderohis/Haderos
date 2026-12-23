@@ -15,6 +15,10 @@ import EmptyState from '../components/EmptyState'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices } from '../components/ChartKit'
 import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TargetPicker, TierEmblem, ChampionIcon, RankProgressBar, IncidentChip } from '../components/TftParts'
 import { useChampions } from '../lib/tftChampions'
+import { useDdragon } from '../lib/ddragon'
+import { compLabel } from '../lib/challengeStats'
+import { MoreStatsButton, TftStats } from '../components/ChallengeStats'
+import { useInfiniteList } from '../hooks/useInfiniteList'
 import { TftIcon } from '../components/GoalsCard'
 import { RankedGoal } from '../components/RankedChallenge'
 import DuoAlbum from '../components/DuoAlbum'
@@ -96,7 +100,7 @@ export default function Goal() {
 function TftMaster({ goal, user, onGoalChange, onDeleted }) {
   const { dark } = useTheme()
   const [games, setGames] = useState(null)
-  const [sheet, setSheet] = useState(null) // { kind: 'game', game } | { kind: 'settings' }
+  const [sheet, setSheet] = useState(null) // { kind: 'game', game } | { kind: 'settings' } | { kind: 'stats' }
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('tft_games').select('*').eq('goal_id', goal.id).order('played_at')
@@ -121,6 +125,10 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
     localStorage.setItem(key, String(now))
   }, [games, s.current?.tier, goal.id])
   const champions = useChampions((games ?? []).some(g => g.units?.length))
+  const traits = useDdragon((games ?? []).some(g => g.match_id) ? ['tft-trait'] : [])?.['tft-trait']
+  const recent = useMemo(() => [...s.list].reverse(), [s.list])
+  const { shown, more, ref: endRef } = useInfiniteList(recent) // 10 parties, puis la suite en défilant (demande utilisateur)
+  const closeSheet = useCallback(() => setSheet(null), [])
   const [sync, setSync] = useState(null) // { running } | { ok, text } | { error, text }
   const [keyModal, setKeyModal] = useState(false) // clé Riot expirée → modale (une fois par session à l'ouverture)
 
@@ -259,6 +267,8 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         />
       </section>
 
+      {n > 0 && <MoreStatsButton text="Places, compos, champions, objets" onClick={() => setSheet({ kind: 'stats' })} />}
+
       {last10.length > 0 && (
         <section className="rounded-[24px] bg-surface border border-line p-4">
           <p className="text-[12px] text-muted mb-2.5">10 dernières parties</p>
@@ -282,13 +292,13 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         <EmptyState kicker="Challenge TFT" title="Aucune partie" subtitle="Ajoute ta première partie avec sa review." />
       ) : (
         <div className="flex flex-col gap-2">
-          {[...s.list].reverse().map(g => (
+          {shown.map(g => (
             <button key={g.id} onClick={() => setSheet({ kind: 'game', game: g })} className="text-left rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-2.5" style={{ minHeight: 0 }}>
               <div className="flex items-center gap-3">
                 <PlacementBadge placement={g.placement} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <p className="text-[15px] font-semibold text-dark truncate">{g.comp || `${g.placement}${g.placement === 1 ? 're' : 'e'} place`}</p>
+                    <p className="text-[15px] font-semibold text-dark truncate">{compLabel(g.comp, traits) || `${g.placement}${g.placement === 1 ? 're' : 'e'} place`}</p>
                     <IncidentChip incident={g.incident} />
                   </div>
                   <p className="text-[12px] text-muted truncate">{shortDate(g.played_at)} · {g.tier ? rankLabel(g) : 'importée de Riot'}</p>
@@ -305,6 +315,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
               </div>}
             </button>
           ))}
+          {more && <div ref={endRef} className="h-px" aria-hidden="true" />}
         </div>
       )}
 
@@ -325,6 +336,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
           onDelete={deleteGame}
         />
       )}
+      {sheet?.kind === 'stats' && <TftStats list={s.list} setNumber={goal.config?.set_number} onClose={closeSheet} />}
       {sheet?.kind === 'settings' && (
         <GoalSettings goal={goal} current={s.current} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange(); load() }} onDeleted={onDeleted} />
       )}

@@ -20,6 +20,9 @@ const ROUTES: Record<string, { platform: string; regional: string }> = {
 const SOLO_QUEUE = 420
 const ROLES: Record<string, string> = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'mid', BOTTOM: 'adc', UTILITY: 'support' }
 
+// Objets de fin de partie (sans la relique, item6), dans ranked_games.details (migration ranked_games_details.sql)
+const detailsOf = (p: any) => ({ items: [0, 1, 2, 3, 4, 5].map(i => p?.[`item${i}`]).filter(Boolean) })
+
 class RiotError extends Error { constructor(public status: number) { super(`riot ${status}`) } }
 
 Deno.serve(async (req) => {
@@ -92,6 +95,7 @@ Deno.serve(async (req) => {
         kills: me.kills ?? null,
         deaths: me.deaths ?? null,
         assists: me.assists ?? null,
+        details: detailsOf(me),
         comment: null,
         tier: null,
         division: null,
@@ -104,11 +108,28 @@ Deno.serve(async (req) => {
       Object.assign(rows[rows.length - 1], { tier: live.tier, division: live.division, lp: live.lp })
     }
     if (rows.length) {
-      const { error } = await supabase.from('ranked_games').insert(rows)
+      let { error } = await supabase.from('ranked_games').insert(rows)
+      // Migration ranked_games_details.sql pas encore lancée : on importe sans les objets
+      if (error && /details/.test(error.message)) {
+        ({ error } = await supabase.from('ranked_games').insert(rows.map(({ details, ...r }) => r)))
+      }
       if (error) return json({ error: 'db', message: error.message })
     }
 
     await supabase.from('goals').update({ config: { ...cfg, puuid, puuid_for: riotId, live, last_sync: new Date().toISOString() } }).eq('id', goal.id)
+
+    // 4. Parties importées avant les objets : complétées 20 par synchro (sans bloquer l'import si Riot refuse)
+    const { data: old } = await supabase.from('ranked_games').select('id, match_id').eq('goal_id', goal.id).not('match_id', 'is', null).is('details', null).order('played_at', { ascending: false }).limit(20)
+    for (const g of old ?? []) {
+      try {
+        const m = await riot(route.regional, `/lol/match/v5/matches/${g.match_id}`)
+        const me = m?.info?.participants?.find((p: any) => p.puuid === puuid)
+        await supabase.from('ranked_games').update({ details: detailsOf(me) }).eq('id', g.id)
+      } catch (err) {
+        if (!(err instanceof RiotError) || err.status !== 404) break
+        await supabase.from('ranked_games').update({ details: {} }).eq('id', g.id) // partie effacée chez Riot
+      }
+    }
     return json({ imported: rows.length, live })
   } catch (err) {
     if (err instanceof RiotError) {

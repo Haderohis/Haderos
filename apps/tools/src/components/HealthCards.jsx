@@ -521,7 +521,7 @@ function HeartCard({ logs, today, session, windows, fitbitState, onEdit }) {
       </div>
       {curve && (
         <div className="mt-4">
-          <HeartSpark session={curve} />
+          <HeartSpark session={curve} normal={!!day} />
           <p data-late className="text-[11px] text-muted mt-2">
             {session && `${day ? 'Dernière séance : ' : ''}${sessionName(session.sport_exercises)} · ${dayOf(session.session_date)} · ${shortDuration(sessionSeconds(session) / 60)}`}
           </p>

@@ -21,7 +21,7 @@ function Thumb({ src, size = 'w-14 h-14' }) {
   )
 }
 
-export function JobsTab({ jobs, thumbs, onVisible, onOpen }) {
+export function JobsTab({ jobs, linked, thumbs, onVisible, onOpen }) {
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(PAGE)
   const month = toDateStr(new Date()).slice(0, 7)
@@ -37,7 +37,7 @@ export function JobsTab({ jobs, thumbs, onVisible, onOpen }) {
     groups.at(-1).items.push(j)
   }
 
-  if (!jobs.length) return <EmptyState kicker="Impressions" title="Aucune impression" subtitle="Ajoute un fichier .3mf découpé dans Bambu Studio : durée, filament et image se remplissent tout seuls." />
+  if (!jobs.length) return <EmptyState kicker="Impressions" title="Aucune impression" subtitle={linked ? 'Tes prochaines impressions s’ajouteront ici toutes seules.' : 'Ajoute un fichier .3mf découpé dans Bambu Studio : durée, filament et image se remplissent tout seuls.'} />
 
   return (
     <>
@@ -106,6 +106,65 @@ const plateJob = (file, plate, filaments, photo, date) => ({
   printed_at: date.toISOString(), duration_minutes: plate.minutes, failed: false, filaments,
   file_name: file.fileName, link: null, notes: null, photo,
 })
+
+/** Impression venue de Bambu Lab : à consulter, seul le nom se modifie (demande utilisateur). */
+export function ImportedSheet({ job, photo, spools, onClose, onRename, onDelete }) {
+  const [title, setTitle] = useState(job.title)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const end = new Date(job.printed_at)
+  const submit = async (e) => {
+    e.preventDefault()
+    setBusy(true); setError(null)
+    const err = await onRename(title.trim())
+    if (err) { setError(err); setBusy(false) }
+  }
+  const row = (label, value) => (
+    <div className="flex items-center justify-between gap-4 px-4 py-3 border-b border-line last:border-0">
+      <span className="text-[13px] text-muted shrink-0">{label}</span>
+      <span className="text-[14px] font-semibold text-dark text-right">{value}</span>
+    </div>
+  )
+  return (
+    <BottomSheet onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <SheetHeader title="Impression" subtitle="Importée de Bambu Lab" onClose={onClose} />
+        <div className="flex items-end gap-3">
+          <Thumb src={photo} size="w-[68px] h-[68px]" />
+          <div className="flex-1 min-w-0"><TextField label="Nom" required value={title} onChange={e => setTitle(e.target.value)} /></div>
+        </div>
+        <div className="rounded-[20px] bg-surface border border-line overflow-hidden">
+          {row('Résultat', job.failed ? <span className="text-danger">Ratée</span> : 'Réussie')}
+          {row('Terminée', `${end.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} à ${timeOf(end)}`)}
+          {row('Durée', fmtDuration(job.duration_minutes))}
+          {row('Filament', fmtGrams(jobGrams(job)))}
+        </div>
+        {job.filaments?.length > 0 && (
+          <div className="rounded-[20px] bg-surface border border-line overflow-hidden">
+            {job.filaments.map((f, i) => {
+              const spool = spools.find(s => s.id === f.spool_id)
+              return (
+                <div key={i} className="flex items-center gap-3 px-4 py-3 border-b border-line last:border-0">
+                  <Dot color={f.color} size={16} />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[14px] font-semibold text-dark truncate">{[f.color_name, f.material].filter(Boolean).join(' · ')}</span>
+                    <span className="block text-[12px] text-muted truncate">{spool ? `Retiré de la bobine ${spool.color_name}` : 'Pas retiré du stock'}</span>
+                  </span>
+                  <span className="text-[14px] font-semibold text-dark shrink-0">{fmtGrams(Number(f.grams))}</span>
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {job.notes && <p className="text-[13px] text-muted break-words">{job.notes}</p>}
+        {/^https?:\/\//i.test(job.link ?? '') && <a href={job.link} target="_blank" rel="noopener noreferrer" className="text-[13px] text-dark underline">Ouvrir le modèle</a>}
+        <FormError>{error}</FormError>
+        {title.trim() !== job.title && <SubmitButton disabled={busy || !title.trim()}>{busy ? 'Un instant…' : 'Enregistrer le nom'}</SubmitButton>}
+        <div className="flex"><DeleteButton onDelete={async () => { const err = await onDelete(); if (err) setError(err) }} /></div>
+      </form>
+    </BottomSheet>
+  )
+}
 
 /** `job` : impression à modifier ; `copy` : même impression refaite (nouvelle date). `onSave(values)` renvoie une erreur ou null. */
 export function JobSheet({ job, copy, photo: initialPhoto, spools, onClose, onSave, onDelete, onCopy, onBulk }) {

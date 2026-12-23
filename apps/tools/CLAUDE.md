@@ -30,6 +30,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 | `/sport` | Sport | Oui |
 | `/calendar` | Calendrier | Oui |
 | `/kitchen` | Cuisine (frigo, courses, repas) | Oui |
+| `/impression-3d` | Impression 3D (impressions, filament, entretien) | Oui |
 | `/timeline` | Timeline (moments de vie partageables) | Oui |
 | `/travel` | Voyage (globe + frise des voyages, onglet de l'Agenda) | Oui |
 | `/travel/:id` | Détail d'un voyage (jour par jour) | Oui |
@@ -87,6 +88,7 @@ supabase/
 ├── sport_add_muscle.sql                # ALTER sport_exercises ADD COLUMN muscle text
 ├── sport_templates_migration.sql       # Table sport_templates (séances types) + RLS
 ├── kitchen_migration.sql               # Tables pantry_items, shopping_items, meals + RLS
+├── print3d.sql                         # Tables print_spools, print_jobs, print_maintenance (Impression 3D) + RLS
 ├── timeline_migration.sql              # Table timeline_moments + RLS (lecture si partagé)
 ├── timeline_photo.sql                  # ALTER timeline_moments ADD COLUMN photo text
 ├── travel_migration.sql                # Tables trips + trip_items (Voyage) + RLS (can_access_trip)
@@ -373,6 +375,15 @@ Ajoutée 2026-12. Tables `pantry_items` (stock du frigo : `name`, `quantity` num
 - **Courses** : ajout rapide (suggestions depuis le frigo), coches = « dans le panier ». « Valider les courses (N) » → feuille quantité / unité / péremption par produit coché → ajouté au stock du même produit (pantry_item_id ou même nom + unité ; on garde la péremption la plus proche) sinon nouveau produit, puis les lignes validées sont supprimées et on bascule sur Frigo.
 - **Portions par repas** (carte repliable en haut de Repas, `PORTIONS`) : repères féculents / protéines, déplacés depuis Sport (le « i » du header Sport a été retiré).
 - **Repas** : groupés par jour (30 derniers jours). Feuille « Nouveau repas » : nom, date, type, ingrédients du frigo (pas selon l'unité, plafonnés au stock, triés par péremption). Enregistrer retire les quantités du stock ; un produit qui tombe à 0 est ajouté automatiquement à la liste de courses. Supprimer un repas : « remettre au frigo » (restaure les quantités) ou non.
+
+## Page Impression 3D (`/impression-3d`, `pages/Print3D.jsx`, demande utilisateur 2026-12-23)
+
+Imprimante de l'utilisateur : **P1S avec AMS 2**. Trois onglets (`components/print3d/`), calculs dans `lib/print3d.js`, migration `supabase/print3d.sql`.
+- **Rien de calculé n'est stocké** : reste d'une bobine = `start_grams` − grammes des `print_jobs.filaments` qui la citent ; corriger le reste à la main recale `start_grams`. Modifier ou supprimer une impression remet donc le stock et les entretiens d'aplomb. Il faut toutes les impressions pour calculer (lues par pages de 1000, sans `photo`).
+- `filaments` recopie type et couleur : l'historique et la consommation survivent à la suppression d'une bobine. `spool_id` null = hors stock.
+- **Import .3mf** (`lib/threemf.js`) : lu sur l'appareil, seulement `Metadata/slice_info.config` (durée, grammes par filament, en estimation de découpe) et `plate_N.png`. Le fichier lui-même n'est pas gardé. Plusieurs fichiers d'un coup = reprise d'historique, par défaut sans toucher au stock. Pas d'`accept` sur le champ : Android grise les .3mf.
+- **Entretien** : seuils en heures, grammes et jours, le premier atteint compte ; date estimée au rythme des 30 derniers jours ; filaments CF / GF comptés double. `DEFAULT_TASKS` créés à la première ouverture ; retirer = `active: false` (sinon ils reviendraient). Les heures sont une conversion à nous (150 h par mois) des fréquences de Bambu Lab, qui sont en mois et en bobines.
+- Pas de liaison avec le compte Bambu Lab (pas d'API officielle).
 
 ## Fusion Calendrier + Timeline (test du 2026-12-18)
 

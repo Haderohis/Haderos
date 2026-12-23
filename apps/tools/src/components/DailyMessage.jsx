@@ -123,7 +123,7 @@ export default function DailyMessage({ user, profile }) {
         </button>
       )}
 
-      <PushOptIn home name={partners.length === 1 ? personFirstName(partners[0]) : 'on'} />
+      <PushOptIn name={partners.length === 1 ? personFirstName(partners[0]) : 'on'} />
 
       {toast && (
         <div className="fixed inset-x-0 bottom-6 z-40 px-4 flex justify-center pointer-events-none">

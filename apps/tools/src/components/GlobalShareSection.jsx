@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import PushOptIn from './PushOptIn'
 import { useProfile } from '../hooks/useProfile'
 import {
-  fetchGlobalShares, fetchTabPartners, searchPeople, inviteGlobal, acceptGlobal, stopGlobal,
+  fetchGlobalShares, searchPeople, inviteGlobal, acceptGlobal, stopGlobal,
   personName, personFirstName, personInitials,
 } from '../lib/globalShare'
 
@@ -30,11 +29,11 @@ const Pill = ({ primary, danger, ...props }) => (
 )
 
 // Paramètres → Partage : une seule invitation ouvre l'agenda, la collection (deux sens) et le mot du jour.
+// Volontairement réduit à la recherche et aux partages en cours (demande utilisateur 2026-12-23).
 export default function GlobalShareSection({ user }) {
   const me = useProfile(user)
   const [shares, setShares] = useState(null) // null = chargement
   const [state, setState] = useState('ok')   // ok | missing | error
-  const [suggested, setSuggested] = useState([])
   const [q, setQ] = useState('')
   const [results, setResults] = useState([])
   const [busy, setBusy] = useState(null)     // id de la ligne en cours
@@ -46,7 +45,6 @@ export default function GlobalShareSection({ user }) {
     const { shares, error, missing } = await fetchGlobalShares(user.id)
     setState(missing ? 'missing' : error ? 'error' : 'ok')
     setShares(shares)
-    if (!error) setSuggested(await fetchTabPartners(user.id))
   }, [user])
 
   useEffect(() => {
@@ -82,12 +80,11 @@ export default function GlobalShareSection({ user }) {
 
   const myName = personName(me)
   const known = new Set((shares ?? []).map(s => s.person.id))
-  const people = (q.trim() ? results : suggested).filter(p => !known.has(p.id))
+  const people = results.filter(p => !known.has(p.id))
 
   return (
     <div className="bg-surface border border-line rounded-[24px] p-5">
-      <p className="text-[11px] font-medium text-muted uppercase tracking-[0.12em]">Partage</p>
-      <p className="text-[12px] text-muted mt-1 mb-3">Une seule invitation pour partager l’Agenda et la Collection dans les deux sens, et se laisser un mot chaque jour sur l’accueil.</p>
+      <p className="text-[11px] font-medium text-muted uppercase tracking-[0.12em] mb-3">Partage</p>
 
       {state === 'missing' ? (
         <p className="text-[13px] text-muted">Lance <span className="text-dark font-semibold">supabase/global_share.sql</span> dans Supabase (SQL Editor) pour activer le partage.</p>
@@ -100,21 +97,37 @@ export default function GlobalShareSection({ user }) {
         <div className="h-[52px] rounded-[16px] bg-elevated animate-pulse" />
       ) : (
         <>
-          {shares.map(s => (
-            <Person key={s.id} person={s.person}
-              sub={s.status === 'accepted' ? 'Partage actif' : s.incoming ? 'Veut tout partager avec toi' : 'Invitation envoyée'}>
-              {s.incoming && s.status === 'pending' ? (
-                <>
-                  <Pill disabled={busy === s.id} onClick={() => run(s.id, () => stopGlobal(s.id))}>Refuser</Pill>
-                  <Pill primary disabled={busy === s.id} onClick={() => run(s.id, () => acceptGlobal(s.id, s.person.id, myName))}>Accepter</Pill>
-                </>
-              ) : s.status === 'pending' ? (
-                <Pill disabled={busy === s.id} onClick={() => run(s.id, () => stopGlobal(s.id))}>Annuler</Pill>
-              ) : confirm !== s.id ? (
-                <Pill onClick={() => setConfirm(s.id)}>Arrêter</Pill>
-              ) : null}
-            </Person>
-          ))}
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Prénom, nom ou pseudo" aria-label="Inviter quelqu’un"
+            className="w-full h-12 px-4 rounded-[14px] bg-soft border border-line text-[14px] text-dark outline-none focus:border-line-strong placeholder:text-accent" />
+          {people.length > 0 && (
+            <div className="mt-2">
+              {people.map(p => (
+                <Person key={p.id} person={p}>
+                  <Pill primary disabled={busy === p.id} onClick={() => run(p.id, () => inviteGlobal(user.id, myName, p))}>Inviter</Pill>
+                </Person>
+              ))}
+            </div>
+          )}
+
+          {shares.length > 0 && (
+            <div className="mt-2">
+              {shares.map(s => (
+                <Person key={s.id} person={s.person}
+                  sub={s.status === 'accepted' ? null : s.incoming ? 'T’invite' : 'Invitation envoyée'}>
+                  {s.incoming && s.status === 'pending' ? (
+                    <>
+                      <Pill disabled={busy === s.id} onClick={() => run(s.id, () => stopGlobal(s.id))}>Refuser</Pill>
+                      <Pill primary disabled={busy === s.id} onClick={() => run(s.id, () => acceptGlobal(s.id, s.person.id, myName))}>Accepter</Pill>
+                    </>
+                  ) : s.status === 'pending' ? (
+                    <Pill disabled={busy === s.id} onClick={() => run(s.id, () => stopGlobal(s.id))}>Annuler</Pill>
+                  ) : confirm !== s.id ? (
+                    <Pill onClick={() => setConfirm(s.id)}>Arrêter</Pill>
+                  ) : null}
+                </Person>
+              ))}
+            </div>
+          )}
 
           {confirm && shares.some(s => s.id === confirm) && (
             <div className="my-2 rounded-[16px] bg-soft border border-line p-3.5">
@@ -127,21 +140,8 @@ export default function GlobalShareSection({ user }) {
               </div>
             </div>
           )}
-
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Inviter : prénom, nom ou pseudo" aria-label="Inviter quelqu’un"
-            className="mt-2 w-full h-12 px-4 rounded-[14px] bg-soft border border-line text-[14px] text-dark outline-none focus:border-line-strong placeholder:text-accent" />
-          {people.length > 0 && (
-            <div className="mt-2">
-              {people.map(p => (
-                <Person key={p.id} person={p} sub={suggested.some(x => x.id === p.id) ? 'Partage déjà un onglet avec toi' : null}>
-                  <Pill primary disabled={busy === p.id} onClick={() => run(p.id, () => inviteGlobal(user.id, myName, p))}>Inviter</Pill>
-                </Person>
-              ))}
-            </div>
-          )}
         </>
       )}
-      {shares?.some(s => s.status === 'accepted') && <PushOptIn />}
       {msg && <p className="mt-2 text-[12px] text-danger" role="alert">{msg}</p>}
     </div>
   )

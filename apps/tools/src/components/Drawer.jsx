@@ -273,6 +273,11 @@ export default function Drawer({ open, onClose }) {
               <span className="text-[13px] font-medium text-muted">Se déconnecter</span>
             </button>
             <p className="text-center text-[11px] text-accent mt-3">HadeTools v0.1</p>
+            <p className="text-center text-[11px] text-muted whitespace-nowrap">
+              <a href="/confidentialite/" target="_blank" rel="noopener" className="inline-block py-2 underline">Confidentialité</a>
+              <span className="mx-2">·</span>
+              <a href="/conditions/" target="_blank" rel="noopener" className="inline-block py-2 underline">Conditions</a>
+            </p>
           </div>
         </div>
       </nav>

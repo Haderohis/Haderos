@@ -5,7 +5,7 @@
 
 export const THEME_KEY = 'tools_theme'
 export const THEMES = [
-  { id: 'kaizen', label: 'Kaizen', meta: '#000000' },
+  { id: 'kaizen', label: 'Liquid Chrome', meta: '#000000' },
   { id: 'ciel', label: 'Ciel doré', meta: '#0A1620' },
 ]
 

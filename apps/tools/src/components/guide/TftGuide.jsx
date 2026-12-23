@@ -3,7 +3,7 @@ import Pill from '../Pill'
 import { ChampionIcon } from '../TftParts'
 import { useDdragon } from '../../lib/ddragon'
 import { useInfiniteList } from '../../hooks/useInfiniteList'
-import { matches, plain, useGuide } from '../../lib/guide'
+import { matches, plain, useCarriers, useGuide } from '../../lib/guide'
 import { buildTft, craftable, fit, rankDecks } from '../../lib/guideTft'
 import { dec, GuideFailed, GuideIcon, GuideLoading, GuideSheet, GuideSource, NOMIN, pct, SearchField, Section } from './GuideParts'
 
@@ -13,6 +13,10 @@ import { dec, GuideFailed, GuideIcon, GuideLoading, GuideSheet, GuideSource, NOM
 const LINKS = [['OP.GG', 'https://op.gg/fr/tft/meta-trends/comps']]
 const FILES = ['tft-champion', 'tft-trait', 'tft-item', 'tft-augments']
 const TIERS = [['silver', 'Argent'], ['gold', 'Or'], ['prism', 'Prismatique']]
+// Objets terminés, par sorte (demande utilisateur 2026-12-23 : artefacts et radiants)
+const KINDS = [['core', 'Normaux'], ['artifact', 'Artefacts'], ['radiant', 'Radiants'], ['emblem', 'Emblèmes']]
+const KIND_LABEL = { artifact: 'Artefact', radiant: 'Radiant', emblem: 'Emblème', support: 'Soutien' }
+const NO_RECIPE_USE = ['artifact', 'support'] // absents des compos d'OP.GG : triés d'après leurs porteurs
 const tierLabel = (t) => TIERS.find(x => x[0] === t)?.[1] ?? ''
 const EMPTY = { bag: {}, made: [], augments: [], deck: null }
 const GAME = 2 * 3600000 // au-delà de 2 h, c'est une autre partie : on repart de zéro
@@ -57,12 +61,14 @@ function Board({ goal, guide, champions }) {
   const close = useCallback(() => setSheet(null), [])
 
   // Un identifiant noté avant un changement de patch peut ne plus exister
-  const game = useMemo(() => ({
+  const known = useMemo(() => ({
     bag: Object.fromEntries(guide.components.map(c => [c.id, saved.bag[c.id] ?? 0])),
     made: saved.made.filter(id => guide.items[id]),
     augments: saved.augments.filter(id => guide.augments[id]),
     deck: guide.decks.find(d => d.id === saved.deck) ?? null,
   }), [guide, saved])
+  const carriers = useCarriers(known.made.filter(id => NO_RECIPE_USE.includes(guide.items[id].category)))
+  const game = useMemo(() => ({ ...known, carriers }), [known, carriers])
   const update = (fn) => setGame(g => ({ ...g, ...fn(g) }))
   const addComponent = (id, n) => update(g => ({ bag: { ...g.bag, [id]: Math.max(0, (g.bag[id] ?? 0) + n) } }))
   const removeAt = (field, i) => update(g => ({ [field]: g[field].filter((_, k) => k !== i) }))
@@ -109,7 +115,7 @@ function Board({ goal, guide, champions }) {
         )}
 
         <Picked title="Objets terminés" add="Objet" onAdd={() => setSheet({ kind: 'items' })}>
-          {game.made.map((id, i) => <Chip key={i} url={guide.items[id].url} name={guide.items[id].name} onClick={() => removeAt('made', i)} label={`Retirer ${guide.items[id].name}`} remove />)}
+          {game.made.map((id, i) => <Chip key={i} url={guide.items[id].url} name={guide.items[id].name} onClick={() => setSheet({ kind: 'item', id, made: i })} label={`Voir ${guide.items[id].name}`} />)}
         </Picked>
         <Picked title="Augments" add="Augment" onAdd={() => setSheet({ kind: 'augments' })}>
           {game.augments.map(id => <Chip key={id} url={guide.augments[id].url} name={guide.augments[id].name} onClick={() => setSheet({ kind: 'augment', id })} label={`Voir ${guide.augments[id].name}`} />)}
@@ -162,12 +168,13 @@ function Board({ goal, guide, champions }) {
       </div>
 
       {sheet?.kind === 'items' && (
-        <Picker title="Objet terminé" list={guide.recipes} onClose={close} onPick={id => { update(g => ({ made: [...g.made, id] })); close() }} />
+        <Picker title="Objet terminé" list={guide.finished} filters={KINDS} kindOf={x => x.category} labelOf={x => KIND_LABEL[x.category]} example="Ex. Lame d’infini, Infinity Edge…" onClose={close} onPick={id => { update(g => ({ made: [...g.made, id] })); close() }} />
       )}
       {sheet?.kind === 'augments' && (
-        <Picker title="Augment" list={Object.values(guide.augments).filter(a => !game.augments.includes(a.id))} tiers onClose={close} onPick={id => { update(g => ({ augments: [...g.augments, id] })); close() }} />
+        <Picker title="Augment" list={Object.values(guide.augments).filter(a => !game.augments.includes(a.id))} filters={TIERS} kindOf={x => x.tier} labelOf={x => tierLabel(x.tier)} example="Ex. Diadème, Circlet…" onClose={close} onPick={id => { update(g => ({ augments: [...g.augments, id] })); close() }} />
       )}
-      {sheet?.kind === 'item' && <ItemSheet item={guide.items[sheet.id]} guide={guide} champions={champions} onClose={close} />}
+      {sheet?.kind === 'item' && <ItemSheet item={guide.items[sheet.id]} guide={guide} champions={champions} onClose={close}
+        onRemove={sheet.made == null ? null : () => { removeAt('made', sheet.made); close() }} />}
       {sheet?.kind === 'augment' && (
         <AugmentSheet augment={guide.augments[sheet.id]} cites={guide.citesOf(sheet.id)} onClose={close} onRemove={() => { update(g => ({ augments: g.augments.filter(x => x !== sheet.id) })); close() }} />
       )}
@@ -204,27 +211,25 @@ function Picked({ title, add, onAdd, children }) {
 }
 
 // Recherche en français ou en anglais, sans accents ; les deux noms sont affichés (demande utilisateur 2026-12-23)
-function Picker({ title, list, tiers = false, onClose, onPick }) {
+function Picker({ title, list, filters, kindOf, labelOf, example, onClose, onPick }) {
   const [q, setQ] = useState('')
-  const [tier, setTier] = useState('all')
+  const [kind, setKind] = useState('all')
   const found = useMemo(() => {
     const p = plain(q)
     const starts = (x) => p && [x.name, x.en].some(n => plain(n).startsWith(p))
-    return list.filter(x => (tier === 'all' || x.tier === tier) && matches(q, x.name, x.en))
+    return list.filter(x => (kind === 'all' || kindOf(x) === kind) && matches(q, x.name, x.en))
       .sort((a, b) => !!starts(b) - !!starts(a) || a.name.localeCompare(b.name, 'fr'))
-  }, [list, q, tier])
+  }, [list, q, kind]) // eslint-disable-line react-hooks/exhaustive-deps
   const { shown, more, ref } = useInfiniteList(found, 30)
   return (
     <GuideSheet title={title} subtitle="Cherche en français ou en anglais" onClose={onClose} fill>
-      <SearchField value={q} onChange={setQ} placeholder={tiers ? 'Ex. Diadème, Circlet…' : 'Ex. Lame d’infini, Infinity Edge…'} autoFocus />
-      {tiers && (
-        <div className="relative flex p-1 rounded-full bg-soft border border-line">
-          <Pill className="inset-y-1 rounded-full bg-primary" />
-          {[['all', 'Tous'], ...TIERS].map(([k, l]) => (
-            <button key={k} data-on={tier === k} onClick={() => setTier(k)} className={`relative flex-1 h-8 rounded-full text-[12px] font-semibold ${tier === k ? 'text-on-primary' : 'text-muted'}`} style={NOMIN}>{l}</button>
-          ))}
-        </div>
-      )}
+      <SearchField value={q} onChange={setQ} placeholder={example} autoFocus />
+      <div className="relative flex p-1 rounded-full bg-soft border border-line">
+        <Pill className="inset-y-1 rounded-full bg-primary" />
+        {[['all', 'Tous'], ...filters].map(([k, l]) => (
+          <button key={k} data-on={kind === k} onClick={() => setKind(k)} className={`relative flex-auto h-8 px-1 rounded-full text-[12px] font-semibold ${kind === k ? 'text-on-primary' : 'text-muted'}`} style={NOMIN}>{l}</button>
+        ))}
+      </div>
       <div className="flex-1 overflow-y-auto -mx-2" style={{ minHeight: 0, flexShrink: 1 }}>
         {shown.map(x => (
           <button key={x.id} onClick={() => onPick(x.id)} className="w-full flex items-center gap-3 px-2 py-2 text-left" style={NOMIN}>
@@ -233,7 +238,7 @@ function Picker({ title, list, tiers = false, onClose, onPick }) {
               <span className="block text-[14px] font-semibold text-dark truncate">{x.name}</span>
               {both(x) && <span className="block text-[12px] text-muted truncate">{x.en}</span>}
             </span>
-            {tiers && <span className="text-[11px] text-muted shrink-0">{tierLabel(x.tier)}</span>}
+            {labelOf(x) && <span className="text-[11px] text-muted shrink-0">{labelOf(x)}</span>}
           </button>
         ))}
         {more && <div ref={ref} className="h-px" aria-hidden="true" />}
@@ -259,7 +264,7 @@ function UnitItems({ unit, guide, ready, size }) {
   )
 }
 
-function DeckCard({ result: { deck, ready, slots, reasons }, guide, champions, onOpen }) {
+function DeckCard({ result: { deck, ready, slots, reasons, extras }, guide, champions, onOpen }) {
   const core = deck.units.filter(u => u.core)
   const rest = deck.units.filter(u => !u.core)
   return (
@@ -282,6 +287,7 @@ function DeckCard({ result: { deck, ready, slots, reasons }, guide, champions, o
         {rest.map(u => <ChampionIcon key={u.id} unit={{ id: u.id, rarity: u.rarity }} champions={champions} size={32} />)}
       </span>
       {reasons.length > 0 && <span className="text-[12px] text-muted">Tes augments citent : <span className="text-dark font-semibold">{reasons.join(', ')}</span></span>}
+      {extras.length > 0 && <span className="text-[12px] text-muted">Tes objets : <span className="text-dark font-semibold">{extras.join(', ')}</span></span>}
     </button>
   )
 }
@@ -315,11 +321,11 @@ function DeckSheet({ result: { deck, ready }, guide, champions, pinned, onClose,
   )
 }
 
-function ItemSheet({ item, guide, champions, onClose }) {
+function ItemSheet({ item, guide, champions, onClose, onRemove }) {
   const { data, failed } = useGuide(`action=tft-item&id=${item.id}`)
   return (
-    <GuideSheet title={item.name} subtitle={both(item)} icon={<GuideIcon url={item.url} name={item.name} size={48} />} onClose={onClose}>
-      <p className="text-[12px] text-muted">{item.from.map(c => guide.items[c].name).join(' + ')}</p>
+    <GuideSheet title={item.name} subtitle={[both(item), KIND_LABEL[item.category]].filter(Boolean).join(' · ')} icon={<GuideIcon url={item.url} name={item.name} size={48} />} onClose={onClose}>
+      {item.from && <p className="text-[12px] text-muted">{item.from.map(c => guide.items[c].name).join(' + ')}</p>}
       <p className="text-[13px] text-dark leading-snug whitespace-pre-line">{item.desc}</p>
       <div>
         <p className="text-[12px] text-muted mb-1">Champions qui le portent le plus</p>
@@ -335,6 +341,7 @@ function ItemSheet({ item, guide, champions, onClose }) {
           </ul>
         ) : <p className="text-[13px] text-muted">{failed ? 'Indisponible pour le moment.' : 'Chargement…'}</p>}
       </div>
+      {onRemove && <button onClick={onRemove} className="h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Retirer cet objet</button>}
     </GuideSheet>
   )
 }

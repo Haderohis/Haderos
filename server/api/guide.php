@@ -92,7 +92,7 @@ function load_tft(): ?array {
     ], $augments['rows']),
     'items' => array_values(array_map(
       fn($i) => pick($i, ['apiName', 'name', 'category', 'desc', 'composition']) + ['en' => $itemEn[$i['apiName']] ?? null],
-      array_filter($items['data'], fn($i) => ($i['category'] ?? '') === 'component' || !empty($i['composition']))
+      array_filter($items['data'], fn($i) => in_array($i['category'] ?? '', ['component', 'core', 'emblem', 'radiant', 'artifact', 'support'], true) || !empty($i['composition']))
     )),
   ];
 }
@@ -130,7 +130,8 @@ function param(string $name, string $regex): string {
 }
 
 switch ($_GET['action'] ?? '') {
-  case 'tft': cached('tft', 3 * HOUR, 'load_tft'); break;
+  // Changer le nom du cache quand le contenu gardé change (v2 : artefacts, radiants, emblèmes)
+  case 'tft': cached('tft-v2', 3 * HOUR, 'load_tft'); break;
   case 'tft-item':
     $id = param('id', '/^\w{3,60}$/D');
     cached("tft-item-$id", 12 * HOUR, fn() => load_tft_item($id));

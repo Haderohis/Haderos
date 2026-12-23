@@ -10,7 +10,7 @@ import { EASE_OUT, reducedMotion } from '../lib/motion'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
-const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/photos', '/games', '/collection', '/health', '/sport', '/kitchen']
+const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/photos', '/games', '/collection', '/health', '/sport', '/kitchen', '/impression-3d']
 
 export const NAV_ITEMS = [
   {
@@ -109,6 +109,15 @@ export const NAV_ITEMS = [
     icon: (active) => (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <rect x="5" y="2.5" width="14" height="19" rx="2.5" /><path d="M5 9.5h14" /><path d="M8.5 5.5v1.5M8.5 12.5v3" />
+      </svg>
+    ),
+  },
+  {
+    path: '/impression-3d',
+    label: 'Impression 3D',
+    icon: (active) => (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="3" /><path d="M3 8h18M12 8v3M10.5 11h3" /><path d="M8.5 17.5v-3h7v3M6.5 17.5h11" />
       </svg>
     ),
   },

@@ -77,6 +77,7 @@ export function SegmentedControl({ label, options, value, onChange }) {
         {options.map(opt => (
           <button
             key={opt.value}
+            type="button" // sans quoi un choix envoie le formulaire qui l'entoure
             data-on={value === opt.value}
             onClick={() => onChange(opt.value)}
             className={`relative flex-1 rounded-full text-[13px] font-semibold transition-colors ${

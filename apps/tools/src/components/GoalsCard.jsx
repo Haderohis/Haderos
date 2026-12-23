@@ -7,13 +7,14 @@ import { useRemembered } from '../lib/remember'
 import { useTheme } from '../contexts/ThemeContext'
 import { useBackClose } from '../hooks/useBackClose'
 import EmptyState from './EmptyState'
+import { SharePanel, draftShares } from './Share'
 import { RankPicker, RankProgressBar, TargetPicker, TierEmblem } from './TftParts'
 import { DEFAULT_TARGET, REGIONS, goalTitle, rankLabel, targetLabel, tftStats } from '../lib/tft'
 import { FOND_BAS } from '../lib/visuels'
 import { PokeballIcon, pokemonProgress } from './PokemonSet'
 import { MAX_DEX } from '../lib/pokemon'
 import { RANKED, RANKED_KINDS, isRankedKind } from '../lib/ranked'
-import { DuoIcon, DuoTile, PartnerPicker } from './DuoAlbum'
+import { DuoIcon, DuoTile } from './DuoAlbum'
 import { DUO_KIND, DUO_NAME, duoError, fetchDuoGames, fetchJoinedGoals, notifyPartner } from '../lib/duo'
 import { personName } from '../lib/globalShare'
 import { useProfile } from '../hooks/useProfile'
@@ -428,7 +429,8 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
 
               {kind === DUO_KIND && (
                 <FormCard title="Avec qui ?" hint="Obligatoire : vous ajoutez tous les deux des jeux et des photos.">
-                  <PartnerPicker user={user} value={partner} onChange={p => { setPartner(p); setError(null) }} />
+                  <SharePanel userId={user.id} draft max={1} shares={draftShares(partner ? [partner] : [])}
+                    onAdd={p => { setPartner(p); setError(null) }} onStop={() => setPartner(null)} />
                 </FormCard>
               )}
 

@@ -21,7 +21,8 @@ import { StatsCard, TftStats } from '../components/ChallengeStats'
 import { useInfiniteList } from '../hooks/useInfiniteList'
 import { TftIcon } from '../components/GoalsCard'
 import { RankedGoal } from '../components/RankedChallenge'
-import DuoAlbum from '../components/DuoAlbum'
+import DuoAlbum, { DuoShareSheet } from '../components/DuoAlbum'
+import { ShareButton } from '../components/Share'
 import { DUO_KIND } from '../lib/duo'
 import { isRankedKind } from '../lib/ranked'
 import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, goalTitle, ladder, pastSets, rankLabel, targetLabel, targetOf, tacticsUrl, tftStats, tierAt, tierIndex } from '../lib/tft'
@@ -53,6 +54,7 @@ export default function Goal() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [goal, setGoal] = useState(undefined)
+  const [sharing, setSharing] = useState(false) // objectif à deux
   // Titre connu grâce à la liste ; sinon vide en attendant (un titre provisoire rejouait l'animation)
   const titled = goal ?? recall('goals.list')?.find(g => g.id === id)
 
@@ -70,7 +72,11 @@ export default function Goal() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
         <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark max-w-[60%] truncate"><RevealText text={titled ? goalTitle(titled) : goal === null ? 'Objectif' : ''} /></h1>
+        {goal?.kind === DUO_KIND && (
+          <div className="ml-auto"><ShareButton label="Partager l’objectif" shared={!!goal.partner_id} onClick={() => setSharing(true)} /></div>
+        )}
       </header>
+      {sharing && goal && <DuoShareSheet goal={goal} user={user} onClose={() => setSharing(false)} onGoalChange={load} onLeft={() => navigate('/goals')} />}
 
       <main className="pt-[92px] pb-28 px-4">
         <div className="max-w-xl mx-auto flex flex-col gap-4">
@@ -81,7 +87,7 @@ export default function Goal() {
           ) : goal.kind === 'pokemon_master_set' ? (
             <PokemonMasterSet goal={goal} onGoalChange={load} onDeleted={() => navigate('/goals')} />
           ) : goal.kind === DUO_KIND ? (
-            <DuoAlbum goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/goals')} />
+            <DuoAlbum goal={goal} user={user} onGoalChange={load} onShare={() => setSharing(true)} onDeleted={() => navigate('/goals')} />
           ) : isRankedKind(goal.kind) ? (
             <RankedGoal goal={goal} user={user} onGoalChange={load} onDeleted={() => navigate('/goals')} />
           ) : goal.kind === 'tft_master' ? (

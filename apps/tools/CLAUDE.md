@@ -230,6 +230,14 @@ Demande utilisateur 2026-12-21 : seulement Profil, Onglets et Partage, plus **Th
 - `lib/tabs.js` : `REQUIRED_TABS` (Accueil, Agenda, toujours affichés) et `OPTIONAL_TABS`. `useHiddenTabs()` lit/écrit localStorage `tools_hidden_tabs` (par appareil). Affichage = grille compacte d'icônes (4 par ligne ; la liste à interrupteurs était jugée trop grande), icônes prises dans `NAV_ITEMS` de Drawer.
 - Drawer filtre aussi par `isHidden` (en plus de `VISIBLE_PATHS`). Accueil : Sport masqué → pas de `SportCard` ; Objectifs masqué → pas de `GoalsCard`. Un nouvel onglet optionnel s'ajoute dans `OPTIONAL_TABS`.
 
+### Partage : une seule icône, une seule fenêtre (`components/Share.jsx`)
+Demande utilisateur 2026-12-23 : même icône et même système de partage dans chaque onglet où le partage est possible. **Tout nouveau partage passe par là**, ne pas refaire de fenêtre.
+- `ShareButton` : bouton rond « deux personnes », en haut à droite de ce qu'on partage (`right` d'`AppHeader`, en-tête d'une fiche, barre du haut d'une photo avec `onPhoto`) ; point aurore quand c'est déjà partagé. `ShareIcon` pour l'icône seule.
+- `ShareSheet` : la fenêtre (portail z-80, au-dessus d'une photo ou d'une autre fenêtre ; ferme avec le retour du téléphone). `SharePanel` : son contenu, posé tel quel dans Paramètres et à la création d'un objectif à deux. Recherche en haut, partages en cours dessous avec « Arrêter » (confirmation). Tout est enregistré tout de suite, pas de bouton « Enregistrer ».
+- `ShareRow` : ligne « Partager » des formulaires de **création** (moment, voyage) ; en modification, le partage se fait avec l'icône et le formulaire n'écrit jamais `shared_with`.
+- Données : `lib/shares.js`. `useTabShares` (agenda, collection : « Inviter », l'autre accepte, ici ou dans la cloche), `useItemShares` (moments, voyages : « Partager », effet immédiat), `useSharePeople` (ids → personnes).
+- Seule l'interface est commune, les règles de chaque partage n'ont pas bougé. Play Together : une seule personne, pas d'« Arrêter » pour le créateur (il peut seulement supprimer l'objectif). Checklist et Dépenses (onglets masqués) pas encore passés à cette fenêtre.
+
 ### Partage global (`GlobalShareSection.jsx`, `lib/globalShare.js`, `supabase/global_share.sql`)
 
 - Une invitation (`global_shares`, une ligne par paire, notification `global_share_request`) ; à l'acceptation, la fonction SQL `accept_global_share` ouvre `calendar_shares` et `collection_shares` dans les deux sens. `stop_global_share` = refuser, annuler ou arrêter (un partage accepté coupe aussi l'agenda et la collection). Timeline, voyages et photos restent partagés élément par élément.
@@ -378,7 +386,7 @@ Ajoutée 2026-12-16 d'après la maquette Figma de l'utilisateur « timelife » (
 - Frise : trait vertical + point à la couleur du type. Une version « graduée » (règle façon Figma) a été testée puis abandonnée par l'utilisateur (prenait trop de place) : ne pas la remettre.
 - `MomentCard` : bloc date à gauche (jour en grand + mois, demandé : la date doit être bien visible), kicker (type seul) à la couleur du type, sans liseré à gauche (retiré à la demande) (`KINDS`), chips note / Love / plateforme / lieu / « avec X » ou « par X », pas de commentaire dans la frise (demande utilisateur). Toucher = `MomentDetail` (photo, note en grand + barre, chips, commentaire, bouton « Modifier » si c'est le mien) → `MomentSheet` (édition).
 - Champ « Précision » supprimé du formulaire. Jeu vidéo : coche « Platiné » stockée dans `detail = 'Platine'` (pas de colonne en plus), chip trophée ; cochée, la plateforme est imposée à « PlayStation » et non modifiable (`lockPlatform`, demande utilisateur). Note 0–10 en dégradé de la palette de l’app (`RATING_STOPS` : corail #FF5A5F → #FF8A4C → #F3A6C8 → #B7A9F7 → #7FD4F0, `ratingColor` ; pas de vert/rouge génériques, jugés hors palette) dans le sélecteur, le chip et le détail. Photo du détail : toucher → `PhotoViewer` plein écran (portal, fond noir, pinch-zoom) avec bouton « Télécharger » (lien `download` sur la data URL, nom = titre-date.jpg). **Pas de note pour une activité** (demande utilisateur) : champ masqué, `rating` enregistré à null, jamais affichée.
-- Partage : recherche dans `profiles`, notification `timeline_shared` aux nouvelles personnes.
+- Partage : icône dans `MomentDetail` (ou `ShareRow` à la création), notification `timeline_shared` aux nouvelles personnes. Voir « Partage : une seule icône ».
 - Calendrier : plus de point sur la grille pour les moments (retiré à la demande, 2026-12-18), seulement une ligne grise « TIMELINE · titres » sous le jour sélectionné (→ /timeline). Types/couleurs partagés dans `lib/timeline.js`.
 
 ## Page Voyage (`/travel`, 3e onglet de l'Agenda)
@@ -513,7 +521,7 @@ BottomSheet avec titre, message, boutons **Annuler** (`bg-soft text-primary`) / 
 - Bidirectionnel : à l'acceptation, un partage inverse est créé automatiquement
 - `fetchCollection` fusionne `my items` + `shared items` par `mal_id`
 - Temps réel : abonnement sur `collection_shares` pour refetch auto
-- ShareSheet : liste les partages en cours avec statut, suppression bidirectionnelle
+- Fenêtre commune (`CollectionShareSheet` → `ShareSheet`), arrêt dans les deux sens
 
 #### Recherche / ajout
 - Mangas : `useMangaSearch` → Jikan `/manga?q=&limit=5`, fallback detail si volumes null
@@ -648,10 +656,8 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 - Boutons crayon + × uniquement sur mes propres events (pattern `style={{ minWidth:0, minHeight:0 }}`)
 
 ### Partage (`CalendarShareSheet`)
-- Même pattern que Collection : recherche par profil, invitation → notification `calendar_share_request`
-- Bidirectionnel : `useNotifications.js` crée le partage inverse à l'acceptation
-- Suppression bidirectionnelle (supprime les deux sens en même temps)
-- ShareChip dans `titleExtra` du header
+- Fenêtre commune (`ShareSheet` + `useTabShares`), icône dans `right` du header ; invitation → notification `calendar_share_request`
+- Dans les deux sens : le partage inverse est créé à l'acceptation (`acceptTabShare`), l'arrêt supprime les deux
 
 ### Thèmes d'événements (couleur liée au thème)
 - La couleur n'est plus choisie librement : on choisit un **thème** (`ThemePicker`, grille 3×2 dans le formulaire) et la couleur en découle. Clé stockée dans `calendar_events.color` (pas de migration) :

@@ -4,15 +4,15 @@ import ContentSwap from '../components/ContentSwap'
 import EmptyState from '../components/EmptyState'
 import Pill from '../components/Pill'
 import { BottomButton } from '../components/print3d/Parts'
-import { BulkSheet, JobSheet, JobsTab } from '../components/print3d/Jobs'
-import { ConnectSheet, PrinterCard, PrinterSheet } from '../components/print3d/Printer'
+import { BulkSheet, ImportedSheet, JobSheet, JobsTab } from '../components/print3d/Jobs'
+import { ConnectSheet, PrinterCard, PrinterSheet, SyncToast } from '../components/print3d/Printer'
 import { SpoolSheet, SpoolsTab } from '../components/print3d/Spools'
 import { MaintenanceTab, TaskSheet } from '../components/print3d/Maintenance'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { useRemembered } from '../lib/remember'
 import { scrollToTop } from '../lib/scroll'
-import { bambu, fetchCover, planImport } from '../lib/bambu'
+import { bambu, bambuMessage, fetchCover, planImport } from '../lib/bambu'
 import { thumbnail } from '../lib/threemf'
 import { DEFAULT_TASKS, pace, taskStatus, withRemaining } from '../lib/print3d'
 
@@ -49,6 +49,8 @@ export default function Print3D() {
   const [thumbs, setThumbs] = useRemembered('print3d.thumbs', {})
   const [account, setAccount] = useRemembered('print3d.bambu', null, { persist: true }) // dernière réponse de bambu-sync
   const [note, setNote] = useState(null) // import en cours
+  const [syncing, setSyncing] = useState(false)
+  const [toast, setToast] = useState(null) // résultat du bouton Synchroniser : { text, error }
   const [missing, setMissing] = useState(false)
   const [error, setError] = useState(null)
   const [sheet, setSheet] = useState(null) // { kind: 'job'|'bulk'|'spool'|'task'|'connect'|'printer', … }
@@ -79,14 +81,14 @@ export default function Print3D() {
 
   const merge = ({ tasks: _, ...res }) => setAccount(old => ({ ...(res.connected === false ? {} : old), ...res, error: res.error }))
 
-  // Nouvelles impressions du compte Bambu Lab → print_jobs, puis leurs images (les liens de Bambu Lab expirent)
-  const importJobs = async (data, connected) => {
+  // Nouvelles impressions du compte Bambu Lab → print_jobs, puis leurs images (les liens de Bambu Lab expirent).
+  // Renvoie { imported } ou { error } (texte), pour le message du bouton Synchroniser.
+  const importJobs = async (data) => {
     const newest = data.jobs.find(j => j.external_id)?.external_id // triées, la plus récente d'abord
-    if (connected) setNote('Recherche de nouvelles impressions…')
     const res = await bambu('tasks', { since: newest })
     const { printer: _, ...rest } = res // l'état de l'imprimante vient de « status », plus récent
-    merge(rest)
-    if (!res.tasks) return
+    merge(res.tasks ? { ...rest, synced_at: new Date().toISOString() } : rest)
+    if (!res.tasks) return { error: res.error ? bambuMessage(res) : 'Relie d’abord ton imprimante.' }
     const { rows, links } = planImport(res.tasks, data.jobs, withRemaining(data.spools, data.jobs))
     if (rows.length) setNote(`Import de ${rows.length} impression${rows.length > 1 ? 's' : ''}…`)
     const results = [...await Promise.all(links.map(l => supabase.from('print_jobs').update({ external_id: l.external_id }).eq('id', l.id)))]
@@ -95,7 +97,7 @@ export default function Print3D() {
     }
     if (rows.length || links.length) await load()
     const failed = results.find(r => r.error)?.error
-    if (failed) { setError(`Des impressions n’ont pas pu être importées. ${failed.message}`); return }
+    if (failed) return { unsaved: true, error: `Des impressions n’ont pas pu être importées. ${failed.message}` }
 
     const covers = new Map(res.tasks.filter(t => t.cover).map(t => [t.id, t.cover]))
     const ids = [...covers.keys()]
@@ -118,18 +120,28 @@ export default function Print3D() {
         } catch { misses++ } // l'impression garde l'icône par défaut, l'image sera redemandée plus tard
       }))
     }
+    return { imported: rows.length }
   }
 
   const sync = async (force = false, data) => {
     if (!force && lastSync.user === user.id && Date.now() - lastSync.at < SYNC_EVERY) return
     lastSync = { user: user.id, at: Date.now() }
-    const connected = force || !!account?.connected
+    if (force || account?.connected) setSyncing(true)
     try {
-      await Promise.all([importJobs(data, connected), bambu('status').then(merge)])
-    } finally { setNote(null) }
+      const [result] = await Promise.all([importJobs(data), bambu('status').then(merge)])
+      if (result.unsaved && !force) setError(result.error) // les soucis de Bambu Lab restent dans la fiche de l'imprimante
+      return result
+    } finally { setNote(null); setSyncing(false) }
   }
   useEffect(() => { load().then(data => { if (data) sync(false, data) }) }, [load]) // eslint-disable-line react-hooks/exhaustive-deps
-  const syncNow = async () => { close(); const data = await load(); if (data) await sync(true, data) }
+  const syncNow = async () => {
+    close(); setToast(null); setSyncing(true)
+    const data = await load()
+    if (!data) { setSyncing(false); return }
+    const { imported, error: e } = await sync(true, data)
+    const s = imported > 1 ? 's' : ''
+    setToast(e ? { error: true, text: e } : { text: imported ? `${imported} nouvelle${s} impression${s} importée${s}` : 'À jour : aucune nouvelle impression' })
+  }
 
   // Miniatures des lignes affichées, une seule fois chacune
   const loadThumbs = (visible) => {
@@ -147,6 +159,7 @@ export default function Print3D() {
   const care = useMemo(() => (tasks ?? []).filter(t => t.active).map(t => ({ ...t, status: taskStatus(t, jobs ?? [], rhythm) })).sort((a, b) => b.status.ratio - a.status.ratio), [tasks, jobs, rhythm])
   const dueCount = care.filter(t => t.status.due).length
   const ready = jobs && spools && tasks
+  const linked = !!account?.connected || account?.error === 'reconnect'
 
   const close = () => setSheet(null)
   // Exécute une écriture → texte d'erreur (la fenêtre reste ouverte), ou null (fermée et rechargée)
@@ -202,8 +215,8 @@ export default function Print3D() {
               !error && <div className="h-[160px] rounded-[24px] bg-surface border border-line animate-pulse" />
             ) : tab === 'jobs' ? (
               <>
-              {account && <PrinterCard account={account} note={note} onAccount={merge} onConnect={() => setSheet({ kind: 'connect' })} onOpen={() => setSheet({ kind: 'printer' })} />}
-              <JobsTab jobs={jobs} thumbs={thumbs} onVisible={loadThumbs} onOpen={job => setSheet({ kind: 'job', job })} />
+              {account && <PrinterCard account={account} note={note} syncing={syncing} onSync={syncNow} onAccount={merge} onConnect={() => setSheet({ kind: 'connect' })} onOpen={() => setSheet({ kind: 'printer' })} />}
+              <JobsTab jobs={jobs} linked={linked} thumbs={thumbs} onVisible={loadThumbs} onOpen={job => setSheet({ kind: 'job', job })} />
               </>
             ) : tab === 'spools' ? (
               <SpoolsTab spools={stock} jobs={jobs} onOpen={spool => setSheet({ kind: 'spool', spool })} onAdd={preset => setSheet({ kind: 'spool', preset })} />
@@ -214,18 +227,24 @@ export default function Print3D() {
         </div>
       </main>
 
-      {!missing && ready && (
+      {/* Compte relié : les impressions arrivent toutes seules, pas d'ajout à la main (demande utilisateur) */}
+      {!missing && ready && !(tab === 'jobs' && (linked || !account)) && (
         <BottomButton onClick={() => setSheet({ kind: { jobs: 'job', spools: 'spool', care: 'task' }[tab] })}>
           {{ jobs: 'Ajouter une impression', spools: 'Ajouter une bobine', care: 'Ajouter un entretien' }[tab]}
         </BottomButton>
       )}
 
-      {sheet?.kind === 'job' && (
+      {toast && <SyncToast key={toast.text} {...toast} onClose={() => setToast(null)} />}
+
+      {sheet?.kind === 'job' && sheet.job?.external_id && (
+        <ImportedSheet job={sheet.job} photo={thumbs[sheet.job.id]} spools={stock} onClose={close}
+          onRename={title => write(supabase.from('print_jobs').update({ title }).eq('id', sheet.job.id))}
+          onDelete={() => write(supabase.from('print_jobs').update({ hidden: true }).eq('id', sheet.job.id))} /> // masquée, sinon elle reviendrait à la prochaine synchro
+      )}
+      {sheet?.kind === 'job' && !sheet.job?.external_id && (
         <JobSheet key={sheet.job?.id ?? `copie-${sheet.copy?.id}`} job={sheet.job} copy={sheet.copy} photo={thumbs[(sheet.job ?? sheet.copy)?.id]} spools={stock} onClose={close}
           onSave={values => saveJob(values, sheet.job?.id)}
-          onDelete={() => write(sheet.job.external_id // importée : masquée, sinon elle reviendrait à la prochaine synchro
-            ? supabase.from('print_jobs').update({ hidden: true }).eq('id', sheet.job.id)
-            : supabase.from('print_jobs').delete().eq('id', sheet.job.id))}
+          onDelete={() => write(supabase.from('print_jobs').delete().eq('id', sheet.job.id))}
           onCopy={() => setSheet({ kind: 'job', copy: sheet.job })}
           onBulk={(files, unread) => setSheet({ kind: 'bulk', files, unread })} />
       )}
@@ -240,7 +259,7 @@ export default function Print3D() {
           onAgain={() => { const { material, finish, brand, color_name, color, spool_grams } = sheet.spool; setSheet({ kind: 'spool', preset: { material, finish, brand, color_name, color, spool_grams } }) }} />
       )}
       {sheet?.kind === 'connect' && <ConnectSheet email={user?.email} onClose={close} onConnected={res => { merge(res); syncNow() }} />}
-      {sheet?.kind === 'printer' && <PrinterSheet account={account} onClose={close} onRefresh={syncNow} onDisconnected={() => { setAccount({ connected: false }); close() }} />}
+      {sheet?.kind === 'printer' && <PrinterSheet account={account} onClose={close} onDisconnected={() => { setAccount({ connected: false }); close() }} />}
       {sheet?.kind === 'task' && (
         <TaskSheet task={sheet.task} onClose={close}
           onSave={values => write(sheet.task ? supabase.from('print_maintenance').update(values).eq('id', sheet.task.id)

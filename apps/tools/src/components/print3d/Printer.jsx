@@ -17,7 +17,7 @@ function stateText(p) {
 }
 
 /** `account` : dernière réponse de bambu-sync ; `note` : ce que l'import est en train de faire. */
-export function PrinterCard({ account, note, onConnect, onOpen, onAccount }) {
+export function PrinterCard({ account, note, syncing, onSync, onConnect, onOpen, onAccount }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const expired = account?.error === 'reconnect'
@@ -56,7 +56,28 @@ export function PrinterCard({ account, note, onConnect, onOpen, onAccount }) {
         </button>
       </div>
       {error && <p role="alert" className="text-[12px] text-danger mt-2">{error}</p>}
+      {/* Même bouton que « Synchroniser avec Riot » du Challenge TFT (demande utilisateur) */}
+      <div className="flex items-center gap-2 mt-3">
+        <button onClick={onSync} disabled={syncing} style={{ minWidth: 0, minHeight: 0 }}
+          className="h-9 px-3.5 rounded-full bg-black/30 border border-line-strong text-[12px] font-semibold text-dark flex items-center gap-2 disabled:opacity-60">
+          <svg width="14" height="14" viewBox="0 0 24 24" {...ICON} strokeWidth={2.2} className={syncing ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.6-6.4" /><path d="M21 3v6h-6" /></svg>
+          {syncing ? 'Synchro…' : 'Synchroniser'}
+        </button>
+        {account.synced_at && !syncing && <span className="text-[11px] text-muted truncate">maj {whenText(account.synced_at)}</span>}
+      </div>
     </section>
+  )
+}
+
+/** Résultat d'une synchro : bulle qui disparaît seule, comme dans le Challenge TFT. */
+export function SyncToast({ text, error, onClose }) {
+  return (
+    <div className={`sync-toast fixed left-4 right-4 bottom-6 z-30 max-w-md mx-auto rounded-[16px] border bg-elevated px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)] ${error ? 'border-danger/40 text-danger' : 'border-line-strong text-dark'}`}
+      style={error ? { animationDuration: '7s' } : undefined} onAnimationEnd={onClose} role="status">
+      <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${error ? 'bg-danger' : 'bg-aurora'}`} />
+      <span className="flex-1">{text}</span>
+      <button onClick={onClose} className="text-muted" style={{ minWidth: 0, minHeight: 0 }} aria-label="Fermer">×</button>
+    </div>
   )
 }
 
@@ -101,7 +122,7 @@ export function ConnectSheet({ email: initial, onClose, onConnected }) {
   )
 }
 
-export function PrinterSheet({ account, onClose, onRefresh, onDisconnected }) {
+export function PrinterSheet({ account, onClose, onDisconnected }) {
   const [error, setError] = useState(null)
   const p = account.printer
   return (
@@ -110,7 +131,6 @@ export function PrinterSheet({ account, onClose, onRefresh, onDisconnected }) {
       {p?.title && (p.state === 'RUNNING' || p.state === 'PAUSE') && <p className="text-[14px] text-dark break-words">{p.title}</p>}
       {p?.at && <p className="text-[12px] text-muted">État reçu {whenText(p.at)}. L’imprimante le donne au plus toutes les 5 minutes.</p>}
       <FormError>{error ?? (account.error && bambuMessage(account))}</FormError>
-      <SubmitButton onClick={onRefresh}>Chercher les nouvelles impressions</SubmitButton>
       <div className="flex">
         <DeleteButton onDelete={async () => { const res = await bambu('disconnect'); if (res.error) setError(bambuMessage(res)); else onDisconnected() }}>Déconnecter</DeleteButton>
       </div>

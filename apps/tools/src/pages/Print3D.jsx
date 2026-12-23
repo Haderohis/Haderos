@@ -8,13 +8,17 @@ import { BulkSheet, ImportedSheet, JobSheet, JobsTab } from '../components/print
 import { ConnectSheet, PrinterCard, PrinterSheet, SyncToast } from '../components/print3d/Printer'
 import { SpoolSheet, SpoolsTab } from '../components/print3d/Spools'
 import { MaintenanceTab, TaskSheet } from '../components/print3d/Maintenance'
+import { useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { useRemembered } from '../lib/remember'
 import { scrollToTop } from '../lib/scroll'
 import { bambu, bambuMessage, fetchCover, planImport } from '../lib/bambu'
 import { thumbnail } from '../lib/threemf'
-import { DEFAULT_TASKS, pace, taskStatus, withRemaining } from '../lib/print3d'
+import { DEFAULT_TASKS, careList, pace, withRemaining } from '../lib/print3d'
+import { GUIDES } from '../lib/print3dGuides'
+import { publishCare } from '../lib/printCare'
+import { GuideSheet } from '../components/print3d/Guide'
 
 const TABS = [['jobs', 'Impressions'], ['spools', 'Filament'], ['care', 'Entretien']]
 const TAB_KEY = 'print3d_tab'
@@ -57,6 +61,8 @@ export default function Print3D() {
   const asked = useRef(new Set(Object.keys(thumbs)))
 
   useEffect(() => { localStorage.setItem(TAB_KEY, tab); scrollToTop() }, [tab])
+  const location = useLocation()
+  useEffect(() => { if (location.state?.tab) setTab(location.state.tab) }, [location]) // rappel de la cloche → Entretien
 
   const load = useCallback(async () => {
     if (!user) return
@@ -156,7 +162,8 @@ export default function Print3D() {
 
   const stock = useMemo(() => withRemaining(spools ?? [], jobs ?? []), [spools, jobs])
   const rhythm = useMemo(() => pace(jobs ?? []), [jobs])
-  const care = useMemo(() => (tasks ?? []).filter(t => t.active).map(t => ({ ...t, status: taskStatus(t, jobs ?? [], rhythm) })).sort((a, b) => b.status.ratio - a.status.ratio), [tasks, jobs, rhythm])
+  const care = useMemo(() => careList(tasks ?? [], jobs ?? [], rhythm), [tasks, jobs, rhythm])
+  useEffect(() => { if (tasks && jobs) publishCare(care) }, [care]) // eslint-disable-line react-hooks/exhaustive-deps
   const dueCount = care.filter(t => t.status.due).length
   const ready = jobs && spools && tasks
   const linked = !!account?.connected || account?.error === 'reconnect'
@@ -188,8 +195,9 @@ export default function Print3D() {
     return write(id ? supabase.from('print_spools').update(values).eq('id', id)
       : supabase.from('print_spools').insert(Array.from({ length: count }, (_, i) => ({ ...values, user_id: user.id, ams_slot: i ? null : values.ams_slot }))))
   }
+  const saveDone = (task, date = new Date()) => write(supabase.from('print_maintenance').update({ done_at: [...(task.done_at ?? []), date.toISOString()] }).eq('id', task.id))
   const markDone = async (task) => {
-    const err = await write(supabase.from('print_maintenance').update({ done_at: [...(task.done_at ?? []), new Date().toISOString()] }).eq('id', task.id))
+    const err = await saveDone(task)
     if (err) setError(err)
   }
 
@@ -203,7 +211,7 @@ export default function Print3D() {
             {TABS.map(([id, label]) => (
               <button key={id} data-on={tab === id} onClick={() => setTab(id)} style={{ minWidth: 0, minHeight: 0 }}
                 className={`relative flex-1 h-9 rounded-full text-[13px] font-semibold ${tab === id ? 'text-on-primary' : 'text-muted'}`}>
-                {label}{id === 'care' && dueCount > 0 && <span className="ml-1 opacity-70">{dueCount}</span>}
+                {label}{id === 'care' && dueCount > 0 && <span aria-label={`${dueCount} à faire`} className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-warn text-black text-[11px] font-bold leading-none align-[1px]">{dueCount}</span>}
               </button>
             ))}
           </div>
@@ -260,7 +268,10 @@ export default function Print3D() {
       )}
       {sheet?.kind === 'connect' && <ConnectSheet email={user?.email} onClose={close} onConnected={res => { merge(res); syncNow() }} />}
       {sheet?.kind === 'printer' && <PrinterSheet account={account} onClose={close} onDisconnected={() => { setAccount({ connected: false }); close() }} />}
-      {sheet?.kind === 'task' && (
+      {sheet?.kind === 'task' && GUIDES[sheet.task?.key] && (
+        <GuideSheet task={sheet.task} guide={GUIDES[sheet.task.key]} onClose={close} onDone={date => saveDone(sheet.task, date)} />
+      )}
+      {sheet?.kind === 'task' && !GUIDES[sheet.task?.key] && (
         <TaskSheet task={sheet.task} onClose={close}
           onSave={values => write(sheet.task ? supabase.from('print_maintenance').update(values).eq('id', sheet.task.id)
             : supabase.from('print_maintenance').insert({ ...values, key: crypto.randomUUID(), user_id: user.id }))}

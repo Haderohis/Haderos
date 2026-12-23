@@ -2,6 +2,7 @@
 import RevealText from './RevealText'
 import { useAuth } from '../hooks/useAuth'
 import { useNotifications } from '../hooks/useNotifications'
+import { usePrintCare } from '../lib/printCare'
 import Drawer from './Drawer'
 import NotificationBell from './NotificationBell'
 
@@ -9,6 +10,7 @@ export default function AppHeader({ title, titleExtra, right }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { user } = useAuth()
   const { notifications, unreadCount, markAllRead, acceptShare, declineShare, deleteNotification, deleteAll } = useNotifications(user?.id)
+  const printCare = usePrintCare(user?.id)
 
   return (
     <>
@@ -36,7 +38,7 @@ export default function AppHeader({ title, titleExtra, right }) {
         )}
         <div className="ml-auto shrink-0 flex items-center gap-1">
           {right}
-          <NotificationBell notifications={notifications} unreadCount={unreadCount} onOpen={markAllRead} onAcceptShare={acceptShare} onDeclineShare={declineShare} onDelete={deleteNotification} onDeleteAll={deleteAll} />
+          <NotificationBell printCare={printCare} notifications={notifications} unreadCount={unreadCount} onOpen={markAllRead} onAcceptShare={acceptShare} onDeclineShare={declineShare} onDelete={deleteNotification} onDeleteAll={deleteAll} />
         </div>
       </header>
       <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} />

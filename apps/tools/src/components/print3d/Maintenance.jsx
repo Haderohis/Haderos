@@ -21,8 +21,8 @@ export function MaintenanceTab({ tasks, hours, rhythm, onOpen, onDone }) {
           </span>
           <span className="block text-[12px] text-muted mt-0.5">{t.status.done} depuis le {fmtDateYear(t.status.since)}{!t.status.last && ' (1re impression)'}</span>
         </button>
-        <button onClick={async () => { setBusy(t.id); await onDone(t); setBusy(null) }} disabled={busy === t.id}
-          className={`h-10 px-4 shrink-0 rounded-full text-[13px] font-semibold disabled:opacity-40 ${t.status.due ? 'bg-primary text-on-primary' : 'bg-soft border border-line text-dark'}`}>Fait</button>
+        <button onClick={async () => { setBusy(t.id); await onDone(t); setBusy(null) }} disabled={busy === t.id} style={{ minHeight: 0 }}
+          className={`h-9 w-[84px] shrink-0 rounded-full text-[13px] font-semibold disabled:opacity-40 ${t.status.due ? 'bg-primary text-on-primary' : 'bg-soft border border-line text-dark'}`}>Fait</button>
       </div>
       <div className="h-1.5 rounded-full bg-soft mt-3 overflow-hidden">
         <div className={`bar-fill h-full rounded-full ${t.status.due ? 'bg-warn' : 'bg-primary'}`} style={{ width: `${Math.min(100, t.status.ratio * 100)}%` }} />

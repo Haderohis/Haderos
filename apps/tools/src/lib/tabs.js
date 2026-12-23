@@ -11,6 +11,7 @@ export const OPTIONAL_TABS = [
   { path: '/photos', label: 'Photos' },
   { path: '/games', label: 'Jeux' },
   { path: '/collection', label: 'Collection' },
+  { path: '/health', label: 'Santé' },
   { path: '/sport', label: 'Sport', home: true },
   { path: '/kitchen', label: 'Cuisine' },
   { path: '/goals', label: 'Objectifs', home: true },

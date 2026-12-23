@@ -19,6 +19,8 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 |---|---|---|
 | `/` | Home | Non |
 | `/login` | Login | Non |
+| `/health` | Santé (sommeil, poids, sport, connexions) | Oui |
+| `/withings` | Retour d'autorisation de la balance Withings | Non (gère la connexion elle-même) |
 | `/checklist` | Checklist | Non |
 | `/expenses` | Dépenses | Non |
 | `/settings` | Paramètres | Non |
@@ -164,6 +166,16 @@ RLS : `owner_all` (CRUD par `user_id`) + `shared_read` (SELECT si partage accept
 `id` · `user_id` · `log_date` (date, jour du réveil) · `bed_time` (time) · `wake_time` (time) · `sleep_minutes` (int) · `weight_kg` (numeric) · `muscle_kg` (numeric) · `fat_kg` (numeric, kg) · `is_recovery` (bool) · `created_at` · `updated_at`
 Contrainte unique : `(user_id, log_date)` · RLS : CRUD par `user_id` · Migrations : `supabase/health_logs_migration.sql` (complète) · `health_logs_add_columns.sql` (colonnes ajoutées après coup). Le front lit avec `select('*')` pour rester valide si une colonne n'est pas encore migrée.
 
+### `withings_accounts`
+`user_id` (PK) · `access_token` · `refresh_token` · `expires_at` · `last_update` · `last_sync` · `created_at`
+RLS sans aucune policy : lue et écrite seulement par la fonction `withings-sync` (service_role). Migration : `supabase/withings.sql`.
+
+#### Balance Withings → `health_logs` (demande utilisateur 2026-12-23)
+- Fonction `withings-sync` (secrets `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`), appelée par `lib/withings.js` : à l'ouverture de l'accueil et au retour dans l'app (10 min minimum entre deux demandes à Withings), et par « Actualiser » dans `WithingsCard` (Santé → Connexions). Un compte Withings par utilisateur. Pas de webhook.
+- Adresse de retour à déclarer chez Withings, à l'identique : `https://haderos.com/tools/withings`.
+- Première connexion : 1 an d'historique, sans remplacer les valeurs saisies à la main. Ensuite, une nouvelle pesée remplace la valeur du jour ; la dernière pesée du jour gagne. Une correction à la main faite après l'import reste (seules les mesures nouvelles sont relues).
+- Mesures `attrib = 1` (la balance hésite entre deux personnes) ignorées.
+
 ### `presentiel_days`
 `id` · `user_id` · `day_date` (date) · `created_at`
 Contrainte unique : `(user_id, day_date)`
@@ -292,6 +304,13 @@ Utilisé en interne par `AppHeader`. Gère `collection_share_request` et `calend
 signUp(email, password, { pseudo, firstName, lastName })
 // → supabase.auth.signUp + profiles.upsert({ id, display_name: pseudo, first_name, last_name })
 ```
+
+## Page Santé (`/health`)
+
+Demande utilisateur 2026-12-23 : reprend les encarts Sommeil, Poids et Sport **tout en les gardant sur l'accueil**, d'autres suivront, et chaque utilisateur y met en place ses connexions.
+- `components/HealthCards.jsx` : `useHealthCards()` → `{ cards, sheets, refresh }`, utilisé par Home et Health. Modifier un encart ou une saisie là, jamais dans une seule page. La modale du matin ne s'ouvre que sur l'accueil (`morning`).
+- Section « Connexions » : une carte par service (aujourd'hui `WithingsCard`). Un nouveau service = une nouvelle carte, avec ses jetons par utilisateur, illisibles depuis l'app.
+- Sport masqué dans Réglages → l'encart Sport disparaît aussi ici.
 
 ## Page Home (`/`)
 

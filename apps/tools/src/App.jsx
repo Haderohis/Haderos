@@ -43,6 +43,8 @@ const SurveyGame = lazy(() => import('./pages/SurveyGame'))
 const FlagGame = lazy(() => import('./pages/FlagGame'))
 const Goal = lazy(() => import('./pages/Goal'))
 const Goals = lazy(() => import('./pages/Goals'))
+const Health = lazy(() => import('./pages/Health'))
+const Withings = lazy(() => import('./pages/Withings'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 
 export default function App() {
@@ -56,6 +58,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/health" element={<ProtectedRoute><Health /></ProtectedRoute>} />
+          <Route path="/withings" element={<Withings />} />
           <Route path="/checklist" element={<Checklist />} />
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/settings" element={<Settings />} />

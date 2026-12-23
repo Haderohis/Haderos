@@ -10,7 +10,7 @@ import { EASE_OUT, reducedMotion } from '../lib/motion'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
-const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/photos', '/games', '/collection', '/sport', '/kitchen']
+const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/photos', '/games', '/collection', '/health', '/sport', '/kitchen']
 
 export const NAV_ITEMS = [
   {
@@ -82,6 +82,15 @@ export const NAV_ITEMS = [
     icon: (active) => (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3.5" y="3.5" width="17" height="17" rx="4" /><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1.2" /><circle cx="15.5" cy="8.5" r="1.2" /><circle cx="8.5" cy="15.5" r="1.2" />
+      </svg>
+    ),
+  },
+  {
+    path: '/health',
+    label: 'Santé',
+    icon: (active) => (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M20.8 5.6a5.4 5.4 0 0 0-7.7 0L12 6.7l-1.1-1.1a5.4 5.4 0 0 0-7.7 7.7L12 22l8.8-8.7a5.4 5.4 0 0 0 0-7.7z" /><path d="M3.5 12.5H8l1.5-3 3 5.5 1.5-2.5h6.5" />
       </svg>
     ),
   },

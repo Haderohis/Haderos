@@ -35,6 +35,7 @@ export const parseNum = (v) => { const n = parseFloat(String(v ?? '').replace(',
 export const fmtGrams = (g) => (Math.abs(g) >= 1000 ? `${(g / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kg` : `${Math.round(g).toLocaleString('fr-FR')} g`)
 export const fmtDuration = (min) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return !h ? `${m} min` : m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h` }
 export const fmtDate = (d) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+export const fmtDateYear = (d) => (new Date(d).getFullYear() === new Date().getFullYear() ? fmtDate(d) : new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }))
 export const jobGrams = (job) => (job.filaments ?? []).reduce((a, f) => a + (Number(f.grams) || 0), 0)
 export const spoolLabel = (s) => [s.material, s.finish].filter(Boolean).join(' ')
 
@@ -105,24 +106,32 @@ export function pace(jobs, now = Date.now()) {
   }
 }
 
-/** Où en est un entretien : part écoulée (1 = à faire), ce qui reste, date estimée au rythme actuel. */
+/** Début de la toute première impression, null sans impression. */
+export const firstPrint = (jobs) => (jobs.length ? Math.min(...jobs.map(j => +new Date(j.printed_at) - j.duration_minutes * 60000)) : null)
+
+/**
+ * Où en est un entretien : part écoulée (1 = à faire), ce qui est fait et ce qui reste, date estimée au rythme actuel.
+ * Jamais noté comme fait = compté depuis la première impression (historique importé compris).
+ */
 export function taskStatus(task, jobs, rhythm, now = Date.now()) {
   const last = [...(task.done_at ?? [])].sort((a, b) => new Date(b) - new Date(a))[0] ?? null
-  const since = +new Date(last ?? task.created_at)
+  const created = +new Date(task.created_at)
+  const since = last ? +new Date(last) : Math.min(created, firstPrint(jobs) ?? created)
   let hours = 0, grams = 0
   for (const j of jobs) if (+new Date(j.printed_at) > since) { hours += j.duration_minutes / 60; for (const f of j.filaments ?? []) grams += wear(f) }
   const days = Math.max(0, (now - since) / DAY)
   const limits = [
-    [hours, task.every_hours, rhythm.hours, (n) => `${Math.ceil(n)} h d’impression`],
+    [hours, task.every_hours, rhythm.hours, (n, up = Math.ceil) => `${up(n)} h d’impression`],
     [grams, task.every_grams, rhythm.grams, (n) => `${fmtGrams(n)} de filament`],
-    [days, task.every_days, 1, (n) => `${Math.ceil(n)} jour${Math.ceil(n) > 1 ? 's' : ''}`],
+    [days, task.every_days, 1, (n, up = Math.ceil) => `${up(n)} jour${up(n) > 1 ? 's' : ''}`],
   ].filter(l => l[1]).map(([done, every, perDay, text]) => {
     const left = Number(every) - done
-    return { ratio: done / Number(every), left: text(Math.max(0, left)), inDays: left <= 0 ? 0 : perDay ? left / perDay : Infinity }
+    return { ratio: done / Number(every), done: text(done, Math.floor), left: text(Math.max(0, left)), inDays: left <= 0 ? 0 : perDay ? left / perDay : Infinity }
   })
   const ratio = Math.max(0, ...limits.map(l => l.ratio))
   const next = [...limits].sort((a, b) => a.inDays - b.inDays || b.ratio - a.ratio)[0] ?? null
-  return { last, ratio, due: ratio >= 1, left: next?.left, date: next && next.inDays < 730 ? new Date(now + next.inDays * DAY) : null }
+  const most = [...limits].sort((a, b) => b.ratio - a.ratio)[0]
+  return { last, since, ratio, due: ratio >= 1, done: most?.done, left: next?.left, date: next && next.inDays < 730 ? new Date(now + next.inDays * DAY) : null }
 }
 export const everyText = (t) => [
   t.every_hours && `${Number(t.every_hours)} h`, t.every_grams && fmtGrams(Number(t.every_grams)), t.every_days && `${t.every_days} jours`,

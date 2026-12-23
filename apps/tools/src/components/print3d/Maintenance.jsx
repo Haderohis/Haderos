@@ -4,7 +4,7 @@ import EmptyState from '../EmptyState'
 import AnimatedNumber from '../AnimatedNumber'
 import { DateField, FieldLabel, SubmitButton, TextField } from '../FormFields'
 import { DeleteButton, FormError, SectionTitle, SheetHeader } from './Parts'
-import { everyText, fmtDate, parseNum } from '../../lib/print3d'
+import { everyText, fmtDate, fmtDateYear, parseNum } from '../../lib/print3d'
 import { toDateStr } from '../../lib/date'
 
 export function MaintenanceTab({ tasks, hours, rhythm, onOpen, onDone }) {
@@ -17,8 +17,9 @@ export function MaintenanceTab({ tasks, hours, rhythm, onOpen, onDone }) {
         <button onClick={() => onOpen(t)} className="flex-1 min-w-0 text-left">
           <span className="block text-[15px] font-semibold text-dark leading-snug">{t.name}</span>
           <span className="block text-[12px] text-muted mt-0.5">
-            {t.status.due ? <span className="text-warn font-medium">À faire maintenant</span> : <>Dans {t.status.left}{t.status.date && ` · vers le ${fmtDate(t.status.date)}`}</>}
+            {t.status.due ? <span className="text-warn font-medium">À faire</span> : <>Dans {t.status.left}{t.status.date && ` · vers le ${fmtDate(t.status.date)}`}</>}
           </span>
+          <span className="block text-[12px] text-muted mt-0.5">{t.status.done} depuis le {fmtDateYear(t.status.since)}{!t.status.last && ' (1re impression)'}</span>
         </button>
         <button onClick={async () => { setBusy(t.id); await onDone(t); setBusy(null) }} disabled={busy === t.id}
           className={`h-10 px-4 shrink-0 rounded-full text-[13px] font-semibold disabled:opacity-40 ${t.status.due ? 'bg-primary text-on-primary' : 'bg-soft border border-line text-dark'}`}>Fait</button>
@@ -87,6 +88,7 @@ export function TaskSheet({ task, onClose, onSave, onDelete }) {
         </div>
         <p className="text-[12px] text-muted -mt-2">À refaire dès que la première limite est atteinte. Laisse vide celles qui ne comptent pas.{kilos && ' Les filaments chargés de fibres (CF, GF) comptent double.'}</p>
         <DateField label={task ? 'Dernière fois' : 'Dernière fois (facultatif)'} value={last} onChange={e => setLast(e.target.value)} />
+        {!last && <p className="text-[12px] text-muted -mt-2">Sans date, le calcul part de ta première impression{task && !task.status.last && `, le ${fmtDateYear(task.status.since)}`}.</p>}
         <div className="flex flex-col gap-1">
           <FieldLabel>Notes</FieldLabel>
           <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Produit, méthode…" aria-label="Notes"

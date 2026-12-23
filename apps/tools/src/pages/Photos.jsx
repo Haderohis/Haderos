@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import ContentSwap from '../components/ContentSwap'
 import Pill from '../components/Pill'
+import TopTabs from '../components/TopTabs'
+import { scrollToTop } from '../lib/scroll'
 import AppHeader from '../components/AppHeader'
 import EmptyState from '../components/EmptyState'
 import { TextField } from '../components/FormFields'
@@ -87,13 +89,7 @@ export default function Photos() {
             <SetupCard onDone={loadStatus} />
           ) : (
             <>
-              <div className="relative h-11 p-1 rounded-full bg-surface border border-line grid grid-cols-2 text-[13px] font-semibold">
-                <Pill className="inset-y-1 rounded-full bg-primary" />
-                {[['mine', 'Mes photos'], ['shared', 'Partagées avec moi']].map(([k, l]) => (
-                  <button key={k} data-on={tab === k} onClick={() => setTab(k)} style={NOMIN}
-                    className={`relative rounded-full ${tab === k ? 'text-on-primary' : 'text-muted'}`}>{l}</button>
-                ))}
-              </div>
+              <TopTabs label="Vue" value={tab} onChange={t => { setTab(t); scrollToTop() }} options={[['mine', 'Mes photos'], ['shared', 'Partagées avec moi']]} />
               <ContentSwap id={tab} className="flex flex-col gap-4">
                 {tab === 'mine' ? <Browser status={status} onReset={loadStatus} /> : <SharedView />}
               </ContentSwap>

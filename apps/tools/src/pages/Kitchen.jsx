@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import ContentSwap from '../components/ContentSwap'
 import Pill from '../components/Pill'
+import TopTabs from '../components/TopTabs'
 import EmptyState from '../components/EmptyState'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
@@ -92,7 +93,7 @@ function isMissingTable(error) {
 
 // ─── Petits composants ──────────────────────────────────────────────────────
 
-function Segmented({ value, onChange, options, small }) {
+function Segmented({ value, onChange, options }) {
   return (
     <div className="relative flex p-1 rounded-full bg-surface border border-line">
       <Pill className="inset-y-1 rounded-full bg-primary" />
@@ -101,11 +102,10 @@ function Segmented({ value, onChange, options, small }) {
           key={o.key}
           data-on={value === o.key}
           onClick={() => onChange(o.key)}
-          className={`relative flex-1 rounded-full ${small ? 'h-8 text-[12px]' : 'h-9 text-[13px]'} font-semibold transition-colors ${value === o.key ? 'text-on-primary' : 'text-muted'}`}
+          className={`relative flex-1 rounded-full h-8 text-[12px] font-semibold transition-colors ${value === o.key ? 'text-on-primary' : 'text-muted'}`}
           style={{ minWidth: 0, minHeight: 0 }}
         >
           {o.label}
-          {o.badge ? <span className="ml-1 opacity-70">{o.badge}</span> : null}
         </button>
       ))}
     </div>
@@ -651,7 +651,7 @@ function MealSheet({ pantry, onClose, onSave }) {
       <div className="flex gap-2">
         <input type="date" className={inputCls + ' flex-1 min-w-0 field-picker'} value={date} onChange={e => setDate(e.target.value)} aria-label="Date du repas" />
       </div>
-      <Segmented value={type} onChange={setType} options={MEAL_TYPES} small />
+      <Segmented value={type} onChange={setType} options={MEAL_TYPES} />
 
       <div className="flex items-center justify-between pt-1">
         <p className="text-[12px] font-medium text-muted">Ingrédients du frigo{count ? ` · ${count}` : ''}</p>
@@ -905,7 +905,7 @@ export default function Kitchen() {
 
   const checkedItems = shopping.filter(s => s.checked)
   const toBuy = shopping.filter(s => !s.checked).length
-  const tabs = TABS.map(t => ({ ...t, badge: t.key === 'courses' && toBuy ? toBuy : null }))
+  const tabs = TABS.map(t => [t.key, t.key === 'courses' && toBuy ? <>{t.label}<span className="ml-1 opacity-70">{toBuy}</span></> : t.label])
 
   return (
     <div className="min-h-dvh bg-base">
@@ -913,7 +913,7 @@ export default function Kitchen() {
 
       <main className="relative pt-[92px] pb-28 px-4">
         <div className="max-w-xl mx-auto flex flex-col gap-4">
-          <Segmented value={tab} onChange={setTab} options={tabs} />
+          <TopTabs label="Vue" value={tab} onChange={setTab} options={tabs} />
 
           {error && (
             <div className="rounded-[16px] border px-4 py-3 text-[13px]" style={{ color: CORAL, borderColor: CORAL + '55' }}>

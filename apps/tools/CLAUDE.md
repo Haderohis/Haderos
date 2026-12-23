@@ -296,6 +296,13 @@ Modal slide-up pour les formulaires. Toutes les pages d'ajout/édition l'utilise
 En verre dépoli (classe `.glass-header` dans index.css) : le contenu des pages doit défiler SOUS le header (pas de conteneur qui commence à 76 px), sinon l'effet ne se voit pas. Même classe sur les headers des écrans plein écran (récap santé, détail série).
 Header commun avec bouton menu hamburger + cloche notifications. Gère lui-même le Drawer et `useNotifications`. `titleExtra` permet d'injecter un élément à droite du titre (ex: ShareChip). Ne pas dupliquer le header manuellement.
 
+### `<TopTabs label options value onChange>`
+**Règle permanente (demande utilisateur 2026-12-23)** : tout sélecteur en haut de page (onglets internes, période) reste **fixe sous le header** quand on défile. Toujours passer par ce composant (`sticky top-[92px]`), jamais un sélecteur écrit à la main. Utilisé par Impression 3D, Cuisine, Photos, Collection, objectif Pokémon, récaps Santé et Progression. L'Agenda a sa propre barre fixe (`AgendaSwitch`).
+- Enfant direct de la colonne qui contient tout le contenu, sans parent en `overflow-hidden`. Sous un encart (Collection, Pokémon), il se fixe en arrivant sous le header.
+- Barre de recherche collante en dessous : `UNDER_TOP_TABS` au lieu de `top-[84px]`.
+- Changer d'onglet remonte en haut (`scrollToTop`) ; changer de période garde la position.
+- Les sélecteurs à l'intérieur d'une carte ou d'une fenêtre ne sont pas concernés.
+
 ### `<Drawer open onClose>`
 Position `fixed` (ne scroll pas avec la page). Navigation scrollable, déconnexion + version toujours visibles en bas. Ouvert : la page derrière est bloquée (overflow hidden sur html, body et chaque `<main>`, fond `touch-none`), restauré à la fermeture.
 
@@ -516,7 +523,7 @@ Un groupe est considéré "own" uniquement s'il est dans `ckGroups` (localStorag
 
 ## Page Collection
 
-Séries triées par ordre alphabétique (`localeCompare` fr, numérique). La ligne recherche + catégorie est `sticky top-[84px]` (pilules opaques `bg-elevated`) pour rester accessible en défilant ; le conteneur racine est en `overflow-x-clip` (un `overflow-hidden` casserait le sticky). Refonte 2026-12 (style de l'accueil) : encart résumé en haut (`CollectionHero` : tomes, séries, terminées, envies — compte aussi les tomes de la personne avec qui la collection est partagée ; fond chrome liquide en Kaizen), onglets Collection / Envies en pilule, recherche + catégorie sur une ligne, cartes `rounded-[24px]` avec « N / total tomes » + barre de progression aurore. Le bouton filtre (sans effet) a été retiré.
+Séries triées par ordre alphabétique (`localeCompare` fr, numérique). La ligne recherche + catégorie est `sticky` sous le sélecteur Collection / Envies (`UNDER_TOP_TABS`, pilules opaques `bg-elevated`) pour rester accessible en défilant ; le conteneur racine est en `overflow-x-clip` (un `overflow-hidden` casserait le sticky). Refonte 2026-12 (style de l'accueil) : encart résumé en haut (`CollectionHero` : tomes, séries, terminées, envies — compte aussi les tomes de la personne avec qui la collection est partagée ; fond chrome liquide en Kaizen), onglets Collection / Envies en pilule, recherche + catégorie sur une ligne, cartes `rounded-[24px]` avec « N / total tomes » + barre de progression aurore. Le bouton filtre (sans effet) a été retiré.
 
 ### Vues
 Switch compact pleine largeur (`h-8`, `bg-soft`) **Collection / Envies** au-dessus du sélecteur de catégorie.

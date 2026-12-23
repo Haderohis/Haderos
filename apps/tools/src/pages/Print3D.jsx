@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AppHeader from '../components/AppHeader'
 import ContentSwap from '../components/ContentSwap'
 import EmptyState from '../components/EmptyState'
-import Pill from '../components/Pill'
+import TopTabs from '../components/TopTabs'
 import { BottomButton } from '../components/print3d/Parts'
 import { BulkSheet, ImportedSheet, JobSheet, JobsTab } from '../components/print3d/Jobs'
 import { ConnectSheet, PrinterCard, PrinterSheet, SyncToast } from '../components/print3d/Printer'
@@ -206,15 +206,9 @@ export default function Print3D() {
       <AppHeader title="Impression 3D" />
       <main className="relative pt-[92px] pb-28 px-4">
         <div className="max-w-xl mx-auto flex flex-col gap-4">
-          <div className="relative flex p-1 rounded-full bg-surface border border-line">
-            <Pill className="inset-y-1 rounded-full bg-primary" />
-            {TABS.map(([id, label]) => (
-              <button key={id} data-on={tab === id} onClick={() => setTab(id)} style={{ minWidth: 0, minHeight: 0 }}
-                className={`relative flex-1 h-9 rounded-full text-[13px] font-semibold ${tab === id ? 'text-on-primary' : 'text-muted'}`}>
-                {label}{id === 'care' && dueCount > 0 && <span aria-label={`${dueCount} à faire`} className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-warn text-black text-[11px] font-bold leading-none align-[1px]">{dueCount}</span>}
-              </button>
-            ))}
-          </div>
+          <TopTabs label="Vue" value={tab} onChange={setTab} options={TABS.map(([id, label]) => [id, id === 'care' && dueCount > 0
+            ? <>{label}<span aria-label={`${dueCount} à faire`} className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-warn text-black text-[11px] font-bold leading-none align-[1px]">{dueCount}</span></>
+            : label])} />
           {error && <div role="alert" className="rounded-[16px] border border-danger/40 px-4 py-3 text-[13px] text-danger">{error}</div>}
           <ContentSwap id={tab} className="flex flex-col gap-4">
             {missing ? (

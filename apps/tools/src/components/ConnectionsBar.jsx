@@ -5,23 +5,17 @@ import { supabase } from '../lib/supabase'
 import { clockOf, whenText } from '../lib/sessionTime'
 import { withings } from '../lib/withings'
 import { fitbit } from '../lib/fitbit'
-import withingsLogo from '../assets/logos/services/withings-blanc.png'
+import withingsLogo from '../assets/logos/services/withings.png'
 import googleHealthLogo from '../assets/logos/services/google-health.png'
 
 const NOMIN = { minWidth: 0, minHeight: 0 }
 
-// Logos officiels, jamais recolorés, déformés ni redessinés (règles des deux marques, voir CLAUDE.md « Page Santé »).
-// Withings n'a qu'un logo en toutes lettres : il est dans une capsule de même hauteur que les cercles.
-function ServiceLogo({ logo, large = false, className = '' }) {
-  const size = logo.wide
-    ? (large ? 'h-10 px-3' : 'h-7 px-2.5')
-    : (large ? 'w-10 h-10' : 'w-7 h-7')
-  const img = logo.wide
-    ? (large ? 'w-[72px]' : 'w-[56px]')
-    : (large ? 'w-8' : 'w-6')
+// Logos officiels, jamais recolorés, déformés ni redessinés (règles des deux marques, voir CLAUDE.md « Page Santé »),
+// sur un cercle blanc, leur fond d'origine. `scale` : largeur de l'image dans le cercle, pour que les deux cœurs aient la même taille.
+function ServiceLogo({ logo, className = '' }) {
   return (
-    <span className={`relative shrink-0 rounded-full flex items-center justify-center ${size} ${className}`}>
-      <img src={logo.src} alt="" className={`${img} h-auto max-w-none`} />
+    <span className={`relative shrink-0 rounded-full bg-white flex items-center justify-center overflow-hidden ${className}`}>
+      <img src={logo.src} alt="" style={{ width: `${logo.scale}%` }} className="h-auto max-w-none" />
     </span>
   )
 }
@@ -36,8 +30,8 @@ function lastDataText(id, state, days) {
 }
 
 const SERVICES = [
-  { id: 'withings', name: 'Balance Withings', logo: { src: withingsLogo, wide: true }, api: withings, pitch: 'Poids, muscle et graisse se remplissent tout seuls' },
-  { id: 'fitbit', name: 'Google Health', logo: { src: googleHealthLogo }, api: fitbit, pitch: 'Pas, sommeil et fréquence cardiaque de ta Fitbit se remplissent tout seuls' },
+  { id: 'withings', name: 'Balance Withings', logo: { src: withingsLogo, scale: 78 }, api: withings, pitch: 'Poids, muscle et graisse se remplissent tout seuls' },
+  { id: 'fitbit', name: 'Google Health', logo: { src: googleHealthLogo, scale: 86 }, api: fitbit, pitch: 'Pas, sommeil et fréquence cardiaque de ta Fitbit se remplissent tout seuls' },
 ]
 
 // État et actions d'une connexion. Chaque personne relie son propre compte.
@@ -99,10 +93,10 @@ export default function ConnectionsBar({ user, onSynced }) {
           Connexions{updated && <span className="text-accent"> · mis à jour {new Date(updated).toDateString() === new Date().toDateString() ? `à ${clockOf(updated)}` : whenText(updated)}</span>}
         </span>
         {/* Cercles qui se chevauchent un peu, logos entièrement visibles (demande utilisateur) */}
-        <span className="flex -space-x-1.5">
+        <span className="flex -space-x-[3px]">
           {current.map(s => (
             <span key={s.id} className="relative">
-              <ServiceLogo logo={s.logo} className="bg-elevated border border-line-strong ring-1 ring-surface" />
+              <ServiceLogo logo={s.logo} className="w-7 h-7 ring-1 ring-surface" />
               {s.failed && <span className="absolute z-10 -top-1 -right-0.5 w-2 h-2 rounded-full bg-danger" />}
             </span>
           ))}
@@ -144,7 +138,7 @@ function ServiceRow({ service: s }) {
   return (
     <div className="rounded-[20px] bg-surface border border-line p-4 flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <ServiceLogo logo={s.logo} large className="bg-soft" />
+        <ServiceLogo logo={s.logo} className="w-10 h-10" />
         <div className="flex-1 min-w-0">
           <p className="text-[15px] font-semibold tracking-tight text-dark">{s.name}</p>
           <p role={s.failed ? 'alert' : undefined} className={`text-[12px] break-words ${s.failed ? 'text-danger' : 'text-muted'}`}>{s.text}</p>

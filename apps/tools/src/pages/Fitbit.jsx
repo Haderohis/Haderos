@@ -9,5 +9,5 @@ const TEXTS = {
 }
 
 export default function Fitbit() {
-  return <ConnectionReturn title="Google Fitbit" service={fitbit} texts={TEXTS} />
+  return <ConnectionReturn title="Google Health" service={fitbit} texts={TEXTS} />
 }

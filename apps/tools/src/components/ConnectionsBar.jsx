@@ -5,22 +5,24 @@ import { supabase } from '../lib/supabase'
 import { clockOf, whenText } from '../lib/sessionTime'
 import { withings } from '../lib/withings'
 import { fitbit } from '../lib/fitbit'
+import withingsLogo from '../assets/logos/services/withings-blanc.png'
+import googleHealthLogo from '../assets/logos/services/google-health.png'
 
 const NOMIN = { minWidth: 0, minHeight: 0 }
 
-function ScaleGlyph({ size = 14 }) {
+// Logos officiels, jamais recolorés, déformés ni redessinés (règles des deux marques, voir CLAUDE.md « Page Santé »).
+// Withings n'a qu'un logo en toutes lettres : il est dans une capsule de même hauteur que les cercles.
+function ServiceLogo({ logo, large = false, className = '' }) {
+  const size = logo.wide
+    ? (large ? 'h-10 px-3' : 'h-7 px-2.5')
+    : (large ? 'w-10 h-10' : 'w-7 h-7')
+  const img = logo.wide
+    ? (large ? 'w-[72px]' : 'w-[56px]')
+    : (large ? 'w-8' : 'w-6')
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="3" width="18" height="18" rx="5" /><path d="M8.5 9a5 5 0 0 1 7 0M12 9l1.2-1.6" />
-    </svg>
-  )
-}
-
-function WatchGlyph({ size = 14 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="6" y="6.5" width="12" height="11" rx="3.5" /><path d="M9 6.5 9.6 2.5h4.8l.6 4M9 17.5l.6 4h4.8l.6-4M12 10v2.2l1.4.9" />
-    </svg>
+    <span className={`relative shrink-0 rounded-full flex items-center justify-center ${size} ${className}`}>
+      <img src={logo.src} alt="" className={`${img} h-auto max-w-none`} />
+    </span>
   )
 }
 
@@ -34,8 +36,8 @@ function lastDataText(id, state, days) {
 }
 
 const SERVICES = [
-  { id: 'withings', name: 'Balance Withings', Icon: ScaleGlyph, api: withings, pitch: 'Poids, muscle et graisse se remplissent tout seuls' },
-  { id: 'fitbit', name: 'Google Fitbit', Icon: WatchGlyph, api: fitbit, pitch: 'Pas, sommeil et fréquence cardiaque se remplissent tout seuls' },
+  { id: 'withings', name: 'Balance Withings', logo: { src: withingsLogo, wide: true }, api: withings, pitch: 'Poids, muscle et graisse se remplissent tout seuls' },
+  { id: 'fitbit', name: 'Google Health', logo: { src: googleHealthLogo }, api: fitbit, pitch: 'Pas, sommeil et fréquence cardiaque de ta Fitbit se remplissent tout seuls' },
 ]
 
 // État et actions d'une connexion. Chaque personne relie son propre compte.
@@ -68,7 +70,7 @@ function useService({ api, pitch, ...service }, onSynced, days) {
   }
 }
 
-// Bandeau fin en haut de Santé : un cercle par connexion actuelle ; au toucher, la fenêtre des
+// Bandeau fin en haut de Santé : un logo par connexion actuelle ; au toucher, la fenêtre des
 // connexions actuelles et possibles. Nouveau service = une ligne de plus dans SERVICES.
 export default function ConnectionsBar({ user, onSynced }) {
   const [days, setDays] = useState({}) // dernier jour rempli, par colonne de health_logs
@@ -99,9 +101,9 @@ export default function ConnectionsBar({ user, onSynced }) {
         {/* Cercles qui se chevauchent un peu, logos entièrement visibles (demande utilisateur) */}
         <span className="flex -space-x-1.5">
           {current.map(s => (
-            <span key={s.id} className="relative w-7 h-7 rounded-full bg-elevated border border-line-strong ring-1 ring-surface text-dark flex items-center justify-center">
-              <s.Icon />
-              {s.failed && <span className="absolute -top-0.5 right-1 w-2 h-2 rounded-full bg-danger" />}
+            <span key={s.id} className="relative">
+              <ServiceLogo logo={s.logo} className="bg-elevated border border-line-strong ring-1 ring-surface" />
+              {s.failed && <span className="absolute z-10 -top-1 -right-0.5 w-2 h-2 rounded-full bg-danger" />}
             </span>
           ))}
         </span>
@@ -142,7 +144,7 @@ function ServiceRow({ service: s }) {
   return (
     <div className="rounded-[20px] bg-surface border border-line p-4 flex flex-col gap-3">
       <div className="flex items-center gap-3">
-        <span className="w-10 h-10 shrink-0 rounded-full bg-soft text-dark flex items-center justify-center"><s.Icon size={18} /></span>
+        <ServiceLogo logo={s.logo} large className="bg-soft" />
         <div className="flex-1 min-w-0">
           <p className="text-[15px] font-semibold tracking-tight text-dark">{s.name}</p>
           <p role={s.failed ? 'alert' : undefined} className={`text-[12px] break-words ${s.failed ? 'text-danger' : 'text-muted'}`}>{s.text}</p>

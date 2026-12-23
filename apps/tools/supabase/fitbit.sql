@@ -5,6 +5,7 @@
 -- fitbit_sleep_minutes, la nuit a été saisie ou corrigée à la main, et l'import n'y touche plus.
 ALTER TABLE health_logs ADD COLUMN IF NOT EXISTS steps int NULL CHECK (steps >= 0);
 ALTER TABLE health_logs ADD COLUMN IF NOT EXISTS fitbit_sleep_minutes int NULL;
+ALTER TABLE health_logs ADD COLUMN IF NOT EXISTS sleep_detail jsonb NULL; -- phases et réveils (voir fitbit_sleep.sql)
 
 -- Accès de chaque personne à son compte Google. RLS activé SANS aucune policy : ces jetons ne sont
 -- lisibles ni par l'app ni par un navigateur, seulement par la fonction (clé service_role).

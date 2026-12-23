@@ -150,14 +150,18 @@ Deno.serve(async (req) => {
     const auth = { Authorization: `Bearer ${current.access_token}` }
 
     // Première fois : 1 an. Ensuite : depuis la dernière synchro, avec quelques jours relus.
-    const from = current.last_sync ? addDays(current.last_sync.slice(0, 10), -REREAD_DAYS) : addDays(today, -HISTORY_DAYS)
+    // Tant qu'aucune nuit n'a son détail (colonne ajoutée après coup), on relit aussi 1 an.
+    const { data: detailed, error: detailErr } = await db.from('health_logs').select('log_date')
+      .eq('user_id', user.id).not('sleep_detail', 'is', null).limit(1)
+    if (detailErr) throw new AppError('db', detailErr.message)
+    const from = current.last_sync && detailed.length ? addDays(current.last_sync.slice(0, 10), -REREAD_DAYS) : addDays(today, -HISTORY_DAYS)
     const [steps, nights] = await Promise.all([fetchSteps(auth, from, today), fetchNights(auth, from)])
 
     const days = [...new Set([...Object.keys(steps), ...Object.keys(nights)])].sort()
     let changed = 0
     if (days.length) {
       const { data: existing, error: readErr } = await db.from('health_logs')
-        .select('log_date, steps, bed_time, wake_time, sleep_minutes, fitbit_sleep_minutes')
+        .select('log_date, steps, bed_time, wake_time, sleep_minutes, fitbit_sleep_minutes, sleep_detail')
         .eq('user_id', user.id).gte('log_date', days[0]).lte('log_date', days[days.length - 1])
       if (readErr) throw new AppError('db', readErr.message)
       const old = Object.fromEntries((existing ?? []).map((l: any) => [l.log_date, l]))
@@ -172,9 +176,10 @@ Deno.serve(async (req) => {
           wake_time: night ? night.wake : o?.wake_time ?? null,
           sleep_minutes: night ? night.minutes : o?.sleep_minutes ?? null,
           fitbit_sleep_minutes: night ? night.minutes : o?.fitbit_sleep_minutes ?? null,
+          sleep_detail: nights[d]?.detail ?? o?.sleep_detail ?? null, // gardé aussi pour une nuit saisie à la main
         }
         const same = o && o.steps === row.steps && o.sleep_minutes === row.sleep_minutes
-          && o.fitbit_sleep_minutes === row.fitbit_sleep_minutes
+          && o.fitbit_sleep_minutes === row.fitbit_sleep_minutes && sameDetail(o.sleep_detail, row.sleep_detail)
           && o.bed_time?.slice(0, 5) === row.bed_time?.slice(0, 5) && o.wake_time?.slice(0, 5) === row.wake_time?.slice(0, 5)
         return same ? [] : [{ user_id: user.id, log_date: d, updated_at: now, ...row }]
       })
@@ -224,7 +229,7 @@ async function fetchSteps(auth: Record<string, string>, from: string, today: str
 
 // { 'AAAA-MM-JJ': nuit }, au jour du réveil. Une nuit par jour : le sommeil principal, sans les siestes.
 async function fetchNights(auth: Record<string, string>, from: string) {
-  const out: Record<string, { bed: string; wake: string; minutes: number; main: boolean }> = {}
+  const out: Record<string, { bed: string; wake: string; minutes: number; main: boolean; detail: any }> = {}
   let pageToken = ''
   do {
     const q = new URLSearchParams({ filter: `sleep.interval.civil_end_time >= "${from}"`, pageSize: '25', ...(pageToken ? { pageToken } : {}) })
@@ -236,9 +241,44 @@ async function fetchNights(auth: Record<string, string>, from: string) {
       const day = civilDay(localTime(sleep.interval, 'end'))
       const kept = out[day]
       if (kept && (kept.main !== main ? kept.main : kept.minutes >= minutes)) continue
-      out[day] = { bed: civilTime(localTime(sleep.interval, 'start')), wake: civilTime(localTime(sleep.interval, 'end')), minutes, main }
+      const bed = civilTime(localTime(sleep.interval, 'start'))
+      const wake = civilTime(localTime(sleep.interval, 'end'))
+      out[day] = { bed, wake, minutes, main, detail: { bed, wake, asleep: minutes, ...phases(sleep) } }
     }
     pageToken = data.nextPageToken ?? ''
   } while (pageToken)
   return out
+}
+
+// Phases d'une nuit : minutes par phase, nombre de réveils, et le déroulé en texte court (`seg`) :
+// « L12 D30 A2 » = 12 min de léger, 30 de profond, 2 éveillé. S / W = endormi / agité (nuits sans phases).
+const LETTERS: Record<string, string> = { DEEP: 'D', LIGHT: 'L', REM: 'R', AWAKE: 'A', ASLEEP: 'S', RESTLESS: 'W' }
+function phases(sleep: any) {
+  const start = Date.parse(sleep.interval.startTime)
+  const minute = (t: string) => Math.round((Date.parse(t) - start) / 60_000)
+  const seg: [string, number][] = []
+  const total: Record<string, number> = {}
+  for (const s of [...(sleep.stages ?? [])].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))) {
+    const letter = LETTERS[s.type]
+    const length = minute(s.endTime) - minute(s.startTime)
+    if (!letter || length <= 0) continue
+    total[letter] = (total[letter] ?? 0) + length
+    const last = seg[seg.length - 1]
+    if (last?.[0] === letter) last[1] += length
+    else seg.push([letter, length])
+  }
+  // Totaux de Google quand il les donne (plus justes que nos minutes arrondies)
+  for (const s of sleep.summary?.stagesSummary ?? []) if (LETTERS[s.type] && s.minutes != null) total[LETTERS[s.type]] = Number(s.minutes)
+  const staged = ['D', 'L', 'R'].some((l) => total[l])
+  return {
+    awake: total.A ?? Number(sleep.summary?.minutesAwake ?? 0),
+    ...(staged ? { deep: total.D ?? 0, light: total.L ?? 0, rem: total.R ?? 0 } : {}),
+    ...(seg.length ? { wakes: seg.filter(([l]) => l === 'A').length, seg: seg.map(([l, n]) => l + n).join(' ') } : {}),
+  }
+}
+
+// Postgres ne garde pas l'ordre des clés : on compare valeur par valeur
+function sameDetail(a: any, b: any) {
+  if (!a || !b) return a == b
+  return Object.keys({ ...a, ...b }).every((k) => a[k] === b[k])
 }

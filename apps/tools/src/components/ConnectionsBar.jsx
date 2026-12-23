@@ -78,12 +78,15 @@ export default function ConnectionsBar({ onSynced }) {
         aria-label={current.length ? `Connexions : ${current.map(s => s.name).join(', ')}` : 'Connexions : aucune'}
         className="w-full h-11 shrink-0 rounded-[22px] bg-surface border border-line pl-4 pr-2 flex items-center gap-2 text-left">
         <span className="flex-1 text-[12px] text-muted">Connexions</span>
-        {current.map(s => (
-          <span key={s.id} className="relative w-7 h-7 rounded-full bg-soft border border-line-strong text-dark flex items-center justify-center">
-            <s.Icon />
-            {s.failed && <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#FF5A5F]" />}
-          </span>
-        ))}
+        {/* Cercles qui se chevauchent un peu, logos entièrement visibles (demande utilisateur) */}
+        <span className="flex -space-x-1.5">
+          {current.map(s => (
+            <span key={s.id} className="relative w-7 h-7 rounded-full bg-elevated border border-line-strong ring-1 ring-surface text-dark flex items-center justify-center">
+              <s.Icon />
+              {s.failed && <span className="absolute -top-0.5 right-1 w-2 h-2 rounded-full bg-[#FF5A5F]" />}
+            </span>
+          ))}
+        </span>
         {!current.length && (
           <span className="w-7 h-7 rounded-full border border-dashed border-line-strong text-muted flex items-center justify-center">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>

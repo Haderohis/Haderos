@@ -4,11 +4,11 @@ import { useHealthCards } from '../components/HealthCards'
 import ConnectionsBar from '../components/ConnectionsBar'
 import { useAuth } from '../hooks/useAuth'
 
-// Onglet Santé : les connexions de chacun en haut, puis sommeil, poids (aussi sur l'accueil) et pas.
+// Onglet Santé : les connexions de chacun en haut, puis pas, poids et la dernière nuit en grand.
 export default function Health() {
   const { user } = useAuth()
   const today = useMemo(() => new Date(), [])
-  const { cards, sheets, refresh } = useHealthCards({ user, today, sport: false, steps: true })
+  const { cards, sheets, refresh } = useHealthCards({ user, today, sport: false, detailed: true })
 
   return (
     <div className="relative w-full h-dvh overflow-hidden bg-base">

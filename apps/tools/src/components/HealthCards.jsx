@@ -9,10 +9,12 @@ import { toDateStr } from '../lib/date'
 import { computeDayStreak, streakAtRisk, STREAK_BREAK_DAYS } from '../lib/streak'
 import { useHiddenTabs } from '../lib/tabs'
 import { addDays, fmtDuration, fmtTime, fmtKg, fmtSteps, sleepTone, avg } from '../lib/health'
+import { hasPhases, phaseShares, shortDuration } from '../lib/sleep'
+import { Hypnogram, SleepDuration } from './SleepNight'
 import { withings } from '../lib/withings'
 import { fitbit } from '../lib/fitbit'
 
-// Encarts Sommeil, Poids et Sport de l'accueil ; l'onglet Santé reprend Sommeil et Poids, avec les Pas en plus.
+// Encarts Sommeil, Poids et Sport de l'accueil ; l'onglet Santé montre Pas, Poids et la dernière nuit en grand.
 // useHealthCards charge les données et renvoie { cards, sheets, refresh } :
 // `cards` se place dans la page, `sheets` (récaps et saisies plein écran) hors du <main>.
 
@@ -51,8 +53,8 @@ const MORNING_KEY = 'home_morning_prompt'
 
 // ─── Données et encarts ───────────────────────────────────────────────────────
 
-/** `morning` : propose la modale du matin (accueil seulement). `sport`, `steps` : affichent l'encart Sport, l'encart Pas. */
-export function useHealthCards({ user, today, firstName, morning = false, sport = true, steps = false }) {
+/** `morning` : propose la modale du matin (accueil seulement). `sport` : encart Sport. `detailed` (Santé) : Pas + Poids, puis la dernière nuit en grand. */
+export function useHealthCards({ user, today, firstName, morning = false, sport = true, detailed = false }) {
   const navigate = useNavigate()
   const { isHidden } = useHiddenTabs()
   const todayStr = toDateStr(today)
@@ -162,13 +164,14 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
 
   const cards = (
     <>
-      {/* ── Sommeil + Poids ── */}
       <div className="grid grid-cols-2 gap-3">
-        <SleepCard logs={logs} today={today} onEdit={() => setSheet('sleep-recap')} />
+        {detailed
+          ? <StepsCard logs={logs} today={today} onEdit={() => setSheet('steps-recap')} />
+          : <SleepCard logs={logs} today={today} onEdit={() => setSheet('sleep-recap')} />}
         <WeightCard logs={logs} today={today} onEdit={() => setSheet('weight-recap')} />
       </div>
 
-      {steps && <StepsCard logs={logs} today={today} onEdit={() => setSheet('steps-recap')} />}
+      {detailed && <NightCard logs={logs} today={today} onEdit={() => setSheet('sleep-recap')} />}
 
       {healthError && (
         <p className="text-[11px] text-muted px-1">
@@ -366,43 +369,67 @@ function WeightCard({ logs, today, onEdit }) {
 
 function StepsCard({ logs, today, onEdit }) {
   const byDate = Object.fromEntries(logs.map(l => [l.log_date, l.steps]))
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(today, i - 6)
-    return { letter: DAY_LETTERS[(d.getDay() + 6) % 7], steps: byDate[toDateStr(d)] ?? null }
-  })
+  const days = Array.from({ length: 7 }, (_, i) => byDate[toDateStr(addDays(today, i - 6))] ?? null)
   const hasSteps = logs.some(l => l.steps != null)
-  const mean = avg(days.slice(0, 6).map(d => d.steps).filter(v => v != null)) // sans aujourd'hui, pas fini
-  const max = Math.max(...days.map(d => d.steps ?? 0), 1)
+  const mean = avg(days.slice(0, 6).filter(v => v != null)) // sans aujourd'hui, pas fini
+  const max = Math.max(...days.map(v => v ?? 0), 1)
 
   return (
     <CardShell onClick={onEdit} label="Voir le récap des pas">
-      <div className="flex items-end gap-4">
-        <div className="flex-1 min-w-0 flex flex-col gap-1">
-          <p className="text-[12px] text-muted">Pas · aujourd'hui</p>
-          {hasSteps ? (
-            <p className="text-[26px] leading-none font-semibold tracking-tight text-dark mt-1">
-              <AnimatedNumber value={days[6].steps ?? 0} format={fmtSteps} />
-            </p>
-          ) : (
-            <p className="text-[26px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
-          )}
-          <p className="text-[11px] text-muted">
-            {!hasSteps ? 'Connecte ta Fitbit pour les voir' : mean != null ? `Moyenne ${fmtSteps(mean)} par jour` : 'Synchronisés avec ta Fitbit'}
-          </p>
-        </div>
-        <div className="w-1/2 shrink-0">
-          <div className="flex items-end gap-[5px] h-[46px]">
-            {days.map((d, i) => (
-              <div key={i} data-vbar
-                className={`flex-1 rounded-[3px] ${d.steps == null ? 'bg-soft' : i === 6 ? 'bg-aurora-v' : 'bg-primary opacity-50'}`}
-                style={{ height: d.steps == null ? 4 : Math.max(6, (d.steps / max) * 46) }} />
-            ))}
-          </div>
-          <div data-late className="flex gap-[5px] mt-1.5">
-            {days.map((d, i) => <span key={i} className="flex-1 text-center text-[10px] text-accent">{d.letter}</span>)}
-          </div>
-        </div>
+      <p className="text-[12px] text-muted">Pas · aujourd'hui</p>
+      {hasSteps ? (
+        <p className="text-[26px] leading-none font-semibold tracking-tight text-dark mt-1">
+          <AnimatedNumber value={days[6] ?? 0} format={fmtSteps} />
+        </p>
+      ) : (
+        <p className="text-[26px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
+      )}
+      <p className="text-[11px] text-muted truncate">
+        {!hasSteps ? 'Connecte ta Fitbit' : mean != null ? `Moyenne ${fmtSteps(mean)}` : 'Depuis ta Fitbit'}
+      </p>
+      <div className="flex items-end gap-[5px] h-[38px] mt-2">
+        {days.map((v, i) => (
+          <div key={i} data-vbar
+            className={`flex-1 rounded-[3px] ${v == null ? 'bg-soft' : i === 6 ? 'bg-aurora-v' : 'bg-primary opacity-50'}`}
+            style={{ height: v == null ? 4 : Math.max(6, (v / max) * 38) }} />
+        ))}
       </div>
+      <p data-late className="text-[10px] text-accent text-right">7 derniers jours</p>
+    </CardShell>
+  )
+}
+
+/** Santé : la dernière nuit en grand, avec ses phases si la Fitbit les a mesurées. */
+function NightCard({ logs, today, onEdit }) {
+  const last = [...logs].reverse().find(l => l.sleep_minutes != null)
+  const detail = last?.sleep_detail
+  const isToday = last?.log_date === toDateStr(today)
+  const day = last && new Date(last.log_date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+  return (
+    <CardShell onClick={onEdit} label="Voir le récap du sommeil">
+      <p className="text-[12px] text-muted">Sommeil{last && ` · ${isToday ? 'nuit dernière' : day}`}</p>
+      <div className="flex items-end justify-between gap-3 mt-1">
+        {last
+          ? <SleepDuration minutes={last.sleep_minutes} className="text-[36px]" unit="text-[18px]" />
+          : <p className="text-[36px] leading-none font-semibold tracking-tight text-accent">–</p>}
+        <p className="text-[12px] text-muted text-right">
+          {last ? <>Couché {fmtTime(last.bed_time)}<br />Levé {fmtTime(last.wake_time)}</> : 'Connecte ta Fitbit ou ajoute ta nuit'}
+        </p>
+      </div>
+      {detail?.seg && <div className="mt-4"><Hypnogram detail={detail} height={84} /></div>}
+      {hasPhases(detail) && (
+        <div data-late className="grid grid-cols-4 gap-2 mt-3">
+          {phaseShares(detail).map(p => (
+            <div key={p.key} className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[11px] text-muted">
+                <span className="w-2 h-2 shrink-0 rounded-[2px]" style={{ background: p.color }} />{p.label}
+              </p>
+              <p className="text-[13px] font-semibold text-dark mt-0.5 whitespace-nowrap">{shortDuration(p.minutes)}</p>
+            </div>
+          ))}
+        </div>
+      )}
     </CardShell>
   )
 }

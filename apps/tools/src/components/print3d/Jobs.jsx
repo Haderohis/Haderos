@@ -107,16 +107,36 @@ const plateJob = (file, plate, filaments, photo, date) => ({
   file_name: file.fileName, link: null, notes: null, photo,
 })
 
-/** Impression venue de Bambu Lab : à consulter, seul le nom se modifie (demande utilisateur). */
-export function ImportedSheet({ job, photo, spools, onClose, onRename, onDelete }) {
+function SpoolSelect({ value, onChange, spools, outside }) {
+  return (
+    <select value={value} onChange={e => onChange(e.target.value)} aria-label="Bobine"
+      className="flex-1 min-w-0 h-full bg-transparent text-[14px] text-dark outline-none field-picker">
+      <option value="">{outside}</option>
+      {spools.filter(s => !s.finished || s.id === value).map(s => (
+        <option key={s.id} value={s.id}>{s.color_name} · {spoolLabel(s)}{s.ams_slot ? ` · AMS ${s.ams_slot}` : ''}</option>
+      ))}
+    </select>
+  )
+}
+
+/** Impression venue de Bambu Lab : à consulter, seuls le nom et la bobine se modifient (demandes utilisateur). */
+export function ImportedSheet({ job, photo, spools, onClose, onSave, onDelete }) {
   const [title, setTitle] = useState(job.title)
+  const [filaments, setFilaments] = useState(job.filaments ?? [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const end = new Date(job.printed_at)
+  const changed = title.trim() !== job.title || filaments.some((f, i) => f.spool_id !== job.filaments[i].spool_id)
+  const choose = (i, id) => setFilaments(fs => fs.map((f, k) => {
+    if (k !== i) return f
+    const s = spools.find(x => x.id === id)
+    return s ? { ...f, spool_id: s.id, material: s.material, color_name: s.color_name, color: s.color } : { ...f, spool_id: null }
+  }))
+  const sum = (list, id) => list.reduce((a, f) => a + (f.spool_id === id ? Number(f.grams) || 0 : 0), 0)
   const submit = async (e) => {
     e.preventDefault()
     setBusy(true); setError(null)
-    const err = await onRename(title.trim())
+    const err = await onSave({ title: title.trim(), filaments })
     if (err) { setError(err); setBusy(false) }
   }
   const row = (label, value) => (
@@ -139,18 +159,22 @@ export function ImportedSheet({ job, photo, spools, onClose, onRename, onDelete 
           {row('Durée', fmtDuration(job.duration_minutes))}
           {row('Filament', fmtGrams(jobGrams(job)))}
         </div>
-        {job.filaments?.length > 0 && (
-          <div className="rounded-[20px] bg-surface border border-line overflow-hidden">
-            {job.filaments.map((f, i) => {
+        {filaments.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <FieldLabel>Bobine{filaments.length > 1 ? 's' : ''} utilisée{filaments.length > 1 ? 's' : ''}</FieldLabel>
+            {filaments.map((f, i) => {
               const spool = spools.find(s => s.id === f.spool_id)
+              const left = spool && f.spool_id !== job.filaments[i].spool_id ? spool.left + (spool.finished ? 0 : sum(job.filaments, spool.id)) : null // changée : ce qu'il y reste avant cette impression
               return (
-                <div key={i} className="flex items-center gap-3 px-4 py-3 border-b border-line last:border-0">
-                  <Dot color={f.color} size={16} />
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-[14px] font-semibold text-dark truncate">{[f.color_name, f.material].filter(Boolean).join(' · ')}</span>
-                    <span className="block text-[12px] text-muted truncate">{spool ? `Retiré de la bobine ${spool.color_name}` : 'Pas retiré du stock'}</span>
-                  </span>
-                  <span className="text-[14px] font-semibold text-dark shrink-0">{fmtGrams(Number(f.grams))}</span>
+                <div key={i} className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 min-w-0 h-12 rounded-[12px] bg-soft flex items-center gap-2 pl-3">
+                      <Dot color={f.color} size={16} />
+                      <SpoolSelect value={f.spool_id ?? ''} onChange={id => choose(i, id)} spools={spools} outside={`${job.filaments[i].material} hors stock`} />
+                    </div>
+                    <span className="w-[64px] shrink-0 text-right text-[14px] font-semibold text-dark">{fmtGrams(Number(f.grams))}</span>
+                  </div>
+                  {left !== null && sum(filaments, spool.id) > left && <p className="text-[12px] text-warn">Il ne reste que {fmtGrams(left)} sur cette bobine.</p>}
                 </div>
               )
             })}
@@ -159,7 +183,7 @@ export function ImportedSheet({ job, photo, spools, onClose, onRename, onDelete 
         {job.notes && <p className="text-[13px] text-muted break-words">{job.notes}</p>}
         {/^https?:\/\//i.test(job.link ?? '') && <a href={job.link} target="_blank" rel="noopener noreferrer" className="text-[13px] text-dark underline">Ouvrir le modèle</a>}
         <FormError>{error}</FormError>
-        {title.trim() !== job.title && <SubmitButton disabled={busy || !title.trim()}>{busy ? 'Un instant…' : 'Enregistrer le nom'}</SubmitButton>}
+        {changed && <SubmitButton disabled={busy || !title.trim()}>{busy ? 'Un instant…' : 'Enregistrer'}</SubmitButton>}
         <div className="flex"><DeleteButton onDelete={async () => { const err = await onDelete(); if (err) setError(err) }} /></div>
       </form>
     </BottomSheet>
@@ -305,13 +329,7 @@ export function JobSheet({ job, copy, photo: initialPhoto, spools, onClose, onSa
                 <div className="flex items-center gap-2">
                   <div className="flex-1 min-w-0 h-12 rounded-[12px] bg-soft flex items-center gap-2 pl-3">
                     {color && <Dot color={color} size={16} />}
-                    <select value={l.spool_id} onChange={e => setLine(i, { spool_id: e.target.value })} aria-label="Bobine"
-                      className="flex-1 min-w-0 h-full bg-transparent text-[14px] text-dark outline-none field-picker">
-                      <option value="">{l.origin ? `${l.origin.material} hors stock` : 'Hors stock'}</option>
-                      {spools.filter(s => !s.finished || s.id === l.spool_id).map(s => (
-                        <option key={s.id} value={s.id}>{s.color_name} · {spoolLabel(s)}{s.ams_slot ? ` · AMS ${s.ams_slot}` : ''}</option>
-                      ))}
-                    </select>
+                    <SpoolSelect value={l.spool_id} onChange={id => setLine(i, { spool_id: id })} spools={spools} outside={l.origin ? `${l.origin.material} hors stock` : 'Hors stock'} />
                   </div>
                   <div className="w-[88px] shrink-0 h-12 rounded-[12px] bg-soft flex items-center px-3 gap-1">
                     <input inputMode="decimal" value={l.grams} onChange={e => setLine(i, { grams: e.target.value })} placeholder="0" aria-label="Grammes utilisés"

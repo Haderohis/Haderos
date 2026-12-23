@@ -56,7 +56,7 @@ function useService({ api, pitch, ...service }, onSynced) {
     expired,
     failed: !!state?.error,
     busy,
-    text: !state ? 'Vérification…' : state.error ? api.message(state.error) : state.connected ? lastSyncText(state.last_sync) : pitch,
+    text: !state ? 'Vérification…' : state.error ? api.message(state) : state.connected ? lastSyncText(state.last_sync) : pitch,
     connect: () => run(api.start),
     refresh: () => run(() => api.sync(true)),
     disconnect: () => run(api.disconnect),
@@ -124,7 +124,7 @@ function ServiceRow({ service: s }) {
         <span className="w-10 h-10 shrink-0 rounded-full bg-soft text-dark flex items-center justify-center"><s.Icon size={18} /></span>
         <div className="flex-1 min-w-0">
           <p className="text-[15px] font-semibold tracking-tight text-dark">{s.name}</p>
-          <p role={s.failed ? 'alert' : undefined} className={`text-[12px] ${s.failed ? 'text-[#FF5A5F]' : 'text-muted'}`}>{s.text}</p>
+          <p role={s.failed ? 'alert' : undefined} className={`text-[12px] break-words ${s.failed ? 'text-[#FF5A5F]' : 'text-muted'}`}>{s.text}</p>
         </div>
       </div>
       <div className="flex gap-2">

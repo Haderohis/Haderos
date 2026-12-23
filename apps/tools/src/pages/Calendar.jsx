@@ -8,6 +8,8 @@ import { useProfile } from '../hooks/useProfile'
 import { useTheme } from '../contexts/ThemeContext'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
+import { ShareButton, ShareSheet } from '../components/Share'
+import { useTabShares } from '../lib/shares'
 import { TextField, DateField, SubmitButton } from '../components/FormFields'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import { toDateStr } from '../lib/date'
@@ -35,9 +37,6 @@ function fmtDateRange(startDate, endDate) {
 function weekday(date) {
   return (date.getDay() + 6) % 7
 }
-
-const STATUS_LABEL = { pending: 'En attente', accepted: 'Accepté', declined: 'Refusé' }
-const STATUS_COLOR = { pending: 'text-warn', accepted: 'text-primary', declined: 'text-danger-strong' }
 
 // Décorations cottagecore pour les EventCards (4 variantes)
 const EVENT_DECOS = [
@@ -67,214 +66,9 @@ const EVENT_DECOS = [
   </>,
 ]
 
-// ── CalendarShareSheet ────────────────────────────────────────────────────────
-function CalendarShareSheet({ onClose, user }) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState([])
-  const [searching, setSearching] = useState(false)
-  const [added, setAdded] = useState([])
-  const [saving, setSaving] = useState(false)
-  const [ownerProfile, setOwnerProfile] = useState(null)
-  const [shares, setShares] = useState([])
-  const [loadingShares, setLoadingShares] = useState(true)
-
-  const displayName = (p) => p?.display_name || `${p?.first_name ?? ''} ${p?.last_name ?? ''}`.trim() || 'Utilisateur'
-
-  useEffect(() => {
-    if (!user) return
-    supabase.from('profiles').select('first_name, last_name, display_name').eq('id', user.id).single()
-      .then(({ data }) => setOwnerProfile(data))
-  }, [user])
-
-  const fetchShares = useCallback(async () => {
-    if (!user) return
-    setLoadingShares(true)
-    const { data } = await supabase
-      .from('calendar_shares')
-      .select('id, status, shared_with_id, owner_id')
-      .or(`owner_id.eq.${user.id},shared_with_id.eq.${user.id}`)
-    if (!data?.length) { setShares([]); setLoadingShares(false); return }
-    const otherIds = [...new Set(data.map(s => s.owner_id === user.id ? s.shared_with_id : s.owner_id))]
-    const { data: profiles } = await supabase.from('profiles').select('id, first_name, last_name, display_name').in('id', otherIds)
-    setShares(data.map(s => ({
-      ...s,
-      isMine: s.owner_id === user.id,
-      profile: profiles?.find(p => p.id === (s.owner_id === user.id ? s.shared_with_id : s.owner_id)),
-    })))
-    setLoadingShares(false)
-  }, [user])
-
-  useEffect(() => {
-    fetchShares()
-    if (!user) return
-    const channel = supabase
-      .channel(`cal_shares_sheet:${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_shares' }, fetchShares)
-      .subscribe()
-    return () => supabase.removeChannel(channel)
-  }, [user, fetchShares])
-
-  useEffect(() => {
-    if (!query.trim()) { setResults([]); return }
-    const timer = setTimeout(async () => {
-      setSearching(true)
-      const { data } = await supabase
-        .from('profiles')
-        .select('id, first_name, last_name, display_name')
-        .neq('id', user?.id)
-        .or(`display_name.ilike.%${query}%,first_name.ilike.%${query}%,last_name.ilike.%${query}%`)
-        .limit(5)
-      setResults(data ?? [])
-      setSearching(false)
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [query, user])
-
-  const toggle = (profile) => {
-    setAdded(prev =>
-      prev.find(p => p.id === profile.id)
-        ? prev.filter(p => p.id !== profile.id)
-        : [...prev, profile]
-    )
-  }
-
-  const handleDeleteShare = async (share) => {
-    const otherId = share.owner_id === user.id ? share.shared_with_id : share.owner_id
-    await Promise.all([
-      supabase.from('calendar_shares').delete().eq('owner_id', user.id).eq('shared_with_id', otherId),
-      supabase.from('calendar_shares').delete().eq('owner_id', otherId).eq('shared_with_id', user.id),
-    ])
-    setShares(prev => prev.filter(s => {
-      const sOther = s.owner_id === user.id ? s.shared_with_id : s.owner_id
-      return sOther !== otherId
-    }))
-  }
-
-  const handleConfirm = async () => {
-    if (!added.length) return
-    setSaving(true)
-    const ownerName = ownerProfile ? displayName(ownerProfile) : 'Un utilisateur'
-    for (const profile of added) {
-      const { data: share } = await supabase
-        .from('calendar_shares')
-        .upsert({ owner_id: user.id, shared_with_id: profile.id, status: 'pending' }, { onConflict: 'owner_id,shared_with_id' })
-        .select().single()
-      if (share) {
-        await supabase.from('notifications').insert({
-          user_id: profile.id,
-          type: 'calendar_share_request',
-          message: `${ownerName} souhaite partager son calendrier avec toi.`,
-          read: false,
-          data: { share_id: share.id, owner_id: user.id, recipient_name: displayName(profile) },
-        })
-        setShares(prev => [...prev.filter(s => !(s.isMine && s.shared_with_id === profile.id)), {
-          id: share.id, status: 'pending', owner_id: user.id, shared_with_id: profile.id,
-          isMine: true, profile,
-        }])
-      }
-    }
-    setAdded([])
-    setSaving(false)
-  }
-
-  const uniqueShares = shares.reduce((acc, s) => {
-    const otherId = s.owner_id === user.id ? s.shared_with_id : s.owner_id
-    if (!acc.find(a => (a.owner_id === user.id ? a.shared_with_id : a.owner_id) === otherId)) acc.push(s)
-    return acc
-  }, [])
-
-  return (
-    <BottomSheet onClose={onClose} innerClassName="overflow-visible overflow-y-auto">
-      <h2 className="text-[17px] tracking-tight font-semibold text-dark">Partager le calendrier</h2>
-
-      {loadingShares ? (
-        <p className="text-[13px] text-muted">Chargement...</p>
-      ) : uniqueShares.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <p className="text-[12px] font-medium text-muted">Partages en cours</p>
-          {uniqueShares.map(s => (
-            <div key={s.id} className="flex items-center justify-between bg-soft rounded-[12px] px-3 h-11">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-full bg-elevated flex items-center justify-center shrink-0">
-                  <span className="text-[11px] font-semibold text-primary">
-                    {((s.profile?.first_name?.[0] ?? '') + (s.profile?.last_name?.[0] ?? '')).toUpperCase() || '?'}
-                  </span>
-                </div>
-                <p className="text-[13px] font-medium text-dark">{displayName(s.profile)}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className={`text-[11px] font-medium ${STATUS_COLOR[s.status] ?? 'text-muted'}`}>
-                  {STATUS_LABEL[s.status] ?? s.status}
-                </span>
-                <button
-                  onClick={() => handleDeleteShare(s)}
-                  className="w-6 h-6 flex items-center justify-center rounded-full bg-elevated text-danger-strong"
-                >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                    <path d="M18 6L6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="flex flex-col gap-2">
-        <label className="text-[12px] font-medium text-muted">Inviter quelqu'un</label>
-        <div className="relative bg-soft rounded-[12px] min-h-12 px-3 py-2 flex flex-wrap gap-2 items-center">
-          {added.map(p => (
-            <span key={p.id} className="flex items-center gap-1 text-[12px] font-medium px-2 py-1 rounded-full shrink-0 bg-elevated text-primary">
-              {displayName(p)}
-              <button onPointerDown={e => { e.preventDefault(); toggle(p) }} className="leading-none min-w-0 min-h-0 w-4 h-4">&times;</button>
-            </span>
-          ))}
-          <input
-            type="text"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder={added.length === 0 ? 'Prénom, nom ou pseudo...' : ''}
-            className="bg-transparent text-[14px] text-dark outline-none placeholder:text-accent min-w-[80px] flex-1"
-          />
-          {searching && <span className="text-[11px] text-accent shrink-0">Recherche...</span>}
-          {!searching && results.length > 0 && (
-            <ul className="absolute left-0 right-0 bottom-full mb-1 bg-elevated rounded-[10px] shadow-lg z-10 overflow-hidden border border-soft">
-              {results.map(p => (
-                <li key={p.id}>
-                  <button
-                    onPointerDown={e => { e.preventDefault(); toggle(p); setQuery('') }}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-soft"
-                  >
-                    <div className="w-8 h-8 rounded-full bg-soft flex items-center justify-center shrink-0">
-                      <span className="text-[12px] font-semibold text-primary">
-                        {((p.first_name?.[0] ?? '') + (p.last_name?.[0] ?? '')).toUpperCase() || '?'}
-                      </span>
-                    </div>
-                    <p className="flex-1 text-[13px] font-medium text-dark">{displayName(p)}</p>
-                    {added.find(a => a.id === p.id) && (
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="rgb(var(--color-primary))">
-                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
-                      </svg>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-
-      {added.length > 0 && (
-        <button
-          onClick={handleConfirm}
-          disabled={saving}
-          className="h-12 w-full bg-primary text-on-primary font-semibold text-[15px] rounded-full disabled:opacity-60"
-        >
-          {saving ? 'Envoi...' : `Envoyer ${added.length} invitation${added.length > 1 ? 's' : ''}`}
-        </button>
-      )}
-    </BottomSheet>
-  )
+function CalendarShareSheet({ user, onChange, onClose }) {
+  const shares = useTabShares('calendar_shares', user, onChange)
+  return <ShareSheet title="Partager l’agenda" onClose={onClose} userId={user?.id} addLabel="Inviter" {...shares} />
 }
 
 // ── Page principale ────────────────────────────────────────────────────────────
@@ -934,17 +728,6 @@ export default function Calendar() {
     })
   }, [partnerUserId, myName])
 
-  const shareChip = (
-    <button
-      onClick={() => setShowShare(true)} aria-label="Partager le calendrier" style={{ minWidth: 0, minHeight: 0 }}
-      className="w-9 h-9 rounded-full bg-surface border border-line-strong flex items-center justify-center"
-    >
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="rgb(var(--color-dark))">
-        <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
-      </svg>
-    </button>
-  )
-
   const selectedDayLabel = selectedDay
     ? new Date(selectedDay + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
     : null
@@ -955,7 +738,7 @@ export default function Calendar() {
       <div className="absolute -top-10 -left-10 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-20 blur-3xl blob pointer-events-none" />
       <div className="absolute top-40 -right-16 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-15 blur-3xl blob pointer-events-none" />
 
-      <AppHeader title="Agenda" right={shareChip} />
+      <AppHeader title="Agenda" right={<ShareButton label="Partager l’agenda" shared={hasPartner} onClick={() => setShowShare(true)} />} />
       <AgendaSwitch current="/calendar" />
 
       {showMonthPicker && (
@@ -1269,7 +1052,8 @@ export default function Calendar() {
       </div>
 
       {momentView?.mode === 'detail' && (
-        <MomentDetail m={momentView.moment} mine={momentView.moment.user_id === user?.id} profiles={tlProfiles}
+        <MomentDetail m={momentView.moment} mine={momentView.moment.user_id === user?.id} me={profile} profiles={tlProfiles}
+          onShared={shared_with => { setMomentView(v => v && { ...v, moment: { ...v.moment, shared_with } }); fetchTimeline() }}
           onClose={() => setMomentView(null)} onEdit={() => setMomentView({ mode: 'edit', moment: momentView.moment })} />
       )}
       {momentView?.mode === 'edit' && (
@@ -1433,7 +1217,7 @@ export default function Calendar() {
 
       {/* BottomSheet : Partage */}
       {showShare && (
-        <CalendarShareSheet onClose={() => setShowShare(false)} user={user} />
+        <CalendarShareSheet user={user} onClose={() => setShowShare(false)} onChange={() => { fetchPartners(); fetchEvents() }} />
       )}
     </div>
   )

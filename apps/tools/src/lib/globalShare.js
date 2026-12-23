@@ -12,10 +12,15 @@ export const personInitials = (p) =>
 
 export const PROFILE_COLS = 'id, first_name, last_name, display_name'
 
-const loadProfiles = async (ids) => {
+// Personnes déjà vues : leur nom s'affiche tout de suite quand on vient de les choisir
+const seen = new Map()
+const remember = (people) => { for (const p of people ?? []) seen.set(p.id, p); return people ?? [] }
+export const knownPerson = (id) => seen.get(id)
+
+export const loadProfiles = async (ids) => {
   if (!ids.length) return []
   const { data } = await supabase.from('profiles').select(PROFILE_COLS).in('id', ids)
-  return data ?? []
+  return remember(data)
 }
 
 /** Mes partages globaux : { shares: [{ id, status, incoming, person }], missing } (missing = SQL pas encore lancé). */
@@ -39,15 +44,6 @@ export async function fetchGlobalShares(userId) {
   }
 }
 
-/** Personnes avec qui l'agenda ou la collection sont déjà partagés (à proposer en premier). */
-export async function fetchTabPartners(userId) {
-  const rows = await Promise.all(['calendar_shares', 'collection_shares'].map(t =>
-    supabase.from(t).select('owner_id, shared_with_id')
-      .or(`owner_id.eq.${userId},shared_with_id.eq.${userId}`).eq('status', 'accepted')))
-  const ids = rows.flatMap(r => r.data ?? []).map(s => (s.owner_id === userId ? s.shared_with_id : s.owner_id))
-  return loadProfiles([...new Set(ids)])
-}
-
 export async function searchPeople(userId, term) {
   const safe = term.trim().replace(/[%,()"\\]/g, '')
   if (!safe) return []
@@ -55,7 +51,7 @@ export async function searchPeople(userId, term) {
     .neq('id', userId)
     .or(`display_name.ilike.%${safe}%,first_name.ilike.%${safe}%,last_name.ilike.%${safe}%`)
     .limit(5)
-  return data ?? []
+  return remember(data)
 }
 
 export const notify = (userId, type, message, data) =>

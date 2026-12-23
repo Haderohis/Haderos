@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
+import { ShareButton, ShareSheet } from '../components/Share'
+import { useItemShares } from '../lib/shares'
 import EmptyState from '../components/EmptyState'
 import Globe from '../components/Globe'
 import { TextField, FieldLabel } from '../components/FormFields'
@@ -25,6 +27,11 @@ import { STATUS, tripStatus, tripDays, itemsOfDay, fmtRange, fmtDayLong, flag, c
 
 const MONTHS_SHORT = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc']
 
+function TripShareSheet({ trip, me, onShared, onClose }) {
+  const share = useItemShares('trips', trip, me, onShared)
+  return <ShareSheet title="Partager ce voyage" userId={trip.user_id} {...share} onClose={onClose} />
+}
+
 export default function Trip() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -36,6 +43,7 @@ export default function Trip() {
   const [state, setState] = useState('loading') // loading | ok | missing | notfound
   const [day, setDay] = useState(null)
   const [editTrip, setEditTrip] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [itemSheet, setItemSheet] = useState(null) // { kind, item? }
   const [viewer, setViewer] = useState(null)
   const [flightsOpen, setFlightsOpen] = useState(false)
@@ -87,7 +95,8 @@ export default function Trip() {
     el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }, [day])
 
-  const header = <AppHeader title="Voyage" />
+  const header = <AppHeader title="Voyage" right={state === 'ok' && trip.user_id === user.id
+    ? <ShareButton label="Partager ce voyage" shared={trip.shared_with?.length > 0} onClick={() => setSharing(true)} /> : null} />
 
   if (state !== 'ok') {
     return (
@@ -243,8 +252,10 @@ export default function Trip() {
         </div>
       </nav>
 
+      {sharing && <TripShareSheet trip={trip} me={me} onClose={() => setSharing(false)}
+        onShared={shared_with => { setTrip(t => ({ ...t, shared_with })); load() }} />}
       {editTrip && (
-        <TripSheet user={user} me={me} trip={trip} profiles={profiles} onClose={() => setEditTrip(false)}
+        <TripSheet user={user} me={me} trip={trip} onClose={() => setEditTrip(false)}
           onSaved={() => { setEditTrip(false); load() }} onDeleted={() => navigate('/travel', { replace: true })} />
       )}
       {itemSheet && (

@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useCallback, useRef, Fragment } from 'rea
 import { createPortal } from 'react-dom'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
+import { ShareButton, ShareIcon, ShareRow, ShareSheet } from '../components/Share'
+import { notifyItemShared, useItemShares } from '../lib/shares'
 import EmptyState from '../components/EmptyState'
 import AnimatedNumber from '../components/AnimatedNumber'
 import { TextField, DateField, FieldLabel } from '../components/FormFields'
@@ -79,7 +81,6 @@ const Pin = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 2
 const Bubble = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z" /></svg>
 const Photo = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><rect x="3" y="4.5" width="18" height="15" rx="2.5" /><path d="M3 15.5l5-4.5 4 3.5 3-2.5 6 5" /><circle cx="15.5" cy="9" r="1.5" /></svg>
 const Trophy = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M9.5 17h5" /></svg>
-const People = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5" /><path d="M16 4.8a3.2 3.2 0 0 1 0 6.4M18.5 14.8c1.4.8 2.3 2.6 2.5 5.2" /></svg>
 
 // ─── Page ───────────────────────────────────────────────────────────────────
 
@@ -265,7 +266,8 @@ export default function Timeline() {
       )}
 
       {sheet?.mode === 'detail' && (
-        <MomentDetail m={sheet.moment} mine={sheet.moment.user_id === user.id} profiles={profiles}
+        <MomentDetail m={sheet.moment} mine={sheet.moment.user_id === user.id} me={me} profiles={profiles}
+          onShared={shared_with => { setSheet(s => s && { ...s, moment: { ...s.moment, shared_with } }); load() }}
           onClose={() => setSheet(null)} onEdit={() => setSheet({ mode: 'edit', moment: sheet.moment })} />
       )}
       {sheet?.mode === 'edit' && (
@@ -417,7 +419,7 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
             {m.platform && <Chip>{m.platform}</Chip>}
             {m.location && <Chip><span className="text-muted"><Pin /></span>{m.location}</Chip>}
             {m.photo && <Chip><span className="text-muted"><Photo /></span>Photo</Chip>}
-            {others.length > 0 && <Chip><span className="text-muted"><People /></span>{mine ? 'avec ' : 'par '}{others.map(firstName).join(', ')}</Chip>}
+            {others.length > 0 && <Chip><span className="text-muted"><ShareIcon size={13} /></span>{mine ? 'avec ' : 'par '}{others.map(firstName).join(', ')}</Chip>}
           </div>
         </button>
       </div>
@@ -431,7 +433,7 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
 // onDelete (optionnel) : bouton Supprimer, avec une 2e touche pour confirmer ; deleteNote = précision affichée à ce moment-là ;
 // deleteLabels = { idle, confirm, busy } pour renommer le bouton (ex. retirer un partage)
 // onPrev / onNext (optionnels) : swipe gauche/droite (et flèches du clavier) pour changer de photo ; preload = liens des voisines
-export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLabels, onShare, shareLabel, onPrev, onNext, preload }) {
+export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLabels, onShare, shared, onPrev, onNext, preload }) {
   const [confirmDel, setConfirmDel] = useState(false)
   const [deleting, setDeleting] = useState(false)
   // Swipe : la photo suit le doigt, puis glisse hors de l'écran et la suivante arrive du côté opposé
@@ -492,6 +494,7 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLa
   }
   useEffect(() => {
     const onKey = (e) => {
+      if (e.target.closest?.('input, textarea')) return // recherche dans la fenêtre de partage, posée sur la photo
       if (e.key === 'Escape') onClose()
       else if (e.key === 'ArrowRight') go(1)
       else if (e.key === 'ArrowLeft') go(-1)
@@ -508,22 +511,19 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLa
         <button onClick={onClose} style={NOMIN} className="w-11 h-11 rounded-full bg-white/10 backdrop-blur flex items-center justify-center" aria-label="Fermer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
         </button>
-        <button onClick={e => { e.stopPropagation(); download() }} style={NOMIN} className="h-11 px-4 rounded-full bg-white text-black text-[14px] font-semibold flex items-center gap-2">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
-          Télécharger
-        </button>
+        <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
+          {onShare && <ShareButton onPhoto label="Partager la photo" shared={shared} onClick={onShare} />}
+          <button onClick={download} style={NOMIN} className="h-11 px-4 rounded-full bg-white text-black text-[14px] font-semibold flex items-center gap-2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+            Télécharger
+          </button>
+        </div>
       </div>
-      {(onDelete || onShare) && (
+      {onDelete && (
         <div className="absolute bottom-0 inset-x-0 flex flex-col items-center gap-2 p-4" style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }} onClick={e => e.stopPropagation()}>
           {confirmDel && deleteNote && <p className="text-[12px] text-white/80 text-center max-w-[320px]">{deleteNote}</p>}
           <div className="flex items-center gap-2">
-          {onShare && !confirmDel && (
-            <button onClick={onShare} className="h-11 px-5 rounded-full backdrop-blur text-white text-[14px] font-semibold flex items-center gap-2" style={{ ...NOMIN, background: 'rgba(255,255,255,0.12)' }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.8M18 14.5a5 5 0 0 1 3 4.5" /></svg>
-              {shareLabel || 'Partager'}
-            </button>
-          )}
-          {onDelete && <button disabled={deleting}
+          <button disabled={deleting}
             onClick={async () => {
               if (!confirmDel) { setConfirmDel(true); return }
               setDeleting(true)
@@ -533,7 +533,7 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLa
             style={{ ...NOMIN, background: confirmDel ? teinte('#FF6B5E') : 'rgba(255,255,255,0.12)' }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
             {deleting ? (deleteLabels?.busy ?? 'Suppression…') : confirmDel ? (deleteLabels?.confirm ?? 'Confirmer la suppression') : (deleteLabels?.idle ?? 'Supprimer')}
-          </button>}
+          </button>
           </div>
         </div>
       )}
@@ -542,9 +542,12 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLa
   )
 }
 
-export function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
+// onShared(ids) : partage changé ici, à recharger par l'écran
+export function MomentDetail({ m, mine, me, profiles, onClose, onEdit, onShared }) {
   const k = KIND[m.kind] ?? KIND.activite
-  const others = mine ? (m.shared_with ?? []).map(id => profiles[id]).filter(Boolean) : []
+  const share = useItemShares('timeline_moments', m, me, onShared)
+  const [sharing, setSharing] = useState(false)
+  const others = mine ? (m.shared_with ?? []).map(id => profiles[id] ?? share.shares?.find(s => s.id === id)?.person).filter(p => p?.first_name || p?.display_name) : []
   const owner = profiles[m.user_id]
   const [viewer, setViewer] = useState(false)
   return (
@@ -555,9 +558,12 @@ export function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
           <p className="text-[22px] font-semibold tracking-tight text-dark leading-tight mt-1">{m.title}</p>
           {!mine && <p className="text-[12px] text-muted mt-0.5">Partagé par {displayName(owner)}</p>}
         </div>
-        <button onClick={onClose} className="w-9 h-9 rounded-full bg-soft flex items-center justify-center text-muted shrink-0" style={NOMIN} aria-label="Fermer">
-          <svg width="16" height="16" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.2}><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {mine && <ShareButton label="Partager ce moment" shared={m.shared_with?.length > 0} onClick={() => setSharing(true)} />}
+          <button onClick={onClose} className="w-9 h-9 rounded-full bg-soft flex items-center justify-center text-muted shrink-0" style={NOMIN} aria-label="Fermer">
+            <svg width="16" height="16" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.2}><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
       </div>
 
       {m.photo && (
@@ -569,6 +575,7 @@ export function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
         </button>
       )}
       {viewer && m.photo && <PhotoViewer src={m.photo} name={`${m.title}-${m.moment_date}`} onClose={() => setViewer(false)} />}
+      {sharing && <ShareSheet title="Partager ce moment" userId={m.user_id} {...share} onClose={() => setSharing(false)} />}
 
       {m.rating != null && m.kind !== 'activite' && (
         <div className="flex items-center gap-3">
@@ -585,7 +592,7 @@ export function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
           {isPlatinum(m) && <Chip style={{ color: teinte('#9FD8F0'), borderColor: teinte('#9FD8F055'), background: teinte('#9FD8F014') }}><Trophy />Platine</Chip>}
           {m.platform && <Chip>{m.platform}</Chip>}
           {m.location && <Chip><span className="text-muted"><Pin /></span>{m.location}</Chip>}
-          {others.length > 0 && <Chip><span className="text-muted"><People /></span>avec {others.map(firstName).join(', ')}</Chip>}
+          {others.length > 0 && <Chip><span className="text-muted"><ShareIcon size={13} /></span>avec {others.map(firstName).join(', ')}</Chip>}
         </div>
       )}
 
@@ -621,7 +628,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
   const [loved, setLoved] = useState(moment?.loved ?? false)
   const [photo, setPhoto] = useState(moment?.photo ?? null)
   const [photoBusy, setPhotoBusy] = useState(false)
-  const [shared, setShared] = useState(() => (moment?.shared_with ?? []).map(id => profiles[id] ?? { id }))
+  const [shared, setShared] = useState([]) // à la création ; ensuite, icône Partager du moment
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
@@ -644,28 +651,20 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
     const row = {
       kind, title: title.trim(), moment_date: date, rating: kind === 'activite' ? null : rating, // pas de note pour une activité
       detail: kind === 'jeu' && platinum ? 'Platine' : kind === 'activite' ? theme : null, platform: lockPlatform ? 'PlayStation' : platform.trim() || null, location: location.trim() || null,
-      comment: comment.trim() || null, loved, shared_with: shared.map(p => p.id), updated_at: new Date().toISOString(),
+      comment: comment.trim() || null, loved, updated_at: new Date().toISOString(),
     }
     // Photo seulement pour une activité ; la colonne n'est envoyée que si besoin (migration timeline_photo.sql)
     const keepPhoto = kind === 'activite' ? photo : null
     if (keepPhoto || moment?.photo) row.photo = keepPhoto
     const { error: err } = editing
       ? await supabase.from('timeline_moments').update(row).eq('id', moment.id)
-      : await supabase.from('timeline_moments').insert({ ...row, user_id: user.id })
+      : await supabase.from('timeline_moments').insert({ ...row, shared_with: shared.map(p => p.id), user_id: user.id })
     if (err) {
       setSaving(false)
       setError(/photo/.test(err.message ?? '') ? 'La colonne photo n’existe pas encore : lance supabase/timeline_photo.sql dans Supabase.' : 'Enregistrement impossible : ' + err.message)
       return
     }
-    // Notifie les personnes nouvellement ajoutées
-    const before = new Set(moment?.shared_with ?? [])
-    const added = shared.filter(p => !before.has(p.id))
-    if (added.length) {
-      await supabase.from('notifications').insert(added.map(p => ({
-        user_id: p.id, type: 'timeline_shared', read: false,
-        message: `${me ? displayName(me) : 'Quelqu’un'} a partagé un moment avec toi : ${title.trim()}`,
-      })))
-    }
+    if (!editing) await notifyItemShared('timeline_moments', shared, me, title.trim())
     onSaved()
   }
 
@@ -763,7 +762,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
         <Heart size={16} filled={loved} />{loved ? 'Coup de cœur' : 'Marquer comme coup de cœur'}
       </button>
 
-      <SharePicker user={user} shared={shared} onChange={setShared} />
+      {!editing && <ShareRow title="Partager ce moment" userId={user.id} people={shared} onChange={setShared} />}
 
       {error && <p className="text-[13px]" style={{ color: CORAL }}>{error}</p>}
 
@@ -792,59 +791,6 @@ function SheetTitle({ title, subtitle, onClose }) {
       <button onClick={onClose} className="w-9 h-9 rounded-full bg-soft flex items-center justify-center text-muted shrink-0" style={NOMIN} aria-label="Fermer">
         <svg width="16" height="16" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.2}><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
-    </div>
-  )
-}
-
-// Partage avec d'autres utilisateurs (recherche par nom dans profiles)
-export function SharePicker({ user, shared, onChange }) {
-  const [q, setQ] = useState('')
-  const [results, setResults] = useState([])
-  useEffect(() => {
-    const term = q.trim()
-    if (!term) { setResults([]); return }
-    const t = setTimeout(async () => {
-      const safe = term.replace(/[%,()]/g, '')
-      const { data } = await supabase.from('profiles').select('id, first_name, last_name, display_name')
-        .neq('id', user.id)
-        .or(`display_name.ilike.%${safe}%,first_name.ilike.%${safe}%,last_name.ilike.%${safe}%`)
-        .limit(5)
-      setResults((data ?? []).filter(p => !shared.some(s => s.id === p.id)))
-    }, 300)
-    return () => clearTimeout(t)
-  }, [q, user, shared])
-
-  return (
-    <div className="flex flex-col gap-2">
-      <FieldLabel>Partager avec</FieldLabel>
-      {shared.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {shared.map(p => (
-            <span key={p.id} className="h-8 pl-3 pr-1.5 rounded-full bg-soft border border-line text-[12px] font-medium text-dark flex items-center gap-1.5">
-              {p.first_name || p.display_name ? displayName(p) : 'Utilisateur'}
-              <button onClick={() => onChange(shared.filter(s => s.id !== p.id))} style={NOMIN} className="w-5 h-5 rounded-full bg-elevated flex items-center justify-center text-muted" aria-label="Retirer">
-                <svg width="10" height="10" viewBox="0 0 24 24" {...STROKE} strokeWidth={3}><path d="M6 6l12 12M18 6L6 18" /></svg>
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="bg-soft rounded-[12px] h-12 flex items-center gap-2 px-4">
-        <span className="text-muted"><People size={16} /></span>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher une personne"
-          className="flex-1 min-w-0 bg-transparent text-[14px] text-dark outline-none placeholder:text-accent" />
-      </div>
-      {results.length > 0 && (
-        <div className="rounded-[16px] border border-line overflow-hidden">
-          {results.map(p => (
-            <button key={p.id} onClick={() => { onChange([...shared, p]); setQ('') }}
-              className="w-full h-12 px-4 flex items-center justify-between text-left border-b border-line last:border-0 bg-surface">
-              <span className="text-[14px] text-dark">{displayName(p)}</span>
-              <span className="text-[12px] font-semibold text-accent">Ajouter</span>
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

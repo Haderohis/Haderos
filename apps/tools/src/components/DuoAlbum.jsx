@@ -5,13 +5,15 @@ import { useTheme } from '../contexts/ThemeContext'
 import { useBackClose } from '../hooks/useBackClose'
 import { useProfile } from '../hooks/useProfile'
 import { Img, autoSharePhotos, isServerPhoto } from '../lib/photos'
-import { notify, personFirstName, personInitials, personName, searchPeople } from '../lib/globalShare'
+import { notify, personFirstName, personInitials, personName } from '../lib/globalShare'
 import {
-  DUO_NAME_MAX, addDuoGame, deleteDuoGame, duoError, fetchDuoGames, fetchDuoPeople, fetchSuggestedPartners,
+  DUO_NAME_MAX, addDuoGame, deleteDuoGame, duoError, fetchDuoGames, fetchDuoPeople,
   notifyPartner, removeDuoPhoto, renameDuoGame, setDuoPhoto,
 } from '../lib/duo'
+import { useSharePeople } from '../lib/shares'
 import AnimatedNumber from './AnimatedNumber'
 import BottomSheet from './BottomSheet'
+import { ShareSheet } from './Share'
 import EmptyState from './EmptyState'
 import HoloStamp, { useHoloShift } from './HoloStamp'
 import { ICON_SCALE } from './GameLogo'
@@ -104,7 +106,7 @@ const Progress = ({ done, total }) => (
   </div>
 )
 
-// ─── Choix de l'autre personne ───────────────────────────────────────────────
+// ─── L'autre personne ───────────────────────────────────────────────
 
 const Avatar = ({ person, size = 36 }) => (
   <span className="shrink-0 rounded-full bg-elevated border border-line-strong flex items-center justify-center font-semibold text-dark" style={{ width: size, height: size, fontSize: size * 0.34 }}>
@@ -112,48 +114,33 @@ const Avatar = ({ person, size = 36 }) => (
   </span>
 )
 
-export function PartnerPicker({ user, value, onChange }) {
-  const [q, setQ] = useState('')
-  const [suggested, setSuggested] = useState([])
-  const [found, setFound] = useState(null) // null = pas de recherche en cours
-  useEffect(() => {
-    let on = true
-    fetchSuggestedPartners(user.id).then(p => on && setSuggested(p)).catch(() => {})
-    return () => { on = false }
-  }, [user.id])
-  useEffect(() => {
-    if (!q.trim()) { setFound(null); return }
-    let on = true
-    const t = setTimeout(() => searchPeople(user.id, q).then(p => on && setFound(p)), 300)
-    return () => { on = false; clearTimeout(t) }
-  }, [q, user.id])
-
-  if (value) return (
-    <div className="h-14 rounded-[14px] bg-soft border border-line px-3 flex items-center gap-3">
-      <Avatar person={value} />
-      <p className="flex-1 min-w-0 truncate text-[15px] font-semibold text-dark">{personName(value)}</p>
-      <button type="button" onClick={() => onChange(null)} className="px-2 text-[12px] font-medium text-muted underline underline-offset-2">Changer</button>
-    </div>
-  )
-  const list = found ?? suggested
+// Même fenêtre de partage que partout, à une seule personne. Règles inchangées : le créateur choisit la personne,
+// elle seule peut arrêter (quitter l'album) ; le créateur, lui, peut supprimer l'objectif.
+export function DuoShareSheet({ goal, user, onClose, onGoalChange, onLeft }) {
+  const me = useProfile(user)
+  const owner = goal.user_id === user.id
+  const other = owner ? goal.partner_id : goal.user_id
+  const shares = useSharePeople(other ? [other] : [])
   return (
-    <div className="flex flex-col gap-2">
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Chercher une personne" aria-label="Chercher une personne" className={INPUT} />
-      {list.map(p => (
-        <button key={p.id} type="button" onClick={() => { onChange(p); setQ('') }} className="h-14 rounded-[14px] border border-line px-3 flex items-center gap-3 text-left">
-          <Avatar person={p} />
-          <span className="flex-1 min-w-0 truncate text-[15px] text-dark">{personName(p)}</span>
-          <span className="text-[12px] font-semibold text-muted">Choisir</span>
-        </button>
-      ))}
-      {found?.length === 0 && <p className="text-[12px] text-muted px-1">Personne à ce nom. L’autre doit avoir un compte Haderos.</p>}
-    </div>
+    <ShareSheet title={`Partager ${goal.title}`} onClose={onClose} userId={user.id} shares={shares} max={1} canStop={!owner}
+      stopNote="Tu ne verras plus cet objectif. Les photos que tu as ajoutées restent dans l’album."
+      onAdd={async person => {
+        const { error } = await supabase.from('goals').update({ partner_id: person.id }).eq('id', goal.id)
+        if (error) return duoError(error)
+        await notifyPartner(person.id, personName(me), goal.title)
+        await onGoalChange()
+      }}
+      onStop={async () => {
+        const { error } = await supabase.rpc('leave_duo_goal', { p_goal: goal.id })
+        if (error) return duoError(error)
+        onLeft()
+      }} />
   )
 }
 
 // ─── Écran de l'objectif ─────────────────────────────────────────────────────
 
-export default function DuoAlbum({ goal, user, onGoalChange, onDeleted }) {
+export default function DuoAlbum({ goal, user, onGoalChange, onShare, onDeleted }) {
   const { dark: kaizen } = useTheme()
   const me = useProfile(user)
   const [games, setGames] = useState(null)
@@ -236,7 +223,7 @@ export default function DuoAlbum({ goal, user, onGoalChange, onDeleted }) {
               <p className="text-[13px] text-dark truncate">Toi et {personFirstName(people[partnerId])}</p>
             </div>
           ) : (
-            <button onClick={() => setSheet('settings')} className="h-10 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark">Choisir avec qui partager</button>
+            <button onClick={onShare} className="h-10 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark">Choisir avec qui partager</button>
           )}
         </div>
       </section>
@@ -263,7 +250,7 @@ export default function DuoAlbum({ goal, user, onGoalChange, onDeleted }) {
 
       {sheet === 'add' && <AddGameSheet games={games ?? []} onClose={() => setSheet(null)} onAdd={create} />}
       {sheet === 'settings' && (
-        <DuoSettings goal={goal} user={user} me={me} games={games ?? []} partner={people[partnerId]} onClose={() => setSheet(null)}
+        <DuoSettings goal={goal} user={user} games={games ?? []} onClose={() => setSheet(null)}
           onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
       )}
       {open && (
@@ -472,10 +459,9 @@ function GameView({ game, person, mine, onClose, onPhoto, onRename, onRemovePhot
   )
 }
 
-function DuoSettings({ goal, user, me, games, partner, onClose, onSaved, onDeleted }) {
+function DuoSettings({ goal, user, games, onClose, onSaved, onDeleted }) {
   const owner = goal.user_id === user.id
   const [title, setTitle] = useState(goal.title)
-  const [chosen, setChosen] = useState(null)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -489,10 +475,7 @@ function DuoSettings({ goal, user, me, games, partner, onClose, onSaved, onDelet
   }
   const save = () => {
     const name = title.trim() || goal.title
-    run(supabase.from('goals').update({ title: name, ...(chosen ? { partner_id: chosen.id } : {}) }).eq('id', goal.id), async () => {
-      if (chosen) await notifyPartner(chosen.id, personName(me), name)
-      onSaved()
-    })
+    run(supabase.from('goals').update({ title: name }).eq('id', goal.id), onSaved)
   }
   const leave = () => run(
     owner ? supabase.from('goals').delete().eq('id', goal.id) : supabase.rpc('leave_duo_goal', { p_goal: goal.id }),
@@ -504,19 +487,12 @@ function DuoSettings({ goal, user, me, games, partner, onClose, onSaved, onDelet
         <DuoIcon size={40} />
         <p className="text-[20px] font-semibold tracking-tight text-dark">Réglages</p>
       </div>
-      {partner && <p className="text-[13px] text-muted">Partagé avec {personName(partner)}.</p>}
       {owner && (
         <>
           <label className="flex flex-col gap-1.5">
             <span className="text-[12px] font-medium text-muted">Nom de l’objectif</span>
             <input value={title} onChange={e => setTitle(e.target.value)} className={INPUT} />
           </label>
-          {!goal.partner_id && (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[12px] font-medium text-muted">Partager avec</span>
-              <PartnerPicker user={user} value={chosen} onChange={setChosen} />
-            </div>
-          )}
           <button disabled={busy} onClick={save} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">Enregistrer</button>
         </>
       )}

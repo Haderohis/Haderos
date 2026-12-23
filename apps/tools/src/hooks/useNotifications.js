@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { useRemembered } from '../lib/remember'
 import { acceptGlobal, stopGlobal } from '../lib/globalShare'
+import { acceptTabShare } from '../lib/shares'
 
 // Une seule écoute en direct pour toute l'app : chaque page a son en-tête, et la connexion était coupée
 // puis rouverte à chaque changement d'onglet. Fermée 5 s après le dernier en-tête (déconnexion).
@@ -73,36 +74,15 @@ export function useNotifications(userId) {
       return
     }
 
-    const isCalendar = notification.type === 'calendar_share_request'
-    const table = isCalendar ? 'calendar_shares' : 'collection_shares'
+    const table = notification.type === 'calendar_share_request' ? 'calendar_shares' : 'collection_shares'
 
     // Récupère l'utilisateur courant directement pour éviter les stale closures
     const { data: { user } } = await supabase.auth.getUser()
     const currentUserId = user?.id
     if (!currentUserId) return
 
-    await Promise.all([
-      supabase.from(table).update({ status: 'accepted' }).eq('id', shareId),
-      ownerId ? supabase.from(table).upsert(
-        { owner_id: currentUserId, shared_with_id: ownerId, status: 'accepted' },
-        { onConflict: 'owner_id,shared_with_id' }
-      ) : Promise.resolve(),
-    ])
-
+    await acceptTabShare(table, { shareId, ownerId, userId: currentUserId, myName: notification.data?.recipient_name ?? 'Un utilisateur' })
     await supabase.from('notifications').update({ read: true }).eq('id', notification.id)
-
-    if (ownerId) {
-      const recipientName = notification.data?.recipient_name ?? 'Un utilisateur'
-      const message = isCalendar
-        ? `${recipientName} a accepté de partager son calendrier avec toi.`
-        : `${recipientName} a accepté de partager sa collection avec toi.`
-      await supabase.from('notifications').insert({
-        user_id: ownerId,
-        type: isCalendar ? 'calendar_share_accepted' : 'collection_share_accepted',
-        message,
-        read: false,
-      })
-    }
 
     setNotifications(prev => prev.filter(n => n.id !== notification.id))
   }, [])

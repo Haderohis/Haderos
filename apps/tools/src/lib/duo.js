@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { deletePhotos, storePhoto } from './photos'
-import { PROFILE_COLS, fetchGlobalShares, fetchTabPartners, notify } from './globalShare'
+import { PROFILE_COLS, notify } from './globalShare'
 
 // Objectif à deux : des jeux, et une photo des deux personnes dans chaque jeu.
 // Tables, droits et tampon (qui a ajouté la photo) : supabase/duo_goal.sql
@@ -27,13 +27,6 @@ export async function fetchDuoPeople(goal) {
   const ids = [goal.user_id, goal.partner_id].filter(Boolean)
   const { data } = await supabase.from('profiles').select(PROFILE_COLS).in('id', ids)
   return Object.fromEntries((data ?? []).map(p => [p.id, p]))
-}
-
-/** Personnes proposées d'office : celles avec qui on partage déjà quelque chose. */
-export async function fetchSuggestedPartners(userId) {
-  const [{ shares }, tabs] = await Promise.all([fetchGlobalShares(userId), fetchTabPartners(userId)])
-  const all = [...shares.filter(s => s.status === 'accepted').map(s => s.person), ...tabs]
-  return [...new Map(all.map(p => [p.id, p])).values()]
 }
 
 export const duoError = (error) =>

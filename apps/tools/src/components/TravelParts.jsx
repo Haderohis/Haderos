@@ -4,7 +4,8 @@ import BottomSheet from './BottomSheet'
 import { TextField, DateField, FieldLabel } from './FormFields'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
-import { SharePicker } from '../pages/Timeline'
+import { ShareIcon, ShareRow } from './Share'
+import { notifyItemShared } from '../lib/shares'
 import { Img, storePhoto } from '../lib/photos'
 import { STATUS, tripStatus, flag, countryName, searchCountries, fmtRange, daysBetween, splitDates } from '../lib/travel'
 import { teinte } from '../lib/palette'
@@ -42,7 +43,7 @@ export function Icon({ name, size = 16 }) {
     case 'download': return <svg {...p} strokeWidth={2.4}><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
     case 'route': return <svg {...p}><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="6" r="2.5" /><path d="M8.5 18H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5" /></svg>
     case 'photo': return <svg {...p}><rect x="3" y="4.5" width="18" height="15" rx="2.5" /><path d="M3 15.5l5-4.5 4 3.5 3-2.5 6 5" /><circle cx="15.5" cy="9" r="1.5" /></svg>
-    case 'people': return <svg {...p}><circle cx="9" cy="8" r="3.2" /><path d="M3 20c.6-3.4 3-5.5 6-5.5s5.4 2.1 6 5.5" /><path d="M16 4.8a3.2 3.2 0 0 1 0 6.4M18.5 14.8c1.4.8 2.3 2.6 2.5 5.2" /></svg>
+    case 'people': return <ShareIcon size={size} />
     case 'close': return <svg {...p} strokeWidth={2.4}><path d="M6 6l12 12M18 6L6 18" /></svg>
     case 'plus': return <svg {...p} strokeWidth={2.4}><path d="M12 5v14M5 12h14" /></svg>
     case 'back': return <svg {...p} strokeWidth={2.2}><path d="M15 18l-6-6 6-6" /></svg>
@@ -200,7 +201,7 @@ export function PhotoInput({ label = 'Ajouter une photo', multiple = false, onAd
   )
 }
 
-export function TripSheet({ user, me, trip, profiles = {}, onClose, onSaved, onDeleted }) {
+export function TripSheet({ user, me, trip, onClose, onSaved, onDeleted }) {
   const navigate = useNavigate()
   const editing = !!trip?.id
   const today = toDateStr(new Date())
@@ -214,7 +215,7 @@ export function TripSheet({ user, me, trip, profiles = {}, onClose, onSaved, onD
   // Chaque pays a ses dates (proposées en répartissant le voyage, à ajuster)
   const dates = multi ? splitDates(countries, start, end, countryDates) : {}
   const setCountryDate = (c, key, v) => setCountryDates({ ...dates, [c]: { ...dates[c], [key]: v } })
-  const [shared, setShared] = useState(() => (trip?.shared_with ?? []).map(id => profiles[id] ?? { id }))
+  const [shared, setShared] = useState([]) // à la création ; ensuite, icône Partager du voyage
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [confirmDel, setConfirmDel] = useState(false)
@@ -230,26 +231,19 @@ export function TripSheet({ user, me, trip, profiles = {}, onClose, onSaved, onD
     const row = {
       title: title.trim() || countries.map(countryName).join(' · '),
       countries, start_date: start, end_date: end, cover,
-      shared_with: shared.map(p => p.id), updated_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
     }
     // Colonne ajoutée par travel_flights.sql : envoyée seulement si utile
     if (multi || Object.keys(trip?.country_dates ?? {}).length) row.country_dates = multi ? dates : {}
     const res = editing
       ? await supabase.from('trips').update(row).eq('id', trip.id).select('id').single()
-      : await supabase.from('trips').insert({ ...row, user_id: user.id }).select('id').single()
+      : await supabase.from('trips').insert({ ...row, shared_with: shared.map(p => p.id), user_id: user.id }).select('id').single()
     if (res.error) {
       setSaving(false)
       setError(/country_dates/.test(res.error.message ?? '') ? 'Les dates par pays ne sont pas encore activées : lance supabase/travel_flights.sql dans Supabase.' : 'Enregistrement impossible : ' + res.error.message)
       return
     }
-    const before = new Set(trip?.shared_with ?? [])
-    const added = shared.filter(p => !before.has(p.id))
-    if (added.length) {
-      await supabase.from('notifications').insert(added.map(p => ({
-        user_id: p.id, type: 'trip_shared', read: false,
-        message: `${me ? displayName(me) : 'Quelqu’un'} a partagé un voyage avec toi : ${row.title}`,
-      })))
-    }
+    if (!editing) await notifyItemShared('trips', shared, me, row.title)
     onSaved?.()
     // Juste après la création : on commence par les vols
     if (!editing) navigate(`/travel/${res.data.id}?vols=1`)
@@ -299,7 +293,7 @@ export function TripSheet({ user, me, trip, profiles = {}, onClose, onSaved, onD
           </div>
         ) : <PhotoInput onAdd={([p]) => setCover(p)} onError={setError} />}
       </div>
-      <SharePicker user={user} shared={shared} onChange={setShared} />
+      {!editing && <ShareRow title="Partager ce voyage" userId={user.id} people={shared} onChange={setShared} />}
       {error && <p className="text-[13px]" style={{ color: CORAL }}>{error}</p>}
       <button onClick={save} disabled={saving} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
         {saving ? 'Enregistrement…' : editing ? 'Enregistrer' : 'Créer le voyage'}

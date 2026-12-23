@@ -53,7 +53,6 @@ export function useGoals(user) {
     ])
     if (isMissingTable(g.error)) { setMissing(true); setGoals([]); return }
     const all = [...(g.data ?? []), ...joined]
-    setGoals(all)
     // Tout est réuni avant d'être affiché : deux chargements en même temps ne doublent pas les parties
     const idsOf = (test) => all.filter(x => test(x.kind)).map(x => x.id)
     const tftIds = idsOf(k => k === 'tft_master'), rankedIds = idsOf(isRankedKind), duoIds = idsOf(k => k === DUO_KIND)
@@ -63,6 +62,8 @@ export function useGoals(user) {
       rankedIds.length ? supabase.from('ranked_games').select('id, goal_id, result, tier, division, lp, played_at').in('goal_id', rankedIds).order('played_at') : null,
       duoIds.length ? fetchDuoGames(duoIds) : null,
     ])
+    // Ensemble : sans ses parties, une carte montrait d'abord un mauvais chiffre puis repartait
+    setGoals(all)
     setGames([...(tft?.data ?? []), ...(ranked?.data ?? []), ...(duo?.games ?? [])])
   }, [user])
   useEffect(() => { load() }, [load])

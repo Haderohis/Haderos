@@ -174,7 +174,10 @@ export function LoginPage({ logo, appName }) {
                 )}
               </div>
               <span onClick={() => setCgu(v => !v)} className="text-xs text-[#736694] leading-snug cursor-pointer select-none">
-                J'accepte les CGU et la politique de confidentialité
+                J'accepte les{' '}
+                <a href="/conditions/" target="_blank" rel="noopener" onClick={e => e.stopPropagation()} className="text-[#6c63ff] underline">conditions d'utilisation</a>
+                {' '}et la{' '}
+                <a href="/confidentialite/" target="_blank" rel="noopener" onClick={e => e.stopPropagation()} className="text-[#6c63ff] underline">politique de confidentialité</a>
               </span>
             </div>
 

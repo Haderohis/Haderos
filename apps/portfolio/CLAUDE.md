@@ -20,6 +20,11 @@ public/
 └── .htaccess    # SPA fallback Apache (RewriteBase /)
 ```
 
+## Pages publiques (HTML statique, sans React)
+
+`public/hadetools/` (présentation, « page d'accueil » déclarée à Google), `public/confidentialite/`, `public/conditions/`, style commun `public/legal/style.css`. Exigées par Google pour l'accès Fitbit : lisibles sans connexion ni JavaScript, sur haderos.com.
+**À mettre à jour** (texte + date) dès qu'une app utilise une nouvelle donnée ou un nouveau service externe. Contact publié : support@haderos.com, jamais l'adresse personnelle.
+
 ## Contenu actuel
 
 Page vide (`bg-[#f6f4f9]`) — à construire.

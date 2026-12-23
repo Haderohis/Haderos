@@ -53,15 +53,6 @@ function Chart({ id, pts, height, include, children }) {
 
 const BAND = 'rgba(127, 212, 240, 0.13)'
 
-function NormalLegend() {
-  return (
-    <p data-late className="flex items-center gap-1.5 text-[11px] text-muted mt-2">
-      <span className="w-3 h-2.5 shrink-0 rounded-[3px]" style={{ background: 'rgba(127, 212, 240, 0.35)' }} />
-      Plage habituelle au repos : {NORMAL.lo} à {NORMAL.hi} bpm
-    </p>
-  )
-}
-
 /** Heures sous une courbe : heures rondes sur une journée, sinon début, milieu et fin. */
 function TimeAxis({ session }) {
   const start = Date.parse(session.started_at), total = sessionSeconds(session) * 1000
@@ -98,7 +89,7 @@ const curveOf = (session, max) => {
 export function HeartSpark({ session, height = 76, normal = false }) {
   const pts = curveOf(session, 60)
   if (pts.length < 2) return null
-  return <div><Chart id="heart-spark" pts={pts} height={height} include={normal ? [NORMAL.lo, NORMAL.hi] : undefined} /><TimeAxis session={session} />{normal && <NormalLegend />}</div>
+  return <div><Chart id="heart-spark" pts={pts} height={height} include={normal ? [NORMAL.lo, NORMAL.hi] : undefined} /><TimeAxis session={session} /></div>
 }
 
 /** Courbe d'une séance : toucher un point donne l'heure et le pouls. */
@@ -117,7 +108,6 @@ function SessionCurve({ session, normal = false }) {
         <HitZones points={pts} selected={sel} onSelect={setSel} label={i => `${at(pts[i])} : ${Math.round(pts[i].value)} battements par minute`} />
       </>}</Chart>
       <TimeAxis session={session} />
-      {normal && <NormalLegend />}
     </div>
   )
 }
@@ -171,7 +161,6 @@ export function HeartRecap({ user, logs, buckets, range, today, axisLabels, buck
               <HitZones points={pts} selected={sel} onSelect={setSel} label={i => `${bucketDate(pts[i].b, range)} : ${Math.round(pts[i].value)} battements par minute`} />
             </>}</Chart>
             <AxisRow key={`axe-${range.id}`} labels={axisLabels(buckets, range, pctOf)} className="mr-9" />
-            <NormalLegend />
           </>
         ) : (
           <div className="mt-4 h-[110px] rounded-[16px] bg-soft/50 flex items-center justify-center text-[13px] text-muted">Aucune mesure sur cette période</div>

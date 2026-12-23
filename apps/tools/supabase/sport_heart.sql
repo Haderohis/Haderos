@@ -1,7 +1,7 @@
 -- Temps des séances de sport et fréquence cardiaque (Google Fitbit).
 -- À exécuter une fois dans Supabase → SQL Editor, avec la dernière version de fitbit-sync. Sans risque à relancer.
 
--- Chrono d'une séance : début au toucher de « Commencer une séance », fin à la dernière série ou à « Terminer ».
+-- Chrono d'une séance : début au toucher de « Commencer la séance », fin à la dernière série ou à « Terminer ».
 ALTER TABLE sport_sessions ADD COLUMN IF NOT EXISTS started_at timestamptz NULL;
 ALTER TABLE sport_sessions ADD COLUMN IF NOT EXISTS ended_at   timestamptz NULL;
 -- Pouls pendant la séance, écrit par fitbit-sync : { avg, max, min, step, bpm: [128, null, …] } (un point toutes les `step` secondes)

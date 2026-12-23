@@ -174,7 +174,7 @@ export function HeartRecap({ user, logs, buckets, range, today, axisLabels, buck
 
       <section className="rounded-[24px] bg-surface border border-line p-5 flex flex-col">
         <p className="text-[12px] text-muted">Séances</p>
-        {!shown.length && <p className="text-[13px] text-muted mt-3">Lance le chrono avec « Commencer une séance » dans Sport : tes séances arriveront ici.</p>}
+        {!shown.length && <p className="text-[13px] text-muted mt-3">Lance le chrono avec « Commencer la séance » dans Sport : tes séances arriveront ici.</p>}
         {shown.map(s => (
           <div key={s.id} className="border-b border-line last:border-0">
             <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)} disabled={!s.hr} aria-expanded={open === s.id}

@@ -475,7 +475,8 @@ function HeartCard({ logs, today, session, fitbitState, onEdit }) {
   const last = [...logs].reverse().find(l => l.resting_hr != null)
   const latest = fitbitState?.latest
   const problem = authError || heartProblem(fitbitState)
-  const curve = session ?? heartDay(latest)
+  const day = heartDay(latest)
+  const curve = day ?? session // la journée par défaut ; la courbe de chaque séance est dans le récap
   const dayOf = (ds) => ds === toDateStr(today) ? 'aujourd’hui' : new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')
 
   // Fitbit reliée avant l'ajout de la fréquence cardiaque : Google redemande l'accord
@@ -510,7 +511,7 @@ function HeartCard({ logs, today, session, fitbitState, onEdit }) {
         <div className="mt-4">
           <HeartSpark session={curve} />
           <p data-late className="text-[11px] text-muted mt-2">
-            {session ? `${sessionName(session.sport_exercises)} · ${dayOf(session.session_date)} · ${shortDuration(sessionSeconds(session) / 60)}` : 'Dernières 24 h'}
+            {session && `${day ? 'Dernière séance : ' : ''}${sessionName(session.sport_exercises)} · ${dayOf(session.session_date)} · ${shortDuration(sessionSeconds(session) / 60)}`}
           </p>
         </div>
       )}

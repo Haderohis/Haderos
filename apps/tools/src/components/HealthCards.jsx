@@ -11,6 +11,8 @@ import { useHiddenTabs } from '../lib/tabs'
 import { addDays, fmtDuration, fmtTime, fmtKg, fmtSteps, sleepTone, avg } from '../lib/health'
 import { hasPhases, phaseShares, shortDuration } from '../lib/sleep'
 import { Hypnogram, SleepDuration } from './SleepNight'
+import { HeartSpark } from './HeartRate'
+import { sessionName, sessionSeconds } from '../lib/sessionTime'
 import { withings } from '../lib/withings'
 import { fitbit } from '../lib/fitbit'
 
@@ -53,7 +55,7 @@ const MORNING_KEY = 'home_morning_prompt'
 
 // ─── Données et encarts ───────────────────────────────────────────────────────
 
-/** `morning` : propose la modale du matin (accueil seulement). `sport` : encart Sport. `detailed` (Santé) : Pas + Poids, puis la dernière nuit en grand. */
+/** `morning` : propose la modale du matin (accueil seulement). `sport` : encart Sport. `detailed` (Santé) : Pas + Poids, la dernière nuit en grand et la fréquence cardiaque. */
 export function useHealthCards({ user, today, firstName, morning = false, sport = true, detailed = false }) {
   const navigate = useNavigate()
   const { isHidden } = useHiddenTabs()
@@ -64,7 +66,8 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
   const [healthError, setHealthError] = useState(false)
   const [sessionDates, setSessionDates] = useState(null) // Set des jours où la séance est finie (tous les exercices ont une série)
   const [todayProgress, setTodayProgress] = useState(null) // { done, total } si la séance du jour est commencée mais pas finie
-  const [sheet, setSheet] = useState(null)        // 'sleep-recap' | 'weight-recap' | 'steps-recap' | 'morning' | null
+  const [sheet, setSheet] = useState(null)        // 'sleep-recap' | 'weight-recap' | 'steps-recap' | 'heart-recap' | 'morning' | null
+  const [heartSession, setHeartSession] = useState(null) // dernière séance avec un pouls (Santé)
   const [logsLoaded, setLogsLoaded] = useState(false)
   const [fitbitState, setFitbitState] = useState(null) // réponse de la dernière synchro Fitbit
   const [recoveryDates, setRecoveryDates] = useState(new Set()) // jours de récup déclarés
@@ -86,7 +89,20 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
       })
   }
 
-  useEffect(fetchLogs, [user])
+  const fetchHeart = () => {
+    if (!user || !detailed) return
+    supabase
+      .from('sport_sessions')
+      .select('id, session_date, started_at, ended_at, hr, sport_exercises(type, muscle)')
+      .eq('user_id', user.id)
+      .not('hr', 'is', null)
+      .order('started_at', { ascending: false })
+      .limit(1)
+      .then(({ data }) => setHeartSession(data?.[0] ?? null)) // data null = sport_heart.sql pas encore lancé
+  }
+
+  const refresh = () => { fetchLogs(); fetchHeart() }
+  useEffect(refresh, [user])
 
   // Balance Withings et Fitbit : nouvelles données à l'ouverture et au retour dans l'app
   // (les fonctions limitent elles-mêmes à une demande toutes les 10 min). Les erreurs s'affichent dans l'onglet Santé.
@@ -95,7 +111,7 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
     const pull = () => {
       if (document.visibilityState !== 'visible') return
       withings.sync().then(r => { if (r?.days > 0) fetchLogs() })
-      fitbit.sync().then(r => { if (r?.days > 0) fetchLogs(); setFitbitState(r ?? {}) })
+      fitbit.sync().then(r => { if (r?.days > 0) refresh(); setFitbitState(r ?? {}) })
     }
     pull()
     document.addEventListener('visibilitychange', pull)
@@ -172,6 +188,7 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
       </div>
 
       {detailed && <NightCard logs={logs} today={today} onEdit={() => setSheet('sleep-recap')} />}
+      {detailed && <HeartCard logs={logs} today={today} session={heartSession} fitbitState={fitbitState} onEdit={() => setSheet('heart-recap')} />}
 
       {healthError && (
         <p className="text-[11px] text-muted px-1">
@@ -226,6 +243,9 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
       {sheet === 'steps-recap' && (
         <HealthRecap kind="steps" user={user} today={today} onClose={() => setSheet(null)} />
       )}
+      {sheet === 'heart-recap' && (
+        <HealthRecap kind="heart" user={user} today={today} onClose={() => setSheet(null)} />
+      )}
       {sheet === 'morning' && (
         <MorningSheet
           user={user}
@@ -240,7 +260,7 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
     </>
   )
 
-  return { cards, sheets, refresh: fetchLogs }
+  return { cards, sheets, refresh }
 }
 
 // ─── Cartes ───────────────────────────────────────────────────────────────────
@@ -429,6 +449,61 @@ function NightCard({ logs, today, onEdit }) {
             </div>
           ))}
         </div>
+      )}
+    </CardShell>
+  )
+}
+
+/** Santé : fréquence cardiaque au repos et pendant la dernière séance chronométrée. */
+function HeartCard({ logs, today, session, fitbitState, onEdit }) {
+  const [authError, setAuthError] = useState('')
+  const [opening, setOpening] = useState(false)
+  const last = [...logs].reverse().find(l => l.resting_hr != null)
+  const dayOf = (ds) => ds === toDateStr(today) ? 'aujourd’hui' : new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')
+
+  // Fitbit reliée avant l'ajout de la fréquence cardiaque : Google redemande l'accord
+  const authorize = async (e) => {
+    e.stopPropagation()
+    setOpening(true)
+    const res = await fitbit.start()
+    if (res?.error) { setAuthError(fitbit.message(res)); setOpening(false) }
+  }
+
+  const block = (label, value, sub) => (
+    <div className="flex-1 min-w-0">
+      <p className="text-[11px] text-muted">{label}</p>
+      <p className={`text-[30px] leading-none font-semibold tracking-tight mt-1.5 ${value == null ? 'text-accent' : 'text-dark'}`}>
+        <AnimatedNumber value={value ?? '–'} />{value != null && <span className="text-[13px] text-muted font-medium ml-1">bpm</span>}
+      </p>
+      <p className="text-[11px] text-muted mt-1.5">{sub}</p>
+    </div>
+  )
+
+  return (
+    <CardShell onClick={onEdit} label="Voir le récap de la fréquence cardiaque">
+      <p className="text-[12px] text-muted">Fréquence cardiaque</p>
+      <div className="flex gap-4 mt-2">
+        {block('Au repos', last?.resting_hr, last ? dayOf(last.log_date) : fitbitState?.connected ? 'Pas encore de mesure' : 'Connecte ta Fitbit')}
+        <div className="w-px bg-line" />
+        {block('En séance', session?.hr.avg, session ? `max ${session.hr.max} bpm` : 'Lance le chrono dans Sport')}
+      </div>
+      {session && (
+        <div className="mt-4">
+          <HeartSpark session={session} />
+          <p data-late className="text-[11px] text-muted mt-2">
+            {sessionName(session.sport_exercises)} · {dayOf(session.session_date)} · {shortDuration(sessionSeconds(session) / 60)}
+          </p>
+        </div>
+      )}
+      {fitbitState?.heart === false && (
+        <button onClick={authorize} disabled={opening} className="mt-3 h-11 rounded-full bg-primary text-on-primary text-[13px] font-semibold disabled:opacity-50">
+          {opening ? 'Un instant…' : 'Autoriser la fréquence cardiaque'}
+        </button>
+      )}
+      {(authError || fitbitState?.heart_error) && (
+        <p role="alert" className="text-[11px] text-[#FF5A5F] mt-2 break-words">
+          {authError || `La fréquence cardiaque n’a pas pu être lue. Détail : ${fitbitState.heart_error}`}
+        </p>
       )}
     </CardShell>
   )

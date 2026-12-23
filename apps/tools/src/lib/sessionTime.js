@@ -1,0 +1,62 @@
+import { supabase } from './supabase'
+
+// Chrono et pouls d'une séance : sport_sessions.started_at / ended_at (horodatages) et
+// hr = { avg, max, min, step, bpm: [128, null, …] }, écrit par la fonction fitbit-sync (un point toutes les `step` secondes).
+
+const STALE = 8 * 3600_000 // sans activité depuis plus longtemps : séance oubliée
+
+/** Secondes écoulées (jusqu'à maintenant si la séance est en cours). */
+export function sessionSeconds(s, now = Date.now()) {
+  if (!s?.started_at) return null
+  return Math.max(0, Math.round(((s.ended_at ? Date.parse(s.ended_at) : now) - Date.parse(s.started_at)) / 1000))
+}
+
+/** 754 → '12:34', 4354 → '1:12:34' */
+export function fmtChrono(sec) {
+  const p = (n) => String(n).padStart(2, '0')
+  const h = Math.floor(sec / 3600)
+  return `${h ? `${h}:` : ''}${h ? p(Math.floor((sec % 3600) / 60)) : p(Math.floor(sec / 60))}:${p(sec % 60)}`
+}
+
+/** 'HH:MM' local */
+export const clockOf = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
+const LABELS = { pectoraux: 'Pectoraux', biceps: 'Biceps', triceps: 'Triceps', dos: 'Dos', jambes: 'Jambes', epaules: 'Épaules', abdos: 'Abdos' }
+/** Muscles travaillés : 'Pectoraux · Triceps · Cardio' */
+export function sessionName(exercises) {
+  const names = (exercises ?? []).map(e => (e.type === 'cardio' ? 'Cardio' : LABELS[e.muscle])).filter(Boolean)
+  return [...new Set(names)].join(' · ') || 'Séance'
+}
+
+/** Courbe allégée : au plus `max` points { sec, bpm } (moyenne de chaque tranche, trous sautés). */
+export function heartPoints(hr, max = 60) {
+  const bpm = hr?.bpm ?? []
+  const size = Math.max(1, Math.ceil(bpm.length / max))
+  const out = []
+  for (let i = 0; i < bpm.length; i += size) {
+    const vals = bpm.slice(i, i + size).filter(v => v != null)
+    if (vals.length) out.push({ sec: (i + Math.min(size, bpm.length - i) / 2) * hr.step, bpm: vals.reduce((a, b) => a + b, 0) / vals.length })
+  }
+  return out
+}
+
+/**
+ * Séances jamais terminées : fermées à leur dernière série validée, ou remises à zéro si aucune série n'a été faite.
+ * Renvoie true si quelque chose a changé.
+ */
+export async function closeForgottenSessions(userId) {
+  const { data } = await supabase.from('sport_sessions')
+    .select('id, started_at, sport_exercises(sport_sets(created_at))')
+    .eq('user_id', userId).not('started_at', 'is', null).is('ended_at', null)
+  let changed = false
+  for (const s of data ?? []) { // data null = colonnes pas encore créées
+    const start = Date.parse(s.started_at)
+    const sets = (s.sport_exercises ?? []).flatMap(e => e.sport_sets ?? []).map(x => Date.parse(x.created_at)).filter(t => t > start)
+    const last = Math.max(start, ...sets)
+    if (Date.now() - last < STALE) continue
+    await supabase.from('sport_sessions')
+      .update(sets.length ? { ended_at: new Date(last).toISOString() } : { started_at: null }).eq('id', s.id)
+    changed = true
+  }
+  return changed
+}

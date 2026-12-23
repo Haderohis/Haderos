@@ -27,6 +27,7 @@ export function createConnection({ fn, path, params = () => ({}), messages }) {
     www: 'Ouvre l’app depuis haderos.com/tools (sans www), puis réessaie.',
     cancelled: 'Tu n’as pas autorisé l’accès.',
     bad_state: 'Cette demande a expiré. Relance la connexion.',
+    not_signed_in: 'Ta session HadeTools a expiré. Déconnecte-toi de l’app, reconnecte-toi, puis réessaie.',
     ...messages,
   }
 
@@ -67,6 +68,12 @@ export function createConnection({ fn, path, params = () => ({}), messages }) {
       return call('connect', { code: q.get('code'), redirect_uri: redirectUri(), ...params() })
     },
 
-    message: (error) => MESSAGES[error] ?? 'La synchronisation n’a pas marché. Réessaie plus tard.',
+    // `res` : réponse de la fonction. La cause exacte est toujours affichée quand il y en a une, ou quand l'erreur est inconnue.
+    message({ error, status, message }) {
+      const known = MESSAGES[error]
+      const detail = [error, status, message].filter(Boolean).join(' · ').slice(0, 300)
+      const text = known ?? 'La synchronisation n’a pas marché.'
+      return known && !status && !message ? text : `${text} Détail : ${detail}`
+    },
   }
 }

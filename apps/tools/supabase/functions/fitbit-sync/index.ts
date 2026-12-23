@@ -47,6 +47,13 @@ const toCivil = (day: string) => {
 }
 // Google n'envoie pas les valeurs à zéro (minuit = pas de « hours »)
 const pad = (n = 0) => String(n).padStart(2, '0')
+// Heure locale d'un début ou d'une fin de nuit ; recalculée avec le décalage horaire si Google ne la donne pas
+const localTime = (interval: any, side: 'start' | 'end') => {
+  const civil = interval[`civil${side === 'start' ? 'Start' : 'End'}Time`]
+  if (civil?.date) return civil
+  const d = new Date(Date.parse(interval[`${side}Time`]) + parseFloat(interval[`${side}UtcOffset`] ?? '0') * 1000)
+  return { date: { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }, time: { hours: d.getUTCHours(), minutes: d.getUTCMinutes() } }
+}
 const civilDay = (c: any) => `${c.date.year}-${pad(c.date.month)}-${pad(c.date.day)}`
 const civilTime = (c: any) => `${pad(c.time?.hours)}:${pad(c.time?.minutes)}`
 
@@ -183,6 +190,7 @@ Deno.serve(async (req) => {
     if (saveErr) throw new AppError('db', saveErr.message)
     return json({ connected: true, last_sync, days: changed })
   } catch (err) {
+    console.error(err) // visible dans Supabase → Edge Functions → fitbit-sync → Logs
     if (err instanceof AppError) return json({ error: err.code, message: err.detail })
     if (err instanceof GoogleError) {
       const error = isBusy(err.status) ? 'busy'
@@ -225,10 +233,10 @@ async function fetchNights(auth: Record<string, string>, from: string) {
       const minutes = Number(sleep?.summary?.minutesAsleep ?? 0)
       if (!minutes || sleep.metadata?.nap) continue // sieste, ou nuit encore en cours de calcul
       const main = !!sleep.metadata?.mainSleep
-      const day = civilDay(sleep.interval.civilEndTime)
+      const day = civilDay(localTime(sleep.interval, 'end'))
       const kept = out[day]
       if (kept && (kept.main !== main ? kept.main : kept.minutes >= minutes)) continue
-      out[day] = { bed: civilTime(sleep.interval.civilStartTime), wake: civilTime(sleep.interval.civilEndTime), minutes, main }
+      out[day] = { bed: civilTime(localTime(sleep.interval, 'start')), wake: civilTime(localTime(sleep.interval, 'end')), minutes, main }
     }
     pageToken = data.nextPageToken ?? ''
   } while (pageToken)

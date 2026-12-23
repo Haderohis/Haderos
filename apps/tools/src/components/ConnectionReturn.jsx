@@ -35,9 +35,9 @@ export default function ConnectionReturn({ title, service, texts }) {
               <h2 className="text-[20px] font-semibold tracking-tight text-dark">
                 {!result ? texts.loading : failed ? 'Connexion non terminée' : texts.done}
               </h2>
-              <p className="text-[13px] text-muted mt-1">
+              <p className="text-[13px] text-muted mt-1 break-words">
                 {!result ? 'Ça prend quelques secondes.'
-                  : failed ? service.message(result.error)
+                  : failed ? service.message(result)
                   : result.days > 0 ? texts.days(result.days) : texts.none}
               </p>
             </div>

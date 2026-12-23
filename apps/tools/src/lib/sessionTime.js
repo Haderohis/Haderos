@@ -21,6 +21,19 @@ export function fmtChrono(sec) {
 /** 'HH:MM' local */
 export const clockOf = (t) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
+/** 'aujourd’hui à 10:31', 'hier à 22:04', 'le 18 déc à 9:12' */
+export function whenText(iso) {
+  const d = new Date(iso), y = new Date()
+  y.setDate(y.getDate() - 1)
+  const day = d.toDateString() === new Date().toDateString() ? 'aujourd’hui'
+    : d.toDateString() === y.toDateString() ? 'hier'
+    : `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '')}`
+  return `${day} à ${clockOf(iso)}`
+}
+
+/** Pouls des dernières 24 h (réponse de fitbit-sync) sous la même forme qu'une séance, pour les mêmes courbes. */
+export const heartDay = (latest) => (latest?.points ? { id: 'day', started_at: latest.start, ended_at: latest.end, hr: { step: latest.step, bpm: latest.points } } : null)
+
 const LABELS = { pectoraux: 'Pectoraux', biceps: 'Biceps', triceps: 'Triceps', dos: 'Dos', jambes: 'Jambes', epaules: 'Épaules', abdos: 'Abdos' }
 /** Muscles travaillés : 'Pectoraux · Triceps · Cardio' */
 export function sessionName(exercises) {

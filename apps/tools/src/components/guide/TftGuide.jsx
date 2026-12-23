@@ -293,30 +293,102 @@ function DeckCard({ result: { deck, ready, slots, reasons, extras }, guide, cham
 }
 
 function DeckSheet({ result: { deck, ready }, guide, champions, pinned, onClose, onPin }) {
+  const [unit, setUnit] = useState(null) // champion touché : son tableau s'ouvre par-dessus
+  const closeUnit = useCallback(() => setUnit(null), [])
   return (
-    <GuideSheet title={deck.name} subtitle={`Place moy. ${dec(deck.avg)} · top 4 ${pct(deck.top4)} · top 1 ${pct(deck.win)} · ${deck.count.toLocaleString('fr-FR')} parties`} icon={<DeckBadge tier={deck.tier} />} onClose={onClose}>
-      <button onClick={onPin} className={`h-12 rounded-full text-[14px] font-semibold ${pinned ? 'bg-soft border border-line text-dark' : 'bg-primary text-on-primary'}`}>
-        {pinned ? 'Ne plus suivre cette compo' : 'Suivre cette compo'}
-      </button>
-      {deck.traits.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {deck.traits.map(t => <span key={t.id} className="h-7 px-2.5 rounded-full bg-soft border border-line text-[12px] font-semibold text-dark flex items-center">{t.n} {t.name}</span>)}
-        </div>
-      )}
-      <ul className="flex flex-col gap-3">
-        {deck.units.map(u => (
-          <li key={u.id} className="flex items-center gap-3">
-            <ChampionIcon unit={{ id: u.id, rarity: u.rarity, tier: u.stars }} champions={champions} size={40} />
-            <span className="flex-1 min-w-0">
-              <span className="block text-[14px] font-semibold text-dark truncate">{u.name}{both(u) && <span className="text-muted font-medium"> · {u.en}</span>}</span>
-              <span className="block text-[12px] text-muted">
-                {u.items.length ? u.items.map(id => guide.items[id]?.name ?? '?').join(', ') : 'Sans objet attitré'}
-              </span>
-            </span>
-            {u.items.length > 0 && <UnitItems unit={u} guide={guide} ready={ready} size={26} />}
-          </li>
+    <>
+      <GuideSheet title={deck.name} subtitle={`Place moy. ${dec(deck.avg)} · top 4 ${pct(deck.top4)} · top 1 ${pct(deck.win)} · ${deck.count.toLocaleString('fr-FR')} parties`} icon={<DeckBadge tier={deck.tier} />} onClose={onClose}>
+        <button onClick={onPin} className={`h-12 rounded-full text-[14px] font-semibold ${pinned ? 'bg-soft border border-line text-dark' : 'bg-primary text-on-primary'}`}>
+          {pinned ? 'Ne plus suivre cette compo' : 'Suivre cette compo'}
+        </button>
+        {deck.traits.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {deck.traits.map(t => <span key={t.id} className="h-7 px-2.5 rounded-full bg-soft border border-line text-[12px] font-semibold text-dark flex items-center">{t.n} {t.name}</span>)}
+          </div>
+        )}
+        <ul className="flex flex-col gap-3">
+          {deck.units.map(u => (
+            <li key={u.id}>
+              <button onClick={() => setUnit(u)} className="w-full flex items-center gap-3 text-left" style={NOMIN} aria-label={`Meilleurs objets de ${u.name}`}>
+                <ChampionIcon unit={{ id: u.id, rarity: u.rarity, tier: u.stars }} champions={champions} size={40} />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[14px] font-semibold text-dark truncate">{u.name}{both(u) && <span className="text-muted font-medium"> · {u.en}</span>}</span>
+                  <span className="block text-[12px] text-muted">
+                    {u.items.length ? u.items.map(id => guide.items[id]?.name ?? '?').join(', ') : 'Sans objet attitré'}
+                  </span>
+                </span>
+                {u.items.length > 0 && <UnitItems unit={u} guide={guide} ready={ready} size={26} />}
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </GuideSheet>
+      {unit && <UnitSheet unit={unit} guide={guide} champions={champions} onClose={closeUnit} />}
+    </>
+  )
+}
+
+// Tableau des objets d'un champion (demande utilisateur 2026-12-23) : place moyenne et top 4 du champion quand
+// il porte l'objet, toutes compos confondues. Moins de MIN_GAMES parties : trop peu pour comparer, pas affiché.
+const MIN_GAMES = 100
+const COLUMNS = [['count', 'Joué'], ['avg', 'Place'], ['top4', 'Top 4']]
+
+function UnitSheet({ unit, guide, champions, onClose }) {
+  const { data, failed, retry } = useGuide(`action=tft-champ&id=${unit.id}`)
+  const [kind, setKind] = useState('core')
+  const [sort, setSort] = useState('avg')
+  const rows = useMemo(() => [...(data?.items ?? []), ...(data?.radiants ?? [])]
+    .map(r => ({ ...r, item: guide.items[r.id] }))
+    .filter(r => r.item && r.count >= MIN_GAMES && (r.item.category === 'support' ? 'artifact' : r.item.category) === kind)
+    .sort((a, b) => (sort === 'avg' ? a.avg - b.avg : b[sort] - a[sort])), [data, guide, kind, sort])
+  const label = KINDS.find(k => k[0] === kind)[1].toLowerCase()
+  const cols = { gridTemplateColumns: 'minmax(0, 1fr) 46px 46px 46px' }
+  return (
+    <GuideSheet title={unit.name} subtitle={[both(unit), 'Ses résultats avec chaque objet'].filter(Boolean).join(' · ')} icon={<ChampionIcon unit={{ id: unit.id, rarity: unit.rarity }} champions={champions} size={48} />} onClose={onClose} fill>
+      <div className="relative flex p-1 rounded-full bg-soft border border-line">
+        <Pill className="inset-y-1 rounded-full bg-primary" />
+        {KINDS.map(([k, l]) => (
+          <button key={k} data-on={kind === k} onClick={() => setKind(k)} className={`relative flex-auto h-8 px-1 rounded-full text-[12px] font-semibold ${kind === k ? 'text-on-primary' : 'text-muted'}`} style={NOMIN}>{l}</button>
         ))}
-      </ul>
+      </div>
+      <div className="flex-1 overflow-y-auto" style={{ minHeight: 0, flexShrink: 1 }}>
+        {!data ? (
+          failed
+            ? <button onClick={retry} className="h-11 w-full rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Indisponible, réessayer</button>
+            : <p className="text-[13px] text-muted">Chargement…</p>
+        ) : kind === 'radiant' && !data.radiants ? (
+          <p className="text-[13px] text-muted">Les chiffres des radiants sont indisponibles pour le moment.</p>
+        ) : !rows.length ? (
+          <p className="text-[13px] text-muted">Pas assez de parties avec des {label} sur {unit.name} ({MIN_GAMES} au minimum).</p>
+        ) : (
+          <div role="table" aria-label={`Objets de ${unit.name}`}>
+            <div role="row" className="sticky top-0 z-10 bg-elevated grid items-center gap-1 pb-1" style={cols}>
+              <span role="columnheader" className="text-[12px] text-muted">Objet</span>
+              {COLUMNS.map(([k, l]) => (
+                <span key={k} role="columnheader" aria-sort={sort !== k ? 'none' : k === 'avg' ? 'ascending' : 'descending'}>
+                  <button onClick={() => setSort(k)} className={`w-full h-9 text-right text-[12px] font-semibold ${sort === k ? 'text-dark underline underline-offset-4' : 'text-muted'}`} style={NOMIN} aria-label={`Trier par ${l}`}>{l}</button>
+                </span>
+              ))}
+            </div>
+            {rows.map(r => (
+              <div key={r.id} role="row" className="grid items-center gap-1 py-1.5" style={cols}>
+                <span role="cell" className="flex items-center gap-2.5 min-w-0">
+                  <GuideIcon url={r.item.url} name={r.item.name} size={34} />
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold text-dark leading-tight">{r.item.name}</span>
+                    {unit.items.includes(r.id) && <span className="block text-[11px] font-semibold text-aurora w-fit">Dans cette compo</span>}
+                  </span>
+                </span>
+                <span role="cell" className="text-right text-[12px] text-muted">{r.share < 0.01 ? '< 1 %' : pct(r.share)}</span>
+                <span role="cell" className="text-right text-[13px] font-semibold text-dark">{dec(r.avg)}</span>
+                <span role="cell" className="text-right text-[12px] text-muted">{pct(r.top4)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <p className="text-[11px] text-muted leading-snug">Toutes compos confondues, {MIN_GAMES} parties au minimum par objet. Touche une colonne pour trier.</p>
     </GuideSheet>
   )
 }

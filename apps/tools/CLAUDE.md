@@ -730,7 +730,8 @@ Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniqu
 - Droits : les deux personnes ajoutent, renomment et suppriment jeux et photos ; seul le créateur renomme ou supprime l'objectif, l'autre peut le quitter. Pas d'invitation à accepter (comme les voyages) : notification simple, `duo_goal` puis `duo_photo` à chaque photo.
 - **Le tampon est posé par la base** (trigger `duo_games_stamp`) : `photo_by` = la personne connectée, et une photo doit être dans son propre dossier. Ne pas l'écrire depuis l'app.
 - Code : `lib/duo.js` (données, `DUO_NAME`), `components/DuoAlbum.jsx` (écran, `DuoTile`, `DuoIcon`, `PartnerPicker`), `components/HoloStamp.jsx` (reflets : variable `--holo`, bougée par `useHoloShift` au défilement, au doigt et à l'inclinaison du téléphone).
-- Photos : mêmes `hd:` que Timeline ; droit de lecture ajouté dans `photos.php` (`readable_by`), miniatures avec `&d=1&w=512` (`<Img thumb>`), provenance « À deux » dans l'onglet Photos.
+- Photos : mêmes `hd:` que Timeline ; droit de lecture ajouté dans `photos.php` (`readable_by`), miniatures avec `&d=1&w=512` (`<Img thumb>`), provenance « Play Together » (pastille et filtre) dans l'onglet Photos.
+- **Partage d'office dans Photos** (demande utilisateur 2026-12-23) : chaque photo est rangée chez la personne qui l'ajoute (« Mes photos ») et partagée avec l'autre (« Partagées avec moi »), pastille chez les deux. `autoSharePhotos` → `photos.php?a=share`, relancé à l'ouverture de l'album par la personne qui a ajouté les photos. `auto` dans `shares.json` évite de remettre un partage retiré. Effacer le fichier retire son partage.
 
 ## API externes
 

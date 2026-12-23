@@ -73,3 +73,24 @@ function nc_mkdirs(array $c, string $path): bool {
   }
   return true;
 }
+
+// ─── Partages (fichier JSON hors du site) ──────────────────────────────────
+// id → { owner, path, name, type, fileid, mtime, with: [ids], at, auto?: [ids] }
+// auto = personnes ajoutées d'office par Play Together : gardé même si le partage est retiré ensuite,
+// pour ne pas le remettre à la prochaine ouverture de l'album.
+function shares_file(): string { return photos_root() . '/shares.json'; }
+function shares_update(callable $fn) {
+  $root = photos_root();
+  if (!is_dir($root)) @mkdir($root, 0700, true);
+  $fh = fopen(shares_file(), 'c+');
+  flock($fh, LOCK_EX);
+  $all = json_decode((string) stream_get_contents($fh), true) ?: [];
+  $res = $fn($all);
+  ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($all)); fflush($fh);
+  flock($fh, LOCK_UN); fclose($fh);
+  @chmod(shares_file(), 0600);
+  return $res;
+}
+function shares_all(): array {
+  return is_file(shares_file()) ? (json_decode((string) file_get_contents(shares_file()), true) ?: []) : [];
+}

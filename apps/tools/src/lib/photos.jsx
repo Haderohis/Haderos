@@ -98,6 +98,17 @@ export async function storePhoto(file) {
   try { return await uploadToSupabase(small) } catch { return small }
 }
 
+// Partage d'office mes photos du serveur avec quelqu'un (Play Together) → références faites.
+// Celles qui ne sont pas encore dans Nextcloud sont ignorées ; relancer plus tard ne remet pas un partage retiré.
+export async function autoSharePhotos(refs, personId) {
+  const done = []
+  for (let i = 0; i < refs.length; i += 20) {
+    const r = await apiJson('share', { paths: refs.slice(i, i + 20).map(pathOf), with: personId })
+    done.push(...r.done.map(p => HD + p))
+  }
+  return done
+}
+
 export async function deletePhotos(refs) {
   const hd = refs.filter(isServerPhoto).map(pathOf)
   const sb = refs.filter(isSupabasePhoto).map(pathOf)

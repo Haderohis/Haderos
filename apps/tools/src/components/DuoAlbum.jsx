@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import { useBackClose } from '../hooks/useBackClose'
 import { useProfile } from '../hooks/useProfile'
-import { Img } from '../lib/photos'
+import { Img, autoSharePhotos, isServerPhoto } from '../lib/photos'
 import { notify, personFirstName, personInitials, personName, searchPeople } from '../lib/globalShare'
 import {
   DUO_NAME_MAX, addDuoGame, deleteDuoGame, duoError, fetchDuoGames, fetchDuoPeople, fetchSuggestedPartners,
@@ -182,6 +182,19 @@ export default function DuoAlbum({ goal, user, onGoalChange, onDeleted }) {
   }, [load])
 
   const partnerId = goal.user_id === user.id ? goal.partner_id : goal.user_id
+
+  // Mes photos de l'album arrivent aussi dans l'onglet Photos de l'autre personne (partagées).
+  // Refait à l'ouverture : rattrape celles d'avant, ou un partage qui n'est pas passé.
+  const shared = useRef(new Set())
+  useEffect(() => {
+    if (!partnerId) return
+    const key = (ref) => `${partnerId}|${ref}`
+    const todo = (games ?? []).filter(g => g.photo_by === user.id && isServerPhoto(g.photo) && !shared.current.has(key(g.photo))).map(g => g.photo)
+    if (!todo.length) return
+    todo.forEach(ref => shared.current.add(key(ref)))
+    autoSharePhotos(todo, partnerId).catch(() => todo.forEach(ref => shared.current.delete(key(ref))))
+  }, [games, partnerId, user.id])
+
   const put = (game) => setGames(list => list.map(g => (g.id === game.id ? game : g)))
 
   const addPhoto = async (game, file) => {

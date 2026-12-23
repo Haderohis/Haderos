@@ -43,24 +43,6 @@ function user_ctx(): array {
   return [$c, $uid, $admin, $admin ? ROOT : USERS_ROOT . '/' . $uid];
 }
 
-// ─── Partages (fichier JSON hors du site) ──────────────────────────────────
-function shares_file(): string { return photos_root() . '/shares.json'; }
-function shares_update(callable $fn) {
-  $root = photos_root();
-  if (!is_dir($root)) @mkdir($root, 0700, true);
-  $fh = fopen(shares_file(), 'c+');
-  flock($fh, LOCK_EX);
-  $all = json_decode((string) stream_get_contents($fh), true) ?: [];
-  $res = $fn($all);
-  ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($all)); fflush($fh);
-  flock($fh, LOCK_UN); fclose($fh);
-  @chmod(shares_file(), 0600);
-  return $res;
-}
-function shares_all(): array {
-  return is_file(shares_file()) ? (json_decode((string) file_get_contents(shares_file()), true) ?: []) : [];
-}
-
 // Identifiant Nextcloud du propriétaire du compte (peut différer de l'identifiant de connexion) : propriétaire de la racine
 function nc_uid(array &$c): ?string {
   if (!empty($c['uid'])) return $c['uid'];
@@ -385,11 +367,12 @@ if ($a === 'share' && $method === 'POST') {
   $me = $admin ? nc_uid($c) : null;
   if (!$it || $it['dir'] || ($me !== null && $it['owner'] !== '' && $it['owner'] !== $me)) out(403, ['error' => 'not_allowed']);
   $id = shares_update(function (&$all) use ($uid, $path, $with, $it) {
-    foreach ($all as $k => $sh) if ($sh['owner'] === $uid && $sh['path'] === $path) unset($all[$k]);
-    if (!$with) return null;
+    $auto = [];
+    foreach ($all as $k => $sh) if ($sh['owner'] === $uid && $sh['path'] === $path) { $auto = $sh['auto'] ?? []; unset($all[$k]); }
+    if (!$with && !$auto) return null;
     $id = bin2hex(random_bytes(8));
-    $all[$id] = ['owner' => $uid, 'path' => $path, 'name' => $it['name'], 'type' => $it['type'], 'fileid' => $it['id'], 'mtime' => $it['mtime'], 'with' => $with, 'at' => time()];
-    return $id;
+    $all[$id] = ['owner' => $uid, 'path' => $path, 'name' => $it['name'], 'type' => $it['type'], 'fileid' => $it['id'], 'mtime' => $it['mtime'], 'with' => $with, 'at' => time()] + ($auto ? ['auto' => $auto] : []);
+    return $with ? $id : null;
   });
   out(200, ['share' => $id ? ['id' => $id, 'with' => $with] : null]);
 }
@@ -417,7 +400,7 @@ if ($a === 'unshare' && $method === 'POST') {
   $ok = shares_update(function (&$all) use ($uid, $id) {
     if (!isset($all[$id]) || !in_array($uid, $all[$id]['with'] ?? [], true)) return false;
     $all[$id]['with'] = array_values(array_diff($all[$id]['with'], [$uid]));
-    if (!$all[$id]['with']) unset($all[$id]);
+    if (!$all[$id]['with'] && empty($all[$id]['auto'])) unset($all[$id]);
     return true;
   });
   if (!$ok) out(404, ['error' => 'not_found']);

@@ -55,7 +55,7 @@ async function detach(ref, list) {
     else await supabase.from('trip_items').update({ photos: u.photos.filter(p => p !== ref) }).eq('id', u.id)
   }
 }
-const SOURCE = { timeline: 'la Timeline', duo: 'un objectif à deux', trip: 'un voyage', item: 'un voyage' }
+const SOURCE = { timeline: 'la Timeline', duo: 'Play Together', trip: 'un voyage', item: 'un voyage' }
 
 export default function Photos() {
   const [status, setStatus] = useState(null) // { configured, owner, url, user } | { error }
@@ -419,7 +419,7 @@ function Browser({ status, onReset }) {
               <p className="text-[11px] font-medium uppercase tracking-[0.12em] w-fit" style={{ color: '#FF6B5E' }}>Supprimer</p>
               <p className="text-[18px] font-semibold tracking-tight text-dark mt-1">{sel.size} photo{sel.size > 1 ? 's' : ''}</p>
               <p className="text-[13px] text-muted mt-1.5">
-                {selUsed > 0 ? `${selUsed} ${selUsed > 1 ? 'sont aussi utilisées' : 'est aussi utilisée'} dans la Timeline ou un voyage : elle${selUsed > 1 ? 's' : ''} en ${selUsed > 1 ? 'seront retirées' : 'sera retirée'}. ` : ''}
+                {selUsed > 0 ? `${selUsed} ${selUsed > 1 ? 'sont aussi utilisées' : 'est aussi utilisée'} dans la Timeline, un voyage ou Play Together : elle${selUsed > 1 ? 's' : ''} en ${selUsed > 1 ? 'seront retirées' : 'sera retirée'}. ` : ''}
                 {sel.size > 1 ? 'Elles iront' : 'Elle ira'} dans la corbeille de Nextcloud, récupérable{sel.size > 1 ? 's' : ''} quelques jours.
               </p>
             </div>
@@ -570,7 +570,7 @@ function Toast({ msg, onDone }) {
 
 // ─── Filtres : date de prise de vue + provenance ─────────────────────────────
 const NO_FILTER = { src: 'all', from: '', to: '' }
-const SOURCES = [['all', 'Tout'], ['photos', 'Photos'], ['timeline', 'Timeline'], ['trip', 'Voyages'], ['duo', 'À deux']]
+const SOURCES = [['all', 'Tout'], ['photos', 'Photos'], ['timeline', 'Timeline'], ['trip', 'Voyages'], ['duo', 'Play Together']]
 const pad = (n) => String(n).padStart(2, '0')
 const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 // « AAAA-MM-JJ HH:MM:SS » : date de prise de vue (EXIF) si connue, sinon date du fichier
@@ -708,11 +708,11 @@ function FilterSheet({ value, all, sourceOf, onClose, onApply }) {
         </div>
         <div className="flex flex-col gap-2">
           <p className="text-[12px] font-semibold text-muted">Provenance</p>
-          <div className="relative grid grid-cols-4 gap-1 p-1 rounded-full bg-soft border border-line">
-            <Pill className="inset-y-1 rounded-full bg-primary" />
+          <div className="relative flex flex-wrap gap-1.5">
+            <Pill axis="xy" className="rounded-full bg-primary" />
             {SOURCES.map(([k, label]) => (
               <button key={k} data-on={f.src === k} onClick={() => setF(x => ({ ...x, src: k }))} style={NOMIN}
-                className={`relative h-9 rounded-full text-[12px] font-semibold transition-colors ${f.src === k ? 'text-on-primary' : 'text-muted'}`}>{label}</button>
+                className={`relative h-8 px-3 rounded-full text-[12px] font-semibold border ${f.src === k ? 'text-on-primary border-transparent' : 'bg-soft text-dark border-line'}`}>{label}</button>
             ))}
           </div>
         </div>
@@ -748,11 +748,11 @@ function FilterSheet({ value, all, sourceOf, onClose, onApply }) {
   )
 }
 
-// Pastille en haut à gauche : la photo vient de la Timeline ou d'un voyage
+// Pastille en haut à gauche : la photo vient de la Timeline, d'un voyage ou de Play Together
 const SOURCE_ICON = {
   timeline: <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round"><path d="M6 3v18" /><circle cx="6" cy="7" r="2.2" fill="#fff" /><circle cx="6" cy="17" r="2.2" /><path d="M11 7h9M11 17h6" /></svg>,
   trip: <svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /></svg>,
-  duo: <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinejoin="round"><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M4 16h16" /></svg>,
+  duo: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinejoin="round"><rect x="3" y="2" width="18" height="20" rx="2.5" /><path d="M3 17h18" /><circle cx="8.6" cy="9.5" r="2.3" fill="#fff" stroke="none" /><circle cx="15.4" cy="9.5" r="2.3" fill="#fff" stroke="none" /></svg>,
 }
 SOURCE_ICON.item = SOURCE_ICON.trip
 
@@ -787,7 +787,7 @@ function Tile({ item, rank, source, onOpen, onLongPress, selecting, selected, va
         </span>
       )}
       {source && (
-        <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-black/55 backdrop-blur flex items-center justify-center" title={{ timeline: 'Timeline', duo: 'Objectif à deux' }[source] ?? 'Voyage'}>
+        <span className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-black/55 backdrop-blur flex items-center justify-center" title={{ timeline: 'Timeline', duo: 'Play Together' }[source] ?? 'Voyage'}>
           {SOURCE_ICON[source]}
         </span>
       )}
@@ -892,6 +892,7 @@ function SharedView() {
   const [items, setItems] = useState(null)
   const [people, setPeople] = useState({})
   const [viewer, setViewer] = useState(null)
+  const [uses, setUses] = useState({}) // provenance (pastille), comme dans « Mes photos »
   const [msg, setMsg] = useToast()
   const unshare = async (it) => {
     await ncUnshare(it.id)
@@ -902,6 +903,8 @@ function SharedView() {
   useEffect(() => {
     ncShared().then(async (list) => {
       setItems(list.sort((a, b) => b.mtime - a.mtime))
+      const refs = list.map(i => appRef(i.name)).filter(Boolean)
+      if (refs.length) findUses(refs).then(setUses).catch(() => {})
       const ids = [...new Set(list.map(i => i.from))]
       if (ids.length) {
         const { data } = await supabase.from('profiles').select('id, first_name, last_name, display_name').in('id', ids)
@@ -923,7 +926,7 @@ function SharedView() {
         <section key={g.from} className="flex flex-col gap-2">
           <p data-animate className="text-[13px] font-semibold text-dark">De {displayName(people[g.from])}</p>
           <div className="grid grid-cols-3 gap-1.5">
-            {g.items.map((m, i) => <Tile key={m.id} rank={g.start + i} item={m} onOpen={() => m.type?.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
+            {g.items.map((m, i) => <Tile key={m.id} rank={g.start + i} item={m} source={uses[appRef(m.name)]?.[0]?.kind} onOpen={() => m.type?.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
           </div>
         </section>
       ))}

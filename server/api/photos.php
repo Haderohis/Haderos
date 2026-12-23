@@ -16,6 +16,7 @@
 //   POST upload  corps = image (JPEG/PNG/WebP)       → { ref: "hd:<uid>/<uuid>.jpg" }
 //   POST sign    { paths: [...] }                    → { urls: { path: url }, exp }
 //   GET  view    &p=&e=&s=  (lien signé, sans jeton) → l'image
+//   POST share   { paths: [...], with: id }  (les siennes, Play Together) → { done: [paths] }
 //   POST delete  { paths: [...] }  (les siennes)     → { deleted }
 //   GET  list    (les siennes)                       → { files: [{ name, size, created_at, where }], bytes, local_count, nextcloud }
 //   POST to_nextcloud  (les siennes, disque → Nextcloud) → { moved, left }
@@ -203,9 +204,49 @@ if ($a === 'delete' && $method === 'POST') {
       [$code] = nc_request($c, 'DELETE', dav_url($c, nc_path($p)));
       foreach (array_unique([nc_site_path($p), nc_lower_path($p), nc_old_path($p)]) as $alt) if ($code === 404) [$code] = nc_request($c, 'DELETE', dav_url($c, $alt));
       if ($code === 204) $n++;
+      // Plus de fichier : son partage n'a plus de sens
+      if ($code === 204 || $code === 404) shares_update(function (&$all) use ($uid, $p) {
+        foreach ($all as $k => $sh) if (($sh['owner'] ?? '') === $uid && in_array($sh['path'] ?? '', [nc_path($p), nc_site_path($p)], true)) unset($all[$k]);
+      });
     }
   }
   out(200, ['deleted' => $n]);
+}
+
+// Partage d'office avec une personne (Play Together) : elle les voit dans Photos → « Partagées avec moi ».
+// Relançable : une photo déjà partagée d'office avec elle est laissée telle quelle, même si le partage a été retiré depuis.
+if ($a === 'share' && $method === 'POST') {
+  [$uid] = auth();
+  $c = nc_conf();
+  if (!$c) out(409, ['error' => 'not_configured']);
+  $to = strtolower((string) (json_body()['with'] ?? ''));
+  if (!preg_match('/^' . UUID . '$/', $to) || $to === $uid) out(400, ['error' => 'with']);
+  $known = [];
+  foreach (shares_all() as $sh) if (($sh['owner'] ?? '') === $uid && in_array($to, $sh['auto'] ?? [], true)) $known[$sh['path']] = true;
+  $done = [];
+  foreach (array_slice(body_paths(), 0, 20) as $p) {
+    if (!str_starts_with($p, "$uid/")) continue;
+    $path = nc_path($p);
+    if (isset($known[$path])) { $done[] = $p; continue; }
+    [$code, $xml] = nc_request($c, 'PROPFIND', dav_url($c, $path), ['Depth: 0', 'Content-Type: application/xml'],
+      '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><d:getlastmodified/><d:getcontenttype/><oc:fileid/></d:prop></d:propfind>');
+    $doc = $code === 207 ? @simplexml_load_string($xml) : false;
+    if ($doc === false) continue; // pas (encore) dans Nextcloud : réessayé à la prochaine ouverture de l'album
+    $prop = $doc->children('DAV:')->response->propstat->children('DAV:')->prop;
+    $info = ['name' => basename($path), 'type' => (string) $prop->getcontenttype ?: 'image/jpeg',
+      'fileid' => (string) $prop->children('http://owncloud.org/ns')->fileid, 'mtime' => strtotime((string) $prop->getlastmodified) ?: 0];
+    shares_update(function (&$all) use ($uid, $path, $to, $info) {
+      foreach ($all as $k => $sh) {
+        if (($sh['owner'] ?? '') !== $uid || ($sh['path'] ?? '') !== $path) continue;
+        $all[$k]['with'] = array_values(array_unique(array_merge($sh['with'] ?? [], [$to])));
+        $all[$k]['auto'] = array_values(array_unique(array_merge($sh['auto'] ?? [], [$to])));
+        return;
+      }
+      $all[bin2hex(random_bytes(8))] = ['owner' => $uid, 'path' => $path] + $info + ['with' => [$to], 'auto' => [$to], 'at' => time()];
+    });
+    $done[] = $p;
+  }
+  out(200, ['done' => $done]);
 }
 
 if ($a === 'list' && $method === 'GET') {

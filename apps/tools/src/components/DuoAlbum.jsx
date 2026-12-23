@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
@@ -7,8 +7,8 @@ import { useProfile } from '../hooks/useProfile'
 import { Img, autoSharePhotos, isServerPhoto } from '../lib/photos'
 import { notify, personFirstName, personInitials, personName } from '../lib/globalShare'
 import {
-  DUO_NAME_MAX, addDuoGame, deleteDuoGame, duoError, fetchDuoGames, fetchDuoPeople,
-  notifyPartner, removeDuoPhoto, renameDuoGame, setDuoPhoto,
+  DUO_NAME_MAX, addDuoGame, addDuoPhoto, deleteDuoGame, duoError, fetchDuoGames, fetchDuoPeople,
+  notifyPartner, removeDuoPhoto, renameDuoGame,
 } from '../lib/duo'
 import { useSharePeople } from '../lib/shares'
 import AnimatedNumber from './AnimatedNumber'
@@ -21,7 +21,7 @@ import { PhotoViewer } from '../pages/Timeline'
 import { FOND_BAS } from '../lib/visuels'
 import { AURORE, teinte } from '../lib/palette'
 
-// Objectif à deux : des jeux en polaroids (4 par ligne), chacun à compléter par une photo des deux personnes.
+// Objectif à deux : des jeux en polaroids (4 par ligne), chacun à compléter par une ou plusieurs photos des deux personnes.
 // Le tampon holographique porte les initiales de la personne qui a ajouté la photo.
 
 const CORAL = teinte('#FF5A5F')
@@ -64,8 +64,8 @@ export function DuoIcon({ size = 44 }) {
 
 export function DuoTile({ goal, games, onOpen }) {
   const { dark: kaizen } = useTheme()
-  const withPhoto = games.filter(g => g.photo)
-  const last = [...withPhoto].sort((a, b) => (a.photo_at < b.photo_at ? 1 : -1)).slice(0, 3)
+  const withPhoto = games.filter(g => g.photos.length)
+  const last = games.flatMap(g => g.photos).sort((a, b) => (a.photo_at < b.photo_at ? 1 : -1)).slice(0, 3)
   const left = games.length - withPhoto.length
   return (
     <button
@@ -83,9 +83,9 @@ export function DuoTile({ goal, games, onOpen }) {
           </div>
           {last.length ? (
             <div className="relative w-[116px] h-[80px] shrink-0">
-              {last.map((g, i) => (
-                <span key={g.id} className="polaroid absolute top-1 w-[56px] rounded-[4px] p-[4px] pb-[12px]" style={{ left: i * 28, transform: `rotate(${[-8, 3, 9][i]}deg)` }}>
-                  <Img src={g.photo} thumb className="w-full aspect-square object-cover rounded-[2px]" />
+              {last.map((p, i) => (
+                <span key={p.photo} className="polaroid absolute top-1 w-[56px] rounded-[4px] p-[4px] pb-[12px]" style={{ left: i * 28, transform: `rotate(${[-8, 3, 9][i]}deg)` }}>
+                  <Img src={p.photo} thumb className="w-full aspect-square object-cover rounded-[2px]" />
                 </span>
               ))}
             </div>
@@ -175,7 +175,7 @@ export default function DuoAlbum({ goal, user, onGoalChange, onShare, onDeleted 
   useEffect(() => {
     if (!partnerId) return
     const key = (ref) => `${partnerId}|${ref}`
-    const todo = (games ?? []).filter(g => g.photo_by === user.id && isServerPhoto(g.photo) && !shared.current.has(key(g.photo))).map(g => g.photo)
+    const todo = (games ?? []).flatMap(g => g.photos).filter(p => p.photo_by === user.id && isServerPhoto(p.photo) && !shared.current.has(key(p.photo))).map(p => p.photo)
     if (!todo.length) return
     todo.forEach(ref => shared.current.add(key(ref)))
     autoSharePhotos(todo, partnerId).catch(() => todo.forEach(ref => shared.current.delete(key(ref))))
@@ -183,23 +183,33 @@ export default function DuoAlbum({ goal, user, onGoalChange, onShare, onDeleted 
 
   const put = (game) => setGames(list => list.map(g => (g.id === game.id ? game : g)))
 
-  const addPhoto = async (game, file) => {
-    const next = await setDuoPhoto(game, file, user.id)
-    put(next)
-    setStampedId(next.id)
-    if (partnerId) notify(partnerId, 'duo_photo', `${personName(me)} a ajouté votre photo dans ${next.name}.`).then(() => {}, () => {})
-    return next
+  // Une ou plusieurs photos, envoyées l'une après l'autre ; une seule notification pour le lot.
+  // En cas d'échec, celles déjà passées restent dans l'album.
+  const addPhotos = async (game, files, onStep = () => {}) => {
+    let next = game
+    let sent = 0
+    try {
+      for (const [i, file] of files.entries()) {
+        onStep(i)
+        next = await addDuoPhoto(next, file, user.id)
+        sent++
+        put(next)
+      }
+    } finally {
+      if (sent) setStampedId(game.id)
+      if (sent && partnerId) notify(partnerId, 'duo_photo', `${personName(me)} a ajouté ${sent > 1 ? `${sent} photos` : 'une photo'} de vous deux dans ${game.name}.`).then(() => {}, () => {})
+    }
   }
-  const create = async (name, file) => {
+  const create = async (name, files) => {
     const game = await addDuoGame(goal.id, name)
     setGames(list => [...(list ?? []), game])
     setSheet(null)
-    if (file) {
-      try { await addPhoto(game, file) } catch { setError(`« ${game.name} » est ajouté, mais la photo n’est pas partie. Touche le polaroid pour réessayer.`) }
+    if (files.length) {
+      try { await addPhotos(game, files) } catch { setError(`« ${game.name} » est ajouté, mais ${files.length > 1 ? 'toutes les photos ne sont pas parties' : 'la photo n’est pas partie'}. Touche le polaroid pour réessayer.`) }
     }
   }
 
-  const done = (games ?? []).filter(g => g.photo).length
+  const done = (games ?? []).filter(g => g.photos.length).length
   const open = games?.find(g => g.id === openId)
 
   return (
@@ -238,7 +248,7 @@ export default function DuoAlbum({ goal, user, onGoalChange, onShare, onDeleted 
         <div className="grid grid-cols-4 gap-x-2 gap-y-3">
           {games.map((g, i) => (
             <div key={g.id} data-cell={i} className="min-w-0">
-              <Polaroid game={g} person={people[g.photo_by]} stamped={g.id === stampedId} onOpen={() => setOpenId(g.id)} />
+              <Polaroid game={g} person={people[g.photos[0]?.photo_by]} stamped={g.id === stampedId} onOpen={() => setOpenId(g.id)} />
             </div>
           ))}
         </div>
@@ -257,12 +267,12 @@ export default function DuoAlbum({ goal, user, onGoalChange, onShare, onDeleted 
         <GameView
           key={open.id}
           game={open}
-          person={people[open.photo_by]}
-          mine={open.photo_by === user.id}
+          people={people}
+          userId={user.id}
           onClose={() => { setOpenId(null); setStampedId(null) }}
-          onPhoto={file => addPhoto(open, file)}
+          onPhotos={(files, onStep) => addPhotos(open, files, onStep)}
           onRename={async name => { await renameDuoGame(open.id, name); put({ ...open, name }) }}
-          onRemovePhoto={async () => put(await removeDuoPhoto(open, user.id))}
+          onRemovePhoto={async item => put(await removeDuoPhoto(open, item, user.id))}
           onDelete={async () => { await deleteDuoGame(open, user.id); setOpenId(null); setGames(list => list.filter(g => g.id !== open.id)) }}
         />
       )}
@@ -272,26 +282,38 @@ export default function DuoAlbum({ goal, user, onGoalChange, onShare, onDeleted 
 
 function Polaroid({ game, person, stamped, onOpen }) {
   const s = seed(game.id)
+  const n = game.photos.length
+  const tilt = s * 3.6 - 1.8
   return (
-    <button onClick={onOpen} aria-label={game.photo ? game.name : `${game.name}, photo à ajouter`}
-      className="polaroid relative block w-full rounded-[5px] p-[5px] pb-[4px] text-left" style={{ ...NOMIN, rotate: `${(s * 3.6 - 1.8).toFixed(2)}deg` }}>
-      <span className="relative block">
-        {game.photo
-          ? <Img src={game.photo} thumb loading="lazy" decoding="async" className="w-full aspect-square object-cover rounded-[2px]" />
-          : <span className="polaroid-hole w-full aspect-square rounded-[2px] flex items-center justify-center text-white/55"><Camera /></span>}
-        {game.photo && <HoloStamp initials={personInitials(person)} size={28} phase={s} stamped={stamped} className="!absolute -right-[7px] -bottom-[7px]" style={{ rotate: '-12deg' }} />}
-      </span>
-      <span className="mt-[7px] h-[24px] flex items-center justify-center">
-        <span className="text-[10px] leading-[12px] font-semibold text-center line-clamp-2 [overflow-wrap:anywhere]">{game.name}</span>
-      </span>
-    </button>
+    <span className="relative block">
+      {/* Plusieurs photos : un deuxième polaroid dépasse derrière, et leur nombre est affiché */}
+      {n > 1 && <span aria-hidden="true" className="polaroid absolute inset-0 rounded-[5px]" style={{ rotate: `${(tilt + 5).toFixed(2)}deg`, filter: 'brightness(.82)' }} />}
+      <button onClick={onOpen} aria-label={!n ? `${game.name}, photo à ajouter` : n > 1 ? `${game.name}, ${n} photos` : game.name}
+        className="polaroid relative block w-full rounded-[5px] p-[5px] pb-[4px] text-left" style={{ ...NOMIN, rotate: `${tilt.toFixed(2)}deg` }}>
+        <span className="relative block">
+          {n
+            ? <Img src={game.photos[0].photo} thumb loading="lazy" decoding="async" className="w-full aspect-square object-cover rounded-[2px]" />
+            : <span className="polaroid-hole w-full aspect-square rounded-[2px] flex items-center justify-center text-white/55"><Camera /></span>}
+          {n > 1 && (
+            <span aria-hidden="true" className="absolute top-1 right-1 h-[18px] pl-[5px] pr-[6px] rounded-full bg-black/65 text-white text-[10px] font-semibold flex items-center gap-[3px]">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round"><rect x="8" y="3" width="13" height="13" rx="2" /><path d="M4 8v11a2 2 0 0 0 2 2h11" strokeLinecap="round" /></svg>
+              {n}
+            </span>
+          )}
+          {n > 0 && <HoloStamp initials={personInitials(person)} size={28} phase={s} stamped={stamped} className="!absolute -right-[7px] -bottom-[7px]" style={{ rotate: '-12deg' }} />}
+        </span>
+        <span className="mt-[7px] h-[24px] flex items-center justify-center">
+          <span className="text-[10px] leading-[12px] font-semibold text-center line-clamp-2 [overflow-wrap:anywhere]">{game.name}</span>
+        </span>
+      </button>
+    </span>
   )
 }
 
-const FileButton = ({ onFile, disabled, className, children, label }) => (
+const FileButton = ({ onFiles, disabled, className, children, label }) => (
   <label aria-label={label} className={`${className} ${disabled ? 'pointer-events-none' : 'cursor-pointer'}`}>
     {children}
-    <input type="file" accept="image/*" disabled={disabled} className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onFile(f) }} />
+    <input type="file" accept="image/*" multiple disabled={disabled} className="sr-only" onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) onFiles(files) }} />
   </label>
 )
 
@@ -309,10 +331,10 @@ function useFilePreview(file) {
 
 function AddGameSheet({ games, onClose, onAdd }) {
   const [name, setName] = useState('')
-  const [file, setFile] = useState(null)
+  const [files, setFiles] = useState([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
-  const preview = useFilePreview(file)
+  const preview = useFilePreview(files[0])
   const clean = name.trim()
   const exists = games.some(g => g.name.toLowerCase() === clean.toLowerCase())
 
@@ -320,14 +342,14 @@ function AddGameSheet({ games, onClose, onAdd }) {
     e.preventDefault()
     if (!clean || exists || saving) return
     setSaving(true); setError(null)
-    try { await onAdd(clean, file) } catch (err) { setError(duoError(err)); setSaving(false) }
+    try { await onAdd(clean, files) } catch (err) { setError(duoError(err)); setSaving(false) }
   }
   return (
     <BottomSheet onClose={saving ? () => {} : onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <p className="text-[20px] font-semibold tracking-tight text-dark">Ajouter un jeu</p>
         <div className="flex gap-4 items-center">
-          <FileButton label="Choisir une photo de vous deux" onFile={setFile} disabled={saving} className="polaroid shrink-0 w-[112px] rounded-[6px] p-[7px] pb-[6px] -rotate-2">
+          <FileButton label="Choisir des photos de vous deux" onFiles={setFiles} disabled={saving} className="polaroid shrink-0 w-[112px] rounded-[6px] p-[7px] pb-[6px] -rotate-2">
             {preview
               ? <img src={preview} alt="" className="w-full aspect-square object-cover rounded-[3px]" />
               : <span className="polaroid-hole w-full aspect-square rounded-[3px] flex flex-col items-center justify-center gap-1 text-white/70 text-[11px]"><Camera size={22} />Photo</span>}
@@ -336,7 +358,7 @@ function AddGameSheet({ games, onClose, onAdd }) {
           <div className="flex-1 min-w-0 flex flex-col gap-1.5">
             <label htmlFor="duo-name" className="text-[12px] font-medium text-muted">Nom du jeu</label>
             <input id="duo-name" autoFocus maxLength={DUO_NAME_MAX} value={name} onChange={e => setName(e.target.value)} className={INPUT} />
-            <p className="text-[12px] text-muted">{exists ? 'Ce jeu est déjà dans l’album.' : 'La photo peut attendre.'}</p>
+            <p className="text-[12px] text-muted">{exists ? 'Ce jeu est déjà dans l’album.' : files.length > 1 ? `${files.length} photos choisies.` : 'Les photos peuvent attendre.'}</p>
           </div>
         </div>
         {error && <p role="alert" className="text-[12px]" style={{ color: CORAL }}>{error}</p>}
@@ -346,30 +368,80 @@ function AddGameSheet({ games, onClose, onAdd }) {
   )
 }
 
-// Un jeu en grand : photo à ajouter, à voir en entier ou à changer, et nom modifiable sur le polaroid
-function GameView({ game, person, mine, onClose, onPhoto, onRename, onRemovePhoto, onDelete }) {
+// Photos d'un jeu, l'une à côté de l'autre : on passe de l'une à l'autre en glissant.
+// La hauteur suit la photo affichée (elles n'ont pas toutes le même format).
+function PhotoTrack({ track, game, preview, active, onActive, onOpen }) {
+  const [height, setHeight] = useState(null)
+  const count = game.photos.length + (preview ? 1 : 0)
+  useLayoutEffect(() => {
+    const slide = track.current?.children[active]
+    if (!slide) return
+    const ro = new ResizeObserver(() => setHeight(slide.offsetHeight))
+    ro.observe(slide)
+    return () => ro.disconnect()
+  }, [active, count, track])
+  // Une photo ajoutée est montrée tout de suite
+  const before = useRef(count)
+  useEffect(() => {
+    if (count > before.current) track.current?.scrollTo({ left: track.current.scrollWidth, behavior: before.current ? 'smooth' : 'instant' })
+    before.current = count
+  }, [count, track])
+  const photo = 'w-full min-h-[180px] max-h-[54dvh] object-cover'
+  return (
+    <div ref={track} onScroll={e => onActive(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+      className="flex items-start overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-mandatory rounded-[4px] transition-[height] duration-300 ease-app [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      style={height ? { height } : undefined}>
+      {game.photos.map((p, i) => (
+        <button key={p.photo} onClick={onOpen} tabIndex={i === active ? 0 : -1} aria-label="Voir la photo en entier" className="block w-full shrink-0 snap-center snap-always">
+          <Img src={p.photo} alt={`Votre photo ${i + 1} dans ${game.name}`} draggable={false} className={photo} />
+        </button>
+      ))}
+      {preview && <img src={preview} alt="" className={`${photo} shrink-0 snap-center snap-always opacity-60`} />}
+    </div>
+  )
+}
+
+const Arrow = ({ dir, onClick }) => (
+  <button onClick={onClick} aria-label={dir < 0 ? 'Photo précédente' : 'Photo suivante'} style={NOMIN}
+    className={`absolute top-1/2 -translate-y-1/2 ${dir < 0 ? 'left-2' : 'right-2'} w-9 h-9 rounded-full bg-black/55 text-white hidden [@media(hover:hover)]:flex items-center justify-center`}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={dir < 0 ? 'M15 18l-6-6 6-6' : 'M9 6l6 6-6 6'} /></svg>
+  </button>
+)
+
+// Un jeu en grand : photos à ajouter, à faire défiler, à voir en entier, et nom modifiable sur le polaroid
+function GameView({ game, people, userId, onClose, onPhotos, onRename, onRemovePhoto, onDelete }) {
   const [name, setName] = useState(game.name)
-  const [pending, setPending] = useState(null) // fichier en cours d'envoi
-  const [stamped, setStamped] = useState(false)
+  const [pending, setPending] = useState(null) // envoi en cours : { file, step, total }
+  const [stamped, setStamped] = useState(null) // photo dont le tampon vient d'être posé
+  const [index, setIndex] = useState(0)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(null) // 'photo' | 'game'
   const [zoom, setZoom] = useState(false)
   const [error, setError] = useState(null)
-  const preview = useFilePreview(pending)
+  const preview = useFilePreview(pending?.file)
   const [editing, setEditing] = useState(false)
   const card = useRef(null)
   const nameInput = useRef(null)
   const savedName = useRef(game.name)
   useHoloShift(card, { tilt: true })
+  const track = useRef(null)
+  const photos = game.photos
+  const n = photos.length
+  const sending = !!pending && !!preview
+  const active = Math.min(index, n - 1 + (sending ? 1 : 0))
+  const shown = photos[active] // absent sur l'aperçu d'une photo qui part
+  const person = people[shown?.photo_by]
   const who = personFirstName(person)
+  const go = (i, behavior = 'smooth') => track.current?.scrollTo({ left: i * track.current.clientWidth, behavior })
 
   const run = async (fn) => {
     setBusy(true); setError(null)
     try { await fn(); return true } catch (e) { setError(duoError(e)); return false } finally { setBusy(false) }
   }
-  const send = async (file) => {
-    setPending(file)
-    if (await run(() => onPhoto(file))) setStamped(true)
+  const send = async (files) => {
+    const total = files.length
+    setPending({ file: files[0], step: 1, total })
+    if (await run(() => onPhotos(files, i => setPending({ file: files[i], step: i + 1, total })))) setStamped(n + total - 1)
     setPending(null)
   }
   // Les deux personnes peuvent renommer un jeu, même ajouté par l'autre
@@ -394,24 +466,23 @@ function GameView({ game, person, mine, onClose, onPhoto, onRename, onRemovePhot
         <div ref={card} data-animate className="w-full max-w-[360px]">
           <div className="polaroid polaroid-tilt rounded-[10px] p-[14px] pb-3">
             <div className="relative">
-              {preview ? (
-                <img src={preview} alt="" className="w-full min-h-[180px] max-h-[54dvh] object-cover rounded-[4px] opacity-60" />
-              ) : game.photo ? (
-                <button onClick={() => setZoom(true)} aria-label="Voir la photo en entier" className="block w-full">
-                  <Img src={game.photo} alt={`Votre photo dans ${game.name}`} className="w-full min-h-[180px] max-h-[54dvh] object-cover rounded-[4px]" />
-                </button>
+              {n || sending ? (
+                <PhotoTrack track={track} game={game} preview={sending ? preview : null} active={active} onActive={setIndex} onOpen={() => setZoom(true)} />
               ) : (
-                <FileButton onFile={send} disabled={busy} className="polaroid-hole w-full aspect-square rounded-[4px] flex flex-col items-center justify-center gap-3 text-white/80">
-                  <Camera size={36} /><span className="text-[14px] font-semibold">Ajouter votre photo</span>
+                <FileButton onFiles={send} disabled={busy} className="polaroid-hole w-full aspect-square rounded-[4px] flex flex-col items-center justify-center gap-3 text-white/80">
+                  <Camera size={36} /><span className="text-[14px] font-semibold">Ajouter vos photos</span>
                 </FileButton>
               )}
-              {pending && <p role="status" className="absolute inset-0 flex items-center justify-center text-[14px] font-semibold text-white [text-shadow:0_1px_6px_#000]">Envoi de la photo…</p>}
-              {game.photo && !pending && (
-                <HoloStamp key={game.photo} initials={personInitials(person)} size={104} phase={seed(game.id)} stamped={stamped} label={`Photo ajoutée par ${who}`}
-                  ring={`PLAY TOGETHER • ${ringDate(game.photo_at)} •`} className="!absolute -right-5 -bottom-9 pointer-events-none" style={{ rotate: '-12deg' }} />
+              {n > 1 && <span className="absolute top-2 right-2 h-6 px-2.5 rounded-full bg-black/60 text-white text-[12px] font-semibold flex items-center pointer-events-none">{Math.min(active + 1, n)} / {n}</span>}
+              {n > 1 && !pending && active > 0 && <Arrow dir={-1} onClick={() => go(active - 1)} />}
+              {n > 1 && !pending && active < n - 1 && <Arrow dir={1} onClick={() => go(active + 1)} />}
+              {pending && <p role="status" className="absolute inset-0 flex items-center justify-center text-[14px] font-semibold text-white pointer-events-none [text-shadow:0_1px_6px_#000]">{pending.total > 1 ? `Envoi ${pending.step} / ${pending.total}…` : 'Envoi de la photo…'}</p>}
+              {shown && !pending && (
+                <HoloStamp key={shown.photo} initials={personInitials(person)} size={104} phase={seed(shown.photo)} stamped={stamped === active} label={`Photo ajoutée par ${who}`}
+                  ring={`PLAY TOGETHER • ${ringDate(shown.photo_at)} •`} className="!absolute -right-5 -bottom-9 pointer-events-none" style={{ rotate: '-12deg' }} />
               )}
             </div>
-            <div className={`mt-3 flex items-center gap-1 ${game.photo ? 'pr-[84px]' : ''}`}>
+            <div className={`mt-3 flex items-center gap-1 ${n ? 'pr-[84px]' : ''}`}>
               <input ref={nameInput} value={name} maxLength={DUO_NAME_MAX} aria-label="Nom du jeu" enterKeyHint="done"
                 onChange={e => setName(e.target.value)} onFocus={() => setEditing(true)} onBlur={() => { setEditing(false); saveName() }}
                 onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
@@ -426,32 +497,44 @@ function GameView({ game, person, mine, onClose, onPhoto, onRename, onRemovePhot
           </div>
         </div>
 
-        {game.photo && !pending && <p className="text-[13px] text-white/70">Ajoutée par {mine ? 'toi' : who} le {longDate(game.photo_at)}</p>}
+        {n > 1 && n <= 10 && (
+          <div aria-hidden="true" className="flex -my-2">
+            {photos.map((p, i) => (
+              <span key={p.photo} onClick={() => go(i)} className="px-[3px] py-2 cursor-pointer">
+                <span className={`block h-1.5 rounded-full transition-all duration-300 ${i === active ? 'w-4 bg-white' : 'w-1.5 bg-white/35'}`} />
+              </span>
+            ))}
+          </div>
+        )}
+        {shown && !pending && <p className="text-[13px] text-white/70">Ajoutée par {shown.photo_by === userId ? 'toi' : who} le {longDate(shown.photo_at)}</p>}
         {error && <p role="alert" className="text-[13px] text-center" style={{ color: CORAL }}>{error}</p>}
 
         {confirm ? (
           <div className="w-full max-w-[360px] flex flex-col gap-3">
-            <p className="text-[13px] text-white/80 text-center">{confirm === 'photo' ? 'Retirer cette photo ? Le jeu reste dans l’album.' : `Supprimer ce jeu${game.photo ? ' et sa photo' : ''} de l’album ?`}</p>
+            <p className="text-[13px] text-white/80 text-center">{confirm === 'photo' ? 'Retirer la photo affichée ? Le jeu reste dans l’album.' : `Supprimer ce jeu${n > 1 ? ` et ses ${n} photos` : n ? ' et sa photo' : ''} de l’album ?`}</p>
             <div className="flex gap-2">
               <button onClick={() => setConfirm(null)} className="flex-1 h-11 rounded-full bg-white/10 text-white text-[13px] font-semibold">Annuler</button>
-              <button disabled={busy} onClick={() => run(confirm === 'photo' ? onRemovePhoto : onDelete).then(() => setConfirm(null))} className="flex-1 h-11 rounded-full text-white text-[13px] font-semibold disabled:opacity-50" style={{ background: CORAL }}>
+              <button disabled={busy} onClick={() => run(confirm === 'photo' ? () => onRemovePhoto(shown) : onDelete).then(() => setConfirm(null))} className="flex-1 h-11 rounded-full text-white text-[13px] font-semibold disabled:opacity-50" style={{ background: CORAL }}>
                 {confirm === 'photo' ? 'Retirer' : 'Supprimer'}
               </button>
             </div>
           </div>
         ) : (
           <div className="flex flex-wrap justify-center gap-2">
-            {game.photo && (
+            {n > 0 && (
               <>
-                <FileButton onFile={send} disabled={busy} className="h-11 px-4 rounded-full bg-white/10 border border-white/15 text-white text-[13px] font-semibold flex items-center">Changer la photo</FileButton>
-                <button disabled={busy} onClick={() => setConfirm('photo')} className="h-11 px-4 rounded-full bg-white/10 border border-white/15 text-white text-[13px] font-semibold">Retirer la photo</button>
+                <FileButton onFiles={send} disabled={busy} className="h-11 px-4 rounded-full bg-white/10 border border-white/15 text-white text-[13px] font-semibold flex items-center">Ajouter des photos</FileButton>
+                <button disabled={busy || !shown} onClick={() => { setStamped(null); setConfirm('photo') }} className="h-11 px-4 rounded-full bg-white/10 border border-white/15 text-white text-[13px] font-semibold">Retirer cette photo</button>
               </>
             )}
             <button disabled={busy} onClick={() => setConfirm('game')} className="h-11 px-4 rounded-full text-[13px] font-semibold" style={{ color: CORAL }}>Supprimer le jeu</button>
           </div>
         )}
       </div>
-      {zoom && <PhotoViewer src={game.photo} name={game.name} onClose={() => setZoom(false)} />}
+      {zoom && shown && (
+        <PhotoViewer src={shown.photo} name={n > 1 ? `${game.name} ${active + 1}` : game.name} onClose={() => setZoom(false)}
+          onPrev={active > 0 ? () => go(active - 1, 'instant') : null} onNext={active < n - 1 ? () => go(active + 1, 'instant') : null} />
+      )}
     </div>,
     document.body,
   )

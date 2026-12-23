@@ -37,14 +37,16 @@ async function findUses(refs) {
   const add = (ref, u) => { (uses[ref] ??= []).push(u) }
   for (let i = 0; i < refs.length; i += 80) {
     const chunk = refs.slice(i, i + 80)
-    const [tl, tr, it, duo] = await Promise.all([
+    const [tl, tr, it, duo, more] = await Promise.all([
       supabase.from('timeline_moments').select('id, title, photo').in('photo', chunk),
       supabase.from('trips').select('id, title, cover').in('cover', chunk),
       supabase.from('trip_items').select('id, title, photos').overlaps('photos', chunk),
       supabase.from('duo_games').select('id, name, photo').in('photo', chunk),
+      supabase.from('duo_photos').select('id, photo, duo_games(name)').in('photo', chunk),
     ])
     for (const r of tl.data ?? []) add(r.photo, { kind: 'timeline', id: r.id, title: r.title })
     for (const r of duo.data ?? []) add(r.photo, { kind: 'duo', id: r.id, title: r.name })
+    for (const r of more.data ?? []) add(r.photo, { kind: 'duo', photoId: r.id, title: r.duo_games?.name })
     for (const r of tr.data ?? []) add(r.cover, { kind: 'trip', id: r.id, title: r.title })
     for (const r of it.data ?? []) for (const p of r.photos ?? []) if (chunk.includes(p)) add(p, { kind: 'item', id: r.id, title: r.title, photos: r.photos })
   }
@@ -55,6 +57,7 @@ async function findUses(refs) {
 async function detach(ref, list) {
   for (const u of list) {
     if (u.kind === 'timeline') await supabase.from('timeline_moments').update({ photo: null }).eq('id', u.id)
+    else if (u.photoId) await supabase.from('duo_photos').delete().eq('id', u.photoId)
     else if (u.kind === 'duo') await supabase.from('duo_games').update({ photo: null }).eq('id', u.id)
     else if (u.kind === 'trip') await supabase.from('trips').update({ cover: null }).eq('id', u.id)
     else await supabase.from('trip_items').update({ photos: u.photos.filter(p => p !== ref) }).eq('id', u.id)

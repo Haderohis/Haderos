@@ -220,6 +220,8 @@ export async function migratePhotos(userId, onProgress = () => {}) {
   for (const r of its.data ?? []) jobs.push({ table: 'trip_items', id: r.id, field: 'photos', array: true })
   const duo = await supabase.from('duo_games').select('id').eq('photo_by', userId).or('photo.like."data:*",photo.like."sb:*"')
   for (const r of duo.data ?? []) jobs.push({ table: 'duo_games', id: r.id, field: 'photo' })
+  const more = await supabase.from('duo_photos').select('id').eq('photo_by', userId).or('photo.like."data:*",photo.like."sb:*"')
+  for (const r of more.data ?? []) jobs.push({ table: 'duo_photos', id: r.id, field: 'photo' })
   const must = toMove(userId)
   let done = 0, moved = 0
   onProgress(0, jobs.length)
@@ -283,9 +285,11 @@ export async function findUnusedPhotos(userId) {
   const its = await supabase.from('trip_items').select('photos')
   if (its.error) throw its.error
   ;(its.data ?? []).forEach(r => (r.photos ?? []).forEach(add))
-  const duo = await supabase.from('duo_games').select('photo').not('photo', 'is', null)
-  if (duo.error && !['42P01', 'PGRST205'].includes(duo.error.code)) throw duo.error // table pas encore créée : rien à protéger
-  ;(duo.data ?? []).forEach(r => add(r.photo))
+  for (const table of ['duo_games', 'duo_photos']) {
+    const duo = await supabase.from(table).select('photo').not('photo', 'is', null)
+    if (duo.error && !['42P01', 'PGRST205'].includes(duo.error.code)) throw duo.error // table pas encore créée : rien à protéger
+    ;(duo.data ?? []).forEach(r => add(r.photo))
+  }
   const dayAgo = Date.now() - 86400000
   return files
     .filter(f => !used.has(f.ref) && new Date(f.created_at ?? 0).getTime() < dayAgo)

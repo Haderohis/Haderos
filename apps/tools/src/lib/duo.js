@@ -3,7 +3,7 @@ import { deletePhotos, storePhoto } from './photos'
 import { PROFILE_COLS, notify } from './globalShare'
 
 // Objectif à deux : des jeux, et une photo des deux personnes dans chaque jeu.
-// Tables, droits et tampon (qui a ajouté la photo) : supabase/duo_goal.sql
+// Tables, droits et tampon (qui a ajouté la photo) : supabase/duo_goal.sql et duo_photos.sql
 
 export const DUO_KIND = 'duo_games'
 export const DUO_NAME = 'Play Together' // choisi par l'utilisateur le 2026-12-23
@@ -17,9 +17,22 @@ export async function fetchJoinedGoals(userId) {
   return data ?? []
 }
 
+// Photos d'un jeu : table duo_photos (supabase/duo_photos.sql). Avant ce SQL, un jeu n'avait qu'une photo,
+// dans duo_games.photo : elle est encore lue (id null), et reste possible tant que la table manque.
+const NO_PHOTOS_TABLE = ['PGRST200', 'PGRST205', '42P01']
+const PHOTO_COLS = 'id, photo, photo_by, photo_at'
+const withPhotos = ({ photo, photo_by, photo_at, duo_photos, ...game }) => ({
+  ...game,
+  photos: [...(photo ? [{ id: null, photo, photo_by, photo_at }] : []), ...(duo_photos ?? [])]
+    .sort((a, b) => (a.photo_at < b.photo_at ? -1 : 1)),
+})
+
+/** Jeux des objectifs, chacun avec ses photos ({ id, photo, photo_by, photo_at }), de la plus ancienne à la plus récente. */
 export async function fetchDuoGames(goalIds) {
-  const { data, error } = await supabase.from('duo_games').select(GAME_COLS).in('goal_id', goalIds).order('created_at')
-  return { games: data ?? [], error }
+  const read = (cols) => supabase.from('duo_games').select(cols).in('goal_id', goalIds).order('created_at')
+  let r = await read(`${GAME_COLS}, duo_photos(${PHOTO_COLS})`)
+  if (r.error && NO_PHOTOS_TABLE.includes(r.error.code)) r = await read(GAME_COLS)
+  return { games: (r.data ?? []).map(withPhotos), error: r.error }
 }
 
 /** Les deux personnes de l'objectif → { [id]: profil } */
@@ -40,7 +53,7 @@ export const notifyPartner = (partnerId, myName, title) =>
 export async function addDuoGame(goalId, name) {
   const { data, error } = await supabase.from('duo_games').insert({ goal_id: goalId, name: name.trim() }).select(GAME_COLS).single()
   if (error) throw error
-  return data
+  return withPhotos(data)
 }
 
 export async function renameDuoGame(id, name) {
@@ -49,26 +62,38 @@ export async function renameDuoGame(id, name) {
 }
 
 // Le fichier n'est effacé que s'il est à moi : l'autre personne garde le sien dans son onglet Photos.
-const dropFile = (photo, by, userId) => (photo && by === userId ? deletePhotos([photo]).catch(() => {}) : null)
-
-/** Ajoute ou remplace la photo d'un jeu → le jeu à jour, tampon compris. */
-export async function setDuoPhoto(game, file, userId) {
-  const photo = await storePhoto(file)
-  const { data, error } = await supabase.from('duo_games').update({ photo }).eq('id', game.id).select(GAME_COLS).single()
-  if (error) { await dropFile(photo, userId, userId); throw error }
-  await dropFile(game.photo, game.photo_by, userId)
-  return data
+const dropFiles = (photos, userId) => {
+  const mine = photos.filter(p => p.photo_by === userId).map(p => p.photo)
+  return mine.length ? deletePhotos(mine).catch(() => {}) : null
 }
 
-export async function removeDuoPhoto(game, userId) {
-  const { data, error } = await supabase.from('duo_games').update({ photo: null }).eq('id', game.id).select(GAME_COLS).single()
+/** Ajoute une photo à un jeu → le jeu à jour, tampon compris. */
+export async function addDuoPhoto(game, file, userId) {
+  const photo = await storePhoto(file)
+  let { data, error } = await supabase.from('duo_photos').insert({ game_id: game.id, photo }).select(PHOTO_COLS).single()
+  if (error && NO_PHOTOS_TABLE.includes(error.code)) {
+    if (game.photos.length) error = { message: 'Pour mettre plusieurs photos par jeu, lance d’abord supabase/duo_photos.sql dans Supabase.' }
+    else {
+      const r = await supabase.from('duo_games').update({ photo }).eq('id', game.id).select(GAME_COLS).single()
+      error = r.error
+      if (!error) data = withPhotos(r.data).photos[0]
+    }
+  }
+  if (error) { await dropFiles([{ photo, photo_by: userId }], userId); throw error }
+  return { ...game, photos: [...game.photos, data] }
+}
+
+export async function removeDuoPhoto(game, item, userId) {
+  const { error } = item.id
+    ? await supabase.from('duo_photos').delete().eq('id', item.id)
+    : await supabase.from('duo_games').update({ photo: null }).eq('id', game.id)
   if (error) throw error
-  await dropFile(game.photo, game.photo_by, userId)
-  return data
+  await dropFiles([item], userId)
+  return { ...game, photos: game.photos.filter(p => p !== item) }
 }
 
 export async function deleteDuoGame(game, userId) {
   const { error } = await supabase.from('duo_games').delete().eq('id', game.id)
   if (error) throw error
-  await dropFile(game.photo, game.photo_by, userId)
+  await dropFiles(game.photos, userId)
 }

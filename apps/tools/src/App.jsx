@@ -45,6 +45,7 @@ const Goal = lazy(() => import('./pages/Goal'))
 const Goals = lazy(() => import('./pages/Goals'))
 const Health = lazy(() => import('./pages/Health'))
 const Withings = lazy(() => import('./pages/Withings'))
+const Fitbit = lazy(() => import('./pages/Fitbit'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 
 export default function App() {
@@ -60,6 +61,7 @@ export default function App() {
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/health" element={<ProtectedRoute><Health /></ProtectedRoute>} />
           <Route path="/withings" element={<Withings />} />
+          <Route path="/fitbit" element={<Fitbit />} />
           <Route path="/checklist" element={<Checklist />} />
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/settings" element={<Settings />} />

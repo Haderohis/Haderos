@@ -23,6 +23,8 @@ export function fmtKg(n, digits = 1) {
   return n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
+export const fmtSteps = (n) => Math.round(n).toLocaleString('fr-FR')
+
 // Couleur d'une nuit : ≥ 8 h dégradé aurore, 6 h – 8 h blanc, < 6 h « critique » (corail)
 export function sleepTone(min) {
   if (min >= 8 * 60) return { text: 'text-aurora', bar: 'bg-aurora-v' }

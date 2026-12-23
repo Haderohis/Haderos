@@ -4,12 +4,12 @@ import RevealText from './RevealText'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
-import { addDays, fmtDuration, fmtTime, fmtKg, sleepTone, avg } from '../lib/health'
+import { addDays, fmtDuration, fmtTime, fmtKg, fmtSteps, sleepTone, avg } from '../lib/health'
 import AnimatedNumber from './AnimatedNumber'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices, longDay } from './ChartKit'
 
-// Écran récap plein écran pour le sommeil ou le poids :
-// sélecteur de période, graphique, chiffres clés, puis formulaire du jour (renderForm).
+// Écran récap plein écran pour le sommeil, le poids ou les pas :
+// sélecteur de période, graphique, chiffres clés, puis formulaire du jour (renderForm, sauf pour les pas).
 
 const RANGES = [
   { id: '7d', label: '7 j', days: 7, weekly: false },
@@ -17,6 +17,9 @@ const RANGES = [
   { id: '6m', label: '6 m', days: 182, weekly: true },
   { id: '1y', label: '1 an', days: 365, weekly: true },
 ]
+
+const TITLES = { sleep: 'Sommeil', weight: 'Poids', steps: 'Pas' }
+const FIELDS = { sleep: 'sleep_minutes', weight: 'weight_kg', steps: 'steps' }
 
 const SHORT_DAY = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
 
@@ -58,11 +61,11 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm }) 
 
   const onSaved = () => { setFlash('Enregistré'); fetchLogs() }
 
-  const field = kind === 'sleep' ? 'sleep_minutes' : 'weight_kg'
+  const field = FIELDS[kind]
   const buckets = useMemo(() => buildBuckets(logs, today, range, field), [logs, today, range, field])
 
   return (
-    <div className="fixed inset-0 z-50 bg-base flex flex-col" role="dialog" aria-modal="true" aria-label={kind === 'sleep' ? 'Récap du sommeil' : 'Récap du poids'}>
+    <div className="fixed inset-0 z-50 bg-base flex flex-col" role="dialog" aria-modal="true" aria-label={`Récap : ${TITLES[kind]}`}>
       <header className="absolute top-0 inset-x-0 z-10 h-[76px] flex items-center px-4 glass-header">
         <button
           onClick={onClose}
@@ -72,7 +75,7 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm }) 
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
         <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap overflow-hidden">
-          <RevealText text={kind === 'sleep' ? 'Sommeil' : 'Poids'} />
+          <RevealText text={TITLES[kind]} />
         </h1>
       </header>
 
@@ -100,11 +103,13 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm }) 
             <div className="h-[260px] rounded-[24px] bg-surface border border-line animate-pulse" />
           ) : kind === 'sleep' ? (
             <SleepRecap logs={logs} buckets={buckets} range={range} today={today} />
+          ) : kind === 'steps' ? (
+            <StepsRecap logs={logs} buckets={buckets} range={range} today={today} />
           ) : (
             <WeightRecap logs={logs} buckets={buckets} range={range} today={today} />
           )}
 
-          {loaded && (
+          {loaded && renderForm && (
             <section className="rounded-[24px] bg-surface border border-line p-5">
               {renderForm(logs, onSaved)}
             </section>
@@ -315,6 +320,79 @@ function durText(min) {
 
 function dayText(ds) {
   return new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')
+}
+
+// ── Pas ─────────────────────────────────────────────────────────────────
+
+function StepsRecap({ logs, buckets, range, today }) {
+  const rows = inRange(logs, today, range).filter(l => l.steps != null)
+  const mean = avg(rows.map(l => l.steps))
+  const total = rows.reduce((a, l) => a + l.steps, 0)
+  const best = rows.reduce((a, l) => (!a || l.steps > a.steps ? l : a), null)
+  const [sel, setSel] = useState(null)
+  useEffect(() => setSel(null), [range.id])
+  const n = buckets.length
+  const top = Math.max(...buckets.map(b => b.value ?? 0))
+  // Échelle : repères ronds, deux lignes au plus
+  const unit = [1000, 2500, 5000, 10000, 20000].find(u => top <= u * 2.4) ?? 50000
+  const max = Math.max(top, unit * 1.1)
+  const lines = [unit, unit * 2].filter(v => v <= max)
+  const pctOf = (i) => ((i + 0.5) / n) * 100
+  const selB = sel != null ? buckets[sel] : null
+  const tip = selB && {
+    pct: pctOf(sel),
+    label: bucketDate(selB, range),
+    value: selB.value == null ? 'Pas de donnée' : `${range.weekly ? 'Moy. ' : ''}${fmtSteps(selB.value)} pas`,
+  }
+  const padX = n > 40 ? 'px-[1px]' : n > 10 ? 'px-[1.5px]' : 'px-1'
+
+  return (
+    <>
+      <section className="rounded-[24px] bg-surface border border-line p-5">
+        <p className="text-[12px] text-muted">Moyenne par jour · {periodLabel(range).replace(' · moyenne par semaine', '')}</p>
+        {mean != null ? (
+          <p className="text-[40px] leading-none font-semibold tracking-tight text-dark mt-1">
+            <AnimatedNumber value={Math.round(mean)} format={fmtSteps} /><span className="text-[18px] text-muted font-medium ml-1.5">pas</span>
+          </p>
+        ) : (
+          <p className="text-[40px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
+        )}
+
+        <TipRow tip={tip} className="mt-3 mr-10" />
+        <div className="relative h-[150px]">
+          {lines.map(v => (
+            <div key={v} className="absolute left-0 right-0 border-t border-dashed border-line-strong/70" style={{ bottom: `${(v / max) * 100}%` }}>
+              <span className="absolute -top-[9px] right-0 text-[10px] text-accent bg-surface pl-1">{fmtSteps(v)}</span>
+            </div>
+          ))}
+          <div key={range.id} className="absolute inset-0 right-10 flex items-end">
+            {buckets.map((b, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setSel(sel === i ? null : i)}
+                className={`flex-1 h-full flex items-end ${padX}`}
+                style={{ minWidth: 0, minHeight: 0 }}
+                aria-label={`${bucketDate(b, range)} : ${b.value != null ? `${fmtSteps(b.value)} pas` : 'pas de donnée'}`}
+              >
+                <span
+                  data-vbar
+                  className={`block w-full rounded-[3px] transition-opacity ${b.value == null ? 'bg-soft' : b.value === top ? 'bg-aurora-v' : 'bg-primary'} ${sel != null && sel !== i ? 'opacity-35' : ''} ${sel === i ? 'ring-2 ring-dark/80' : ''}`}
+                  style={{ height: b.value == null ? 3 : `${Math.max(2, (b.value / max) * 100)}%` }}
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+        <AxisRow key={`axe-${range.id}`} labels={axisLabels(buckets, range, pctOf)} className="mr-10" />
+      </section>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Stat label="Meilleur jour" value={best ? fmtSteps(best.steps) : '–'} sub={best && dayText(best.log_date)} />
+        <Stat label="Total" value={rows.length ? fmtSteps(total) : '–'} sub={rows.length ? `sur ${rows.length} jour${rows.length > 1 ? 's' : ''}` : null} />
+      </div>
+    </>
+  )
 }
 
 // ── Poids ───────────────────────────────────────────────────────────────

@@ -11,7 +11,7 @@ import { useHiddenTabs } from '../lib/tabs'
 import { addDays, fmtDuration, fmtTime, fmtKg, sleepTone, avg } from '../lib/health'
 import { syncWithings } from '../lib/withings'
 
-// Encarts Sommeil, Poids et Sport, partagés par l'accueil et l'onglet Santé.
+// Encarts Sommeil, Poids et Sport de l'accueil ; l'onglet Santé reprend Sommeil et Poids.
 // useHealthCards charge les données et renvoie { cards, sheets, refresh } :
 // `cards` se place dans la page, `sheets` (récaps et saisies plein écran) hors du <main>.
 
@@ -40,12 +40,6 @@ function nowHHMM() {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-/** Jour du réveil pour un coucher maintenant : demain si après midi, sinon aujourd'hui. */
-function wakeDateForBedNow() {
-  const d = new Date()
-  return toDateStr(d.getHours() >= 12 ? addDays(d, 1) : d)
-}
-
 /** Heure plausible de coucher (18 h – 6 h) ; une heure en journée = bouton touché par erreur. */
 const isNightTime = (t) => { if (!t) return false; const h = Number(String(t).slice(0, 2)); return h >= 18 || h < 6 }
 
@@ -56,17 +50,18 @@ const MORNING_KEY = 'home_morning_prompt'
 
 // ─── Données et encarts ───────────────────────────────────────────────────────
 
-/** `morning` : propose la modale du matin (accueil seulement). */
-export function useHealthCards({ user, today, firstName, morning = false }) {
+/** `morning` : propose la modale du matin (accueil seulement). `sport` : affiche l'encart Sport. */
+export function useHealthCards({ user, today, firstName, morning = false, sport = true }) {
   const navigate = useNavigate()
   const { isHidden } = useHiddenTabs()
   const todayStr = toDateStr(today)
+  const showSport = sport && !isHidden('/sport')
 
   const [logs, setLogs] = useState([])            // health_logs des 28 derniers jours
   const [healthError, setHealthError] = useState(false)
   const [sessionDates, setSessionDates] = useState(null) // Set des jours où la séance est finie (tous les exercices ont une série)
   const [todayProgress, setTodayProgress] = useState(null) // { done, total } si la séance du jour est commencée mais pas finie
-  const [sheet, setSheet] = useState(null)        // 'sleep' | 'weight' | 'morning' | null
+  const [sheet, setSheet] = useState(null)        // 'sleep-recap' | 'weight-recap' | 'morning' | null
   const [logsLoaded, setLogsLoaded] = useState(false)
   const [recoveryDates, setRecoveryDates] = useState(new Set()) // jours de récup déclarés
   const [recoveryError, setRecoveryError] = useState(false)
@@ -114,23 +109,8 @@ export function useHealthCards({ user, today, firstName, morning = false }) {
     setSheet('morning')
   }, [logsLoaded])
 
-  const goToBed = async () => {
-    const date = wakeDateForBedNow()
-    const bed = nowHHMM()
-    setLogs(prev => {
-      const others = prev.filter(l => l.log_date !== date)
-      const cur = prev.find(l => l.log_date === date) ?? { log_date: date, weight_kg: null }
-      return [...others, { ...cur, bed_time: bed + ':00', wake_time: null, sleep_minutes: null }]
-        .sort((a, b) => a.log_date.localeCompare(b.log_date))
-    })
-    const { error } = await supabase.from('health_logs').upsert({
-      user_id: user.id, log_date: date, bed_time: bed, wake_time: null, sleep_minutes: null, updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id,log_date' })
-    if (error) { setHealthError(true); fetchLogs() }
-  }
-
   const fetchRecovery = () => {
-    if (!user) return
+    if (!user || !sport) return
     supabase
       .from('health_logs')
       .select('log_date')
@@ -161,7 +141,7 @@ export function useHealthCards({ user, today, firstName, morning = false }) {
   }
 
   useEffect(() => {
-    if (!user) return
+    if (!user || !sport) return
     supabase
       .from('sport_sessions')
       .select('session_date, sport_exercises(id, sport_sets(id))')
@@ -180,8 +160,8 @@ export function useHealthCards({ user, today, firstName, morning = false }) {
     <>
       {/* ── Sommeil + Poids ── */}
       <div className="grid grid-cols-2 gap-3">
-        <SleepCard logs={logs} today={today} onEdit={() => setSheet('sleep-recap')} onBed={goToBed} />
-        <WeightCard logs={logs} today={today} onEdit={() => setSheet('weight-recap')} onWeigh={() => setSheet('weight')} />
+        <SleepCard logs={logs} today={today} onEdit={() => setSheet('sleep-recap')} />
+        <WeightCard logs={logs} today={today} onEdit={() => setSheet('weight-recap')} />
       </div>
 
       {healthError && (
@@ -191,7 +171,7 @@ export function useHealthCards({ user, today, firstName, morning = false }) {
       )}
 
       {/* ── Sport (masquable dans Réglages → Onglets) ── */}
-      {!isHidden('/sport') && <SportCard
+      {showSport && <SportCard
         sessionDates={sessionDates}
         todayProgress={todayProgress}
         recoveryDates={recoveryDates}
@@ -199,7 +179,7 @@ export function useHealthCards({ user, today, firstName, morning = false }) {
         onGo={() => navigate('/sport')}
         onToggleRecovery={toggleRecovery}
       />}
-      {recoveryError && !healthError && !isHidden('/sport') && (
+      {recoveryError && !healthError && showSport && (
         <p className="text-[11px] text-muted px-1">
           Pour les jours de récup, lance <code className="text-dark">supabase/health_logs_add_columns.sql</code> dans Supabase.
         </p>
@@ -217,7 +197,6 @@ export function useHealthCards({ user, today, firstName, morning = false }) {
           onClose={() => { setSheet(null); fetchLogs() }}
           renderForm={(recapLogs, onSaved) => sheet === 'sleep-recap' ? (
             <SleepSheet
-              embedded
               user={user}
               todayStr={todayStr}
               current={recapLogs.find(l => l.log_date === todayStr)}
@@ -226,7 +205,6 @@ export function useHealthCards({ user, today, firstName, morning = false }) {
           ) : (
             <WeightSheet
               key={weighKey(recapLogs.find(l => l.log_date === todayStr))}
-              embedded
               user={user}
               todayStr={todayStr}
               current={recapLogs.find(l => l.log_date === todayStr)}
@@ -236,15 +214,6 @@ export function useHealthCards({ user, today, firstName, morning = false }) {
           )}
         />
       )}
-      {sheet === 'sleep' && (
-        <SleepSheet
-          user={user}
-          todayStr={todayStr}
-          current={logs.find(l => l.log_date === todayStr)}
-          onClose={() => setSheet(null)}
-          onSaved={() => { setSheet(null); fetchLogs() }}
-        />
-      )}
       {sheet === 'morning' && (
         <MorningSheet
           user={user}
@@ -252,16 +221,6 @@ export function useHealthCards({ user, today, firstName, morning = false }) {
           firstName={firstName}
           current={logs.find(l => l.log_date === todayStr)}
           logs={logs}
-          onClose={() => setSheet(null)}
-          onSaved={() => { setSheet(null); fetchLogs() }}
-        />
-      )}
-      {sheet === 'weight' && (
-        <WeightSheet
-          user={user}
-          todayStr={todayStr}
-          current={logs.find(l => l.log_date === todayStr)}
-          last={[...logs].reverse().find(l => l.weight_kg != null)}
           onClose={() => setSheet(null)}
           onSaved={() => { setSheet(null); fetchLogs() }}
         />
@@ -287,7 +246,7 @@ function CardShell({ children, onClick, label }) {
   )
 }
 
-function SleepCard({ logs, today, onEdit, onBed }) {
+function SleepCard({ logs, today, onEdit }) {
   const byDate = Object.fromEntries(logs.map(l => [l.log_date, l]))
   const nights = Array.from({ length: 7 }, (_, i) => {
     const ds = toDateStr(addDays(today, i - 6))
@@ -330,34 +289,12 @@ function SleepCard({ logs, today, onEdit, onBed }) {
           )
         })}
       </div>
-      <p data-late className="text-[10px] text-accent text-right mb-2">7 dernières nuits</p>
-
-      {(() => {
-        // Coucher déjà noté pour la nuit qui vient (ou en cours) ? Seulement une vraie heure de coucher
-        // (18 h – 6 h) : une heure notée en pleine journée ne bloque plus le bouton « Je me couche ».
-        const pending = logs.find(l => l.log_date === wakeDateForBedNow() && l.sleep_minutes == null && isNightTime(l.bed_time))
-        return pending ? (
-          <div className="mt-auto h-9 rounded-full bg-soft flex items-center justify-center gap-1.5 text-[12px] text-muted">
-            <MoonIcon size={12} color="rgb(var(--color-muted))" />
-            Couché à {fmtTime(pending.bed_time)}
-          </div>
-        ) : (
-          <button
-            onClick={e => { e.stopPropagation(); onBed() }}
-            className="mt-auto h-9 min-h-0 rounded-full bg-primary text-on-primary text-[12px] font-semibold flex items-center justify-center gap-1.5"
-          >
-            <MoonIcon size={12} color="rgb(var(--color-on-primary))" />
-            Je me couche
-          </button>
-        )
-      })()}
+      <p data-late className="text-[10px] text-accent text-right">7 dernières nuits</p>
     </CardShell>
   )
 }
 
-function WeightCard({ logs, today, onEdit, onWeigh }) {
-  const todayStr = toDateStr(today)
-  const weighedToday = logs.some(l => l.log_date === todayStr && l.weight_kg != null)
+function WeightCard({ logs, today, onEdit }) {
   const weights = logs.filter(l => l.weight_kg != null).map(l => ({ date: l.log_date, kg: Number(l.weight_kg) }))
   const since = (n) => toDateStr(addDays(today, -n))
   const last7 = weights.filter(w => w.date > since(7)).map(w => w.kg)
@@ -413,22 +350,7 @@ function WeightCard({ logs, today, onEdit, onWeigh }) {
           </div>
         )}
       </div>
-      <p data-late className="text-[10px] text-accent text-right mb-2">14 derniers jours</p>
-
-      {weighedToday ? (
-        <div className="mt-auto h-9 rounded-full bg-soft flex items-center justify-center gap-1.5 text-[12px] text-muted">
-          <ScaleIcon color="rgb(var(--color-muted))" />
-          Pesé aujourd'hui
-        </div>
-      ) : (
-        <button
-          onClick={e => { e.stopPropagation(); onWeigh() }}
-          className="mt-auto h-9 min-h-0 rounded-full bg-primary text-on-primary text-[12px] font-semibold flex items-center justify-center gap-1.5"
-        >
-          <ScaleIcon color="rgb(var(--color-on-primary))" />
-          Me peser
-        </button>
-      )}
+      <p data-late className="text-[10px] text-accent text-right">14 derniers jours</p>
     </CardShell>
   )
 }
@@ -437,15 +359,6 @@ function CheckIcon({ size = 12 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
       <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
-  )
-}
-
-function ScaleIcon({ size = 12, color = 'currentColor' }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="3" width="18" height="18" rx="5" />
-      <path d="M8.5 9a5 5 0 0 1 7 0M12 9l1.2-1.6" />
     </svg>
   )
 }
@@ -554,12 +467,6 @@ function SportCard({ sessionDates, todayProgress, recoveryDates, today, onGo, on
 
 // ─── Saisie ───────────────────────────────────────────────────────────────────
 
-// Formulaire en modale du bas, ou directement dans un écran (récap) si `embedded`
-function SheetWrap({ embedded, onClose, children }) {
-  if (embedded) return <div className="flex flex-col gap-4">{children}</div>
-  return <BottomSheet onClose={onClose}>{children}</BottomSheet>
-}
-
 const inputCls = 'w-full min-w-0 h-12 rounded-[12px] bg-soft border border-transparent focus:border-line-strong px-4 text-[16px] text-dark outline-none'
 
 function SheetHeader({ title, subtitle }) {
@@ -583,7 +490,7 @@ function SaveButton({ disabled, saving, onClick }) {
   )
 }
 
-export function SleepSheet({ user, todayStr, current, onClose, onSaved, embedded = false }) {
+function SleepSheet({ user, todayStr, current, onSaved }) {
   const [bed, setBed] = useState(isNightTime(current?.bed_time) ? current.bed_time.slice(0, 5) : '23:30')
   const [wake, setWake] = useState(current?.wake_time?.slice(0, 5) ?? '07:30')
   const [saving, setSaving] = useState(false)
@@ -602,8 +509,8 @@ export function SleepSheet({ user, todayStr, current, onClose, onSaved, embedded
   }
 
   return (
-    <SheetWrap embedded={embedded} onClose={onClose}>
-      <SheetHeader title={embedded ? "Aujourd'hui" : "Nuit dernière"} subtitle={embedded ? "Corrige ta nuit si besoin" : "Heure de coucher et de lever"} />
+    <div className="flex flex-col gap-4">
+      <SheetHeader title="Aujourd'hui" subtitle="Ajoute ou corrige ta nuit" />
       <div className="grid grid-cols-2 gap-3">
         <label className="flex flex-col gap-1 min-w-0">
           <span className="text-[12px] text-muted">Couché à</span>
@@ -621,7 +528,7 @@ export function SleepSheet({ user, todayStr, current, onClose, onSaved, embedded
       )}
       {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
       <SaveButton disabled={!minutes} saving={saving} onClick={save} />
-    </SheetWrap>
+    </div>
   )
 }
 
@@ -694,9 +601,6 @@ function MorningSheet({ user, todayStr, firstName, current, logs, onClose, onSav
           <input type="time" value={wake} onChange={e => setWake(e.target.value)} className={inputCls + ' field-picker'} />
         </label>
       </div>
-      {!isNightTime(current?.bed_time) && (
-        <p className="text-[11px] text-accent -mt-2">Pense au bouton « Je me couche » ce soir : l'heure sera notée toute seule.</p>
-      )}
       {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
       <div className="flex gap-2">
         <button onClick={onClose} className="h-12 px-5 rounded-full bg-soft text-muted text-[14px] font-medium">Plus tard</button>
@@ -712,7 +616,7 @@ function MorningSheet({ user, todayStr, firstName, current, logs, onClose, onSav
   )
 }
 
-export function WeightSheet({ user, todayStr, current, last, onClose, onSaved, embedded = false }) {
+function WeightSheet({ user, todayStr, current, last, onSaved }) {
   const initial = current?.weight_kg ?? last?.weight_kg ?? ''
   const [kg, setKg] = useState(initial === '' ? '' : String(initial).replace('.', ','))
   const [saving, setSaving] = useState(false)
@@ -743,12 +647,11 @@ export function WeightSheet({ user, todayStr, current, last, onClose, onSaved, e
   }
 
   return (
-    <SheetWrap embedded={embedded} onClose={onClose}>
-      <SheetHeader title={embedded ? "Aujourd'hui" : "Pesée du jour"} subtitle={embedded ? "Corrige ta pesée si besoin" : "La moyenne sur 7 jours lisse les variations"} />
+    <div className="flex flex-col gap-4">
+      <SheetHeader title="Aujourd'hui" subtitle="Ajoute ou corrige ta pesée" />
       <span className="text-[12px] text-muted -mb-2">Poids</span>
       <div className="relative">
         <input
-          autoFocus={!embedded}
           inputMode="decimal"
           placeholder="72,4"
           value={kg}
@@ -784,6 +687,6 @@ export function WeightSheet({ user, todayStr, current, last, onClose, onSaved, e
       )}
       {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
       <SaveButton disabled={!valid || !muscleOk || !fatOk} saving={saving} onClick={save} />
-    </SheetWrap>
+    </div>
   )
 }

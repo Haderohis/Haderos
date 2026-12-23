@@ -19,7 +19,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 |---|---|---|
 | `/` | Home | Non |
 | `/login` | Login | Non |
-| `/health` | Santé (sommeil, poids, sport, connexions) | Oui |
+| `/health` | Santé (connexions, sommeil, poids) | Oui |
 | `/withings` | Retour d'autorisation de la balance Withings | Non (gère la connexion elle-même) |
 | `/checklist` | Checklist | Non |
 | `/expenses` | Dépenses | Non |
@@ -171,7 +171,7 @@ Contrainte unique : `(user_id, log_date)` · RLS : CRUD par `user_id` · Migrati
 RLS sans aucune policy : lue et écrite seulement par la fonction `withings-sync` (service_role). Migration : `supabase/withings.sql`.
 
 #### Balance Withings → `health_logs` (demande utilisateur 2026-12-23)
-- Fonction `withings-sync` (secrets `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`), appelée par `lib/withings.js` : à l'ouverture de l'accueil et au retour dans l'app (10 min minimum entre deux demandes à Withings), et par « Actualiser » dans `WithingsCard` (Santé → Connexions). Un compte Withings par utilisateur. Pas de webhook.
+- Fonction `withings-sync` (secrets `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`), appelée par `lib/withings.js` : à l'ouverture de l'accueil et au retour dans l'app (10 min minimum entre deux demandes à Withings), et par « Actualiser » dans `ConnectionsBar` (Santé → Connexions). Un compte Withings par utilisateur. Pas de webhook.
 - Adresse de retour à déclarer chez Withings, à l'identique : `https://haderos.com/tools/withings`.
 - Première connexion : 1 an d'historique, sans remplacer les valeurs saisies à la main. Ensuite, une nouvelle pesée remplace la valeur du jour ; la dernière pesée du jour gagne. Une correction à la main faite après l'import reste (seules les mesures nouvelles sont relues).
 - Mesures `attrib = 1` (la balance hésite entre deux personnes) ignorées.
@@ -307,18 +307,17 @@ signUp(email, password, { pseudo, firstName, lastName })
 
 ## Page Santé (`/health`)
 
-Demande utilisateur 2026-12-23 : reprend les encarts Sommeil, Poids et Sport **tout en les gardant sur l'accueil**, d'autres suivront, et chaque utilisateur y met en place ses connexions.
+Demande utilisateur 2026-12-23 : reprend des encarts **tout en les gardant sur l'accueil**, d'autres suivront, et chaque utilisateur y met en place ses connexions. Aujourd'hui Sommeil et Poids ; Sport retiré « pour le moment » (`sport: false`), il reste sur l'accueil.
 - `components/HealthCards.jsx` : `useHealthCards()` → `{ cards, sheets, refresh }`, utilisé par Home et Health. Modifier un encart ou une saisie là, jamais dans une seule page. La modale du matin ne s'ouvre que sur l'accueil (`morning`).
-- Section « Connexions » : une carte par service (aujourd'hui `WithingsCard`). Un nouveau service = une nouvelle carte, avec ses jetons par utilisateur, illisibles depuis l'app.
-- Sport masqué dans Réglages → l'encart Sport disparaît aussi ici.
+- `ConnectionsBar` **tout en haut** : bandeau fin, un cercle par connexion actuelle (point rouge si erreur) ; au toucher, une fenêtre liste les connexions actuelles et possibles. Un nouveau service = un hook au format de `useWithings` ajouté à `services`, avec ses jetons par utilisateur, illisibles depuis l'app.
 
 ## Page Home (`/`)
 
 Refonte 2026-12 (pendant la refonte, seuls Accueil et Calendrier sont dans le menu : `VISIBLE_PATHS` dans `Drawer.jsx`).
 - **Encart du haut** : `<LiquidShader>` (WebGL, chrome liquide irisé, pause hors écran / onglet caché, image fixe `assets/chrome-liquide.jpg` si pas de WebGL ou si animations réduites) + date du jour + « Bonjour Prénom » (`profiles.first_name`).
 - **Rappel de demain** (`TomorrowCard`, entre l'encart du haut et Sommeil/Poids) : visible seulement si un événement du calendrier commence demain (`event_date` = demain), 3 max + « +N autres », clic → `/calendar`.
-- **Sommeil** et **Poids** côte à côte, table `health_logs` (une ligne par jour), upsert `onConflict: 'user_id,log_date'`. Clic sur une carte → écran récap plein écran `components/HealthRecap.jsx` : périodes 7 j / 1 m (par jour) et 6 m / 1 an (moyenne par semaine), graphique (barres colorées `sleepTone` ou courbe aurore), chiffres clés, puis le formulaire du jour (`SleepSheet` / `WeightSheet` avec `embedded`) pour corriger la saisie. « Me peser » et « Je me couche » restent des raccourcis directs. Utilitaires communs dans `lib/health.js`. Carte Poids = moyenne 7 jours + écart avec les 7 jours d'avant + courbe 14 jours (muscle et graisse seulement dans le récap).
-- **Sommeil** : couleur de la nuit (`sleepTone`) : ≥ 8 h dégradé aurore, 6–8 h blanc, < 6 h corail critique `#FF5A5F`. Bouton « Je me couche » (note `bed_time` = maintenant sur le jour du réveil : demain si après midi). Une heure de coucher hors 18 h – 6 h (`isNightTime`) est ignorée (bouton touché en journée) : la carte garde « Je me couche » et la modale du matin redemande l'heure. Modale du matin (`MorningSheet`) à la première ouverture entre 4 h et 14 h si la nuit n'est pas renseignée (une fois par jour, `localStorage('home_morning_prompt')`) : heure de réveil = maintenant, récap durée + écart à la moyenne des 7 nuits.
+- **Sommeil** et **Poids** côte à côte, table `health_logs` (une ligne par jour), upsert `onConflict: 'user_id,log_date'`. Clic sur une carte → écran récap plein écran `components/HealthRecap.jsx` : périodes 7 j / 1 m (par jour) et 6 m / 1 an (moyenne par semaine), graphique (barres colorées `sleepTone` ou courbe aurore), chiffres clés, puis le formulaire du jour (`SleepSheet` / `WeightSheet` avec `embedded`) pour corriger la saisie. Les boutons « Me peser » et « Je me couche » ont été retirés de l'accueil et de Santé (demande utilisateur 2026-12-23) : la saisie se fait dans le récap, et la modale du matin demande l'heure de coucher. Utilitaires communs dans `lib/health.js`. Carte Poids = moyenne 7 jours + écart avec les 7 jours d'avant + courbe 14 jours (muscle et graisse seulement dans le récap).
+- **Sommeil** : couleur de la nuit (`sleepTone`) : ≥ 8 h dégradé aurore, 6–8 h blanc, < 6 h corail critique `#FF5A5F`. Une heure de coucher hors 18 h – 6 h (`isNightTime`) est ignorée. Modale du matin (`MorningSheet`) à la première ouverture entre 4 h et 14 h si la nuit n'est pas renseignée (une fois par jour, `localStorage('home_morning_prompt')`) : heure de réveil = maintenant, récap durée + écart à la moyenne des 7 nuits.
 - **Sport** : une séance n'est « faite » que si **chaque exercice a au moins une série** (sinon « En cours · N/M exercices » + bouton « Continuer ») ; même règle pour l'icône sport du Calendrier. Streak = **nombre de jours de séance** de la série en cours, affiché « N séances d'affilée » (les jours vides ou de récup entre deux séances ne comptent pas, demande utilisateur 2026-12-20 ; aujourd'hui ne compte qu'une fois fait) ; un jour de récup (`health_logs.is_recovery`) n'est **pas** un jour de sport et ne fait pas monter le compteur (demandes utilisateur 2026-12-20) : il compte comme un jour vide, 3 jours d'affilée sans séance → 0, mais la journée en cours ne compte pas encore comme vide : au 3e jour sans sport la série tient et une alerte orange (`StreakAlert`, `streakAtRisk` dans lib/streak.js) s'affiche sur la carte Sport de l'accueil et en haut de l'onglet Sport (aujourd'hui sélectionné) ; elle tombe à 0 le lendemain (demande utilisateur 2026-12-20). Pastilles de la semaine, état du jour, boutons « J'y vais » (→ `/sport`) et « Récup » si pas de séance aujourd'hui.
 - **Objectifs** (`components/GoalsCard.jsx`, sous Sport) : carrousel horizontal (scroll-snap, points de pagination) de cartes visuelles `GoalTile` (Master TFT : LP restants + emblème et rang actuel + barre par rang, rien d'autre) + carte « Nouvel objectif » ; « Tout voir » → `/goals` (`pages/Goals.jsx`, aussi dans le menu). **Un seul objectif par type** (`availableTypes`, tuiles déjà créées désactivées ; index unique dans `goals_sets_champions.sql`). Chaque type a son écran `/goals/:id` (`pages/Goal.jsx`).
   - **Ne jamais traduire « Master »** (ni Grandmaster) : demande de l'utilisateur. Les autres tiers restent en français.

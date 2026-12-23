@@ -78,7 +78,7 @@ export default function Home() {
           {/* ── Rappel : événement(s) demain (n'apparaît que s'il y en a) ── */}
           {tomorrowEvents.length > 0 && <TomorrowCard events={tomorrowEvents} onClick={() => navigate('/calendar')} />}
 
-          {/* ── Sommeil, poids, sport : les mêmes encarts que l'onglet Santé ── */}
+          {/* ── Sommeil, poids, sport (HealthCards, partagé avec l'onglet Santé) ── */}
           {health.cards}
 
           {/* ── Objectifs (masquable dans Réglages → Onglets) ── */}

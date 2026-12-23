@@ -69,7 +69,7 @@ function SessionCurve({ session }) {
 }
 
 /** Récap plein écran (dans HealthRecap) : repos sur la période, puis les séances chronométrées. */
-export function HeartRecap({ user, logs, buckets, range, today, axisLabels, bucketDate, periodLabel, Stat }) {
+export function HeartRecap({ user, logs, buckets, range, today, axisLabels, bucketDate, periodLabel, Stat, day }) {
   const [sessions, setSessions] = useState([])
   const [open, setOpen] = useState(null)
   const [sel, setSel] = useState(null)
@@ -98,6 +98,13 @@ export function HeartRecap({ user, logs, buckets, range, today, axisLabels, buck
 
   return (
     <>
+      {day && (
+        <section className="rounded-[24px] bg-surface border border-line p-5">
+          <p className="text-[12px] text-muted">Dernières 24 h</p>
+          <SessionCurve session={day} />
+        </section>
+      )}
+
       <section className="rounded-[24px] bg-surface border border-line p-5">
         <p className="text-[12px] text-muted">Au repos · {periodLabel(range)}</p>
         <p className={`text-[40px] leading-none font-semibold tracking-tight mt-1 ${mean == null ? 'text-accent' : 'text-dark'}`}>

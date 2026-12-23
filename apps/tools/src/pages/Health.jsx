@@ -15,7 +15,7 @@ export default function Health() {
       <AppHeader title="Santé" />
       <main className="absolute inset-0 overflow-y-auto">
         <div className="px-4 pt-[92px] pb-10 flex flex-col gap-3 max-w-[720px] mx-auto">
-          <ConnectionsBar onSynced={refresh} />
+          <ConnectionsBar user={user} onSynced={refresh} />
           {cards}
         </div>
       </main>

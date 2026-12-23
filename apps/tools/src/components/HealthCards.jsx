@@ -12,7 +12,7 @@ import { addDays, fmtDuration, fmtTime, fmtKg, fmtSteps, sleepTone, avg } from '
 import { hasPhases, phaseShares, shortDuration } from '../lib/sleep'
 import { Hypnogram, SleepDuration } from './SleepNight'
 import { HeartSpark } from './HeartRate'
-import { sessionName, sessionSeconds } from '../lib/sessionTime'
+import { heartDay, sessionName, sessionSeconds, whenText } from '../lib/sessionTime'
 import { withings } from '../lib/withings'
 import { fitbit } from '../lib/fitbit'
 
@@ -244,7 +244,7 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
         <HealthRecap kind="steps" user={user} today={today} onClose={() => setSheet(null)} />
       )}
       {sheet === 'heart-recap' && (
-        <HealthRecap kind="heart" user={user} today={today} onClose={() => setSheet(null)} />
+        <HealthRecap kind="heart" user={user} today={today} heartDay={heartDay(fitbitState?.latest)} onClose={() => setSheet(null)} />
       )}
       {sheet === 'morning' && (
         <MorningSheet
@@ -260,7 +260,8 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
     </>
   )
 
-  return { cards, sheets, refresh }
+  // Après « Actualiser » dans Connexions : l'encart cœur reprend aussi l'état de la synchro (réponse déjà en mémoire)
+  return { cards, sheets, refresh: () => { refresh(); fitbit.sync().then(r => setFitbitState(r ?? {})) } }
 }
 
 // ─── Cartes ───────────────────────────────────────────────────────────────────
@@ -454,11 +455,27 @@ function NightCard({ logs, today, onEdit }) {
   )
 }
 
-/** Santé : fréquence cardiaque au repos et pendant la dernière séance chronométrée. */
+/** Ce qui empêche la fréquence cardiaque d'arriver, dans l'ordre où il faut le régler ; null si tout va bien. */
+function heartProblem(f) {
+  if (!f) return null
+  if (f.error) return fitbit.message(f)
+  if (!f.connected) return null // déjà dit dans l'encart
+  if (!f.version) return 'La fonction fitbit-sync déployée dans Supabase est une ancienne version. Remplace son code par le dernier index.ts, puis redéploie-la.'
+  if (f.heart_error === 'sql') return 'Il manque des colonnes dans la base. Lance sport_heart.sql dans Supabase (sans risque à relancer).'
+  if (f.heart === false) return 'Google n’a pas encore l’autorisation de partager ta fréquence cardiaque avec HadeTools.'
+  if (f.heart_error) return `Google n’a pas donné la fréquence cardiaque. Détail : ${f.heart_error}`
+  if (!f.latest?.at) return 'Google n’a envoyé aucun pouls sur les 14 derniers jours. Ouvre l’app de ta montre pour la synchroniser, puis reviens ici.'
+  return null
+}
+
+/** Santé : fréquence cardiaque au repos et pendant la dernière séance chronométrée (dernier pouls s'il n'y en a pas encore). */
 function HeartCard({ logs, today, session, fitbitState, onEdit }) {
   const [authError, setAuthError] = useState('')
   const [opening, setOpening] = useState(false)
   const last = [...logs].reverse().find(l => l.resting_hr != null)
+  const latest = fitbitState?.latest
+  const problem = authError || heartProblem(fitbitState)
+  const curve = session ?? heartDay(latest)
   const dayOf = (ds) => ds === toDateStr(today) ? 'aujourd’hui' : new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')
 
   // Fitbit reliée avant l'ajout de la fréquence cardiaque : Google redemande l'accord
@@ -483,27 +500,26 @@ function HeartCard({ logs, today, session, fitbitState, onEdit }) {
     <CardShell onClick={onEdit} label="Voir le récap de la fréquence cardiaque">
       <p className="text-[12px] text-muted">Fréquence cardiaque</p>
       <div className="flex gap-4 mt-2">
-        {block('Au repos', last?.resting_hr, last ? dayOf(last.log_date) : fitbitState?.connected ? 'Pas encore de mesure' : 'Connecte ta Fitbit')}
+        {block('Au repos', last?.resting_hr, last ? dayOf(last.log_date) : !fitbitState ? '' : !fitbitState.connected ? 'Connecte ta Fitbit' : latest?.at ? 'Pas encore calculé par Google' : 'Pas encore de mesure')}
         <div className="w-px bg-line" />
-        {block('En séance', session?.hr.avg, session ? `max ${session.hr.max} bpm` : 'Lance le chrono dans Sport')}
+        {!session && latest?.at
+          ? block('Dernier pouls', latest.bpm, whenText(latest.at))
+          : block('En séance', session?.hr.avg, session ? `max ${session.hr.max} bpm` : 'Lance le chrono dans Sport')}
       </div>
-      {session && (
+      {curve && (
         <div className="mt-4">
-          <HeartSpark session={session} />
+          <HeartSpark session={curve} />
           <p data-late className="text-[11px] text-muted mt-2">
-            {sessionName(session.sport_exercises)} · {dayOf(session.session_date)} · {shortDuration(sessionSeconds(session) / 60)}
+            {session ? `${sessionName(session.sport_exercises)} · ${dayOf(session.session_date)} · ${shortDuration(sessionSeconds(session) / 60)}` : 'Dernières 24 h'}
           </p>
         </div>
       )}
+      {session && latest?.at && <p className="text-[11px] text-muted mt-1">Dernier pouls reçu : {latest.bpm} bpm, {whenText(latest.at)}</p>}
+      {problem && <p role="alert" className="text-[12px] text-[#FF5A5F] mt-3 break-words">{problem}</p>}
       {fitbitState?.heart === false && (
         <button onClick={authorize} disabled={opening} className="mt-3 h-11 rounded-full bg-primary text-on-primary text-[13px] font-semibold disabled:opacity-50">
           {opening ? 'Un instant…' : 'Autoriser la fréquence cardiaque'}
         </button>
-      )}
-      {(authError || fitbitState?.heart_error) && (
-        <p role="alert" className="text-[11px] text-[#FF5A5F] mt-2 break-words">
-          {authError || `La fréquence cardiaque n’a pas pu être lue. Détail : ${fitbitState.heart_error}`}
-        </p>
       )}
     </CardShell>
   )

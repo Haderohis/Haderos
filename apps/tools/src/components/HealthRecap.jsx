@@ -28,7 +28,7 @@ const FIELDS = { sleep: 'sleep_minutes', weight: 'weight_kg', steps: 'steps', he
 
 const SHORT_DAY = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
 
-export default function HealthRecap({ kind, user, today, onClose, renderForm }) {
+export default function HealthRecap({ kind, user, today, onClose, renderForm, heartDay }) {
   const [logs, setLogs] = useState([])
   const [loaded, setLoaded] = useState(false)
   const [rangeId, setRangeId] = useState(kind === 'sleep' ? NIGHT.id : '7d')
@@ -115,7 +115,7 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm }) 
             <StepsRecap logs={logs} buckets={buckets} range={range} today={today} />
           ) : kind === 'heart' ? (
             <HeartRecap user={user} logs={logs} buckets={buckets} range={range} today={today}
-              axisLabels={axisLabels} bucketDate={bucketDate} periodLabel={periodLabel} Stat={Stat} />
+              axisLabels={axisLabels} bucketDate={bucketDate} periodLabel={periodLabel} Stat={Stat} day={heartDay} />
           ) : (
             <WeightRecap logs={logs} buckets={buckets} range={range} today={today} />
           )}

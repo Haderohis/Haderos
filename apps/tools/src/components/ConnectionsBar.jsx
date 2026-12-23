@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import BottomSheet from './BottomSheet'
 import { useBackClose } from '../hooks/useBackClose'
+import { supabase } from '../lib/supabase'
+import { clockOf, whenText } from '../lib/sessionTime'
 import { withings } from '../lib/withings'
 import { fitbit } from '../lib/fitbit'
 
@@ -22,12 +24,13 @@ function WatchGlyph({ size = 14 }) {
   )
 }
 
-function lastSyncText(iso) {
-  if (!iso) return 'Connectée'
-  const d = new Date(iso)
-  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-  const day = d.toDateString() === new Date().toDateString() ? 'aujourd’hui' : `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`
-  return `Dernière synchro ${day} à ${time}`
+const dayText = (ds) => new Date(ds + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+// Dernière donnée arrivée : la plus récente pour l'app ne veut pas dire que l'appareil vient de l'envoyer
+function lastDataText(id, state, days) {
+  if (id === 'withings') return days.weight_kg && `Dernière pesée : ${dayText(days.weight_kg)}`
+  if (state.latest?.at) return `Dernière mesure de la montre : ${whenText(state.latest.at)}`
+  return days.steps && `Derniers pas reçus : ${dayText(days.steps)}`
 }
 
 const SERVICES = [
@@ -36,14 +39,14 @@ const SERVICES = [
 ]
 
 // État et actions d'une connexion. Chaque personne relie son propre compte.
-function useService({ api, pitch, ...service }, onSynced) {
+function useService({ api, pitch, ...service }, onSynced, days) {
   const [state, setState] = useState(null) // dernière réponse de la fonction de synchro
   const [busy, setBusy] = useState(true)
-  const run = async (job) => {
+  const run = async (job, manual = false) => {
     setBusy(true)
     const res = await job()
     setState(prev => ({ connected: prev?.connected, last_sync: prev?.last_sync, ...res, error: res.error }))
-    if (res.days > 0) onSynced()
+    if (res.days > 0 || (manual && !res.error)) onSynced()
     if (!res.url) setBusy(false) // sinon la page d'autorisation est en train de s'ouvrir
   }
   useEffect(() => { run(() => api.sync()) }, [])
@@ -56,20 +59,33 @@ function useService({ api, pitch, ...service }, onSynced) {
     expired,
     failed: !!state?.error,
     busy,
-    text: !state ? 'Vérification…' : state.error ? api.message(state) : state.connected ? lastSyncText(state.last_sync) : pitch,
+    text: !state ? 'Vérification…' : state.error ? api.message(state) : state.connected ? (state.last_sync ? `Mise à jour ${whenText(state.last_sync)}` : 'Connectée') : pitch,
+    lastSync: state?.last_sync,
+    lastData: state?.connected ? lastDataText(service.id, state, days) : null,
     connect: () => run(api.start),
-    refresh: () => run(() => api.sync(true)),
+    refresh: () => run(() => api.sync(true), true),
     disconnect: () => run(api.disconnect),
   }
 }
 
 // Bandeau fin en haut de Santé : un cercle par connexion actuelle ; au toucher, la fenêtre des
 // connexions actuelles et possibles. Nouveau service = une ligne de plus dans SERVICES.
-export default function ConnectionsBar({ onSynced }) {
-  const services = SERVICES.map(s => useService(s, onSynced)) // liste fixe : l'ordre des hooks ne change jamais
+export default function ConnectionsBar({ user, onSynced }) {
+  const [days, setDays] = useState({}) // dernier jour rempli, par colonne de health_logs
+  const loadDays = () => {
+    if (!user) return
+    for (const col of ['weight_kg', 'steps']) {
+      supabase.from('health_logs').select('log_date').eq('user_id', user.id).not(col, 'is', null)
+        .order('log_date', { ascending: false }).limit(1)
+        .then(({ data }) => setDays(prev => ({ ...prev, [col]: data?.[0]?.log_date })))
+    }
+  }
+  useEffect(loadDays, [user])
+  const services = SERVICES.map(s => useService(s, () => { onSynced(); loadDays() }, days)) // liste fixe : l'ordre des hooks ne change jamais
   const [open, setOpen] = useState(false)
   useBackClose(open, () => setOpen(false))
   const current = services.filter(s => s.connected)
+  const updated = current.map(s => s.lastSync).filter(Boolean).sort().at(-1)
   const available = services.filter(s => !s.connected)
 
   return (
@@ -77,7 +93,9 @@ export default function ConnectionsBar({ onSynced }) {
       <button onClick={() => setOpen(true)} style={NOMIN}
         aria-label={current.length ? `Connexions : ${current.map(s => s.name).join(', ')}` : 'Connexions : aucune'}
         className="w-full h-11 shrink-0 rounded-[22px] bg-surface border border-line pl-4 pr-2 flex items-center gap-2 text-left">
-        <span className="flex-1 text-[12px] text-muted">Connexions</span>
+        <span className="flex-1 min-w-0 truncate text-[12px] text-muted">
+          Connexions{updated && <span className="text-accent"> · mis à jour {new Date(updated).toDateString() === new Date().toDateString() ? `à ${clockOf(updated)}` : whenText(updated)}</span>}
+        </span>
         {/* Cercles qui se chevauchent un peu, logos entièrement visibles (demande utilisateur) */}
         <span className="flex -space-x-1.5">
           {current.map(s => (
@@ -128,6 +146,7 @@ function ServiceRow({ service: s }) {
         <div className="flex-1 min-w-0">
           <p className="text-[15px] font-semibold tracking-tight text-dark">{s.name}</p>
           <p role={s.failed ? 'alert' : undefined} className={`text-[12px] break-words ${s.failed ? 'text-[#FF5A5F]' : 'text-muted'}`}>{s.text}</p>
+          {s.lastData && <p className="text-[12px] text-muted">{s.lastData}</p>}
         </div>
       </div>
       <div className="flex gap-2">

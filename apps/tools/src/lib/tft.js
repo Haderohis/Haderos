@@ -152,17 +152,6 @@ export function tftStats(goal, allGames) {
   const goalValue = targetValue(target)
   const remaining = currentValue != null ? Math.max(0, goalValue - currentValue) : null
 
-  // LP par partie sur les 20 dernières : écart entre le premier et le dernier rang connus de la fenêtre
-  const win = list.slice(-20)
-  const offset = list.length - win.length
-  const known = win.map((g, i) => ({ i: offset + i, v: g.value })).filter(x => x.v != null)
-  if (offset === 0 && ladder(start) != null) known.unshift({ i: -1, v: ladder(start) })
-  let perGame = null
-  if (known.length >= 2) {
-    const f = known[0], l = known[known.length - 1]
-    perGame = (l.v - f.v) / (l.i - f.i)
-  }
-  const eta = remaining > 0 && perGame > 0 ? Math.ceil(remaining / perGame) : null
   const top4 = list.filter(g => g.placement <= 4).length
   const wins = list.filter(g => g.placement === 1).length
   const avgPlace = list.length ? list.reduce((n, g) => n + g.placement, 0) / list.length : null
@@ -177,7 +166,7 @@ export function tftStats(goal, allGames) {
     else if (top === streak > 0) streak += top ? 1 : -1
     else break
   }
-  return { list, current, currentValue, remaining, perGame, eta, top4, wins, avgPlace, gained, streak, toReview, target, goalValue, reached: currentValue != null && currentValue >= goalValue }
+  return { list, current, currentValue, remaining, top4, wins, avgPlace, gained, streak, toReview, target, goalValue, reached: currentValue != null && currentValue >= goalValue }
 }
 
 export function tacticsUrl(config) {

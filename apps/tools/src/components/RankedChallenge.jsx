@@ -368,11 +368,6 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
             <RankEmblem def={def} tier={s.current?.tier} division={s.current?.division} size={40} />
             <p className="text-[15px] font-semibold text-dark">{s.current ? rankName(def, s.current) : 'Rang inconnu'}</p>
           </div>
-          <p className="text-[12px] text-muted">
-            {s.eta != null
-              ? `≈ ${s.eta} partie${s.eta > 1 ? 's' : ''} au rythme des ${Math.min(20, n)} dernières (${s.perGame > 0 ? '+' : ''}${Math.round(s.perGame)} ${def.unit} par partie)`
-              : n ? `Pas d’estimation : les dernières parties ne font pas monter les ${def.unit}.` : 'L’estimation apparaîtra après tes premières parties.'}
-          </p>
           <RankedBar def={def} value={s.currentValue} target={s.target} />
           {def.sync && (
             <div className="flex items-center gap-2 mt-3">

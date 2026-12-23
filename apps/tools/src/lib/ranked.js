@@ -122,17 +122,6 @@ export function rankedStats(def, goal, games) {
   const goalValue = targetPoints(def, target)
   const remaining = currentValue != null ? Math.max(0, goalValue - currentValue) : null
 
-  // Points par partie sur les 20 dernières : écart entre le premier et le dernier rang connus de la fenêtre
-  const win = list.slice(-20)
-  const offset = list.length - win.length
-  const known = win.map((g, i) => ({ i: offset + i, v: g.value })).filter(x => x.v != null)
-  if (offset === 0 && rankValue(def, start) != null) known.unshift({ i: -1, v: rankValue(def, start) })
-  let perGame = null
-  if (known.length >= 2) {
-    const f = known[0], l = known[known.length - 1]
-    perGame = (l.v - f.v) / (l.i - f.i)
-  }
-  const eta = remaining > 0 && perGame > 0 ? Math.ceil(remaining / perGame) : null
   const wins = list.filter(g => g.result === 'win').length
   const losses = list.filter(g => g.result === 'loss').length
   const startValue = rankValue(def, start)
@@ -161,7 +150,7 @@ export function rankedStats(def, goal, games) {
   }
   const topPicks = [...picks.values()].sort((a, b) => b.games - a.games || b.wins - a.wins).slice(0, 5)
   return {
-    list, current, currentValue, target, goalValue, remaining, perGame, eta, wins, losses,
+    list, current, currentValue, target, goalValue, remaining, wins, losses,
     winRate: list.length ? Math.round((wins / list.length) * 100) : null,
     gained, streak, kda, topPicks, toReview: list.filter(g => !g.comment?.trim()).length,
     reached: currentValue != null && currentValue >= goalValue,

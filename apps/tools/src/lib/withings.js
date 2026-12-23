@@ -30,6 +30,8 @@ export async function disconnectWithings() {
 
 // Ouvre la page d'autorisation Withings ; renvoie une erreur si elle n'a pas pu s'ouvrir
 export async function startWithings() {
+  // Withings revient toujours sur haderos.com : la session et `state` de www.haderos.com n'y existent pas
+  if (window.location.hostname.startsWith('www.')) return { error: 'www' }
   const state = crypto.randomUUID()
   const res = await call('start', { redirect_uri: redirectUri(), state })
   if (!res.url) return res
@@ -52,6 +54,7 @@ export async function finishWithings(search) {
 const MESSAGES = {
   unreachable: 'Connexion impossible pour le moment. Vérifie le réseau, ou que la fonction withings-sync est bien déployée dans Supabase.',
   not_deployed: 'La fonction withings-sync ne répond pas. Vérifie qu’elle est déployée dans Supabase.',
+  www: 'Ouvre l’app depuis haderos.com/tools (sans www), puis réessaie.',
   no_key: 'Ajoute WITHINGS_CLIENT_ID et WITHINGS_CLIENT_SECRET dans les secrets Supabase.',
   no_table: 'Lance supabase/withings.sql dans Supabase.',
   reconnect: 'Withings demande une nouvelle autorisation. Reconnecte ta balance.',

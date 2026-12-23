@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react'
+import BottomSheet from './BottomSheet'
+import { useBackClose } from '../hooks/useBackClose'
+import { syncWithings, startWithings, disconnectWithings, withingsMessage } from '../lib/withings'
+
+const NOMIN = { minWidth: 0, minHeight: 0 }
+
+function ScaleGlyph({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="5" /><path d="M8.5 9a5 5 0 0 1 7 0M12 9l1.2-1.6" />
+    </svg>
+  )
+}
+
+function lastSyncText(iso) {
+  if (!iso) return 'Connectée'
+  const d = new Date(iso)
+  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  const day = d.toDateString() === new Date().toDateString() ? 'aujourd’hui' : `le ${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`
+  return `Dernière synchro ${day} à ${time}`
+}
+
+// État et actions de la balance Withings. Chaque personne relie son propre compte.
+function useWithings(onSynced) {
+  const [state, setState] = useState(null) // dernière réponse de withings-sync
+  const [busy, setBusy] = useState(true)
+  const run = async (job) => {
+    setBusy(true)
+    const res = await job()
+    setState(prev => ({ connected: prev?.connected, last_sync: prev?.last_sync, ...res, error: res.error }))
+    if (res.days > 0) onSynced()
+    if (!res.url) setBusy(false) // sinon la page Withings est en train de s'ouvrir
+  }
+  useEffect(() => { run(() => syncWithings()) }, [])
+
+  // « reconnect » : le compte était relié mais Withings redemande l'accord → toujours dans « Actuelles », avec un bouton
+  const expired = state?.error === 'reconnect'
+  return {
+    id: 'withings',
+    name: 'Balance Withings',
+    Icon: ScaleGlyph,
+    connected: !!state?.connected || expired,
+    expired,
+    failed: !!state?.error,
+    busy,
+    text: !state ? 'Vérification…' : state.error ? withingsMessage(state.error) : state.connected ? lastSyncText(state.last_sync) : 'Poids, muscle et graisse se remplissent tout seuls',
+    connect: () => run(startWithings),
+    refresh: () => run(() => syncWithings(true)),
+    disconnect: () => run(disconnectWithings),
+  }
+}
+
+// Bandeau fin en haut de Santé : un cercle par connexion actuelle ; au toucher, la fenêtre des
+// connexions actuelles et possibles. Nouveau service = un hook du même format ajouté à `services`.
+export default function ConnectionsBar({ onSynced }) {
+  const services = [useWithings(onSynced)]
+  const [open, setOpen] = useState(false)
+  useBackClose(open, () => setOpen(false))
+  const current = services.filter(s => s.connected)
+  const available = services.filter(s => !s.connected)
+
+  return (
+    <>
+      <button onClick={() => setOpen(true)} style={NOMIN}
+        aria-label={current.length ? `Connexions : ${current.map(s => s.name).join(', ')}` : 'Connexions : aucune'}
+        className="w-full h-11 shrink-0 rounded-[22px] bg-surface border border-line pl-4 pr-2 flex items-center gap-2 text-left">
+        <span className="flex-1 text-[12px] text-muted">Connexions</span>
+        {current.map(s => (
+          <span key={s.id} className="relative w-7 h-7 rounded-full bg-soft border border-line-strong text-dark flex items-center justify-center">
+            <s.Icon />
+            {s.failed && <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#FF5A5F]" />}
+          </span>
+        ))}
+        {!current.length && (
+          <span className="w-7 h-7 rounded-full border border-dashed border-line-strong text-muted flex items-center justify-center">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <BottomSheet onClose={() => setOpen(false)}>
+          <h2 className="text-[20px] font-semibold tracking-tight text-dark">Connexions</h2>
+          <ServiceList title="Actuelles" empty="Aucune connexion pour le moment" services={current} />
+          <ServiceList title="Possibles" empty="Tout est déjà connecté" services={available} />
+        </BottomSheet>
+      )}
+    </>
+  )
+}
+
+function ServiceList({ title, empty, services }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-[12px] text-muted">{title}</h3>
+      {services.length ? services.map(s => <ServiceRow key={s.id} service={s} />) : <p className="text-[13px] text-accent py-2">{empty}</p>}
+    </section>
+  )
+}
+
+function ServiceRow({ service: s }) {
+  const [confirm, setConfirm] = useState(false)
+  const needsConnect = !s.connected || s.expired
+  return (
+    <div className="rounded-[20px] bg-surface border border-line p-4 flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <span className="w-10 h-10 shrink-0 rounded-full bg-soft text-dark flex items-center justify-center"><s.Icon size={18} /></span>
+        <div className="flex-1 min-w-0">
+          <p className="text-[15px] font-semibold tracking-tight text-dark">{s.name}</p>
+          <p role={s.failed ? 'alert' : undefined} className={`text-[12px] ${s.failed ? 'text-[#FF5A5F]' : 'text-muted'}`}>{s.text}</p>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <button onClick={needsConnect ? s.connect : s.refresh} disabled={s.busy}
+          className="flex-1 h-11 rounded-full bg-primary text-on-primary text-[13px] font-semibold disabled:opacity-50">
+          {s.busy ? 'Un instant…' : s.expired ? 'Reconnecter' : needsConnect ? 'Connecter' : 'Actualiser'}
+        </button>
+        {s.connected && (
+          <button onClick={() => (confirm ? s.disconnect() : setConfirm(true))} disabled={s.busy} style={NOMIN}
+            className={`h-11 px-4 rounded-full border text-[13px] font-medium disabled:opacity-50 ${confirm ? 'border-[#FF5A5F]/60 text-[#FF5A5F]' : 'border-line text-muted'}`}>
+            {confirm ? 'Confirmer' : 'Déconnecter'}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}

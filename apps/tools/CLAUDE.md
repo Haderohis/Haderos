@@ -707,6 +707,13 @@ Demande utilisateur (2026-12-19) : « même principe que Challenge TFT ». Saisi
 - Table `ranked_games` (`supabase/ranked_games.sql`, à lancer par l'utilisateur) : `game`, `result` win|loss|draw (nul = Valorant), `pick` (champion/agent), `role` (LoL), `map` (Valorant), `kills/deaths/assists`, rang APRÈS la partie, `comment` obligatoire, `incident`. Si la table manque : carte « Table à créer ».
 - Pas encore : courbe du rang, célébration de palier, reset de saison.
 
+### Liste des parties et « Plus de stats » (TFT, LoL, Valorant ; demande utilisateur 2026-12-23)
+- Liste : 10 dernières parties, puis 10 de plus en arrivant en bas (`hooks/useInfiniteList.js`). Les stats comptent toujours toutes les parties (du set en cours pour TFT).
+- Carte « Plus de stats » sous le bilan → écran plein `components/ChallengeStats.jsx`, calculs dans `lib/challengeStats.js`. TFT : places 1 à 8, compos (trait principal, 6 et 8 regroupés), champions, objets terminés. LoL : champions, positions, objets. Valorant : agents, cartes, kills par arme.
+- **Pas d'augments** : Riot les a retirés de l'historique TFT en novembre 2024 (set 13). Ne pas afficher de stat vide ; la seule voie serait une saisie à la main.
+- Noms français et images : `lib/ddragon.js` (Data Dragon, `useDdragon([...fichiers])`, cache 1 jour). Depuis le set 19 les identifiants commencent par `DA_` (`DA_Arcanist19`) et non plus `TFT19_` : passer par `shortId`. `compLabel` affiche une compo importée en français.
+- `ranked_games.details` (jsonb, `supabase/ranked_games_details.sql`) : `{ items: [ids] }` (LoL) ou `{ weapons: [{ name, kills }] }` (Valorant), rempli par `lol-sync` / `valorant-sync`, qui complètent aussi les anciennes parties (20 / 10 par synchro). Sans la colonne, l'import marche comme avant. TFT n'a besoin d'aucun SQL (`units[].items` existait déjà).
+
 ## Objectif Master Set Pokémon (`kind = 'pokemon_master_set'`)
 
 But : une carte **japonaise** par Pokémon, au choix AR (« Illustration rare »), SAR (« Special illustration rare »), CHR (« Character Rare », ancêtre des AR) ou V full art (« Ultra Rare » / « Character Super Rare » des sets Épée et Bouclier `S…` dont le nom finit par V). Règle dans `RARITIES` (lib/pokemon.js) et dans le script. Classeur des 1025 Pokémon avec cases vides ; la feuille d'une case filtre par rareté (badge sur chaque carte).

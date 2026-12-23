@@ -6,6 +6,8 @@ import { DivisionBar, PointsStepper, TierCarousel, targetRules, useTargetAboveSt
 import EmptyState from './EmptyState'
 import RiotKeyModal from './RiotKeyModal'
 import { INCIDENTS, IncidentChip } from './TftParts'
+import { MoreStatsButton, RankedDetailStats } from './ChallengeStats'
+import { useInfiniteList } from '../hooks/useInfiniteList'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
 import { FOND_BAS } from '../lib/visuels'
@@ -276,7 +278,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
   const { dark } = useTheme()
   const [games, setGames] = useState(null)
   const [missing, setMissing] = useState(false)
-  const [sheet, setSheet] = useState(null) // { kind: 'game', game } | { kind: 'settings' }
+  const [sheet, setSheet] = useState(null) // { kind: 'game', game } | { kind: 'settings' } | { kind: 'stats' }
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('ranked_games').select('*').eq('goal_id', goal.id).order('played_at')
@@ -285,6 +287,9 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
   }, [goal.id])
   useEffect(() => { load() }, [load])
   const s = useMemo(() => rankedStats(def, goal, games ?? []), [def, goal, games])
+  const recent = useMemo(() => [...s.list].reverse(), [s.list])
+  const { shown, more, ref: endRef } = useInfiniteList(recent) // 10 parties, puis la suite en défilant (demande utilisateur)
+  const closeSheet = useCallback(() => setSheet(null), [])
 
   // Synchro Riot (LoL seulement : l'API Valorant n'est pas ouverte aux clés de développeur)
   const [sync, setSync] = useState(null) // { running } | { ok, text } | { error, text }
@@ -422,6 +427,8 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
         />
       </section>
 
+      {n > 0 && <MoreStatsButton text={def.game === 'lol' ? 'Champions, positions, objets' : 'Agents, cartes, armes'} onClick={() => setSheet({ kind: 'stats' })} />}
+
       {last10.length > 0 && (
         <section className="rounded-[24px] bg-surface border border-line p-4">
           <p className="text-[12px] text-muted mb-2.5">10 dernières parties</p>
@@ -457,7 +464,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
         <EmptyState kicker={def.title} title="Aucune partie" subtitle="Ajoute ta première partie avec sa review." />
       ) : (
         <div className="flex flex-col gap-2">
-          {[...s.list].reverse().map(g => (
+          {shown.map(g => (
             <button key={g.id} onClick={() => setSheet({ kind: 'game', game: g })} className="text-left rounded-[24px] bg-surface border border-line p-4 flex items-center gap-3" style={{ minHeight: 0 }}>
               <ResultBadge result={g.result} />
               <div className="flex-1 min-w-0">
@@ -475,6 +482,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
               </div>
             </button>
           ))}
+          {more && <div ref={endRef} className="h-px" aria-hidden="true" />}
         </div>
       )}
 
@@ -487,6 +495,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
       {sheet?.kind === 'game' && (
         <RankedGameSheet def={def} game={sheet.game} lastRank={s.current} synced={!!def.sync && !!goal.config?.last_sync} games={games} missing={missing} onClose={() => setSheet(null)} onSave={saveGame} onDelete={deleteGame} />
       )}
+      {sheet?.kind === 'stats' && <RankedDetailStats def={def} list={s.list} onClose={closeSheet} />}
       {sheet?.kind === 'settings' && (
         <RankedSettings def={def} goal={goal} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
       )}

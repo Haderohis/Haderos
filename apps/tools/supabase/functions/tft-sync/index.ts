@@ -74,7 +74,8 @@ Deno.serve(async (req) => {
     const fresh = ids.filter(id => !known.has(id))
 
     // Parties déjà importées sans champions (importées avant la migration) : on les complète (10 max par synchro)
-    const { data: noUnits, error: noUnitsErr } = await supabase.from('tft_games').select('id, match_id').eq('goal_id', goal.id).not('match_id', 'is', null).is('units', null).limit(10)
+    // + celles dont la « compo » était le trait propre à un seul champion (corrigé dans mainComp)
+    const { data: noUnits, error: noUnitsErr } = await supabase.from('tft_games').select('id, match_id, comp').eq('goal_id', goal.id).not('match_id', 'is', null).or('units.is.null,comp.ilike.*unique*').limit(10)
     if (!noUnitsErr) {
       for (const g of noUnits ?? []) {
         const m = await riot(route.regional, `/tft/match/v1/matches/${g.match_id}`)
@@ -83,6 +84,7 @@ Deno.serve(async (req) => {
         await supabase.from('tft_games').update({
           units: (me.units ?? []).map((u: any) => ({ id: u.character_id, tier: u.tier, rarity: u.rarity, items: u.itemNames ?? [] })),
           set_number: m.info.tft_set_number ?? null,
+          ...(/unique/i.test(g.comp ?? '') ? { comp: mainComp(me.traits) } : {}),
         }).eq('id', g.id)
       }
     }
@@ -151,10 +153,10 @@ Deno.serve(async (req) => {
   }
 })
 
-// Trait principal de la compo : meilleur palier actif, puis nombre d'unités. « TFT14_Sniper » → « Sniper »
+// Trait principal de la compo (hors traits propres à un seul champion) : meilleur palier actif, puis nombre d'unités. « TFT14_Sniper » → « Sniper »
 function mainComp(traits: any[] = []) {
-  const t = [...traits].filter(x => x.tier_current > 0).sort((a, b) => (b.style - a.style) || (b.num_units - a.num_units))[0]
+  const t = [...traits].filter(x => x.tier_current > 0 && !/unique/i.test(x.name)).sort((a, b) => (b.style - a.style) || (b.num_units - a.num_units))[0]
   if (!t) return null
-  const label = String(t.name).replace(/^(TFT\d+_|Set\d+_)/i, '').replace(/([a-z])([A-Z])/g, '$1 $2')
+  const label = String(t.name).replace(/^(TFT\d+_|Set\d+_|DA_)/i, '').replace(/\d+$/, '').replace(/([a-z])([A-Z])/g, '$1 $2')
   return `${t.num_units} ${label}`
 }

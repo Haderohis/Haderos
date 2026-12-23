@@ -14,6 +14,16 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 const API = 'https://api.henrikdev.xyz/valorant'
 const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'ASCENDANT', 'IMMORTAL', 'RADIANT']
 
+// Kills par arme, dans ranked_games.details (migration ranked_games_details.sql)
+function detailsOf(m: any, me: any) {
+  const count = new Map<string, number>()
+  for (const k of m?.kills ?? []) {
+    if (k.killer?.puuid !== me?.puuid || k.victim?.puuid === me?.puuid || !k.weapon?.name) continue
+    count.set(k.weapon.name, (count.get(k.weapon.name) ?? 0) + 1)
+  }
+  return { weapons: [...count].map(([name, kills]) => ({ name, kills })) }
+}
+
 class ApiError extends Error { constructor(public status: number) { super(`henrikdev ${status}`) } }
 
 // « Gold 2 » → { tier: 'GOLD', division: '2' } ; « Radiant » → { tier: 'RADIANT', division: null } ; « Unrated » → null
@@ -69,6 +79,7 @@ Deno.serve(async (req) => {
     const { data: existing } = await supabase.from('ranked_games').select('match_id').eq('goal_id', goal.id).not('match_id', 'is', null)
     const known = new Set((existing ?? []).map((g: any) => g.match_id))
 
+    const findMe = (m: any) => (m?.players ?? []).find((p: any) => p.name?.toLowerCase() === name.toLowerCase() && p.tag?.toLowerCase() === tag.toLowerCase())
     const rows: any[] = []
     for (const m of Array.isArray(matches) ? matches : []) {
       const md = m?.metadata ?? {}
@@ -78,7 +89,7 @@ Deno.serve(async (req) => {
       if (md.is_completed === false) continue
       const playedAt = md.started_at ? new Date(md.started_at).toISOString() : null
       if (!playedAt || playedAt < since) continue
-      const me = (m.players ?? []).find((p: any) => p.name?.toLowerCase() === name.toLowerCase() && p.tag?.toLowerCase() === tag.toLowerCase())
+      const me = findMe(m)
       if (!me) continue
       const myTeam = (m.teams ?? []).find((t: any) => t.team_id === me.team_id)
       const other = (m.teams ?? []).find((t: any) => t.team_id !== me.team_id)
@@ -98,6 +109,7 @@ Deno.serve(async (req) => {
         kills: me.stats?.kills ?? null,
         deaths: me.stats?.deaths ?? null,
         assists: me.stats?.assists ?? null,
+        details: m.kills ? detailsOf(m, me) : null, // absent de la liste : complété plus bas
         comment: null,
         tier: rank?.tier ?? null,
         division: rank?.division ?? null,
@@ -105,11 +117,27 @@ Deno.serve(async (req) => {
       })
     }
     if (rows.length) {
-      const { error } = await supabase.from('ranked_games').insert(rows)
+      let { error } = await supabase.from('ranked_games').insert(rows)
+      // Migration ranked_games_details.sql pas encore lancée : on importe sans les armes
+      if (error && /details/.test(error.message)) {
+        ({ error } = await supabase.from('ranked_games').insert(rows.map(({ details, ...r }) => r)))
+      }
       if (error) return json({ error: 'db', message: error.message })
     }
 
     await supabase.from('goals').update({ config: { ...cfg, live, last_sync: new Date().toISOString() } }).eq('id', goal.id)
+
+    // 4. Parties importées avant les armes : complétées 10 par synchro (sans bloquer l'import si l'API refuse)
+    const { data: old } = await supabase.from('ranked_games').select('id, match_id').eq('goal_id', goal.id).not('match_id', 'is', null).is('details', null).order('played_at', { ascending: false }).limit(10)
+    for (const g of old ?? []) {
+      try {
+        const m = await api(`/v4/match/${region}/${g.match_id}`)
+        await supabase.from('ranked_games').update({ details: detailsOf(m, findMe(m)) }).eq('id', g.id)
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.status !== 404) break
+        await supabase.from('ranked_games').update({ details: {} }).eq('id', g.id) // partie introuvable
+      }
+    }
     return json({ imported: rows.length, live })
   } catch (err) {
     if (err instanceof ApiError) {

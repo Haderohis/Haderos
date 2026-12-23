@@ -484,5 +484,10 @@
 @keyframes holo-stamp { 0% { opacity: 0; transform: scale(2.6) rotate(-38deg) } 55% { opacity: 1; transform: scale(.9) } 100% { transform: none } }
 .polaroid { background: linear-gradient(170deg, #FCFAF5, #ECE8DF); color: #211738; box-shadow: 0 1px 0 rgb(255 255 255 / .5) inset, 0 6px 14px rgb(0 0 0 / .4); }
 .polaroid-hole { background: linear-gradient(160deg, #2A2733, #15131B); }
-.polaroid-tilt { transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); transition: transform .2s ease-out; }
+/* Photo ouverte : penchée par useTilt, tampon devant (translate Z), reflet et ombre qui suivent */
+.polaroid-tilt { position: relative; transform-style: preserve-3d; transform: perspective(800px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); transition: transform .6s var(--ease-app), box-shadow .6s var(--ease-app); box-shadow: 0 1px 0 rgb(255 255 255 / .5) inset, var(--shade-x, 0px) var(--shade-y, 14px) 34px rgb(0 0 0 / .55); }
+.polaroid-tilt::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .6s var(--ease-app); background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgb(255 255 255 / .38), rgb(255 255 255 / .08) 38%, transparent 62%); }
+[data-tilting] .polaroid-tilt { transition-duration: .14s; }
+[data-tilting] .polaroid-tilt::after { opacity: 1; transition-duration: .14s; }
+[data-tilt-lock], [data-tilt-lock] * { touch-action: pan-x pinch-zoom; }
 @media (prefers-reduced-motion: reduce) { .holo-stamped { animation: none } .polaroid-tilt { transform: none } }

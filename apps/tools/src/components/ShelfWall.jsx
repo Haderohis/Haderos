@@ -8,6 +8,7 @@ import { AURORE } from '../lib/palette'
 import { CELL, CELLS, PLANKS, POSTS, VIEW, WALL, cellName, project, rect } from '../lib/shelves'
 
 const NONE = []
+const Failed = () => <p role="alert" className="text-[13px] text-danger">Emplacement non enregistré. Réessaie dans un instant.</p>
 const Shape = ({ a, b, y0, y1, ...props }) => rect(a, b, y0, y1).map((points, i) => <polygon key={i} points={points} {...props} />)
 const volumes = (item) => new Set([...(item.myOwned ?? []), ...(item.theirOwned ?? [])]).size
 const width = (id) => CELL[id].b - CELL[id].a
@@ -161,16 +162,24 @@ function FullScreen({ title, onClose, footer, children }) {
 function PlacePicker({ item, items, onSave, onClose }) {
   const [sel, setSel] = useState(item.places ?? NONE)
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
   const start = useRef(item.places?.length ? item.places : ['b2']).current
   const had = !!item.places?.length
   const others = useMemo(() => items.filter(m => m.mal_id !== item.mal_id), [items, item.mal_id])
-  const save = async () => { setBusy(true); await onSave(item, sel); setBusy(false); onClose() }
+  const save = async () => {
+    setBusy(true)
+    const ok = await onSave(item, sel)
+    setBusy(false)
+    setFailed(!ok)
+    if (ok) onClose()
+  }
   return (
-    <FullScreen title={item.title} onClose={onClose} footer={
+    <FullScreen title={item.title} onClose={onClose} footer={<>
+      {failed && <div className="pb-3 text-center"><Failed /></div>}
       <button onClick={save} disabled={busy || (!sel.length && !had)} className={`${BTN} bg-primary text-on-primary`}>
         {sel.length ? `Ranger ici (${sel.length} case${sel.length > 1 ? 's' : ''})` : had ? 'Retirer des étagères' : 'Choisis une case'}
       </button>
-    }>
+    </>}>
       <section className="rounded-[24px] bg-surface border border-line overflow-hidden">
         <p className="px-5 pt-5 pb-2 text-[13px] text-muted">Touche une ou plusieurs cases</p>
         <WallView items={others} lit={sel} focus={start} pick onCell={id => setSel(s => (s.includes(id) ? s.filter(i => i !== id) : [...s, id]))} />
@@ -184,6 +193,8 @@ function PlacePicker({ item, items, onSave, onClose }) {
 function WallBrowser({ items, start, onSave, onClose }) {
   const [cell, setCell] = useState(null)
   const [adding, setAdding] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const add = async (m) => { setAdding(false); setFailed(!(await onSave(m, [...(m.places ?? []), cell]))) }
   const here = cell ? items.filter(m => m.places?.includes(cell)) : NONE
   const lit = useMemo(() => (cell ? [cell] : NONE), [cell])
   return (
@@ -203,12 +214,13 @@ function WallBrowser({ items, start, onSave, onClose }) {
             ))}
           </ul>)}
       {cell && <button onClick={() => setAdding(true)} className={`${BTN} bg-soft text-dark`}>Ranger une série ici</button>}
+      {failed && <Failed />}
       {adding && (
         <BottomSheet onClose={() => setAdding(false)}>
           <h2 className="text-[17px] tracking-tight font-semibold text-dark">Ranger une série ici</h2>
           <div className="flex flex-col">
             {items.filter(m => !m.places?.includes(cell)).map(m => (
-              <button key={m.mal_id} onClick={() => { onSave(m, [...(m.places ?? []), cell]); setAdding(false) }} className="py-3 text-left border-b border-line last:border-0">
+              <button key={m.mal_id} onClick={() => add(m)} className="py-3 text-left border-b border-line last:border-0">
                 <span className="block text-[15px] font-semibold tracking-tight text-dark">{m.title}</span>
                 <span className="block text-[12px] text-muted">{m.places?.length ? `Déjà : ${m.places.map(cellName).join(' ; ')}` : 'Pas encore rangée'}</span>
               </button>

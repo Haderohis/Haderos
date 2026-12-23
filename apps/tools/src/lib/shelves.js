@@ -36,6 +36,9 @@ export const CELLS = [
 ]
 export const CELL = Object.fromEntries(CELLS.map(c => [c.id, c]))
 
+/** Cases encore présentes dans le dessin (une case retirée plus tard ne casse pas l'affichage) */
+export const knownPlaces = (places) => (places ?? []).filter(id => CELL[id])
+
 export function cellName(id) {
   const c = CELL[id]
   const row = CELLS.filter(o => o.zone === c.zone && o.level === c.level)

@@ -6,6 +6,7 @@ import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
+import { useRemembered } from '../lib/remember'
 import { toDateStr } from '../lib/date'
 import { scrollToTop } from '../lib/scroll'
 import { teinte } from '../lib/palette'
@@ -748,10 +749,10 @@ function MealDetailSheet({ meal, onClose, onDelete }) {
 export default function Kitchen() {
   const { user } = useAuth()
   const [tab, setTab] = useState(() => localStorage.getItem('kitchen_tab') || 'frigo')
-  const [pantry, setPantry] = useState([])
-  const [shopping, setShopping] = useState([])
-  const [meals, setMeals] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [pantry, setPantry] = useRemembered('kitchen.pantry', [])
+  const [shopping, setShopping] = useRemembered('kitchen.shopping', [])
+  const [meals, setMeals] = useRemembered('kitchen.meals', [])
+  const [loading, setLoading] = useState(!pantry.length && !shopping.length && !meals.length)
   const [missing, setMissing] = useState(false)
   const [error, setError] = useState(null)
   const [sheet, setSheet] = useState(null) // { kind: 'pantry'|'validate'|'meal'|'meal-detail', data }

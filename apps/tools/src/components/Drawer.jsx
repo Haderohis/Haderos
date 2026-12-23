@@ -205,7 +205,7 @@ export default function Drawer({ open, onClose }) {
         <div className="absolute -left-16 -top-4 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-30 blur-3xl blob pointer-events-none" />
         <div className="absolute left-32 top-14 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-20 blur-3xl blob pointer-events-none" />
 
-        <div className="absolute inset-0 bg-base/90 border-r border-line backdrop-blur-md flex flex-col">
+        <div className="absolute inset-0 bg-base/90 border-r border-line flex flex-col">
 
           {/* Profil */}
           <div className="flex items-center gap-4 px-4 pt-16 pb-5">

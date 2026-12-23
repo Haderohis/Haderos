@@ -8,6 +8,7 @@ import { TextField, DateField, FieldLabel } from '../components/FormFields'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
+import { useRemembered } from '../lib/remember'
 import { toDateStr } from '../lib/date'
 import { Img, usePhotoUrl, storePhoto, resizePhoto } from '../lib/photos'
 import { KINDS, momentKey, isPastEvent } from '../lib/timeline'
@@ -85,8 +86,8 @@ const People = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 2
 export default function Timeline() {
   const { user } = useAuth()
   const me = useProfile(user)
-  const [moments, setMoments] = useState([])
-  const [profiles, setProfiles] = useState({})
+  const [moments, setMoments] = useRemembered('timeline.moments', [])
+  const [profiles, setProfiles] = useRemembered('timeline.profiles', {})
   const [loading, setLoading] = useState(true)
   const [missing, setMissing] = useState(false)
   const [query, setQuery] = useState('')
@@ -94,30 +95,32 @@ export default function Timeline() {
   const [day, setDay] = useState(null)
   const [year, setYear] = useState(new Date().getFullYear())
   const [sheet, setSheet] = useState(null) // null | { mode: 'detail'|'edit', moment? }
-  const [pastEvents, setPastEvents] = useState([]) // événements passés du calendrier (deviennent des activités)
-  const [trips, setTrips] = useState([]) // voyages (onglet Voyage) : un seul bloc par voyage, sans ses activités
+  const [pastEvents, setPastEvents] = useRemembered('timeline.events', []) // événements passés du calendrier (deviennent des activités)
+  const [trips, setTrips] = useRemembered('timeline.trips', []) // voyages (onglet Voyage) : un seul bloc par voyage, sans ses activités
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
 
   const load = useCallback(async () => {
     if (!user) return
-    const { data, error } = await supabase
-      .from('timeline_moments')
-      .select('*')
-      .order('moment_date', { ascending: false })
-      .order('created_at', { ascending: false })
+    const today = toDateStr(new Date())
+    const [{ data, error }, { data: evs }, { data: ts, error: te }] = await Promise.all([
+      supabase
+        .from('timeline_moments')
+        .select('*')
+        .order('moment_date', { ascending: false })
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('calendar_events')
+        .select('id, user_id, title, event_date, end_date, start_time, is_shared, color')
+        .lt('event_date', today),
+      supabase.from('trips').select('*'),
+    ])
     if (isMissingTable(error)) { setMissing(true); setLoading(false); return }
     setMissing(false)
     const list = data ?? []
     setMoments(list)
     // Calendrier fusionné : mes événements passés (ou ceux où je participe) deviennent des activités
-    const today = toDateStr(new Date())
-    const { data: evs } = await supabase
-      .from('calendar_events')
-      .select('id, user_id, title, event_date, end_date, start_time, is_shared, color')
-      .lt('event_date', today)
     setPastEvents((evs ?? []).filter(e => isPastEvent(e, today) && (e.user_id === user.id || e.is_shared)))
-    const { data: ts, error: te } = await supabase.from('trips').select('*')
     const tripList = te ? [] : ts ?? [] // table pas encore créée : pas de voyages
     setTrips(tripList)
     const ids = [...new Set([...list.flatMap(m => [m.user_id, ...(m.shared_with ?? [])]), ...tripList.flatMap(t => [t.user_id, ...(t.shared_with ?? [])])].filter(id => id !== user.id))]
@@ -195,7 +198,7 @@ export default function Timeline() {
           {missing ? (
             <EmptyState kicker="Configuration" title="Table à créer"
               subtitle="Lance le script supabase/timeline_migration.sql dans Supabase (SQL Editor) pour activer la Timeline." />
-          ) : loading ? (
+          ) : loading && !allMoments.length ? (
             <div className="h-[220px] rounded-[24px] bg-surface border border-line animate-pulse" />
           ) : (
             <>

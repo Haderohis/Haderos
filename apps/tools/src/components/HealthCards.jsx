@@ -5,6 +5,7 @@ import StreakAlert from './StreakAlert'
 import HealthRecap from './HealthRecap'
 import BottomSheet from './BottomSheet'
 import { supabase } from '../lib/supabase'
+import { useRemembered } from '../lib/remember'
 import { toDateStr } from '../lib/date'
 import { computeDayStreak, streakAtRisk, STREAK_BREAK_DAYS } from '../lib/streak'
 import { useHiddenTabs } from '../lib/tabs'
@@ -63,16 +64,16 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
   const todayStr = toDateStr(today)
   const showSport = sport && !isHidden('/sport')
 
-  const [logs, setLogs] = useState([])            // health_logs des 28 derniers jours
+  const [logs, setLogs] = useRemembered('health.logs', [], { persist: true }) // health_logs des 28 derniers jours
   const [healthError, setHealthError] = useState(false)
-  const [sessionDates, setSessionDates] = useState(null) // Set des jours où la séance est finie (tous les exercices ont une série)
-  const [todayProgress, setTodayProgress] = useState(null) // { done, total } si la séance du jour est commencée mais pas finie
+  const [sessionDates, setSessionDates] = useRemembered('health.sessions', null, { persist: true }) // Set des jours où la séance est finie (tous les exercices ont une série)
+  const [todayProgress, setTodayProgress] = useRemembered(`health.progress.${todayStr}`, null, { persist: true }) // { done, total } si la séance du jour est commencée mais pas finie
   const [sheet, setSheet] = useState(null)        // 'sleep-recap' | 'weight-recap' | 'steps-recap' | 'heart-recap' | 'morning' | null
-  const [heartSession, setHeartSession] = useState(null) // dernière séance avec un pouls (Santé)
-  const [sportWindows, setSportWindows] = useState([]) // dernières séances chronométrées, même en cours : pas du repos
+  const [heartSession, setHeartSession] = useRemembered('health.heart', null) // dernière séance avec un pouls (Santé)
+  const [sportWindows, setSportWindows] = useRemembered('health.windows', []) // dernières séances chronométrées, même en cours : pas du repos
   const [logsLoaded, setLogsLoaded] = useState(false)
-  const [fitbitState, setFitbitState] = useState(null) // réponse de la dernière synchro Fitbit
-  const [recoveryDates, setRecoveryDates] = useState(new Set()) // jours de récup déclarés
+  const [fitbitState, setFitbitState] = useRemembered('health.fitbit', null) // réponse de la dernière synchro Fitbit
+  const [recoveryDates, setRecoveryDates] = useRemembered('health.recovery', new Set(), { persist: true }) // jours de récup déclarés
   const [recoveryError, setRecoveryError] = useState(false)
 
   const fetchLogs = () => {
@@ -161,6 +162,7 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
   useEffect(fetchRecovery, [user])
 
   const toggleRecovery = async () => {
+    if (!user) return // cartes déjà affichées pendant que la session se charge
     const isOn = recoveryDates.has(todayStr)
     // Optimiste
     setRecoveryDates(prev => {

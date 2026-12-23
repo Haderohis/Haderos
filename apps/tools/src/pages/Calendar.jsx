@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
 import { supabase } from '../lib/supabase'
+import { useRemembered } from '../lib/remember'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { useTheme } from '../contexts/ThemeContext'
@@ -511,14 +512,14 @@ export default function Calendar() {
     return new Date(d.getFullYear(), d.getMonth(), 1)
   })
   const [selectedDay, setSelectedDay] = useState(today)
-  const [events, setEvents] = useState([])
-  const [sportDays, setSportDays] = useState({})
-  const [sportDetails, setSportDetails] = useState({})
-  const [timelineDays, setTimelineDays] = useState({}) // { date: [{ title, kind }] } moments de la Timeline
+  const [events, setEvents] = useRemembered('calendar.events', [])
+  const [sportDays, setSportDays] = useRemembered('calendar.sport', {})
+  const [sportDetails, setSportDetails] = useRemembered('calendar.sportDetails', {})
+  const [timelineDays, setTimelineDays] = useRemembered('calendar.timeline', {}) // { date: [{ title, kind }] } moments de la Timeline
   const navigate = useNavigate()
-  const [presentielDays, setPresentielDays] = useState(new Set())
-  const [birthdays, setBirthdays] = useState([]) // anniversaires (tous, récurrence annuelle)
-  const [trips, setTrips] = useState([]) // voyages du mois (onglet Voyage) : une barre par voyage, sans ses activités
+  const [presentielDays, setPresentielDays] = useRemembered('calendar.presentiel', new Set())
+  const [birthdays, setBirthdays] = useRemembered('calendar.birthdays', []) // anniversaires (tous, récurrence annuelle)
+  const [trips, setTrips] = useRemembered('calendar.trips', []) // voyages du mois (onglet Voyage) : une barre par voyage, sans ses activités
   const [addKind, setAddKind] = useState('event') // 'event' | 'birthday' dans la feuille d'ajout
   const [editingBirthday, setEditingBirthday] = useState(null)
   const [partnerProfiles, setPartnerProfiles] = useState([])

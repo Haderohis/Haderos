@@ -1,9 +1,38 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { useRemembered } from '../lib/remember'
 import { acceptGlobal, stopGlobal } from '../lib/globalShare'
 
+// Une seule écoute en direct pour toute l'app : chaque page a son en-tête, et la connexion était coupée
+// puis rouverte à chaque changement d'onglet. Fermée 5 s après le dernier en-tête (déconnexion).
+let live = null // { userId, channel, listeners }
+function listen(userId, onInsert) {
+  if (live?.userId !== userId) {
+    if (live) supabase.removeChannel(live.channel)
+    const listeners = new Set()
+    const channel = supabase
+      .channel(`notifications:${userId}`)
+      .on('postgres_changes', {
+        event: 'INSERT', schema: 'public', table: 'notifications',
+        filter: `user_id=eq.${userId}`,
+      }, () => listeners.forEach(fn => fn()))
+      .subscribe()
+    live = { userId, channel, listeners }
+  }
+  const mine = live
+  mine.listeners.add(onInsert)
+  return () => {
+    mine.listeners.delete(onInsert)
+    setTimeout(() => {
+      if (mine !== live || mine.listeners.size) return
+      supabase.removeChannel(mine.channel)
+      live = null
+    }, 5000)
+  }
+}
+
 export function useNotifications(userId) {
-  const [notifications, setNotifications] = useState([])
+  const [notifications, setNotifications] = useRemembered('notifications', [])
 
   const fetch = useCallback(async () => {
     if (!userId) return
@@ -19,14 +48,7 @@ export function useNotifications(userId) {
   useEffect(() => {
     fetch()
     if (!userId) return
-    const channel = supabase
-      .channel(`notifications:${userId}`)
-      .on('postgres_changes', {
-        event: 'INSERT', schema: 'public', table: 'notifications',
-        filter: `user_id=eq.${userId}`,
-      }, fetch)
-      .subscribe()
-    return () => supabase.removeChannel(channel)
+    return listen(userId, fetch)
   }, [userId, fetch])
 
   const markAllRead = useCallback(async () => {

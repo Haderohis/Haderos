@@ -51,8 +51,11 @@ export default function Pill({ axis = 'x', remember, className = '' }) {
     }
     if (remember) memory.set(remember, { from: start, to, at: performance.now() - elapsed })
     if (!animate || !start || reducedMotion() || !pill.animate) return
+    // Même taille au départ et à l'arrivée : simple translation, faite par la carte graphique
     const at = (p) => Object.fromEntries(names.map((n, i) => [n, `${p[i]}px`]))
-    const a = pill.animate([at(start), at(to)], { duration: SLIDE, easing: EASE_OUT })
+    const move = Math.abs(start[0] + start[1] - to[0] - to[1]) < 0.5
+    const shift = axis === 'y' ? `0, ${start[0] - to[0]}px` : `${start[0] - to[0]}px, ${axis === 'xy' ? start[2] - to[2] : 0}px`
+    const a = pill.animate(move ? [{ transform: `translate(${shift})` }, { transform: 'none' }] : [at(start), at(to)], { duration: SLIDE, easing: EASE_OUT })
     a.currentTime = elapsed
   }
 

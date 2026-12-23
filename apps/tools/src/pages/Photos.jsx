@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState'
 import { TextField } from '../components/FormFields'
 import { NOMIN } from '../components/TravelParts'
 import { PhotoViewer, SharePicker } from './Timeline'
+import { forget, keep, recall, useRemembered } from '../lib/remember'
 import { ncStatus, ncSetup, ncReset, ncList, ncUpload, ncDelete, ncQuota, ncShare, ncShared, ncUnshare } from '../lib/nextcloud'
 import BottomSheet from '../components/BottomSheet'
 import { displayName } from '../components/TravelParts'
@@ -59,7 +60,7 @@ async function detach(ref, list) {
 const SOURCE = { timeline: 'la Timeline', duo: 'Play Together', trip: 'un voyage', item: 'un voyage' }
 
 export default function Photos() {
-  const [status, setStatus] = useState(null) // { configured, owner, url, user } | { error }
+  const [status, setStatus] = useRemembered('photos.status', null) // { configured, owner, url, user } | { error }
   const [tab, setTab] = useState('mine') // mine | shared
 
   const loadStatus = useCallback(() => {
@@ -147,9 +148,15 @@ function SetupCard({ initial = {}, onDone, onCancel }) {
   )
 }
 
+// Liste déjà vue de ce dossier, en attendant la mise à jour (les liens des images durent au moins 1 h)
+function knownList(path) {
+  const known = recall(`photos.list.${path}`)
+  return known && Date.now() - known.at < 50 * 60 * 1000 ? known.data : null
+}
+
 function Browser({ status, onReset }) {
   const [path, setPath] = useState(() => localStorage.getItem(PATH_KEY) || '') // '' = racine (Photos-site)
-  const [data, setData] = useState(null) // { path, items } | { error }
+  const [data, setData] = useState(() => knownList(path)) // { path, items } | { error }
   const [shown, setShown] = useState(PAGE)
   const [viewer, setViewer] = useState(null)
   const [sel, setSel] = useState(null) // mode sélection : Set des chemins cochés (null = pas en sélection)
@@ -161,6 +168,7 @@ function Browser({ status, onReset }) {
   const vanishThenDrop = async (paths) => {
     mark(paths, 'out')
     await new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520))
+    forget('photos.list.') // la liste gardée montrerait encore les photos supprimées
     setData(d => d?.items ? { ...d, items: d.items.filter(i => !paths.includes(i.path)) } : d)
     mark(paths, null)
   }
@@ -168,15 +176,22 @@ function Browser({ status, onReset }) {
   const [upload, setUpload] = useState(null) // { done, total }
   const [menu, setMenu] = useState(false)
   const [msg, setMsg] = useToast()
-  const [uses, setUses] = useState({}) // photos de l'app → où elles sont utilisées
-  const [quota, setQuota] = useState(null) // { used, available }
+  const [uses, setUses] = useRemembered('photos.uses', {}) // photos de l'app → où elles sont utilisées
+  const [quota, setQuota] = useRemembered('photos.quota', null) // { used, available }
   const loadQuota = useCallback(() => { ncQuota().then(setQuota).catch(() => setQuota(null)) }, [])
   useEffect(() => { loadQuota() }, [loadQuota])
 
+  const lastList = useRef(0)
   const load = useCallback((p) => {
-    setData(null); setShown(PAGE); setSel(null)
-    ncList(p).then(d => { setData(d); localStorage.setItem(PATH_KEY, d.path) })
+    const turn = ++lastList.current
+    setData(knownList(p)); setShown(PAGE); setSel(null)
+    ncList(p).then(d => {
+      keep(`photos.list.${p}`, { at: Date.now(), data: d })
+      if (turn !== lastList.current) return // dossier changé entre-temps
+      setData(d); localStorage.setItem(PATH_KEY, d.path)
+    })
       .catch(e => {
+        if (turn !== lastList.current) return
         if (e.code === 'not_found' && p) { setPath(''); return }
         setData({ error: e.code })
       })
@@ -194,7 +209,6 @@ function Browser({ status, onReset }) {
 
   useEffect(() => {
     const refs = allMedia.map(m => appRef(m.name)).filter(Boolean)
-    setUses({})
     if (refs.length) findUses(refs).then(setUses).catch(() => {})
   }, [allMedia])
 
@@ -281,6 +295,7 @@ function Browser({ status, onReset }) {
     setMenu(false)
     await ncReset().catch(() => {})
     localStorage.removeItem(PATH_KEY)
+    forget('photos.')
     onReset()
   }
 
@@ -367,6 +382,7 @@ function Browser({ status, onReset }) {
 
       {sharing && <ShareSheet items={Array.isArray(sharing) ? sharing : [sharing]} onClose={() => setSharing(null)}
         onSaved={(shares, text) => {
+          forget('photos.list.')
           setData(d => d?.items ? { ...d, items: d.items.map(i => i.path in shares ? { ...i, share: shares[i.path] } : i) } : d)
           if (Array.isArray(sharing)) setSel(null)
           setSharing(null); setMsg(text)

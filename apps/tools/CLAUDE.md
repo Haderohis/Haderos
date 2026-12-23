@@ -709,8 +709,8 @@ Demande utilisateur (2026-12-19) : « même principe que Challenge TFT ». Saisi
 
 ### Liste des parties et « Plus de stats » (TFT, LoL, Valorant ; demande utilisateur 2026-12-23)
 - Liste : 10 dernières parties, puis 10 de plus en arrivant en bas (`hooks/useInfiniteList.js`). Les stats comptent toujours toutes les parties (du set en cours pour TFT).
-- Carte « Plus de stats » sous le bilan → écran plein `components/ChallengeStats.jsx`, calculs dans `lib/challengeStats.js`. TFT : places 1 à 8, compos (trait principal, 6 et 8 regroupés), champions, objets terminés. LoL : champions, positions, objets. Valorant : agents, cartes, kills par arme.
-- **Pas d'augments** : Riot les a retirés de l'historique TFT en novembre 2024 (set 13). Ne pas afficher de stat vide ; la seule voie serait une saisie à la main.
+- Bilan = un seul encart « Statistiques » (`StatsCard`) avec le bouton « Plus de stats » à droite du titre (demande utilisateur) → écran plein `components/ChallengeStats.jsx`, calculs dans `lib/challengeStats.js`. TFT : places 1 à 8 (toucher une place = récap des compos qui y ont fini, demande utilisateur), compos (trait principal, 6 et 8 regroupés), champions, objets terminés. LoL : champions, positions, objets. Valorant : agents, cartes, kills par arme.
+- **Pas d'augments** : Riot les a retirés de l'historique TFT en novembre 2024 (set 13). Ne pas afficher de stat vide ; l'utilisateur a renoncé à cette stat (pas de saisie à la main).
 - Noms français et images : `lib/ddragon.js` (Data Dragon, `useDdragon([...fichiers])`, cache 1 jour). Depuis le set 19 les identifiants commencent par `DA_` (`DA_Arcanist19`) et non plus `TFT19_` : passer par `shortId`. `compLabel` affiche une compo importée en français.
 - `ranked_games.details` (jsonb, `supabase/ranked_games_details.sql`) : `{ items: [ids] }` (LoL) ou `{ weapons: [{ name, kills }] }` (Valorant), rempli par `lol-sync` / `valorant-sync`, qui complètent aussi les anciennes parties (20 / 10 par synchro). Sans la colonne, l'import marche comme avant. TFT n'a besoin d'aucun SQL (`units[].items` existait déjà).
 

@@ -344,7 +344,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
 
 function Stat({ label, value, accent, critical }) {
   return (
-    <div className="min-w-0">
+    <div className="rounded-[16px] bg-soft border border-line px-3 py-3 min-w-0">
       <p className={`text-[20px] font-semibold tracking-tight leading-none truncate ${accent ? 'text-aurora w-fit' : 'text-dark'}`} style={critical ? { color: CORAL } : undefined}>{typeof value === 'number' ? <AnimatedNumber value={value} /> : value}</p>
       <p className="text-[11px] text-muted mt-1.5 truncate">{label}</p>
     </div>

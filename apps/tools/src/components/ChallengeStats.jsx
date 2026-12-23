@@ -15,11 +15,11 @@ const NOMIN = { minWidth: 0, minHeight: 0 }
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
 const dec = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-// Bilan de l'écran du challenge : titre, bouton « Plus de stats » à droite, puis les chiffres (3 par ligne)
+// Bilan de l'écran du challenge : titre, bouton « Plus de stats » à droite, puis une brique par chiffre (demande utilisateur)
 export function StatsCard({ onMore, children }) {
   return (
-    <section className="rounded-[24px] bg-surface border border-line p-4">
-      <div className="flex items-center justify-between gap-3 min-h-[36px]">
+    <section className="rounded-[24px] bg-surface border border-line p-3">
+      <div className="flex items-center justify-between gap-3 min-h-[36px] pl-1">
         <h2 className="text-[15px] font-semibold tracking-tight text-dark">Statistiques</h2>
         {onMore && (
           <button onClick={onMore} className="h-9 pl-3.5 pr-2.5 shrink-0 rounded-full bg-soft border border-line text-[12px] font-semibold text-dark flex items-center gap-1" style={NOMIN}>
@@ -28,7 +28,7 @@ export function StatsCard({ onMore, children }) {
           </button>
         )}
       </div>
-      <div className="grid grid-cols-3 gap-x-3 gap-y-5 mt-4">{children}</div>
+      <div className="grid grid-cols-3 gap-2 mt-3">{children}</div>
     </section>
   )
 }

@@ -9,6 +9,7 @@ import { TripCard, TripSheet, Icon, NOMIN, isMissingTable } from '../components/
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
+import { useRemembered } from '../lib/remember'
 import { STATUS, tripStatus, flag, countryName, daysBetween } from '../lib/travel'
 import { toDateStr } from '../lib/date'
 
@@ -21,8 +22,8 @@ export default function Travel() {
   const { user } = useAuth()
   const me = useProfile(user)
   const navigate = useNavigate()
-  const [trips, setTrips] = useState([])
-  const [profiles, setProfiles] = useState({})
+  const [trips, setTrips] = useRemembered('travel.trips', [])
+  const [profiles, setProfiles] = useRemembered('travel.profiles', {})
   const [loading, setLoading] = useState(true)
   const [missing, setMissing] = useState(false)
   const [country, setCountry] = useState(null)
@@ -83,7 +84,7 @@ export default function Travel() {
           {missing ? (
             <EmptyState kicker="Configuration" title="Tables à créer"
               subtitle="Lance le script supabase/travel_migration.sql dans Supabase (SQL Editor) pour activer les voyages." />
-          ) : loading ? (
+          ) : loading && !trips.length ? (
             <div className="h-[380px] rounded-[24px] bg-surface border border-line animate-pulse" />
           ) : (
             <>

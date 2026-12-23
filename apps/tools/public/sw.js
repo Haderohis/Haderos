@@ -19,6 +19,8 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       // les billets gardés hors ligne (cache trip-docs-*) ne sont pas touchés
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('hadetools-') && k !== CACHE).map((k) => caches.delete(k))))
+      // La page est demandée au serveur pendant que le service worker démarre, au lieu d'attendre après lui
+      .then(() => self.registration.navigationPreload?.enable().catch(() => {}))
       .then(() => self.clients.claim())
   )
 })
@@ -31,7 +33,8 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      Promise.resolve(event.preloadResponse).catch(() => null)
+        .then((res) => res || fetch(request))
         .then((res) => {
           if (res.ok) {
             const copy = res.clone()

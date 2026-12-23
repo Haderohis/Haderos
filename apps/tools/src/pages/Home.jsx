@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { supabase } from '../lib/supabase'
+import { useRemembered } from '../lib/remember'
 import { toDateStr } from '../lib/date'
 import { useHiddenTabs } from '../lib/tabs'
 import { addDays, fmtTime } from '../lib/health'
@@ -26,8 +27,8 @@ export default function Home() {
   const today = useMemo(() => new Date(), [])
   const todayStr = toDateStr(today)
 
-  const [todayEvents, setTodayEvents] = useState(null) // événements du calendrier aujourd'hui (les miens + partagés)
-  const [tomorrowEvents, setTomorrowEvents] = useState([]) // événements qui commencent demain → encart de rappel
+  const [todayEvents, setTodayEvents] = useRemembered(`home.today.${todayStr}`, null, { persist: true }) // événements du calendrier aujourd'hui (les miens + partagés)
+  const [tomorrowEvents, setTomorrowEvents] = useRemembered(`home.tomorrow.${todayStr}`, [], { persist: true }) // événements qui commencent demain → encart de rappel
 
   useEffect(() => {
     if (!loading && !user) navigate('/login')

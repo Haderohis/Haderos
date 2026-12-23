@@ -433,6 +433,8 @@
 
 /* Mot du jour (components/MessageVisual.jsx) */
 .dm-blob { filter: blur(34px); opacity: .75; animation: dm-blob 16s ease-in-out infinite alternate; }
+/* décor hors de l'écran (MessageVisual) */
+.dm-pause * { animation-play-state: paused !important; }
 .dm-star { animation: dm-star 3.6s ease-in-out infinite; }
 .dm-sun { animation: dm-sun 7s ease-in-out infinite alternate; }
 .dm-petal { animation: dm-petal 12s linear infinite; }

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { CIEL, selon } from '../lib/palette'
 import { ETOILES_MOT, OMBRE_SOLEIL } from '../lib/cielTraces'
 
@@ -78,9 +79,18 @@ export const messageTextClass = (text) =>
 
 /** Carte décorée : le contenu est posé sur un voile sombre pour rester lisible sur tous les décors. */
 export default function MessageVisual({ visual, small, className = '', children }) {
+  const decor = useRef(null)
+  // Hors de l'écran, le décor s'arrête : ses grands flous animés occupent le téléphone pour rien
+  useEffect(() => {
+    const el = decor.current
+    if (!el || !('IntersectionObserver' in window)) return
+    const io = new IntersectionObserver(([e]) => el.classList.toggle('dm-pause', !e.isIntersecting))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
   return (
     <div className={`relative overflow-hidden ${className}`}>
-      <div className="absolute inset-0" aria-hidden="true"><Decor visual={visual} small={small} /></div>
+      <div ref={decor} className="absolute inset-0" aria-hidden="true"><Decor visual={visual} small={small} /></div>
       {!small && <div className="voile absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-black/30 to-black/15" />}
       {children}
     </div>

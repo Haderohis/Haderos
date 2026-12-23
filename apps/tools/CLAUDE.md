@@ -836,3 +836,12 @@ Exporte 4 SVG inline réutilisables : `LeafSmall` · `LeafBig` · `Flower` · `M
 - Paramètres → « Stockage » (`StorageSection`) : jauges base (500 Mo) et fichiers (1 Go) via la RPC `app_storage_usage()` (toute l'app), bouton « Déplacer mes N photos vers le stockage » (`migrateInlinePhotos`, reprend où il s'est arrêté), puis « Supprimer N photos inutilisées » (`findUnusedPhotos` : fichiers de mon dossier non référencés, de plus d'1 jour). Limites codées en dur `DB_LIMIT` / `FILES_LIMIT`.
 - Pas fait : les pochettes de Collection (petites, 200×280, souvent des URL externes) restent en base64.
 
+
+## Vitesse (2026-12-23)
+
+- **Dernières données connues** (`lib/remember.js`) : `useRemembered(clé, initial, { persist })` remplace `useState` pour les données d'un écran. Un onglet rouvert s'affiche tout de suite, puis la requête met à jour. En mémoire par défaut ; `persist` (accueil : santé, événements du jour, mot du jour, prénom) garde aussi sur l'appareil (localStorage `tools_last_seen`), effacé à la déconnexion ou au changement de compte. À utiliser dans tout nouvel écran. Ne pas l'utiliser pour un objet réécrit en entier (ex. `goal.config` dans Goal.jsx) : une valeur périmée écraserait la base.
+- **Onglets chargés d'avance** (`NEXT_PAGES` dans App.jsx), un par un quand l'app est au repos. Y ajouter toute nouvelle page du menu.
+- Requêtes d'un écran en parallèle (`Promise.all`) ou imbriquées dans un seul `select`, jamais l'une après l'autre sans raison.
+- **Pas de `backdrop-blur` sur un fond opaque** (menu, BottomSheet) : invisible, et coûteux pendant les animations.
+- Animer `transform` / `opacity`, pas `left` / `top` (Pill ne le fait plus que si la taille change). Fond animé de l'accueil : 30 images/s. Décors du mot du jour en pause hors de l'écran (`.dm-pause`).
+- Notifications : une seule écoute en direct partagée par toutes les pages (`useNotifications`).

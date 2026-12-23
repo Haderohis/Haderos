@@ -131,15 +131,19 @@ export default function LiquidShader({ className = '' }) {
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
 
+    // 30 images par seconde : le mouvement est lent, on ne voit pas la différence, et le téléphone
+    // garde de la marge pour le reste (à 60 ou 120 images, il redessinait la page en continu).
     let raf = 0
+    let timer = 0
     let visible = true
     const start = performance.now()
     const loop = (now) => {
       draw((now - start) / 1000 + 8)
-      raf = requestAnimationFrame(loop)
+      raf = 0
+      timer = setTimeout(() => { timer = 0; raf = requestAnimationFrame(loop) }, 24)
     }
-    const play = () => { if (!raf && visible && !document.hidden && !reduce) raf = requestAnimationFrame(loop) }
-    const pause = () => { cancelAnimationFrame(raf); raf = 0 }
+    const play = () => { if (!raf && !timer && visible && !document.hidden && !reduce) raf = requestAnimationFrame(loop) }
+    const pause = () => { cancelAnimationFrame(raf); clearTimeout(timer); raf = 0; timer = 0 }
 
     if (reduce) draw(8)
     else play()

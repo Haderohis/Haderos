@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import AnimatedNumber from './AnimatedNumber'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useRemembered } from '../lib/remember'
 import { useTheme } from '../contexts/ThemeContext'
 import { useBackClose } from '../hooks/useBackClose'
 import EmptyState from './EmptyState'
@@ -41,14 +42,17 @@ function isMissingTable(error) {
 }
 
 export function useGoals(user) {
-  const [goals, setGoals] = useState(null)
-  const [games, setGames] = useState([])
+  const [goals, setGoals] = useRemembered('goals.list', null)
+  const [games, setGames] = useRemembered('goals.games', [])
   const [missing, setMissing] = useState(false)
   const load = useCallback(async () => {
     if (!user) return
-    const g = await supabase.from('goals').select('*').eq('user_id', user.id).eq('archived', false).order('position').order('created_at')
+    const [g, joined] = await Promise.all([
+      supabase.from('goals').select('*').eq('user_id', user.id).eq('archived', false).order('position').order('created_at'),
+      fetchJoinedGoals(user.id),
+    ])
     if (isMissingTable(g.error)) { setMissing(true); setGoals([]); return }
-    const all = [...(g.data ?? []), ...await fetchJoinedGoals(user.id)]
+    const all = [...(g.data ?? []), ...joined]
     setGoals(all)
     // Tout est réuni avant d'être affiché : deux chargements en même temps ne doublent pas les parties
     const idsOf = (test) => all.filter(x => test(x.kind)).map(x => x.id)

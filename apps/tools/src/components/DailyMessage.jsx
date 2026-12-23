@@ -3,6 +3,8 @@ import BottomSheet from './BottomSheet'
 import PushOptIn from './PushOptIn'
 import { ensurePushSubscription } from '../lib/push'
 import MessageVisual, { MESSAGE_VISUALS, messageTextClass } from './MessageVisual'
+import { useRemembered } from '../lib/remember'
+import { toDateStr } from '../lib/date'
 import { useBackClose } from '../hooks/useBackClose'
 import {
   fetchGlobalShares, fetchDailyMessages, sendDailyMessage, deleteDailyMessage,
@@ -10,24 +12,23 @@ import {
 } from '../lib/globalShare'
 
 const NOMIN = { minWidth: 0, minHeight: 0 }
+const NO_MESSAGES = { received: [], sent: [] }
 
 // Accueil : mots reçus aujourd'hui (carte décorée) + ligne pour en laisser un.
 // Rien ne s'affiche sans partage global accepté. Le lendemain, tout repart de zéro.
 export default function DailyMessage({ user, profile }) {
-  const [partners, setPartners] = useState([])
-  const [messages, setMessages] = useState({ received: [], sent: [] })
-  const [ready, setReady] = useState(false)
+  const [partners, setPartners] = useRemembered('daily.partners', [], { persist: true })
+  const [messages, setMessages] = useRemembered(`daily.messages.${toDateStr(new Date())}`, NO_MESSAGES, { persist: true })
   const [composeFor, setComposeFor] = useState(null) // id de la personne
   const [toast, setToast] = useState(null)
 
   const load = useCallback(async () => {
     if (!user) return
-    const { shares, error } = await fetchGlobalShares(user.id)
+    const [{ shares, error }, next] = await Promise.all([fetchGlobalShares(user.id), fetchDailyMessages(user.id)])
     if (error) return
     const accepted = shares.filter(s => s.status === 'accepted').map(s => s.person)
-    const next = accepted.length ? await fetchDailyMessages(user.id) : { received: [], sent: [] }
-    if (next.error) return
-    setPartners(accepted); setMessages(next); setReady(true)
+    if (accepted.length && next.error) return
+    setPartners(accepted); setMessages(accepted.length ? next : NO_MESSAGES)
   }, [user])
 
   // Relu au retour dans l'app et à minuit (remise à zéro du jour)
@@ -73,7 +74,7 @@ export default function DailyMessage({ user, profile }) {
 
   useBackClose(composeFor != null, () => setComposeFor(null))
 
-  if (!ready || !partners.length) return null
+  if (!partners.length) return null
 
   const byId = (id) => partners.find(p => p.id === id)
   const received = messages.received.filter(m => byId(m.from_id))

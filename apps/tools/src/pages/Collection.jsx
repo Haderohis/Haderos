@@ -9,6 +9,7 @@ import { PAGE_EXIT, reducedMotion } from '../lib/motion'
 import EmptyState from '../components/EmptyState'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
+import { keep, recall } from '../lib/remember'
 import { useMangaSearch } from '../hooks/useMangaSearch'
 import { useComicsSearch } from '../hooks/useComicsSearch'
 import AppHeader from '../components/AppHeader'
@@ -910,8 +911,8 @@ export default function Collection() {
   const { user } = useAuth()
   const { theme, dark } = useTheme()
   const isCottagecore = theme === 'cottagecore'
-  const [mangas, setMangas] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [mangas, setMangas] = useState(() => recall('collection.Mangas') ?? [])
+  const [loading, setLoading] = useState(() => !recall('collection.Mangas'))
   const [sheetOpen, setSheetOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [category, setCategory] = useState('Mangas')
@@ -920,9 +921,13 @@ export default function Collection() {
   const [wishlist, setWishlist] = useState([])
   const [wishlistLoading, setWishlistLoading] = useState(false)
 
+  const lastFetch = useRef(0)
   const fetchCollection = useCallback(async () => {
     if (!user) return
-    setLoading(true)
+    const turn = ++lastFetch.current
+    const known = recall(`collection.${category}`) // affiché en attendant la mise à jour
+    if (known) setMangas(known)
+    setLoading(!known)
 
     const displayName = (p) => p?.display_name || `${p?.first_name ?? ''} ${p?.last_name ?? ''}`.trim() || 'Utilisateur'
 
@@ -968,9 +973,13 @@ export default function Collection() {
       }
     }
 
+    if (turn !== lastFetch.current) return // onglet changé entre-temps : réponse périmée
     setMangas(Object.values(byMalId))
     setLoading(false)
   }, [user, category])
+
+  // `category` n'est pas une dépendance : au changement d'onglet, `mangas` est encore la liste du précédent
+  useEffect(() => { if (!loading) keep(`collection.${category}`, mangas) }, [mangas, loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     fetchCollection()

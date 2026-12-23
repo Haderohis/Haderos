@@ -8,6 +8,7 @@ import StreakModal from '../components/StreakModal'
 import { fetchStreakChange, fetchStreakStatus } from '../lib/streak'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
+import { useRemembered } from '../lib/remember'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
@@ -255,8 +256,8 @@ export default function Sport() {
   const isCottagecore = theme === 'cottagecore'
   const [weekStart, setWeekStart] = useState(() => getWeekStart(new Date()))
   const [selectedDate, setSelectedDate] = useState(TODAY)
-  const [weekSessions, setWeekSessions] = useState([])
-  const [weekRecovery, setWeekRecovery] = useState(new Set())
+  const [weekSessions, setWeekSessions] = useRemembered('sport.week', [])
+  const [weekRecovery, setWeekRecovery] = useRemembered('sport.recovery', new Set())
   const [recoveryError, setRecoveryError] = useState(false)
   const [streakStatus, setStreakStatus] = useState(null) // { streak, atRisk } : alerte du 3e jour sans sport
   const [dayExercises, setDayExercises] = useState([])
@@ -371,24 +372,20 @@ export default function Sport() {
 
     supabase
       .from('sport_sessions')
-      .select('*') // * : reste valide tant que sport_heart.sql n'est pas lancé
+      // * : reste valide tant que sport_heart.sql n'est pas lancé
+      .select('*, sport_exercises(id, name, type, muscle, position, sport_sets(id, set_number, reps, weight_kg, duration_seconds, kcal))')
       .eq('user_id', user.id)
       .eq('session_date', selectedDate)
       .order('created_at')
       .limit(1)
       .then(async ({ data: sessions }) => {
         if (!sessions?.length) { setLoading(false); return }
-        const sid = sessions[0].id
+        const { sport_exercises: exercises, ...session } = sessions[0]
+        const sid = session.id
         setDaySessionId(sid)
-        setTiming(sessions[0])
+        setTiming(session)
 
-        const { data: exercises } = await supabase
-          .from('sport_exercises')
-          .select('id, name, type, muscle, position, sport_sets(id, set_number, reps, weight_kg, duration_seconds, kcal)')
-          .eq('session_id', sid)
-          .order('position')
-
-        const list = (exercises ?? []).map(e => ({
+        const list = (exercises ?? []).sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(e => ({
           ...e,
           sport_sets: (e.sport_sets ?? []).sort((a, b) => a.set_number - b.set_number),
         }))

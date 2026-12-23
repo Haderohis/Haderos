@@ -1,13 +1,16 @@
-import { Component, lazy as reactLazy, Suspense } from 'react'
+import { Component, lazy as reactLazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Route } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import PageTransition from './components/PageTransition'
 import RestTimerHost from './components/RestTimer'
+import { useAuth } from './hooks/useAuth'
+import { rememberFor } from './lib/remember'
 
 // Après une mise en prod, les anciens fichiers de pages (noms hashés) n'existent plus sur le serveur :
 // une app restée ouverte échouait à charger l'onglet et affichait une page noire. On recharge alors
 // la page une fois (garde de 30 s dans sessionStorage pour ne pas boucler) pour récupérer la nouvelle version.
+let preloading = false
 const RELOAD_KEY = 'chunk_reload_at'
 function reloadOnce() {
   const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0)
@@ -17,7 +20,10 @@ function reloadOnce() {
   return true
 }
 if (typeof window !== 'undefined') {
-  window.addEventListener('vite:preloadError', (e) => { if (reloadOnce()) e.preventDefault() })
+  window.addEventListener('vite:preloadError', (e) => {
+    if (preloading) return // chargement d'avance raté (hors ligne…) : l'onglet sera redemandé à l'ouverture
+    if (reloadOnce()) e.preventDefault()
+  })
 }
 const lazy = (load) => reactLazy(() => load().catch((err) => {
   if (reloadOnce()) return new Promise(() => {}) // la page se recharge
@@ -48,10 +54,46 @@ const Withings = lazy(() => import('./pages/Withings'))
 const Fitbit = lazy(() => import('./pages/Fitbit'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 
+// Une fois l'app affichée et au repos, les onglets du menu sont chargés d'avance, un par un :
+// le premier passage sur un onglet n'attend plus le téléchargement de son code.
+const NEXT_PAGES = [
+  () => import('./pages/Calendar'), () => import('./pages/Sport'), () => import('./pages/Health'),
+  () => import('./pages/Goals'), () => import('./pages/Goal'), () => import('./pages/Photos'),
+  () => import('./pages/Collection'), () => import('./pages/Kitchen'), () => import('./pages/Timeline'),
+  () => import('./pages/Travel'), () => import('./pages/Games'), () => import('./pages/Settings'), () => import('./pages/Home'),
+]
+const whenIdle = () => new Promise(r => ('requestIdleCallback' in window ? requestIdleCallback(r, { timeout: 4000 }) : setTimeout(r, 300)))
+async function preloadPages() {
+  if (preloading || navigator.connection?.saveData) return
+  preloading = true
+  try {
+    for (const load of NEXT_PAGES) {
+      await whenIdle()
+      if (!navigator.onLine) break
+      await load()
+    }
+  } catch { /* réseau coupé : rien à faire, l'onglet se chargera à l'ouverture */ }
+  preloading = false
+}
+
+function Session() {
+  const { user, loading } = useAuth()
+  const id = user?.id ?? null
+  useEffect(() => {
+    if (loading) return
+    rememberFor(id)
+    if (!id) return
+    const t = setTimeout(preloadPages, 2500) // après les animations et les requêtes du premier écran
+    return () => clearTimeout(t)
+  }, [id, loading])
+  return null
+}
+
 export default function App() {
   return (
     <ThemeProvider>
     <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <Session />
       <RestTimerHost />
       <PageErrorBoundary>
       <Suspense fallback={null}>

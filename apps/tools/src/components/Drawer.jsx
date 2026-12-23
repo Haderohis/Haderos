@@ -217,7 +217,7 @@ export default function Drawer({ open, onClose }) {
         <div className="absolute inset-0 bg-base/90 border-r border-line flex flex-col">
 
           {/* Profil */}
-          <div className="flex items-center gap-4 px-4 pt-16 pb-5">
+          <div className="flex items-center gap-4 px-4 pt-10 pb-5">
             <div className="w-11 h-11 rounded-full bg-aurora flex items-center justify-center shrink-0">
               <span className="text-on-primary text-[16px] font-semibold tracking-tight">{initials}</span>
             </div>
@@ -260,7 +260,7 @@ export default function Drawer({ open, onClose }) {
           </div>
 
           {/* Déconnexion — fixe en bas */}
-          <div className="px-3 pb-10 pt-3 shrink-0 border-t border-line">
+          <div className="px-3 pb-4 pt-3 shrink-0 border-t border-line">
             {showInstall && (
               <button
                 onClick={() => (canInstall ? install() : setInstallHelp(true))}

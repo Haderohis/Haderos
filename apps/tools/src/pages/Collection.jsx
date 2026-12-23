@@ -16,10 +16,12 @@ import AppHeader from '../components/AppHeader'
 import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import BottomSheet from '../components/BottomSheet'
+import ShelfPlace from '../components/ShelfWall'
 import { ShareButton, ShareSheet } from '../components/Share'
 import { useTabShares } from '../lib/shares'
 import { TextField, FieldLabel } from '../components/FormFields'
 import { FOND } from '../lib/visuels'
+import { knownPlaces } from '../lib/shelves'
 
 const CATEGORIES = ['Mangas', 'Comics']
 
@@ -62,7 +64,7 @@ function ConfirmSheet({ title, message, confirmLabel = 'Supprimer', onConfirm, o
 }
 
 // ─── MangaCard ────────────────────────────────────────────────────────────────
-function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCottagecore = false }) {
+function MangaCard({ item, items, onPlace, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCottagecore = false }) {
   const [open, setOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   useBackClose(open, () => setOpen(false))
@@ -226,6 +228,9 @@ function MangaCard({ item, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCot
                   <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] bg-soft" />Manquant</span>
                 </div>
               </section>
+
+              {/* Emplacement sur les étagères */}
+              <ShelfPlace item={item} items={items} onSave={onPlace} />
 
               {/* Actions */}
               <section className="flex flex-col gap-2">
@@ -683,6 +688,7 @@ export default function Collection() {
   const { theme, dark } = useTheme()
   const isCottagecore = theme === 'cottagecore'
   const [mangas, setMangas] = useState(() => recall('collection.Mangas') ?? [])
+  const [elsewhere, setElsewhere] = useState([]) // séries des autres catégories : elles sont sur le même mur
   const [loading, setLoading] = useState(() => !recall('collection.Mangas'))
   const [sheetOpen, setSheetOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
@@ -703,7 +709,7 @@ export default function Collection() {
     const displayName = (p) => p?.display_name || `${p?.first_name ?? ''} ${p?.last_name ?? ''}`.trim() || 'Utilisateur'
 
     const [{ data: myItems }, { data: shares }] = await Promise.all([
-      supabase.from('manga_collection').select('id, user_id, mal_id, title, total_volumes, owned_volumes, cover_url, ongoing, category').eq('user_id', user.id).eq('category', category).order('created_at', { ascending: false }),
+      supabase.from('manga_collection').select('*').eq('user_id', user.id).eq('category', category).order('created_at', { ascending: false }),
       supabase.from('collection_shares').select('owner_id').eq('shared_with_id', user.id).eq('status', 'accepted'),
     ])
 
@@ -712,7 +718,7 @@ export default function Collection() {
 
     if (ownerIds.length > 0) {
       const [{ data: shared }, { data: profiles }] = await Promise.all([
-        supabase.from('manga_collection').select('id, user_id, mal_id, title, total_volumes, owned_volumes, cover_url, ongoing, category').in('user_id', ownerIds).eq('category', category),
+        supabase.from('manga_collection').select('*').in('user_id', ownerIds).eq('category', category),
         supabase.from('profiles').select('id, display_name, first_name, last_name').in('id', ownerIds),
       ])
       sharedItems = shared ?? []
@@ -726,6 +732,7 @@ export default function Collection() {
         total_volumes: it.total_volumes, ongoing: it.ongoing, category: it.category,
         myItemId: it.id, myOwned: it.owned_volumes ?? [],
         theirItemId: null, theirOwned: [], theirName: null,
+        places: knownPlaces(it.places),
       }
     }
     for (const it of sharedItems) {
@@ -734,12 +741,14 @@ export default function Collection() {
         byMalId[it.mal_id].theirItemId = it.id
         byMalId[it.mal_id].theirOwned = it.owned_volumes ?? []
         byMalId[it.mal_id].theirName = name
+        if (!byMalId[it.mal_id].places.length) byMalId[it.mal_id].places = knownPlaces(it.places)
       } else {
         byMalId[it.mal_id] = {
           mal_id: it.mal_id, title: it.title, cover_url: it.cover_url,
           total_volumes: it.total_volumes, ongoing: it.ongoing, category: it.category,
           myItemId: null, myOwned: [],
           theirItemId: it.id, theirOwned: it.owned_volumes ?? [], theirName: name,
+          places: knownPlaces(it.places),
         }
       }
     }
@@ -747,6 +756,18 @@ export default function Collection() {
     if (turn !== lastFetch.current) return // onglet changé entre-temps : réponse périmée
     setMangas(Object.values(byMalId))
     setLoading(false)
+
+    const { data: rest } = await supabase.from('manga_collection')
+      .select('user_id, mal_id, title, owned_volumes, places').in('user_id', [user.id, ...ownerIds]).neq('category', category)
+    if (turn !== lastFetch.current) return
+    const others = {}
+    for (const it of (rest ?? [])) {
+      const o = (others[it.mal_id] ??= { mal_id: it.mal_id, title: it.title, myOwned: [], theirOwned: [], places: [] })
+      if (it.user_id === user.id) o.myOwned = it.owned_volumes ?? []
+      else o.theirOwned = [...o.theirOwned, ...(it.owned_volumes ?? [])]
+      if (it.user_id === user.id || !o.places.length) o.places = it.places?.length ? knownPlaces(it.places) : o.places
+    }
+    setElsewhere(Object.values(others))
   }, [user, category])
 
   // `category` n'est pas une dépendance : au changement d'onglet, `mangas` est encore la liste du précédent
@@ -793,6 +814,16 @@ export default function Collection() {
     setMangas(prev => prev.map(m => m.myItemId === id ? { ...m, myOwned: newOwned } : m))
   }
 
+  // Même mur pour les deux : la fonction SQL écrit l'emplacement sur la ligne de chacun
+  const handlePlace = async (item, places) => {
+    const { data, error } = await supabase.rpc('set_collection_places', { p_mal_id: item.mal_id, p_places: places })
+    if (error || !data) return false
+    const put = list => list.map(m => m.mal_id === item.mal_id ? { ...m, places } : m)
+    setMangas(put)
+    setElsewhere(put)
+    return true
+  }
+
   const handleEdit = async (id, { title, ongoing }) => {
     await supabase.from('manga_collection').update({ title, ongoing }).eq('id', id)
     setMangas(prev => prev.map(m => m.myItemId === id ? { ...m, title, ongoing } : m))
@@ -817,6 +848,8 @@ export default function Collection() {
       : [...mangas]
     ).sort((a, b) => a.title.localeCompare(b.title, 'fr', { sensitivity: 'base', numeric: true }))
   , [mangas, search])
+
+  const onWall = useMemo(() => [...mangas, ...elsewhere], [mangas, elsewhere])
 
   const categoryLabel = category === 'Mangas' ? 'manga' : category.toLowerCase()
 
@@ -887,7 +920,7 @@ export default function Collection() {
             ) : (
               <div className="flex flex-col gap-3">
                 {filtered.map((item, _idx) => (
-                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} onDelete={handleDelete} onUpdateOwned={handleUpdateOwned} onCreateOwned={handleCreateOwned} onEdit={handleEdit} isCottagecore={isCottagecore} />
+                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onUpdateOwned={handleUpdateOwned} onCreateOwned={handleCreateOwned} onEdit={handleEdit} isCottagecore={isCottagecore} />
                 ))}
               </div>
             )

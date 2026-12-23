@@ -12,12 +12,47 @@ import { clockOf, heartPoints, sessionName, sessionSeconds } from '../lib/sessio
 const H = 100
 const STOPS = ['#7FD4F0', '#B7A9F7', '#F3A6C8', '#FF8A4C']
 
-/** pts : [{ pct, value }] ; échelle calée sur les valeurs. Renvoie la position verticale (%) de chaque point. */
+/** pts : [{ pct, value }]. Échelle calée sur les valeurs, avec 2 à 4 repères ronds : { yOf (position en %), ticks }. */
 function scale(pts) {
-  const lo = Math.min(...pts.map(p => p.value)), hi = Math.max(...pts.map(p => p.value))
-  const span = Math.max(hi - lo, 6)
-  const mid = (lo + hi) / 2
-  return (v) => 50 - ((v - mid) / span) * 84
+  let lo = Math.min(...pts.map(p => p.value)), hi = Math.max(...pts.map(p => p.value))
+  if (hi - lo < 4) { lo -= 2; hi += 2 }
+  const step = [2, 5, 10, 20, 50].find(s => Math.ceil(hi / s) - Math.floor(lo / s) <= 3) ?? 100
+  lo = Math.floor(lo / step) * step
+  hi = Math.ceil(hi / step) * step
+  const ticks = []
+  for (let v = lo; v <= hi; v += step) ticks.push(v)
+  return { yOf: (v) => ((hi - v) / (hi - lo)) * 100, ticks }
+}
+
+/** Zone d'un graphique : repères en bpm à droite, courbe à gauche. `children(yOf)` se pose par-dessus la courbe. */
+function Chart({ id, pts, height, children }) {
+  const { yOf, ticks } = scale(pts)
+  return (
+    <div className="relative" style={{ height }}>
+      {ticks.map(v => (
+        <div key={v} className="absolute left-0 right-0 border-t border-dashed border-line-strong" style={{ top: `${yOf(v)}%` }}>
+          <span className="absolute -top-[9px] right-0 text-[10px] text-accent bg-surface pl-1 tabular-nums">{v}</span>
+        </div>
+      ))}
+      <div className="absolute inset-0 right-9">
+        <Line id={id} pts={pts} yOf={yOf} height={height} />
+        {children?.(yOf)}
+      </div>
+    </div>
+  )
+}
+
+/** Heures sous une courbe : heures rondes sur une journée, sinon début, milieu et fin. */
+function TimeAxis({ session }) {
+  const start = Date.parse(session.started_at), total = sessionSeconds(session) * 1000
+  let labels = [0, 50, 100].map(pct => ({ pct, text: clockOf(start + (total * pct) / 100) }))
+  if (total > 12 * 3600_000) {
+    labels = []
+    const t = new Date(start)
+    t.setHours(Math.ceil((t.getHours() + t.getMinutes() / 60) / 6) * 6, 0, 0, 0)
+    for (; t.getTime() <= start + total; t.setHours(t.getHours() + 6)) labels.push({ pct: ((t - start) / total) * 100, text: `${t.getHours()} h` })
+  }
+  return <AxisRow labels={labels} className="mr-9" />
 }
 
 function Line({ id, pts, yOf, height }) {
@@ -39,11 +74,11 @@ const curveOf = (session, max) => {
   return heartPoints(session.hr, max).map(p => ({ pct: Math.min(100, (p.sec / total) * 100), value: p.bpm, sec: p.sec }))
 }
 
-/** Petite courbe sans interaction (encart). */
-export function HeartSpark({ session, height = 56 }) {
+/** Courbe sans interaction (encart). */
+export function HeartSpark({ session, height = 76 }) {
   const pts = curveOf(session, 60)
   if (pts.length < 2) return null
-  return <Line id="heart-spark" pts={pts} yOf={scale(pts)} height={height} />
+  return <div><Chart id="heart-spark" pts={pts} height={height} /><TimeAxis session={session} /></div>
 }
 
 /** Courbe d'une séance : toucher un point donne l'heure et le pouls. */
@@ -51,19 +86,17 @@ function SessionCurve({ session }) {
   const [sel, setSel] = useState(null)
   const pts = useMemo(() => curveOf(session, 40), [session])
   if (pts.length < 2) return null
-  const yOf = scale(pts)
   const start = Date.parse(session.started_at)
   const p = sel != null ? pts[sel] : null
   const at = (x) => clockOf(start + x.sec * 1000)
   return (
     <div className="pb-1">
-      <TipRow tip={p && { pct: p.pct, label: at(p), value: `${Math.round(p.value)} bpm` }} hint="Touche la courbe pour le détail" />
-      <div className="relative h-[110px]">
-        <Line id={`heart-${session.id}`} pts={pts} yOf={yOf} height={110} />
+      <TipRow className="mr-9" tip={p && { pct: p.pct, label: at(p), value: `${Math.round(p.value)} bpm` }} hint="Touche la courbe pour le détail" />
+      <Chart id={`heart-${session.id}`} pts={pts} height={110}>{yOf => <>
         {p && <Marker pctX={p.pct} pctY={yOf(p.value)} />}
         <HitZones points={pts} selected={sel} onSelect={setSel} label={i => `${at(pts[i])} : ${Math.round(pts[i].value)} battements par minute`} />
-      </div>
-      <AxisRow labels={[0, 50, 100].map(pct => ({ pct, text: clockOf(start + sessionSeconds(session) * 10 * pct) }))} />
+      </>}</Chart>
+      <TimeAxis session={session} />
     </div>
   )
 }
@@ -90,7 +123,6 @@ export function HeartRecap({ user, logs, buckets, range, today, axisLabels, buck
   const n = buckets.length
   const pctOf = (i) => (n > 1 ? 2 + (i / (n - 1)) * 96 : 50)
   const pts = buckets.map((b, i) => ({ b, pct: pctOf(i), value: b.value })).filter(p => p.value != null)
-  const yOf = pts.length ? scale(pts) : null
   const p = sel != null ? pts[sel] : null
 
   const shown = sessions.filter(s => s.session_date >= from)
@@ -100,7 +132,7 @@ export function HeartRecap({ user, logs, buckets, range, today, axisLabels, buck
     <>
       {day && (
         <section className="rounded-[24px] bg-surface border border-line p-5">
-          <p className="text-[12px] text-muted">Dernières 24 h</p>
+          <p className="text-[12px] text-muted">Dans la journée</p>
           <SessionCurve session={day} />
         </section>
       )}
@@ -112,13 +144,12 @@ export function HeartRecap({ user, logs, buckets, range, today, axisLabels, buck
         </p>
         {pts.length ? (
           <>
-            <TipRow className="mt-3" tip={p && { pct: p.pct, label: bucketDate(p.b, range), value: `${range.weekly ? 'Moy. ' : ''}${Math.round(p.value)} bpm` }} hint="Touche un point pour le détail" />
-            <div key={range.id} className="relative h-[130px]">
-              <Line id="heart-rest" pts={pts} yOf={yOf} height={130} />
+            <TipRow className="mt-3 mr-9" tip={p && { pct: p.pct, label: bucketDate(p.b, range), value: `${range.weekly ? 'Moy. ' : ''}${Math.round(p.value)} bpm` }} hint="Touche un point pour le détail" />
+            <Chart key={range.id} id="heart-rest" pts={pts} height={130}>{yOf => <>
               {p ? <Marker pctX={p.pct} pctY={yOf(p.value)} /> : <Marker pctX={pts.at(-1).pct} pctY={yOf(pts.at(-1).value)} hideLine late />}
               <HitZones points={pts} selected={sel} onSelect={setSel} label={i => `${bucketDate(pts[i].b, range)} : ${Math.round(pts[i].value)} battements par minute`} />
-            </div>
-            <AxisRow key={`axe-${range.id}`} labels={axisLabels(buckets, range, pctOf)} />
+            </>}</Chart>
+            <AxisRow key={`axe-${range.id}`} labels={axisLabels(buckets, range, pctOf)} className="mr-9" />
           </>
         ) : (
           <div className="mt-4 h-[110px] rounded-[16px] bg-soft/50 flex items-center justify-center text-[13px] text-muted">Aucune mesure sur cette période</div>

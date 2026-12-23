@@ -5,12 +5,15 @@ import EmptyState from '../components/EmptyState'
 import Pill from '../components/Pill'
 import { BottomButton } from '../components/print3d/Parts'
 import { BulkSheet, JobSheet, JobsTab } from '../components/print3d/Jobs'
+import { ConnectSheet, PrinterCard, PrinterSheet } from '../components/print3d/Printer'
 import { SpoolSheet, SpoolsTab } from '../components/print3d/Spools'
 import { MaintenanceTab, TaskSheet } from '../components/print3d/Maintenance'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { useRemembered } from '../lib/remember'
 import { scrollToTop } from '../lib/scroll'
+import { bambu, fetchCover, planImport } from '../lib/bambu'
+import { thumbnail } from '../lib/threemf'
 import { DEFAULT_TASKS, pace, taskStatus, withRemaining } from '../lib/print3d'
 
 const TABS = [['jobs', 'Impressions'], ['spools', 'Filament'], ['care', 'Entretien']]
@@ -20,27 +23,35 @@ const JOB_COLUMNS = 'id,title,printed_at,duration_minutes,failed,filaments,file_
 const isMissingTable = (e) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|schema cache/i.test(e.message ?? ''))
 
 // Supabase renvoie 1000 lignes au maximum : le stock a besoin de toutes les impressions
-async function allJobs(userId) {
+async function allJobs(userId, columns = `${JOB_COLUMNS},external_id,hidden`) {
   const rows = []
   for (;;) {
-    const { data, error } = await supabase.from('print_jobs').select(JOB_COLUMNS).eq('user_id', userId)
+    const { data, error } = await supabase.from('print_jobs').select(columns).eq('user_id', userId)
       .order('printed_at', { ascending: false }).order('id').range(rows.length, rows.length + 999)
+    // Script SQL d'avant la liaison Bambu Lab : l'onglet marche, sans l'import
+    if (error?.code === '42703' && columns !== JOB_COLUMNS) return { ...await allJobs(userId, JOB_COLUMNS), old: true }
     if (error) return { error }
     rows.push(...data)
     if (data.length < 1000) return { data: rows }
   }
 }
 
+const SYNC_EVERY = 2 * 60 * 1000
+let lastSync = { user: null, at: 0 }
+
 export default function Print3D() {
   const { user } = useAuth()
   const [tab, setTab] = useState(() => { const t = localStorage.getItem(TAB_KEY); return TABS.some(([id]) => id === t) ? t : 'jobs' })
-  const [jobs, setJobs] = useRemembered('print3d.jobs', null)
+  const [allRows, setJobs] = useRemembered('print3d.jobs', null)
+  const jobs = useMemo(() => allRows?.filter(j => !j.hidden) ?? null, [allRows])
   const [spools, setSpools] = useRemembered('print3d.spools', null)
   const [tasks, setTasks] = useRemembered('print3d.tasks', null)
   const [thumbs, setThumbs] = useRemembered('print3d.thumbs', {})
+  const [account, setAccount] = useRemembered('print3d.bambu', null, { persist: true }) // dernière réponse de bambu-sync
+  const [note, setNote] = useState(null) // import en cours
   const [missing, setMissing] = useState(false)
   const [error, setError] = useState(null)
-  const [sheet, setSheet] = useState(null) // { kind: 'job'|'bulk'|'spool'|'task', … }
+  const [sheet, setSheet] = useState(null) // { kind: 'job'|'bulk'|'spool'|'task'|'connect'|'printer', … }
   const asked = useRef(new Set(Object.keys(thumbs)))
 
   useEffect(() => { localStorage.setItem(TAB_KEY, tab); scrollToTop() }, [tab])
@@ -60,8 +71,65 @@ export default function Print3D() {
     setError(failed ? `Le chargement n’a pas marché. ${failed.message}` : null)
     if (failed) return // garder les dernières données connues plutôt que d'afficher un stock faux
     setJobs(j.data); setSpools(s.data); setTasks(t.data)
+    if (j.old) { setAccount({ connected: false }); return null } // print3d.sql pas encore relancé : pas d'import
+    return { jobs: j.data, spools: s.data }
   }, [user]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { load() }, [load])
+  const mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+
+  const merge = ({ tasks: _, ...res }) => setAccount(old => ({ ...(res.connected === false ? {} : old), ...res, error: res.error }))
+
+  // Nouvelles impressions du compte Bambu Lab → print_jobs, puis leurs images (les liens de Bambu Lab expirent)
+  const importJobs = async (data, connected) => {
+    const newest = data.jobs.find(j => j.external_id)?.external_id // triées, la plus récente d'abord
+    if (connected) setNote('Recherche de nouvelles impressions…')
+    const res = await bambu('tasks', { since: newest })
+    const { printer: _, ...rest } = res // l'état de l'imprimante vient de « status », plus récent
+    merge(rest)
+    if (!res.tasks) return
+    const { rows, links } = planImport(res.tasks, data.jobs, withRemaining(data.spools, data.jobs))
+    if (rows.length) setNote(`Import de ${rows.length} impression${rows.length > 1 ? 's' : ''}…`)
+    const results = [...await Promise.all(links.map(l => supabase.from('print_jobs').update({ external_id: l.external_id }).eq('id', l.id)))]
+    for (let i = 0; i < rows.length; i += 200) {
+      results.push(await supabase.from('print_jobs').upsert(rows.slice(i, i + 200).map(r => ({ ...r, user_id: user.id })), { onConflict: 'user_id,external_id', ignoreDuplicates: true }))
+    }
+    if (rows.length || links.length) await load()
+    const failed = results.find(r => r.error)?.error
+    if (failed) { setError(`Des impressions n’ont pas pu être importées. ${failed.message}`); return }
+
+    const covers = new Map(res.tasks.filter(t => t.cover).map(t => [t.id, t.cover]))
+    const ids = [...covers.keys()]
+    const todo = []
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data: found } = await supabase.from('print_jobs').select('id,external_id').eq('user_id', user.id).eq('hidden', false).is('photo', null).in('external_id', ids.slice(i, i + 200))
+      todo.push(...(found ?? []))
+    }
+    let misses = 0
+    for (let i = 0; i < todo.length && mounted.current && misses < 8; i += 4) {
+      if (todo.length > 4) setNote(`Images ${i} / ${todo.length}`)
+      await Promise.all(todo.slice(i, i + 4).map(async (job) => {
+        try {
+          const blob = await fetchCover(covers.get(job.external_id))
+          if (!blob) throw new Error('cover')
+          const photo = await thumbnail(blob)
+          await supabase.from('print_jobs').update({ photo }).eq('id', job.id)
+          setThumbs(old => ({ ...old, [job.id]: photo }))
+          misses = 0
+        } catch { misses++ } // l'impression garde l'icône par défaut, l'image sera redemandée plus tard
+      }))
+    }
+  }
+
+  const sync = async (force = false, data) => {
+    if (!force && lastSync.user === user.id && Date.now() - lastSync.at < SYNC_EVERY) return
+    lastSync = { user: user.id, at: Date.now() }
+    const connected = force || !!account?.connected
+    try {
+      await Promise.all([importJobs(data, connected), bambu('status').then(merge)])
+    } finally { setNote(null) }
+  }
+  useEffect(() => { load().then(data => { if (data) sync(false, data) }) }, [load]) // eslint-disable-line react-hooks/exhaustive-deps
+  const syncNow = async () => { close(); const data = await load(); if (data) await sync(true, data) }
 
   // Miniatures des lignes affichées, une seule fois chacune
   const loadThumbs = (visible) => {
@@ -133,7 +201,10 @@ export default function Print3D() {
             ) : !ready ? (
               !error && <div className="h-[160px] rounded-[24px] bg-surface border border-line animate-pulse" />
             ) : tab === 'jobs' ? (
+              <>
+              {account && <PrinterCard account={account} note={note} onAccount={merge} onConnect={() => setSheet({ kind: 'connect' })} onOpen={() => setSheet({ kind: 'printer' })} />}
               <JobsTab jobs={jobs} thumbs={thumbs} onVisible={loadThumbs} onOpen={job => setSheet({ kind: 'job', job })} />
+              </>
             ) : tab === 'spools' ? (
               <SpoolsTab spools={stock} jobs={jobs} onOpen={spool => setSheet({ kind: 'spool', spool })} onAdd={preset => setSheet({ kind: 'spool', preset })} />
             ) : (
@@ -152,7 +223,9 @@ export default function Print3D() {
       {sheet?.kind === 'job' && (
         <JobSheet key={sheet.job?.id ?? `copie-${sheet.copy?.id}`} job={sheet.job} copy={sheet.copy} photo={thumbs[(sheet.job ?? sheet.copy)?.id]} spools={stock} onClose={close}
           onSave={values => saveJob(values, sheet.job?.id)}
-          onDelete={() => write(supabase.from('print_jobs').delete().eq('id', sheet.job.id))}
+          onDelete={() => write(sheet.job.external_id // importée : masquée, sinon elle reviendrait à la prochaine synchro
+            ? supabase.from('print_jobs').update({ hidden: true }).eq('id', sheet.job.id)
+            : supabase.from('print_jobs').delete().eq('id', sheet.job.id))}
           onCopy={() => setSheet({ kind: 'job', copy: sheet.job })}
           onBulk={(files, unread) => setSheet({ kind: 'bulk', files, unread })} />
       )}
@@ -166,6 +239,8 @@ export default function Print3D() {
           onDelete={() => write(supabase.from('print_spools').delete().eq('id', sheet.spool.id))}
           onAgain={() => { const { material, finish, brand, color_name, color, spool_grams } = sheet.spool; setSheet({ kind: 'spool', preset: { material, finish, brand, color_name, color, spool_grams } }) }} />
       )}
+      {sheet?.kind === 'connect' && <ConnectSheet email={user?.email} onClose={close} onConnected={res => { merge(res); syncNow() }} />}
+      {sheet?.kind === 'printer' && <PrinterSheet account={account} onClose={close} onRefresh={syncNow} onDisconnected={() => { setAccount({ connected: false }); close() }} />}
       {sheet?.kind === 'task' && (
         <TaskSheet task={sheet.task} onClose={close}
           onSave={values => write(sheet.task ? supabase.from('print_maintenance').update(values).eq('id', sheet.task.id)

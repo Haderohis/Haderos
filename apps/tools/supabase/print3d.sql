@@ -68,3 +68,27 @@ create policy print_jobs_own_all on public.print_jobs
 drop policy if exists print_maintenance_own_all on public.print_maintenance;
 create policy print_maintenance_own_all on public.print_maintenance
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- ─── Compte Bambu Lab (fonction « bambu-sync ») ───────────────────────────
+-- external_id = identifiant de l'impression chez Bambu Lab. Une impression importée puis supprimée
+-- est seulement masquée, sinon elle reviendrait à la synchro suivante.
+alter table public.print_jobs add column if not exists external_id text;
+alter table public.print_jobs add column if not exists hidden boolean not null default false;
+create unique index if not exists print_jobs_external_idx on public.print_jobs (user_id, external_id);
+
+-- RLS activé SANS aucune policy : la clé de connexion n'est lisible ni par l'app ni par un navigateur,
+-- seulement par la fonction (service_role).
+create table if not exists public.bambu_accounts (
+  user_id      uuid primary key references auth.users(id) on delete cascade,
+  access_token text not null,
+  mqtt_user    text not null,
+  device_id    text,
+  device_name  text,
+  expires_at   timestamptz,
+  printer      jsonb,                            -- dernier état connu : { light, state, percent, remaining, at }
+  asked_at     timestamptz,                      -- dernière demande d'état complet (5 min au moins entre deux)
+  created_at   timestamptz not null default now()
+);
+alter table public.bambu_accounts enable row level security;
+revoke all on public.bambu_accounts from anon, authenticated;
+grant all on public.bambu_accounts to service_role;

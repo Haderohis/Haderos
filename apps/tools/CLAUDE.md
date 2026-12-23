@@ -88,7 +88,8 @@ supabase/
 ├── sport_add_muscle.sql                # ALTER sport_exercises ADD COLUMN muscle text
 ├── sport_templates_migration.sql       # Table sport_templates (séances types) + RLS
 ├── kitchen_migration.sql               # Tables pantry_items, shopping_items, meals + RLS
-├── print3d.sql                         # Tables print_spools, print_jobs, print_maintenance (Impression 3D) + RLS
+├── print3d.sql                         # Tables print_spools, print_jobs, print_maintenance, bambu_accounts (Impression 3D) + RLS
+├── functions/bambu-sync/index.ts       # Edge Function : compte Bambu Lab (historique, état, lumière), sans secret
 ├── timeline_migration.sql              # Table timeline_moments + RLS (lecture si partagé)
 ├── timeline_photo.sql                  # ALTER timeline_moments ADD COLUMN photo text
 ├── travel_migration.sql                # Tables trips + trip_items (Voyage) + RLS (can_access_trip)
@@ -383,7 +384,12 @@ Imprimante de l'utilisateur : **P1S avec AMS 2**. Trois onglets (`components/pri
 - `filaments` recopie type et couleur : l'historique et la consommation survivent à la suppression d'une bobine. `spool_id` null = hors stock.
 - **Import .3mf** (`lib/threemf.js`) : lu sur l'appareil, seulement `Metadata/slice_info.config` (durée, grammes par filament, en estimation de découpe) et `plate_N.png`. Le fichier lui-même n'est pas gardé. Plusieurs fichiers d'un coup = reprise d'historique, par défaut sans toucher au stock. Pas d'`accept` sur le champ : Android grise les .3mf.
 - **Entretien** : seuils en heures, grammes et jours, le premier atteint compte ; date estimée au rythme des 30 derniers jours ; filaments CF / GF comptés double. `DEFAULT_TASKS` créés à la première ouverture ; retirer = `active: false` (sinon ils reviendraient). Les heures sont une conversion à nous (150 h par mois) des fréquences de Bambu Lab, qui sont en mois et en bobines.
-- Pas de liaison avec le compte Bambu Lab (pas d'API officielle).
+- **Compte Bambu Lab** (demande 2026-12-23) : Edge Function `supabase/functions/bambu-sync` (aucun secret), API **non officielle**, connexion par e-mail + code reçu par e-mail, jamais de mot de passe. Le jeton (~3 mois) est dans `bambu_accounts`, lisible seulement par la fonction (RLS sans policy).
+  - Import à l'ouverture de l'onglet (2 min mini entre deux) : la fonction renvoie l'historique, `planImport` (`lib/bambu.js`) décide. Une bobine n'est débitée que si elle existait déjà au début de l'impression ; une impression déjà ajoutée à la main est reliée, pas doublée. Une impression ratée compte au prorata du temps écoulé.
+  - `print_jobs.external_id` = id Bambu Lab ; supprimer une impression importée la met en `hidden: true` (sinon elle reviendrait). Toujours filtrer `hidden`.
+  - État et lumière en MQTT (cloud, port 8883). État demandé au plus toutes les 5 min (`pushall` ralentit la P1S), gardé dans `bambu_accounts.printer`. Seule commande envoyée : la lumière. Ne pas ajouter de commande de mouvement ou de chauffe.
+  - SQL pas relancé (colonnes absentes, 42703) : l'onglet marche comme avant, sans import.
+- Dessin des bobines : `Spool` (`components/print3d/Parts.jsx`), l'épaisseur du fil suit le reste (redessiné à la demande de l'utilisateur).
 
 ## Fusion Calendrier + Timeline (test du 2026-12-18)
 

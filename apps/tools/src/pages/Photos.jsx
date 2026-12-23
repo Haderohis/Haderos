@@ -12,6 +12,7 @@ import { displayName } from '../components/TravelParts'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { takenEpoch } from '../lib/photoMeta'
+import { AURORE, teinte } from '../lib/palette'
 
 // Photos (onglet à part du menu). Tous les comptes : chacun son dossier dans le Nextcloud du propriétaire,
 // partage photo par photo (« Partagées avec moi »). : les photos du Nextcloud de l'utilisateur (offre o2switch),
@@ -134,7 +135,7 @@ function SetupCard({ initial = {}, onDone, onCancel }) {
       <TextField label="Adresse du Nextcloud" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://cloud.exemple.fr" inputMode="url" autoCapitalize="none" autoCorrect="off" />
       <TextField label="Identifiant" value={user} onChange={e => setUser(e.target.value)} autoCapitalize="none" autoCorrect="off" />
       <TextField label="Mot de passe d’application" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="off" />
-      {error && <p className="text-[13px] font-medium" style={{ color: '#FF6B5E' }}>{error}</p>}
+      {error && <p className="text-[13px] font-medium" style={{ color: teinte('#FF6B5E') }}>{error}</p>}
       <div className="flex gap-2">
         {onCancel && <button onClick={onCancel} className="h-12 px-5 rounded-full bg-soft border border-line text-dark text-[14px] font-semibold">Annuler</button>}
         <button onClick={save} disabled={busy || !url.trim() || !user.trim() || !password.trim()}
@@ -310,7 +311,7 @@ function Browser({ status, onReset }) {
             {menu && status.owner && (
               <div className="absolute right-0 top-12 z-10 w-[240px] rounded-[16px] bg-surface border border-line shadow-lg p-2 text-[13px]">
                 <p className="px-3 py-2 text-muted truncate">{status.user} · {status.url.replace(/^https?:\/\//, '')}</p>
-                <button onClick={disconnect} className="w-full text-left px-3 py-2.5 rounded-[10px] font-semibold" style={{ color: '#FF6B5E' }}>Déconnecter Nextcloud</button>
+                <button onClick={disconnect} className="w-full text-left px-3 py-2.5 rounded-[10px] font-semibold" style={{ color: teinte('#FF6B5E') }}>Déconnecter Nextcloud</button>
               </div>
             )}
           </div>
@@ -400,7 +401,7 @@ function Browser({ status, onReset }) {
                 { key: 'delete', label: 'Supprimer', danger: true, onClick: () => setConfirmMany(true),
                   icon: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /> },
               ].map(b => (
-                <button key={b.key} onClick={b.onClick} disabled={!sel.size || !!deleting} style={{ ...NOMIN, ...(b.danger ? { color: '#FF6B5E' } : {}) }}
+                <button key={b.key} onClick={b.onClick} disabled={!sel.size || !!deleting} style={{ ...NOMIN, ...(b.danger ? { color: teinte('#FF6B5E') } : {}) }}
                   className={`w-[92px] h-[60px] rounded-[18px] flex flex-col items-center justify-center gap-1 text-[12px] font-semibold disabled:opacity-35 transition-colors active:bg-soft ${b.danger ? '' : 'text-dark'}`}>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{b.icon}</svg>
                   {b.label}
@@ -416,7 +417,7 @@ function Browser({ status, onReset }) {
         <BottomSheet onClose={() => setConfirmMany(false)}>
           <div className="flex flex-col gap-4">
             <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.12em] w-fit" style={{ color: '#FF6B5E' }}>Supprimer</p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.12em] w-fit" style={{ color: teinte('#FF6B5E') }}>Supprimer</p>
               <p className="text-[18px] font-semibold tracking-tight text-dark mt-1">{sel.size} photo{sel.size > 1 ? 's' : ''}</p>
               <p className="text-[13px] text-muted mt-1.5">
                 {selUsed > 0 ? `${selUsed} ${selUsed > 1 ? 'sont aussi utilisées' : 'est aussi utilisée'} dans la Timeline, un voyage ou Play Together : elle${selUsed > 1 ? 's' : ''} en ${selUsed > 1 ? 'seront retirées' : 'sera retirée'}. ` : ''}
@@ -425,7 +426,7 @@ function Browser({ status, onReset }) {
             </div>
             <div className="flex gap-2">
               <button onClick={() => setConfirmMany(false)} style={NOMIN} className="h-12 px-5 rounded-full bg-soft border border-line text-dark text-[14px] font-semibold">Annuler</button>
-              <button onClick={() => { setConfirmMany(false); removeMany() }} style={{ ...NOMIN, background: '#FF6B5E' }}
+              <button onClick={() => { setConfirmMany(false); removeMany() }} style={{ ...NOMIN, background: teinte('#FF6B5E') }}
                 className="flex-1 h-12 rounded-full text-white text-[14px] font-semibold">
                 Supprimer {sel.size > 1 ? `les ${sel.size} photos` : 'la photo'}
               </button>
@@ -495,13 +496,13 @@ function QuotaBar({ mine = 0, others = 0, used = 0, available }) {
     <div className="flex flex-col gap-1.5">
       <div className="h-2 rounded-full bg-elevated overflow-hidden">
         <div className="bar-fill h-full flex">
-        {mine > 0 && <div className={`h-full ${warn ? '' : 'bg-aurora'}`} style={{ width: `${Math.max(pct(mine), 1.5)}%`, ...(warn ? { background: '#FF6B5E' } : {}) }} />}
-        {others > 0 && <div className="h-full" style={{ width: `${Math.max(pct(others), 1.5)}%`, background: '#5A5A66' }} />}
+        {mine > 0 && <div className={`h-full ${warn ? '' : 'bg-aurora'}`} style={{ width: `${Math.max(pct(mine), 1.5)}%`, ...(warn ? { background: teinte('#FF6B5E') } : {}) }} />}
+        {others > 0 && <div className="h-full" style={{ width: `${Math.max(pct(others), 1.5)}%`, background: teinte('#5A5A66') }} />}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
         <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full bg-aurora" />Moi <span className="text-dark font-semibold">{fmtBytes(mine)}</span></span>
-        <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: '#5A5A66' }} />Autres comptes <span className="text-dark font-semibold">{fmtBytes(others)}</span></span>
+        <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: teinte('#5A5A66') }} />Autres comptes <span className="text-dark font-semibold">{fmtBytes(others)}</span></span>
         <span className="ml-auto">{unlimited ? 'place illimitée' : `${fmtBytes(Math.max(0, available))} libres`}</span>
       </div>
     </div>
@@ -528,7 +529,7 @@ function UploadTray({ items, finished, leaving }) {
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" className="upl-check" /></svg>
                 </span>
               ) : it.state === 'error' ? (
-                <span className="w-6 h-6 rounded-full flex items-center justify-center upl-pop" style={{ background: '#FF6B5E' }}>
+                <span className="w-6 h-6 rounded-full flex items-center justify-center upl-pop" style={{ background: teinte('#FF6B5E') }}>
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round"><path d="M7 7l10 10M17 7L7 17" /></svg>
                 </span>
               ) : (
@@ -543,7 +544,7 @@ function UploadTray({ items, finished, leaving }) {
           </div>
         ))}
       </div>
-      <svg width="0" height="0" className="absolute"><defs><linearGradient id="upl-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7FD4F0" /><stop offset="1" stopColor="#FF8A4C" /></linearGradient></defs></svg>
+      <svg width="0" height="0" className="absolute"><defs><linearGradient id="upl-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={AURORE[0]} /><stop offset="1" stopColor={AURORE[3]} /></linearGradient></defs></svg>
     </div>
   )
 }
@@ -560,8 +561,8 @@ function Toast({ msg, onDone }) {
   return (
     <div key={msg.n} role="status" onAnimationEnd={onDone}
       className="sync-toast fixed left-4 right-4 bottom-[76px] z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
-      style={error ? { color: '#FF6B5E', borderColor: '#FF6B5E55', animationDuration: '7s' } : { borderColor: 'var(--c-line-strong, rgba(255,255,255,0.12))' }}>
-      <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${error ? '' : 'bg-aurora'}`} style={error ? { background: '#FF6B5E' } : undefined} />
+      style={error ? { color: teinte('#FF6B5E'), borderColor: teinte('#FF6B5E55'), animationDuration: '7s' } : { borderColor: 'var(--c-line-strong, rgba(255,255,255,0.12))' }}>
+      <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${error ? '' : 'bg-aurora'}`} style={error ? { background: teinte('#FF6B5E') } : undefined} />
       <span className={`flex-1 ${error ? '' : 'text-dark'}`}>{msg.text}</span>
       <button onClick={onDone} className="text-muted" style={NOMIN} aria-label="Fermer">×</button>
     </div>
@@ -799,8 +800,8 @@ function Tile({ item, rank, source, onOpen, onLongPress, selecting, selected, va
         </span>
       )}
       {vanish && (
-        <span className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ background: 'rgba(255,107,94,.28)' }}>
-          <span className="w-9 h-9 rounded-full flex items-center justify-center upl-pop" style={{ background: '#FF6B5E' }}>
+        <span className="absolute inset-0 flex items-center justify-center pointer-events-none" style={{ background: teinte('rgba(255,107,94,.28)') }}>
+          <span className="w-9 h-9 rounded-full flex items-center justify-center upl-pop" style={{ background: teinte('#FF6B5E') }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3" className={vanish === 'out' ? 'del-lid' : ''} /><path d="M6 7l1 13h10l1-13" /></svg>
           </span>
         </span>
@@ -810,7 +811,7 @@ function Tile({ item, rank, source, onOpen, onLongPress, selecting, selected, va
           {selected && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
         </span>
       )}
-      {selected && <span className="absolute inset-0 rounded-[12px] ring-2 ring-inset pointer-events-none" style={{ boxShadow: 'inset 0 0 0 2px #7FD4F0' }} />}
+      {selected && <span className="absolute inset-0 rounded-[12px] ring-2 ring-inset pointer-events-none" style={{ boxShadow: teinte('inset 0 0 0 2px #7FD4F0') }} />}
     </button>
   )
 }
@@ -878,7 +879,7 @@ function ShareSheet({ items, onClose, onSaved }) {
           )}
         </div>
         {user && <SharePicker user={user} shared={shared} onChange={setShared} />}
-        {error && <p className="text-[13px] font-medium" style={{ color: '#FF6B5E' }}>{error}</p>}
+        {error && <p className="text-[13px] font-medium" style={{ color: teinte('#FF6B5E') }}>{error}</p>}
         <button onClick={save} disabled={!!busy || (many && !shared.length && !common.length)} className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-50">
           {busy ? (many ? `Enregistrement… ${busy.done} / ${busy.total}` : 'Enregistrement…') : 'Enregistrer'}
         </button>

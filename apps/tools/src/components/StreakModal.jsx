@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import chromeLiquide from '../assets/chrome-liquide.jpg'
+import { FOND_BAS } from '../lib/visuels'
+import { AURORE } from '../lib/palette'
 
 // Modale de fin de séance : le nombre de séances d'affilée passe de `before` à `after`
 // (l'ancien chiffre monte et sort, le nouveau arrive par le bas, puis un halo pulse).
@@ -16,8 +17,8 @@ export default function StreakModal({ before, after, onClose }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-6" role="dialog" aria-modal="true" aria-label="Séance terminée">
       <div className="sheet-scrim absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div className="streak-pop relative w-full max-w-[360px] rounded-[28px] overflow-hidden border border-line bg-surface">
-        <img src={chromeLiquide} alt="" className="absolute inset-0 w-full h-full object-cover opacity-50" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/70 to-black/95" />
+        <img src={FOND_BAS} alt="" className="absolute inset-0 w-full h-full fond-img opacity-50" />
+        <div className="voile absolute inset-0 bg-gradient-to-b from-black/30 via-black/70 to-black/95" />
         <div className="relative px-6 pt-8 pb-6 flex flex-col items-center text-center">
           <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-aurora w-fit">Séance terminée</p>
 
@@ -52,9 +53,9 @@ function FlameIcon({ className = '', lit }) {
     <svg width="40" height="40" viewBox="0 0 24 24" className={`${className} transition-transform duration-500 ${lit ? 'scale-110' : 'scale-90 opacity-60'}`} aria-hidden="true">
       <defs>
         <linearGradient id="streak-flame" x1="0" y1="1" x2="0" y2="0">
-          <stop offset="0%" stopColor="#FF8A4C" />
-          <stop offset="60%" stopColor="#B7A9F7" />
-          <stop offset="100%" stopColor="#7FD4F0" />
+          <stop offset="0%" stopColor={AURORE[3]} />
+          <stop offset="60%" stopColor={AURORE[1]} />
+          <stop offset="100%" stopColor={AURORE[0]} />
         </linearGradient>
       </defs>
       <path fill="url(#streak-flame)" d="M12 2c.6 3.2-1.2 5-2.6 6.6C8 10.2 7 11.7 7 14a5 5 0 0 0 10 0c0-2.1-.9-3.6-1.8-4.7.1 1.4-.4 2.6-1.5 3.1.4-3.6-.6-7.6-1.7-10.4z" />

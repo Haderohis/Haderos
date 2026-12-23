@@ -34,7 +34,7 @@ export default function PushOptIn({ home, name }) {
     <div className={home ? 'rounded-[24px] border border-line bg-surface p-3 pl-4 flex items-center gap-3' : 'mt-4 pt-4 border-t border-line flex items-center gap-3'}>
       <div className="flex-1 min-w-0">
         <p className="text-[14px] font-medium text-dark">{home ? 'Reçois une notification' : 'Notification à chaque mot reçu'}</p>
-        <p className={`text-[12px] ${failed ? 'text-[#FF5A5F]' : 'text-muted'}`} role={failed ? 'alert' : undefined}>{text}</p>
+        <p className={`text-[12px] ${failed ? 'text-danger' : 'text-muted'}`} role={failed ? 'alert' : undefined}>{text}</p>
       </div>
       {(perm === 'default' || failed) && (
         <button onClick={enable} disabled={busy} style={NOMIN}

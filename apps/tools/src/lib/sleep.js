@@ -1,13 +1,14 @@
+import { teinte } from './palette'
 // Détail d'une nuit mesurée par la Fitbit : health_logs.sleep_detail, écrit par la fonction fitbit-sync.
 // { bed, wake, asleep, awake, deep?, light?, rem?, wakes?, seg?: 'L12 D30 A2' } (minutes ; phases absentes si non mesurées)
 
 // Du haut vers le bas du graphique d'une nuit. Couleurs vérifiées pour les daltoniens sur fond sombre :
 // une phase garde toujours la sienne, et son nom est toujours affiché à côté.
 export const PHASES = [
-  { key: 'awake', letters: 'AW', label: 'Éveillé', color: '#EE7538' },
-  { key: 'rem', letters: 'R', label: 'Paradoxal', color: '#B96AE0' },
-  { key: 'light', letters: 'LS', label: 'Léger', color: '#35AEBE' },
-  { key: 'deep', letters: 'D', label: 'Profond', color: '#3F6BE8' },
+  { key: 'awake', letters: 'AW', label: 'Éveillé', color: teinte('#EE7538') },
+  { key: 'rem', letters: 'R', label: 'Paradoxal', color: teinte('#B96AE0') },
+  { key: 'light', letters: 'LS', label: 'Léger', color: teinte('#35AEBE') },
+  { key: 'deep', letters: 'D', label: 'Profond', color: teinte('#3F6BE8') },
 ]
 
 export const hasPhases = (detail) => detail?.deep != null

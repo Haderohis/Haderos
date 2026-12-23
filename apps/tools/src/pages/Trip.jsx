@@ -139,7 +139,7 @@ export default function Trip() {
                   style={{ maskImage: 'linear-gradient(to bottom, #000 55%, transparent)', WebkitMaskImage: 'linear-gradient(to bottom, #000 55%, transparent)' }} />
               </button>
             )}
-            {!trip.cover && <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${st.color}26, transparent 60%)` }} />}
+            {!trip.cover && <div className="voile absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${st.color}26, transparent 60%)` }} />}
             <div className={`relative p-4 flex flex-col gap-3 ${trip.cover ? '-mt-10' : ''}`}>
               <div className="flex items-center gap-2">
                 <StatusChip trip={trip} />
@@ -300,7 +300,7 @@ function LodgingsCard({ trip, days, items, onOpen, onAdd, onPhoto }) {
   if (!lodgings.length) {
     return (
       <button onClick={() => onAdd()} style={NOMIN} className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3 text-left">
-        <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(100% 140% at 100% 0%, ${c}22, transparent 60%)` }} />
+        <div className="voile absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(100% 140% at 100% 0%, ${c}22, transparent 60%)` }} />
         <span className="relative w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ background: c + '22', color: c }}><Icon name="bed" size={20} /></span>
         <span className="relative flex-1 min-w-0">
           <span className="block text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: c }}>Étape 2</span>
@@ -346,7 +346,7 @@ function ActivityCard({ item, onOpen, onPhoto }) {
   const c = ITEM_KINDS.activite.color
   return (
     <div role="button" tabIndex={0} onClick={onOpen} className="relative overflow-hidden rounded-[20px] border border-line bg-surface p-4 flex flex-col gap-2.5 cursor-pointer">
-      <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(100% 120% at 100% 0%, ${c}18, transparent 55%)` }} />
+      <div className="voile absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(100% 120% at 100% 0%, ${c}18, transparent 55%)` }} />
       <div className="relative flex items-start gap-3">
         <div className="w-12 shrink-0 rounded-[14px] bg-elevated border border-line-strong flex flex-col items-center justify-center py-1.5 min-h-[44px]">
           {item.time ? <span className="text-[14px] font-semibold tracking-tight text-dark">{item.time}</span>
@@ -669,7 +669,7 @@ function FlightsCard({ trip, canEdit, onEdit, onDoc, today }) {
     if (!canEdit) return null
     return (
       <button onClick={onEdit} style={NOMIN} className="relative overflow-hidden rounded-[24px] border border-line bg-surface p-4 flex items-center gap-3 text-left">
-        <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(100% 140% at 100% 0%, ${c}22, transparent 60%)` }} />
+        <div className="voile absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(100% 140% at 100% 0%, ${c}22, transparent 60%)` }} />
         <span className="relative w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ background: c + '22', color: c }}><Icon name="route" size={20} /></span>
         <span className="relative flex-1 min-w-0">
           <span className="block text-[11px] font-medium uppercase tracking-[0.12em]" style={{ color: c }}>Étape 1</span>

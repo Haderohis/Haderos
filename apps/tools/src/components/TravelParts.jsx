@@ -7,9 +7,10 @@ import { toDateStr } from '../lib/date'
 import { SharePicker } from '../pages/Timeline'
 import { Img, storePhoto } from '../lib/photos'
 import { STATUS, tripStatus, flag, countryName, searchCountries, fmtRange, daysBetween, splitDates } from '../lib/travel'
+import { teinte } from '../lib/palette'
 
 export const NOMIN = { minWidth: 0, minHeight: 0 }
-export const CORAL = '#FF5A5F'
+export const CORAL = teinte('#FF5A5F')
 export const STROKE = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' }
 
 export const displayName = (p) => p?.display_name || `${p?.first_name ?? ''} ${p?.last_name ?? ''}`.trim() || 'Utilisateur'
@@ -93,7 +94,7 @@ export function TripCard({ t, mine, profiles, onOpen }) {
           <Img src={t.cover} alt="" className="absolute inset-y-0 right-0 w-[55%] h-full object-cover pointer-events-none"
             style={{ maskImage: 'linear-gradient(to left, rgba(0,0,0,.8), transparent)', WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,.8), transparent)' }} />
         ) : (
-          <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${st.color}24, transparent 55%)` }} />
+          <div className="voile absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${st.color}24, transparent 55%)` }} />
         )}
         <button onClick={onOpen} style={NOMIN} className="relative w-full text-left p-4 pl-5 flex flex-col gap-2.5">
           <div className="flex items-center gap-2">

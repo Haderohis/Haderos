@@ -8,7 +8,7 @@ import { useBackClose } from '../hooks/useBackClose'
 import EmptyState from './EmptyState'
 import { RankPicker, RankProgressBar, TargetPicker, TierEmblem } from './TftParts'
 import { DEFAULT_TARGET, REGIONS, goalTitle, rankLabel, targetLabel, tftStats } from '../lib/tft'
-import chromeLiquide from '../assets/chrome-liquide.jpg'
+import { FOND_BAS } from '../lib/visuels'
 import { PokeballIcon, pokemonProgress } from './PokemonSet'
 import { MAX_DEX } from '../lib/pokemon'
 import { RANKED, RANKED_KINDS, isRankedKind } from '../lib/ranked'
@@ -17,6 +17,7 @@ import { DUO_KIND, DUO_NAME, duoError, fetchDuoGames, fetchJoinedGoals, notifyPa
 import { personName } from '../lib/globalShare'
 import { useProfile } from '../hooks/useProfile'
 import { RankChooser, RankedIcon, RankedTile, rankedConfig, rankedNewDefaults } from './RankedChallenge'
+import { teinte } from '../lib/palette'
 
 export const KNOWN_KINDS = ['tft_master', ...RANKED_KINDS, 'pokemon_master_set', DUO_KIND]
 export const TypeIcon = ({ kind, size }) => (kind === DUO_KIND ? <DuoIcon size={size} /> : kind === 'pokemon_master_set' ? <PokeballIcon size={size} /> : isRankedKind(kind) ? <RankedIcon kind={kind} size={size} /> : <TftIcon size={size} />)
@@ -162,16 +163,15 @@ export function GoalTile({ goal, games, onOpen }) {
 }
 
 function PokemonTile({ goal, onOpen }) {
-  const { theme } = useTheme()
-  const kaizen = theme === 'kaizen'
+  const { dark: kaizen } = useTheme()
   const p = pokemonProgress(goal)
   return (
     <button
       onClick={onOpen}
-      className={`relative w-full h-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`}
-      style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}) }}
+      className={`relative w-full h-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'fond fond-bas' : ''}`}
+      style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${FOND_BAS})` } : {}) }}
     >
-      {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
+      {kaizen && <div className="voile absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
       <div className="relative p-5 flex flex-col h-full">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{goal.title}</p>
         <div className="flex items-center gap-3 mt-2">
@@ -193,16 +193,16 @@ function PokemonTile({ goal, onOpen }) {
 }
 
 function TftTile({ goal, games, onOpen }) {
-  const { theme } = useTheme()
+  const { dark: kaizen } = useTheme()
   const s = tftStats(goal, games)
-  const kaizen = theme === 'kaizen'
+  
   return (
     <button
       onClick={onOpen}
-      className={`relative w-full h-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`}
-      style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}) }}
+      className={`relative w-full h-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'fond fond-bas' : ''}`}
+      style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${FOND_BAS})` } : {}) }}
     >
-      {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
+      {kaizen && <div className="voile absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
       <div className="relative p-5 flex flex-col h-full">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{goalTitle(goal)}</p>
         <div className="flex items-center gap-3 mt-2">
@@ -236,8 +236,7 @@ export function TftIcon({ size = 44 }) {
 // Création d'un objectif, en plein écran et en deux étapes :
 // 1. choisir le type (grandes cartes), 2. renseigner les infos du type choisi.
 export function NewGoalSheet({ user, goals, onClose, onCreated }) {
-  const { theme } = useTheme()
-  const kaizen = theme === 'kaizen'
+  const { dark: kaizen } = useTheme()
   const taken = new Set((goals ?? []).map(g => g.kind))
   const [kind, setKind] = useState(null) // null = étape 1
   const [dir, setDir] = useState('next')
@@ -286,7 +285,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
     onCreated(data.id)
   }
 
-  const chrome = kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}
+  const chrome = kaizen ? { backgroundImage: `url(${FOND_BAS})` } : {}
   const step = kind ? 2 : 1
 
   return (
@@ -344,10 +343,10 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
                     type="button"
                     disabled={done}
                     onClick={() => choose(t.kind)}
-                    className={`group relative w-full text-left rounded-[24px] overflow-hidden border border-line bg-surface disabled:opacity-45 ${kaizen ? 'bg-cover bg-center' : ''}`}
+                    className={`group relative w-full text-left rounded-[24px] overflow-hidden border border-line bg-surface disabled:opacity-45 ${kaizen ? 'fond fond-bas' : ''}`}
                     style={chrome}
                   >
-                    {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/80 to-black/45" />}
+                    {kaizen && <div className="voile absolute inset-0 bg-gradient-to-r from-black/95 via-black/80 to-black/45" />}
                     <div className="relative p-5 flex items-center gap-4">
                       <TypeIcon kind={t.kind} size={52} />
                       <div className="flex-1 min-w-0">
@@ -368,8 +367,8 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
           ) : (
             <>
               {/* Rappel du type choisi */}
-              <div className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`} style={chrome}>
-                {kaizen && <div className="absolute inset-0 bg-gradient-to-br from-black/90 via-black/70 to-black/30" />}
+              <div className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'fond fond-bas' : ''}`} style={chrome}>
+                {kaizen && <div className="voile absolute inset-0 bg-gradient-to-br from-black/90 via-black/70 to-black/30" />}
                 <div className="relative p-5 flex items-center gap-4">
                   <TypeIcon kind={kind} size={60} />
                   <div className="flex-1 min-w-0">
@@ -446,7 +445,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
                 </FormCard>
               )}
 
-              {error && <p className="text-[12px] px-1" style={{ color: '#FF5A5F' }}>{error}</p>}
+              {error && <p className="text-[12px] px-1" style={{ color: teinte('#FF5A5F') }}>{error}</p>}
             </>
           )}
         </div>

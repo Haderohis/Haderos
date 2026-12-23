@@ -1,6 +1,7 @@
 import countries from 'i18n-iso-countries'
 import fr from 'i18n-iso-countries/langs/fr.json'
 import { toDateStr } from './date'
+import { teinte } from './palette'
 
 countries.registerLocale(fr)
 
@@ -25,9 +26,9 @@ export function searchCountries(q) {
 
 // Statut d'un voyage selon les dates
 export const STATUS = {
-  past: { label: 'Passé', color: '#B7A9F7' },
-  current: { label: 'En cours', color: '#FF8A4C' },
-  future: { label: 'À venir', color: '#7FD4F0' },
+  past: { label: 'Passé', color: teinte('#B7A9F7') },
+  current: { label: 'En cours', color: teinte('#FF8A4C') },
+  future: { label: 'À venir', color: teinte('#7FD4F0') },
 }
 export function tripStatus(t, today = toDateStr(new Date())) {
   if (t.end_date < today) return 'past'
@@ -74,9 +75,9 @@ export const MODES = [
 export const MODE = Object.fromEntries(MODES.map(m => [m.key, m]))
 
 export const ITEM_KINDS = {
-  logement: { label: 'Logement', color: '#B7A9F7' },
-  activite: { label: 'Activité', color: '#2EC4B6' },
-  trajet: { label: 'Trajet', color: '#7FD4F0' },
+  logement: { label: 'Logement', color: teinte('#B7A9F7') },
+  activite: { label: 'Activité', color: teinte('#2EC4B6') },
+  trajet: { label: 'Trajet', color: teinte('#7FD4F0') },
 }
 
 // Éléments d'un jour : le logement qui couvre la nuit, puis activités et trajets triés par heure puis ordre d'ajout

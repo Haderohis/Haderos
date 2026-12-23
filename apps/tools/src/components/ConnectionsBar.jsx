@@ -101,7 +101,7 @@ export default function ConnectionsBar({ user, onSynced }) {
           {current.map(s => (
             <span key={s.id} className="relative w-7 h-7 rounded-full bg-elevated border border-line-strong ring-1 ring-surface text-dark flex items-center justify-center">
               <s.Icon />
-              {s.failed && <span className="absolute -top-0.5 right-1 w-2 h-2 rounded-full bg-[#FF5A5F]" />}
+              {s.failed && <span className="absolute -top-0.5 right-1 w-2 h-2 rounded-full bg-danger" />}
             </span>
           ))}
         </span>
@@ -145,7 +145,7 @@ function ServiceRow({ service: s }) {
         <span className="w-10 h-10 shrink-0 rounded-full bg-soft text-dark flex items-center justify-center"><s.Icon size={18} /></span>
         <div className="flex-1 min-w-0">
           <p className="text-[15px] font-semibold tracking-tight text-dark">{s.name}</p>
-          <p role={s.failed ? 'alert' : undefined} className={`text-[12px] break-words ${s.failed ? 'text-[#FF5A5F]' : 'text-muted'}`}>{s.text}</p>
+          <p role={s.failed ? 'alert' : undefined} className={`text-[12px] break-words ${s.failed ? 'text-danger' : 'text-muted'}`}>{s.text}</p>
           {s.lastData && <p className="text-[12px] text-muted">{s.lastData}</p>}
         </div>
       </div>
@@ -156,7 +156,7 @@ function ServiceRow({ service: s }) {
         </button>
         {s.connected && (
           <button onClick={() => (confirm ? s.disconnect() : setConfirm(true))} disabled={s.busy} style={NOMIN}
-            className={`h-11 px-4 rounded-full border text-[13px] font-medium disabled:opacity-50 ${confirm ? 'border-[#FF5A5F]/60 text-[#FF5A5F]' : 'border-line text-muted'}`}>
+            className={`h-11 px-4 rounded-full border text-[13px] font-medium disabled:opacity-50 ${confirm ? 'border-danger/60 text-danger' : 'border-line text-muted'}`}>
             {confirm ? 'Confirmer' : 'Déconnecter'}
           </button>
         )}

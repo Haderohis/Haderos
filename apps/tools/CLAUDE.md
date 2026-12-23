@@ -10,7 +10,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 - **Backend/BDD** : Supabase (PostgreSQL + Auth + Storage)
 - **Mobile** : PWA installable (voir plus bas) · Capacitor (Android/iOS) configuré mais pas utilisé
 - **Drag & drop** : @dnd-kit
-- **Design** : thème **Kaizen** par défaut (fond noir, cartes `#0E0E10`, bordures `#1C1C1F`, accent dégradé « aurore », police Inter Tight, boutons pilule). Thèmes Violet et Cottagecore (glassmorphism clair) toujours dans le code, mais plus sélectionnables depuis 2026-12-21.
+- **Design** : thème **Kaizen** par défaut (fond noir, cartes `#0E0E10`, bordures `#1C1C1F`, accent dégradé « aurore », police Inter Tight, boutons pilule). Deuxième thème au choix dans Paramètres : **Ciel doré** (2026-12-23, voir « Système de thèmes »). Thèmes Violet et Cottagecore (glassmorphism clair) toujours dans le CSS, mais plus sélectionnables depuis 2026-12-21.
 - **Couleurs = tokens de thème** (`src/styles/index.css`, `[data-theme]`) : `bg-base`, `bg-surface` (cartes), `bg-elevated` (menus, modales), `border-line`, `border-line-strong`, `bg-soft` (champs), `text-dark` / `text-muted` / `text-accent`, `bg-primary` + `text-on-primary`, `bg-scrim`, `bg-aurora` / `text-aurora`. Ne pas écrire de couleurs en dur (`bg-white`, `#6c63ff`…) : elles cassent le thème sombre.
 
 ## Routes
@@ -222,7 +222,7 @@ Toutes les tables ont RLS activé.
 
 ## Paramètres (`/settings`)
 
-Demande utilisateur 2026-12-21 : seulement Profil, Onglets et Partage. **Retirés « pour le moment »**, code gardé pour les remettre : `components/StorageSection.jsx`, `components/ThemeSection.jsx` (+ `THEME_CHOICE` dans `ThemeContext.jsx`, Kaizen imposé en attendant), `components/PushCheck.jsx`.
+Demande utilisateur 2026-12-21 : seulement Profil, Onglets et Partage, plus **Thème** (Kaizen / Ciel doré) depuis 2026-12-23. **Retirés « pour le moment »**, code gardé pour les remettre : `components/StorageSection.jsx`, `components/PushCheck.jsx`.
 
 ### Onglets masquables
 
@@ -765,15 +765,21 @@ Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniqu
 
 ## Système de thèmes
 
-### ThemeContext (`src/contexts/ThemeContext.jsx`)
-- Expose `{ theme, setTheme }` + constante `THEMES` (liste des thèmes disponibles)
-- Persisté en `localStorage`, appliqué via `document.documentElement.setAttribute('data-theme', theme)`
-- Thèmes disponibles : `violet` (défaut) · `cottagecore`
-- Usage dans les pages : `const { theme } = useTheme()` + `const isCottagecore = theme === 'cottagecore'`
+### Thèmes au choix : `kaizen` (défaut) · `ciel` (« Ciel doré »)
+- Liste et lecture du choix : `src/lib/palette.js` (`THEMES`, `THEME`, `CIEL`, localStorage `tools_theme`, par appareil ; un ancien choix violet / cottagecore retombe sur Kaizen). `setTheme(id)` **recharge la page**, car les couleurs des graphiques sont calculées au démarrage.
+- `useTheme()` → `{ theme, dark, setTheme }`. `dark` = thème sombre (Kaizen ou Ciel doré) : l'utiliser au lieu de `theme === 'kaizen'`.
+- **Couleurs dans le JS** : `teinte('#FF5A5F')` (accepte aussi #RRGGBBAA, rgba, dégradés), `AURORE[0..3]` pour les dégradés aurore, `selon(kaizen, ciel)` pour une valeur à part. Dans les classes : jetons `danger`, `danger-strong`, `success`, `warn`, `warn-deep`, `shared`. Une nouvelle couleur en dur doit avoir son équivalence dans `palette.js`, sinon elle reste celle de Kaizen.
+- **Visuels de carte** : `FOND` (états vides, Collection, Jeux) et `FOND_BAS` (cartes d'objectif, modales) de `lib/visuels.js`, avec les classes `fond` (+ `fond-bas`) ou `fond-img`. Voiles et halos en dégradé : classe `voile` (masqués dans Ciel doré).
+
+### Ciel doré : règles (demandes utilisateur 2026-12-23)
+- « Ne change pas l'implémentation, juste l'esthétique » : fonds **unis**, mêmes emplacements et mêmes icônes que Kaizen, autres couleurs.
+- Nuages et étoiles au niveau de finesse de son image (gravure : trait d'or irrégulier, pointillé, étoiles à bras inégaux). Dessins originaux : `assets/ciel/*.webp` (3 px par point, affichés à taille réelle, jamais agrandis) et `lib/cielTraces.js` (étoiles, rayons).
+- Accueil : `CielHero.jsx` à la place du shader (soleil qui tourne en 3 min, nuages qui dérivent de quelques pixels, immobiles si animations réduites). Garder les étoiles hors des textes.
 
 ### CSS variables (`src/styles/index.css`)
 - Tokens RGB sans virgule pour supporter l'opacité : `rgb(var(--color-primary) / 0.08)`
 - Tokens Tailwind sémantiques : `primary` · `dark` · `base` · `muted` · `soft` · `accent`
+- Sélecteur propre à Kaizen à partager avec Ciel doré : `:is([data-theme="kaizen"], [data-theme="ciel"])`
 - Classe `.cc-border` : active uniquement sur `[data-theme="cottagecore"]` → `border-color: #490D0D; border-width: 2px`
 
 ### Thème cottagecore — règles de décoration

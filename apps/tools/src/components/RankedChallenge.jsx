@@ -8,14 +8,15 @@ import RiotKeyModal from './RiotKeyModal'
 import { INCIDENTS, IncidentChip } from './TftParts'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
-import chromeLiquide from '../assets/chrome-liquide.jpg'
+import { FOND_BAS } from '../lib/visuels'
 import {
   RANKED, apexBase, isApexTier, needsTargetLp, pastValues, rankName, rankValue, rankedStats, targetFor, targetName, tierDef,
 } from '../lib/ranked'
+import { teinte } from '../lib/palette'
 
 // Challenge LoL / Challenge Valorant : même principe que Challenge TFT (lib/ranked.js pour les rangs).
 
-const CORAL = '#FF5A5F'
+const CORAL = teinte('#FF5A5F')
 const NOMIN = { minWidth: 0, minHeight: 0 }
 const chip = (on) => `h-8 px-3 shrink-0 rounded-full text-[12px] font-semibold border ${on ? 'bg-primary text-on-primary border-transparent' : 'bg-soft text-muted border-line'}`
 const inputCls = 'h-11 w-full rounded-[14px] bg-soft border border-line px-3 text-[15px] text-dark placeholder:text-muted/60 outline-none'
@@ -42,7 +43,7 @@ export function RankedIcon({ kind, size = 44 }) {
 // Emblème de rang dessiné aux couleurs du tier (pastilles = division)
 export function RankEmblem({ def, tier, division, size = 64 }) {
   const td = tier ? tierDef(def, tier) : null
-  const [light, dark] = td?.colors ?? ['#3A3A40', '#1C1C1F']
+  const [light, dark] = td?.colors ?? [teinte('#3A3A40'), teinte('#1C1C1F')]
   const gid = `rk-${def.game}-${tier ?? 'none'}`
   const apex = !!td?.apex
   const pips = apex || !tier ? 0 : def.divisions.length - Math.max(0, def.divisions.indexOf(division ?? def.divisions[0]))
@@ -57,13 +58,13 @@ export function RankEmblem({ def, tier, division, size = 64 }) {
       {val ? (
         <>
           <path d="M32 4l26 26-26 30L6 30z" fill={`url(#${gid})`} opacity={tier ? 1 : 0.4} />
-          <path d="M32 12l18 18-18 21-18-21z" fill="#0B0B0D" opacity="0.55" />
+          <path d="M32 12l18 18-18 21-18-21z" fill={teinte('#0B0B0D')} opacity="0.55" />
           <path d="M32 12l18 18-18 21-18-21z" fill="none" stroke={light} strokeOpacity="0.7" strokeWidth="1.2" />
         </>
       ) : (
         <>
           <path d="M32 3l24 13.5v27L32 61 8 43.5v-27z" fill={`url(#${gid})`} opacity={tier ? 1 : 0.4} />
-          <path d="M32 10l18 10.2v20.6L32 54 14 40.8V20.2z" fill="#0B0B0D" opacity="0.55" />
+          <path d="M32 10l18 10.2v20.6L32 54 14 40.8V20.2z" fill={teinte('#0B0B0D')} opacity="0.55" />
           <path d="M32 10l18 10.2v20.6L32 54 14 40.8V20.2z" fill="none" stroke={light} strokeOpacity="0.7" strokeWidth="1.2" />
         </>
       )}
@@ -196,16 +197,15 @@ function Delta({ def, delta, className = '' }) {
 // ── Carte de l'accueil / de la liste des objectifs ───────────────────────────
 export function RankedTile({ goal, games, onOpen }) {
   const def = RANKED[goal.kind]
-  const { theme } = useTheme()
-  const kaizen = theme === 'kaizen'
+  const { dark: kaizen } = useTheme()
   const s = rankedStats(def, goal, games)
   return (
     <button
       onClick={onOpen}
-      className={`relative w-full h-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'bg-cover bg-center' : ''}`}
-      style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${chromeLiquide})` } : {}) }}
+      className={`relative w-full h-full text-left rounded-[24px] overflow-hidden border border-line bg-surface ${kaizen ? 'fond fond-bas' : ''}`}
+      style={{ minHeight: 184, ...(kaizen ? { backgroundImage: `url(${FOND_BAS})` } : {}) }}
     >
-      {kaizen && <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
+      {kaizen && <div className="voile absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
       <div className="relative p-5 flex flex-col h-full">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{goal.title}</p>
         <div className="flex items-center gap-3 mt-2">
@@ -273,7 +273,7 @@ export const rankedConfig = (v) => ({
 // ── Écran de l'objectif ──────────────────────────────────────────────────────
 export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
   const def = RANKED[goal.kind]
-  const { theme } = useTheme()
+  const { dark } = useTheme()
   const [games, setGames] = useState(null)
   const [missing, setMissing] = useState(false)
   const [sheet, setSheet] = useState(null) // { kind: 'game', game } | { kind: 'settings' }
@@ -340,10 +340,10 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
   return (
     <>
       <section
-        className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${theme === 'kaizen' ? 'bg-cover bg-center' : ''}`}
-        style={theme === 'kaizen' ? { backgroundImage: `url(${chromeLiquide})` } : undefined}
+        className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${dark ? 'fond fond-bas' : ''}`}
+        style={dark ? { backgroundImage: `url(${FOND_BAS})` } : undefined}
       >
-        {theme === 'kaizen' && <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />}
+        {dark && <div className="voile absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />}
         <div className="relative p-5 flex flex-col gap-1">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Objectif · {tName}</p>

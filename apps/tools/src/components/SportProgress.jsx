@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { averageLoad, loadSportProfile, LEVELS } from '../lib/strengthStandards'
+import { AURORE } from '../lib/palette'
 
 // Progression des exercices.
 // - Petite carte sous la semaine (résumé sur 1 mois)
@@ -50,9 +51,9 @@ function deltaOf(pts) {
 }
 
 function useStops() {
-  const { theme } = useTheme()
-  return theme === 'kaizen'
-    ? ['#7FD4F0', '#B7A9F7', '#F3A6C8', '#FF8A4C']
+  const { dark } = useTheme()
+  return dark
+    ? AURORE
     : ['rgb(var(--color-primary))', 'rgb(var(--color-primary))']
 }
 
@@ -267,7 +268,7 @@ function ExerciseCard({ ex, renderIcon, bodyWeight, profile }) {
         </div>
         <div className="text-right shrink-0">
           <p className="text-[20px] leading-none font-semibold tracking-tight text-dark"><AnimatedNumber value={last.value} format={v => fmt(Math.round(v * 10) / 10)} /><span className="text-[12px] text-muted font-medium ml-0.5">{last.unit}</span></p>
-          <p className={`text-[12px] font-medium mt-1 ${delta == null ? 'text-accent' : delta > 0 ? 'text-aurora' : delta < 0 ? 'text-[#FF5A5F]' : 'text-muted'}`}>
+          <p className={`text-[12px] font-medium mt-1 ${delta == null ? 'text-accent' : delta > 0 ? 'text-aurora' : delta < 0 ? 'text-danger' : 'text-muted'}`}>
             {delta == null ? '–' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmt(Math.abs(delta))} ${last.unit}`}
           </p>
         </div>
@@ -280,7 +281,7 @@ function ExerciseCard({ ex, renderIcon, bodyWeight, profile }) {
             Moyenne : <span className="text-dark font-medium">{fmt(avg.value)} {avg.kind === 'kg' ? 'kg' : 'reps'}</span>
             {avg.kind === 'kg' && <> × {avg.reps}{avg.perHand ? ' · par haltère' : ''}</>}
           </p>
-          <p className={`text-[12px] font-medium shrink-0 ${gap > 0 ? 'text-aurora' : gap < 0 ? 'text-[#FF5A5F]' : 'text-dark'}`}>
+          <p className={`text-[12px] font-medium shrink-0 ${gap > 0 ? 'text-aurora' : gap < 0 ? 'text-danger' : 'text-dark'}`}>
             {gap === 0 ? 'Dans la moyenne' : `${gap > 0 ? '+' : '−'}${fmt(Math.abs(gap))} ${last.unit}`}
           </p>
         </div>

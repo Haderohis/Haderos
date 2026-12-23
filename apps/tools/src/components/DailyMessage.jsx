@@ -200,7 +200,7 @@ function ComposeSheet({ user, myName, partners, person, current, onPick, onClose
         ))}
       </div>
 
-      {error && <p className="text-[12px] text-[#FF5A5F]" role="alert">{error}</p>}
+      {error && <p className="text-[12px] text-danger" role="alert">{error}</p>}
       <div className="flex gap-2">
         {current && (
           <button disabled={busy} onClick={remove}

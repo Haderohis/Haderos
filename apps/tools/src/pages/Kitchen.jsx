@@ -8,6 +8,7 @@ import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { scrollToTop } from '../lib/scroll'
+import { teinte } from '../lib/palette'
 
 // ─── Constantes & helpers ────────────────────────────────────────────────────
 
@@ -26,7 +27,7 @@ const MEAL_TYPES = [
   { key: 'collation', label: 'Collation' },
 ]
 
-const CORAL = '#FF5A5F'
+const CORAL = teinte('#FF5A5F')
 const SOON_DAYS = 3
 
 const norm = s => (s ?? '').trim().toLowerCase()

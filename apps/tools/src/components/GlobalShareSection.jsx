@@ -26,7 +26,7 @@ function Person({ person, sub, children }) {
 const Pill = ({ primary, danger, ...props }) => (
   <button {...props} style={NOMIN}
     className={`h-9 px-3.5 shrink-0 rounded-full text-[12px] font-semibold disabled:opacity-50 ${
-      primary ? 'bg-primary text-on-primary' : danger ? 'bg-[#FF5A5F]/15 text-[#FF5A5F]' : 'bg-soft border border-line text-dark'}`} />
+      primary ? 'bg-primary text-on-primary' : danger ? 'bg-danger/15 text-danger' : 'bg-soft border border-line text-dark'}`} />
 )
 
 // Paramètres → Partage : une seule invitation ouvre l'agenda, la collection (deux sens) et le mot du jour.
@@ -142,7 +142,7 @@ export default function GlobalShareSection({ user }) {
         </>
       )}
       {shares?.some(s => s.status === 'accepted') && <PushOptIn />}
-      {msg && <p className="mt-2 text-[12px] text-[#FF5A5F]" role="alert">{msg}</p>}
+      {msg && <p className="mt-2 text-[12px] text-danger" role="alert">{msg}</p>}
     </div>
   )
 }

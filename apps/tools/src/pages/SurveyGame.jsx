@@ -5,6 +5,7 @@ import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
 import AnimatedNumber from '../components/AnimatedNumber'
 import { SAMPLE_QUESTIONS, parseQuestions, questionsToText } from '../lib/surveyQuestions'
+import { teinte } from '../lib/palette'
 
 // « Le Grand Sondage » : jeu de sondage en équipes (on a demandé à 100 personnes…).
 // Un téléphone qui passe de main en main, ou un animateur qui tient le téléphone.
@@ -13,8 +14,8 @@ import { SAMPLE_QUESTIONS, parseQuestions, questionsToText } from '../lib/survey
 // Questions : exemples intégrés + questions importées (texte collé), stockées sur l'appareil.
 
 const NOMIN = { minWidth: 0, minHeight: 0 }
-const CORAL = '#FF5A5F'
-const TEAM_COLORS = ['#7FD4F0', '#FF8A4C', '#B7A9F7', '#F3A6C8', '#3FD68A', '#FFC23D']
+const CORAL = teinte('#FF5A5F')
+const TEAM_COLORS = ['#7FD4F0', '#FF8A4C', '#B7A9F7', '#F3A6C8', '#3FD68A', '#FFC23D'].map(teinte)
 const MAX_STRIKES = 3
 const LS_GAME = 'survey_game'
 const LS_QUESTIONS = 'survey_questions'
@@ -229,7 +230,7 @@ function Round({ game, setGame }) {
     <>
       <Scoreboard teams={game.teams} active={st.done ? -1 : st.active} roundPts={st.pts} strikes={st.strikes} onPick={setTurn} />
 
-      <section className={`relative overflow-hidden rounded-[24px] bg-surface border p-5 transition-colors ${flash === 'ko' ? 'border-[#FF5A5F]' : flash === 'ok' ? 'border-[#3FD68A]' : 'border-line'}`}>
+      <section className={`relative overflow-hidden rounded-[24px] bg-surface border p-5 transition-colors ${flash === 'ko' ? 'border-danger' : flash === 'ok' ? 'border-success' : 'border-line'}`}>
         <div className="absolute inset-0 bg-aurora opacity-[0.07] pointer-events-none" />
         <p className="relative text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Manche {game.round + 1} / {game.questions.length} · On a demandé à 100 personnes</p>
         <p className="relative text-[21px] font-semibold tracking-tight text-dark leading-snug mt-1.5">{q.q}</p>
@@ -395,7 +396,7 @@ function QuestionsSheet({ custom, setCustom, useSamples, setUseSamples, onClose 
         className="h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
         {parsed.length ? `Ajouter ${parsed.length} question${parsed.length > 1 ? 's' : ''}` : 'Ajouter'}
       </button>
-      {msg && <p className="text-[13px] text-[#3FD68A]">{msg}</p>}
+      {msg && <p className="text-[13px] text-success">{msg}</p>}
 
       {custom.length > 0 && (
         <div className="flex flex-col gap-2">

@@ -12,6 +12,8 @@ import { addDays, fmtTime } from '../lib/health'
 import { useHealthCards } from '../components/HealthCards'
 import AppHeader from '../components/AppHeader'
 import LiquidShader from '../components/LiquidShader'
+import CielHero from '../components/CielHero'
+import { CIEL } from '../lib/palette'
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -61,12 +63,12 @@ export default function Home() {
 
           {/* ── Encart du haut : shader animé + bonjour ── */}
           <section className="relative h-[210px] rounded-[28px] overflow-hidden border border-line">
-            <LiquidShader />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+            {CIEL ? <CielHero /> : <LiquidShader />}
+            <div className="voile absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
             {todayEvents && <TodayEventBadge events={todayEvents} onClick={() => navigate('/calendar')} />}
             <div className="relative h-full flex flex-col justify-end p-5">
               <p className="text-[12px] font-medium text-white/70 first-letter:uppercase">{dateLabel}</p>
-              <h2 className="text-[34px] leading-[1.05] font-semibold tracking-tight text-white overflow-hidden pb-1.5 -mb-1.5">
+              <h2 className="accueil-titre text-[34px] leading-[1.05] font-semibold tracking-tight text-white overflow-hidden pb-1.5 -mb-1.5">
                 <RevealText text={firstName ? `Bonjour ${firstName}` : 'Bonjour'} wrap />
               </h2>
             </div>

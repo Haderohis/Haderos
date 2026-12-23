@@ -16,18 +16,19 @@ import { TripCard } from '../components/TravelParts'
 import { countryName } from '../lib/travel'
 import AgendaSwitch from '../components/AgendaSwitch'
 import { ThemePicker, themeKey } from '../lib/eventThemes'
+import { teinte } from '../lib/palette'
 
 // Timeline : moments de vie (film, série, activité, jeu vidéo, livre), partageables.
 // Inspiré de la maquette Figma « timelife » (heatmap de l'année, compteurs par type,
 // frise par année, recherche + filtre par type) mais au style Kaizen de l'app.
 
 const NOMIN = { minWidth: 0, minHeight: 0 }
-const CORAL = '#FF5A5F'
+const CORAL = teinte('#FF5A5F')
 
 const KIND = Object.fromEntries(KINDS.map(k => [k.key, k]))
 
 // Note 0 → 10 dans la palette de l'app : corail (critique) → orange → rose → lavande → bleu aurore
-const RATING_STOPS = ['#FF5A5F', '#FF8A4C', '#F3A6C8', '#B7A9F7', '#7FD4F0']
+const RATING_STOPS = ['#FF5A5F', '#FF8A4C', '#F3A6C8', '#B7A9F7', '#7FD4F0'].map(teinte)
 const ratingColor = (n) => {
   const t = (Math.max(0, Math.min(10, n)) / 10) * (RATING_STOPS.length - 1)
   const i = Math.min(RATING_STOPS.length - 2, Math.floor(t)); const f = t - i
@@ -71,7 +72,7 @@ export function KindIcon({ kind, size = 16 }) {
   }
 }
 
-const Star = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="#FFC23D"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" /></svg>
+const Star = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill={teinte('#FFC23D')}><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" /></svg>
 const Heart = ({ size = 13, filled }) => <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" /></svg>
 const Pin = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
 const Bubble = ({ size = 13 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...STROKE} strokeWidth={2}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z" /></svg>
@@ -276,7 +277,7 @@ export default function Timeline() {
 
 const MONTHS_SHORT = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc']
 const MONTHS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc']
-const HEAT = ['rgb(var(--color-dark) / 0.06)', 'rgba(127,212,240,0.35)', 'rgba(127,212,240,0.6)', 'rgba(183,169,247,0.85)', '#FF8A4C']
+const HEAT = ['rgb(var(--color-dark) / 0.06)', teinte('rgba(127,212,240,0.35)'), teinte('rgba(127,212,240,0.6)'), teinte('rgba(183,169,247,0.85)'), teinte('#FF8A4C')]
 
 function YearCard({ year, onYear, moments, counts, day, onDay, kind, onKind }) {
   const thisYear = new Date().getFullYear()
@@ -384,7 +385,7 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
           <Img src={m.photo} alt="" className="absolute inset-y-0 right-0 w-[48%] h-full object-cover pointer-events-none"
             style={{ maskImage: 'linear-gradient(to left, rgba(0,0,0,.75), transparent)', WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,.75), transparent)' }} />
         ) : (
-          <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${k.color}1F, transparent 55%)` }} />
+          <div className="voile absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(110% 120% at 100% 0%, ${k.color}1F, transparent 55%)` }} />
         )}
         <button onClick={onOpen} className="relative w-full text-left p-4 pl-5 flex flex-col gap-2.5" style={NOMIN}>
           <div className="flex items-start gap-3">
@@ -408,8 +409,8 @@ export function MomentCard({ m, mine, profiles, onOpen, noDot = false }) {
           <div className="flex flex-wrap gap-1.5">
             {m.fromEvent && <Chip style={{ color: k.color, borderColor: k.color + '55', background: k.color + '14' }}>À compléter</Chip>}
             {m.rating != null && m.kind !== 'activite' && <Chip><Star /><span className="font-semibold" style={{ color: ratingColor(m.rating) }}>{m.rating}</span>/10</Chip>}
-            {isPlatinum(m) && <Chip style={{ color: '#9FD8F0', borderColor: '#9FD8F055', background: '#9FD8F014' }}><Trophy />Platine</Chip>}
-            {m.loved && <Chip style={{ color: '#F0508C', borderColor: '#F0508C55', background: '#F0508C14' }}><Heart filled />Love</Chip>}
+            {isPlatinum(m) && <Chip style={{ color: teinte('#9FD8F0'), borderColor: teinte('#9FD8F055'), background: teinte('#9FD8F014') }}><Trophy />Platine</Chip>}
+            {m.loved && <Chip style={{ color: teinte('#F0508C'), borderColor: teinte('#F0508C55'), background: teinte('#F0508C14') }}><Heart filled />Love</Chip>}
             {m.platform && <Chip>{m.platform}</Chip>}
             {m.location && <Chip><span className="text-muted"><Pin /></span>{m.location}</Chip>}
             {m.photo && <Chip><span className="text-muted"><Photo /></span>Photo</Chip>}
@@ -526,7 +527,7 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLa
               try { await onDelete() } finally { setDeleting(false); setConfirmDel(false) }
             }}
             className="h-11 px-5 rounded-full backdrop-blur text-white text-[14px] font-semibold flex items-center gap-2 disabled:opacity-60"
-            style={{ ...NOMIN, background: confirmDel ? '#FF6B5E' : 'rgba(255,255,255,0.12)' }}>
+            style={{ ...NOMIN, background: confirmDel ? teinte('#FF6B5E') : 'rgba(255,255,255,0.12)' }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
             {deleting ? (deleteLabels?.busy ?? 'Suppression…') : confirmDel ? (deleteLabels?.confirm ?? 'Confirmer la suppression') : (deleteLabels?.idle ?? 'Supprimer')}
           </button>}
@@ -577,8 +578,8 @@ export function MomentDetail({ m, mine, profiles, onClose, onEdit }) {
 
       {(m.loved || isPlatinum(m) || m.platform || m.location || others.length > 0) && (
         <div className="flex flex-wrap gap-1.5">
-          {m.loved && <Chip style={{ color: '#F0508C', borderColor: '#F0508C55', background: '#F0508C14' }}><Heart filled />Coup de cœur</Chip>}
-          {isPlatinum(m) && <Chip style={{ color: '#9FD8F0', borderColor: '#9FD8F055', background: '#9FD8F014' }}><Trophy />Platine</Chip>}
+          {m.loved && <Chip style={{ color: teinte('#F0508C'), borderColor: teinte('#F0508C55'), background: teinte('#F0508C14') }}><Heart filled />Coup de cœur</Chip>}
+          {isPlatinum(m) && <Chip style={{ color: teinte('#9FD8F0'), borderColor: teinte('#9FD8F055'), background: teinte('#9FD8F014') }}><Trophy />Platine</Chip>}
           {m.platform && <Chip>{m.platform}</Chip>}
           {m.location && <Chip><span className="text-muted"><Pin /></span>{m.location}</Chip>}
           {others.length > 0 && <Chip><span className="text-muted"><People /></span>avec {others.map(firstName).join(', ')}</Chip>}
@@ -692,7 +693,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
       <DateField label="Date" value={date} onChange={e => setDate(e.target.value)} />
 
       {kind === 'jeu' && (
-        <button onClick={() => { const on = !platinum; setPlatinum(on); if (on) setPlatform('PlayStation') }} style={{ color: platinum ? '#9FD8F0' : undefined, borderColor: platinum ? '#9FD8F088' : undefined, background: platinum ? '#9FD8F014' : undefined }}
+        <button onClick={() => { const on = !platinum; setPlatinum(on); if (on) setPlatform('PlayStation') }} style={{ color: platinum ? teinte('#9FD8F0') : undefined, borderColor: platinum ? teinte('#9FD8F088') : undefined, background: platinum ? teinte('#9FD8F014') : undefined }}
           className={`h-12 rounded-[14px] border px-4 flex items-center gap-3 text-[14px] font-semibold ${platinum ? '' : 'bg-soft border-line text-muted'}`}>
           <Trophy size={18} />
           <span className="flex-1 text-left">Platiné</span>
@@ -754,7 +755,7 @@ export function MomentSheet({ user, me, moment, profiles = {}, onClose, onSaved,
           className="bg-soft border border-transparent focus:border-line-strong rounded-[12px] px-4 py-3 text-[14px] text-dark outline-none placeholder:text-accent resize-none" />
       </div>
 
-      <button onClick={() => setLoved(l => !l)} style={{ color: loved ? '#F0508C' : undefined, borderColor: loved ? '#F0508C88' : undefined, background: loved ? '#F0508C14' : undefined }}
+      <button onClick={() => setLoved(l => !l)} style={{ color: loved ? teinte('#F0508C') : undefined, borderColor: loved ? teinte('#F0508C88') : undefined, background: loved ? teinte('#F0508C14') : undefined }}
         className={`h-12 rounded-full border flex items-center justify-center gap-2 text-[14px] font-semibold ${loved ? '' : 'bg-soft border-line text-muted'}`}>
         <Heart size={16} filled={loved} />{loved ? 'Coup de cœur' : 'Marquer comme coup de cœur'}
       </button>

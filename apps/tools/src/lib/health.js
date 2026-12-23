@@ -29,7 +29,7 @@ export const fmtSteps = (n) => Math.round(n).toLocaleString('fr-FR')
 export function sleepTone(min) {
   if (min >= 8 * 60) return { text: 'text-aurora', bar: 'bg-aurora-v' }
   if (min >= 6 * 60) return { text: 'text-dark', bar: 'bg-primary' }
-  return { text: 'text-[#FF5A5F]', bar: 'bg-[#FF5A5F]' }
+  return { text: 'text-danger', bar: 'bg-danger' }
 }
 
 export const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null)

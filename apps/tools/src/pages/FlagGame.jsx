@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import RevealText from '../components/RevealText'
 import { useNavigate } from 'react-router-dom'
 import { FLAG_CARDS, FLAG_CATEGORIES } from '../lib/flagCards'
+import { teinte } from '../lib/palette'
 
 // « Red flag ou Green flag ? » : jeu de groupe sur un seul téléphone.
 // Une situation s'affiche, le groupe débat puis vote en même temps (pouce en bas = red, en haut = green).
@@ -9,8 +10,8 @@ import { FLAG_CARDS, FLAG_CATEGORIES } from '../lib/flagCards'
 // Pioche sans répétition (survit d'une partie à l'autre) ; partie en cours gardée sur l'appareil.
 
 const NOMIN = { minWidth: 0, minHeight: 0 }
-const RED = '#FF5A5F'
-const GREEN = '#3FD68A'
+const RED = teinte('#FF5A5F')
+const GREEN = teinte('#3FD68A')
 const LS_GAME = 'flags_game'
 const LS_PLAYED = 'flags_played'
 
@@ -88,7 +89,7 @@ function Setup({ onStart }) {
   return (
     <>
       <section className="relative overflow-hidden rounded-[24px] bg-surface border border-line p-5">
-        <div className="absolute inset-0 pointer-events-none" style={{ background: `linear-gradient(120deg, ${RED}26, transparent 45%, transparent 55%, ${GREEN}26)` }} />
+        <div className="voile absolute inset-0 pointer-events-none" style={{ background: `linear-gradient(120deg, ${RED}26, transparent 45%, transparent 55%, ${GREEN}26)` }} />
         <div className="relative flex items-center gap-2">
           <FlagMark color={RED} /><FlagMark color={GREEN} />
           <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">Jeu de groupe</p>
@@ -211,7 +212,7 @@ function EndScreen({ game, onQuit }) {
   return (
     <>
       <section className="relative overflow-hidden rounded-[24px] bg-surface border border-line p-6 text-center">
-        <div className="absolute inset-0 pointer-events-none" style={{ background: `linear-gradient(120deg, ${RED}22, transparent 45%, transparent 55%, ${GREEN}22)` }} />
+        <div className="voile absolute inset-0 pointer-events-none" style={{ background: `linear-gradient(120deg, ${RED}22, transparent 45%, transparent 55%, ${GREEN}22)` }} />
         <p className="relative text-[11px] font-medium uppercase tracking-[0.12em] text-muted">Bilan</p>
         <div className="relative flex items-center justify-center gap-8 mt-3">
           <div><p className="text-[44px] font-semibold leading-none" style={{ color: RED }}>{reds}</p><p className="text-[12px] text-muted mt-1">red flags</p></div>

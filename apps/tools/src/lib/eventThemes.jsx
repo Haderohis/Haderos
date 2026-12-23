@@ -1,3 +1,5 @@
+import { teinte } from './palette'
+
 // Thèmes des activités (événements du calendrier et activités de la Timeline)
 
 export const EVENT_COLORS = [
@@ -8,7 +10,7 @@ export const EVENT_COLORS = [
   { key: 'green', label: 'Autre', icon: 'legacy', legacy: true,   bar: 'rgba(34,197,94,0.82)',    card: 'rgba(34,197,94,0.10)',    barCC: 'rgba(90,135,70,0.92)',  cardCC: 'rgba(90,135,70,0.14)' },
   { key: 'teal', label: 'Voyage', icon: 'travel',    bar: 'rgba(20,184,166,0.82)',   card: 'rgba(20,184,166,0.10)',   barCC: 'rgba(65,125,105,0.92)', cardCC: 'rgba(65,125,105,0.14)' },
   { key: 'blue', label: 'Travail', icon: 'work',    bar: 'rgba(59,130,246,0.82)',   card: 'rgba(59,130,246,0.10)',   barCC: 'rgba(75,100,150,0.92)', cardCC: 'rgba(75,100,150,0.14)' },
-]
+].map(c => ({ ...c, bar: teinte(c.bar), card: teinte(c.card) }))
 // Thèmes d'événement : la couleur découle du thème choisi (clé stockée dans calendar_events.color).
 // 'green' = ancienne couleur sans thème, gardée pour les événements existants mais plus proposée.
 export const THEME_ORDER = ['violet', 'blue', 'rose', 'orange', 'teal', 'red']
@@ -53,7 +55,7 @@ export function ThemePicker({ value, onChange, isCottagecore }) {
 }
 
 export function getEventColor(colorKey, isMine, isCottagecore) {
-  if (!isMine) return { bar: 'rgba(251,191,36,0.85)', card: 'rgba(251,191,36,0.10)', text: '#78350f' }
+  if (!isMine) return { bar: teinte('rgba(251,191,36,0.85)'), card: teinte('rgba(251,191,36,0.10)'), text: '#78350f' }
   const c = EVENT_COLORS.find(c => c.key === colorKey) ?? EVENT_COLORS[0]
   return {
     bar:  isCottagecore ? c.barCC  : c.bar,

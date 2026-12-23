@@ -15,6 +15,6 @@ export const fitbit = createConnection({
     busy: 'Google est occupé. Réessaie dans quelques minutes.',
     code_refused: 'Google a refusé la connexion. Relance-la ; si ça recommence, vérifie l’identifiant et le secret dans Supabase.',
     google: 'Google a refusé de donner tes données. Vérifie que ce compte Google est bien celui de ta Fitbit.',
-    db: 'Les données n’ont pas pu être enregistrées. Vérifie que fitbit.sql a été lancé dans Supabase.',
+    db: 'Les données n’ont pas pu être enregistrées. Vérifie que fitbit.sql et fitbit_sleep.sql ont été lancés dans Supabase.',
   },
 })

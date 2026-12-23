@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase'
 import { toDateStr } from '../lib/date'
 import { useTheme } from '../contexts/ThemeContext'
 import { addDays, fmtDuration, fmtTime, fmtKg, fmtSteps, sleepTone, avg } from '../lib/health'
+import { PHASES, hasPhases, phaseShares, shortDuration } from '../lib/sleep'
+import { NightView, SleepDuration } from './SleepNight'
 import AnimatedNumber from './AnimatedNumber'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices, longDay } from './ChartKit'
 
@@ -18,6 +20,8 @@ const RANGES = [
   { id: '1y', label: '1 an', days: 365, weekly: true },
 ]
 
+const NIGHT = { id: 'night', label: 'Nuit' } // sommeil seulement : une nuit à la fois, vue par défaut
+
 const TITLES = { sleep: 'Sommeil', weight: 'Poids', steps: 'Pas' }
 const FIELDS = { sleep: 'sleep_minutes', weight: 'weight_kg', steps: 'steps' }
 
@@ -26,9 +30,10 @@ const SHORT_DAY = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
 export default function HealthRecap({ kind, user, today, onClose, renderForm }) {
   const [logs, setLogs] = useState([])
   const [loaded, setLoaded] = useState(false)
-  const [rangeId, setRangeId] = useState('7d')
+  const [rangeId, setRangeId] = useState(kind === 'sleep' ? NIGHT.id : '7d')
   const [flash, setFlash] = useState('')
-  const range = RANGES.find(r => r.id === rangeId)
+  const ranges = kind === 'sleep' ? [NIGHT, ...RANGES] : RANGES
+  const range = RANGES.find(r => r.id === rangeId) ?? RANGES[0]
 
   const fetchLogs = useCallback(async () => {
     if (!user) return
@@ -83,7 +88,7 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm }) 
         <div className="max-w-xl mx-auto px-4 pt-[92px] pb-10 flex flex-col gap-4">
           <div className="relative flex p-1 rounded-full bg-surface border border-line" role="tablist" aria-label="Période">
             <Pill className="inset-y-1 rounded-full bg-primary" />
-            {RANGES.map(r => (
+            {ranges.map(r => (
               <button
                 key={r.id}
                 role="tab"
@@ -101,6 +106,8 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm }) 
 
           {!loaded ? (
             <div className="h-[260px] rounded-[24px] bg-surface border border-line animate-pulse" />
+          ) : rangeId === NIGHT.id ? (
+            <NightView logs={logs} todayStr={toDateStr(today)} onChanged={onSaved} Stat={Stat} />
           ) : kind === 'sleep' ? (
             <SleepRecap logs={logs} buckets={buckets} range={range} today={today} />
           ) : kind === 'steps' ? (
@@ -207,86 +214,161 @@ function fmtClock(min) {
   return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`
 }
 
+const SLEEP_VIEWS = [
+  { id: 'duration', label: 'Durée' },
+  { id: 'phases', label: 'Phases' },
+  { id: 'times', label: 'Horaires' },
+]
+
+// Heures de coucher et de réveil d'une nuit, en minutes sur une échelle continue (1 h du matin = 25 h)
+function nightSpan(l) {
+  const bed = minutesOfDay(l.bed_time)
+  let wake = minutesOfDay(l.wake_time)
+  if (bed == null || wake == null) return null
+  if (wake <= bed) wake += 24 * 60
+  return { bed, wake }
+}
+
 function SleepRecap({ logs, buckets, range, today }) {
+  const [view, setView] = useState('duration')
   const rows = inRange(logs, today, range).filter(l => l.sleep_minutes != null)
   const mins = rows.map(l => l.sleep_minutes)
   const mean = avg(mins)
   const shortest = rows.reduce((a, l) => (!a || l.sleep_minutes < a.sleep_minutes ? l : a), null)
   const longest = rows.reduce((a, l) => (!a || l.sleep_minutes > a.sleep_minutes ? l : a), null)
-  const bedMean = avg(rows.map(l => minutesOfDay(l.bed_time)).filter(v => v != null))
-  const wakeMean = avg(rows.map(l => l.wake_time && minutesOfDay(l.wake_time) - 24 * 60).filter(v => v != null))
+  const spans = rows.map(nightSpan).filter(Boolean)
   const good = mins.filter(m => m >= 8 * 60).length
   const short = mins.filter(m => m < 6 * 60).length
-  const d = fmtDuration(mean != null ? Math.round(mean) : null)
   const [sel, setSel] = useState(null)
-  useEffect(() => setSel(null), [range.id])
+  useEffect(() => setSel(null), [range.id, view])
   const n = buckets.length
   const pctOf = (i) => ((i + 0.5) / n) * 100
   const labels = axisLabels(buckets, range, pctOf)
-  const selB = sel != null ? buckets[sel] : null
+
+  const points = buckets.map(b => {
+    const nights = b.rows.filter(l => l.sleep_minutes != null)
+    const s = nights.map(nightSpan).filter(Boolean)
+    return {
+      ...b,
+      phases: meanPhases(nights),
+      span: s.length ? { bed: avg(s.map(x => x.bed)), wake: avg(s.map(x => x.wake)) } : null,
+    }
+  })
+  const phases = view === 'phases' ? meanPhases(rows) : null
+
+  // Échelle : durées de 0 à 10 h (plus si besoin) ; horaires du coucher le plus tôt au réveil le plus tard, à l'heure ronde
+  const shown = points.map(p => p.span).filter(Boolean)
+  const top = shown.length ? Math.floor(Math.min(...shown.map(s => s.bed)) / 60) * 60 : 22 * 60
+  const bottom = shown.length ? Math.ceil(Math.max(...shown.map(s => s.wake)) / 60) * 60 : 32 * 60
+  const maxH = Math.max(MAX_SLEEP, ...points.map(p => (p.phases ? sumPhases(p.phases) : 0)))
+  const lines = view === 'times'
+    ? Array.from({ length: Math.floor((bottom - top) / 180) + 1 }, (_, k) => top + k * 180).map(m => ({ pct: ((bottom - m) / (bottom - top)) * 100, text: `${(m / 60) % 24} h` }))
+    : [8, 6].map(h => ({ pct: ((h * 60) / (view === 'phases' ? maxH : MAX_SLEEP)) * 100, text: `${h} h` }))
+
+  const selB = sel != null ? points[sel] : null
+  const nightsText = range.weekly && selB ? ` · ${selB.count} nuit${selB.count > 1 ? 's' : ''}` : ''
+  const moy = range.weekly ? 'Moy. ' : ''
   const tip = selB && {
     pct: pctOf(sel),
     label: bucketDate(selB, range),
-    value: selB.value == null
-      ? 'Pas de donnée'
-      : `${range.weekly ? 'Moy. ' : ''}${durText(Math.round(selB.value))}${range.weekly ? ` · ${selB.count} nuit${selB.count > 1 ? 's' : ''}` : ''}`,
-    extra: sleepTimes(selB.rows, range.weekly),
+    value: selB.value == null ? 'Pas de donnée' : `${moy}${durText(Math.round(selB.value))}${nightsText}`,
+    extra: view === 'phases'
+      ? selB.phases && PHASES.filter(p => p.key !== 'awake').map(p => `${p.label} ${shortDuration(selB.phases[p.key])}`).join(' · ')
+      : sleepTimes(selB.rows, range.weekly),
   }
   const padX = n > 40 ? 'px-[1px]' : n > 10 ? 'px-[1.5px]' : 'px-1'
+  const dim = (i) => (sel != null && sel !== i ? 'opacity-35' : '')
+  const empty = <span className="block w-full h-[3px] rounded-[3px] bg-soft" />
+
+  const bar = (p, i) => {
+    if (view === 'phases') {
+      return p.phases ? (
+        <span data-vbar className={`w-full flex flex-col gap-[1px] rounded-[3px] overflow-hidden transition-opacity ${dim(i)}`} style={{ height: `${(sumPhases(p.phases) / maxH) * 100}%` }}>
+          {PHASES.map(ph => p.phases[ph.key] > 0 && <span key={ph.key} style={{ flex: `${p.phases[ph.key]} 0 0`, background: ph.color }} />)}
+        </span>
+      ) : empty
+    }
+    if (view === 'times') {
+      return p.span ? (
+        <span data-vbar className={`absolute inset-x-0 mx-auto rounded-[3px] transition-opacity ${sleepTone(p.value).bar} ${dim(i)}`}
+          style={{ top: `${((p.span.bed - top) / (bottom - top)) * 100}%`, height: `${((p.span.wake - p.span.bed) / (bottom - top)) * 100}%`, width: n > 40 ? 'calc(100% - 2px)' : n > 10 ? 'calc(100% - 3px)' : 'calc(100% - 8px)' }} />
+      ) : null
+    }
+    return (
+      <span
+        data-vbar
+        className={`block w-full rounded-[3px] transition-opacity ${p.value == null ? 'bg-soft' : sleepTone(p.value).bar} ${dim(i)} ${sel === i ? 'ring-2 ring-dark/80' : ''}`}
+        style={{ height: p.value == null ? 3 : `${Math.min(100, Math.max(4, (p.value / MAX_SLEEP) * 100))}%` }}
+      />
+    )
+  }
 
   return (
     <>
       <section className="rounded-[24px] bg-surface border border-line p-5">
+        <div className="relative flex p-1 rounded-full bg-soft mb-5" role="tablist" aria-label="Façon de voir">
+          <Pill className="inset-y-1 rounded-full bg-elevated border border-line-strong" />
+          {SLEEP_VIEWS.map(v => (
+            <button key={v.id} role="tab" aria-selected={v.id === view} data-on={v.id === view} onClick={() => setView(v.id)} style={{ minWidth: 0, minHeight: 0 }}
+              className={`relative flex-1 h-8 rounded-full text-[12px] font-medium transition-colors ${v.id === view ? 'text-dark' : 'text-muted'}`}>
+              {v.label}
+            </button>
+          ))}
+        </div>
+
         <p className="text-[12px] text-muted">Moyenne · {periodLabel(range)}</p>
-        {d ? (
-          <p className={`text-[40px] leading-none font-semibold tracking-tight mt-1 ${sleepTone(mean).text}`}>
-            <AnimatedNumber value={Math.round(mean)} format={v => {
-              const t = fmtDuration(Math.round(v))
-              return <>{t.h}<span className="text-[20px] text-muted font-medium mx-0.5">h</span>{t.m}</>
-            }} />
-          </p>
-        ) : (
-          <p className="text-[40px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>
-        )}
+        {mean != null
+          ? <SleepDuration minutes={mean} className="text-[40px] mt-1" unit="text-[20px]" />
+          : <p className="text-[40px] leading-none font-semibold tracking-tight text-accent mt-1">–</p>}
 
         <TipRow tip={tip} className="mt-3 mr-7" tall />
         <div className="relative h-[150px]">
-          {[8, 6].map(h => (
-            <div key={h} className="absolute left-0 right-0 border-t border-dashed border-line-strong/70" style={{ bottom: `${(h * 60 / MAX_SLEEP) * 100}%` }}>
-              <span className="absolute -top-[9px] right-0 text-[10px] text-accent bg-surface pl-1">{h} h</span>
+          {lines.map(l => (
+            <div key={l.text} className="absolute left-0 right-0 border-t border-dashed border-line-strong/70" style={{ bottom: `${l.pct}%` }}>
+              <span className="absolute -top-[9px] right-0 text-[10px] text-accent bg-surface pl-1">{l.text}</span>
             </div>
           ))}
-          <div key={range.id} className="absolute inset-0 right-7 flex items-end">
-            {buckets.map((b, i) => (
+          <div key={`${range.id}-${view}`} className="absolute inset-0 right-7 flex items-end">
+            {points.map((p, i) => (
               <button
                 key={i}
                 type="button"
                 onClick={() => setSel(sel === i ? null : i)}
-                className={`flex-1 h-full flex items-end ${padX}`}
+                className={`relative flex-1 h-full flex items-end ${padX}`}
                 style={{ minWidth: 0, minHeight: 0 }}
-                aria-label={`${bucketDate(b, range)} : ${b.value != null ? durText(Math.round(b.value)) : 'pas de donnée'}`}
+                aria-label={`${bucketDate(p, range)} : ${p.value != null ? durText(Math.round(p.value)) : 'pas de donnée'}`}
               >
-                <span
-                  data-vbar
-                  className={`block w-full rounded-[3px] transition-opacity ${b.value == null ? 'bg-soft' : sleepTone(b.value).bar} ${sel != null && sel !== i ? 'opacity-35' : ''} ${sel === i ? 'ring-2 ring-dark/80' : ''}`}
-                  style={{ height: b.value == null ? 3 : `${Math.min(100, Math.max(4, (b.value / MAX_SLEEP) * 100))}%` }}
-                />
+                {bar(p, i)}
               </button>
             ))}
           </div>
         </div>
-        <AxisRow key={`axe-${range.id}`} labels={labels} className="mr-7" />
+        <AxisRow key={`axe-${range.id}-${view}`} labels={labels} className="mr-7" />
 
-        <div data-late className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-[11px] text-muted">
-          <Legend className="bg-aurora" label="8 h et +" />
-          <Legend className="bg-primary" label="6 – 8 h" />
-          <Legend className="bg-[#FF5A5F]" label="moins de 6 h" />
-        </div>
+        {view === 'phases' ? (
+          phases ? (
+            <div className="grid grid-cols-2 gap-x-6 gap-y-3 mt-5">
+              {phaseShares(phases).map(p => (
+                <div key={p.key} className="flex items-center gap-2 text-[12px]">
+                  <span className="w-2.5 h-2.5 shrink-0 rounded-[3px]" style={{ background: p.color }} />
+                  <span className="flex-1 text-muted">{p.label}</span>
+                  <span className="font-semibold text-dark tabular-nums">{shortDuration(p.minutes)}</span>
+                </div>
+              ))}
+            </div>
+          ) : <p className="text-[12px] text-muted mt-4">Pas de phases sur cette période : elles viennent de la Fitbit.</p>
+        ) : (
+          <div data-late className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-[11px] text-muted">
+            <Legend className="bg-aurora" label="8 h et +" />
+            <Legend className="bg-primary" label="6 – 8 h" />
+            <Legend className="bg-[#FF5A5F]" label="moins de 6 h" />
+          </div>
+        )}
       </section>
 
       <div className="grid grid-cols-2 gap-3">
-        <Stat label="Coucher moyen" value={fmtClock(bedMean)} />
-        <Stat label="Réveil moyen" value={fmtClock(wakeMean)} />
+        <Stat label="Coucher moyen" value={fmtClock(avg(spans.map(s => s.bed)))} />
+        <Stat label="Réveil moyen" value={fmtClock(avg(spans.map(s => s.wake)))} />
         <Stat label="Nuit la plus courte" value={shortest ? durText(shortest.sleep_minutes) : '–'} sub={shortest && dayText(shortest.log_date)} />
         <Stat label="Nuit la plus longue" value={longest ? durText(longest.sleep_minutes) : '–'} sub={longest && dayText(longest.log_date)} />
         <Stat label="Nuits de 8 h et +" value={rows.length ? `${good}` : '–'} sub={rows.length ? `sur ${rows.length} renseignées` : null} />
@@ -295,6 +377,13 @@ function SleepRecap({ logs, buckets, range, today }) {
     </>
   )
 }
+
+// Minutes moyennes par phase, sur les nuits où la Fitbit les a mesurées
+function meanPhases(rows) {
+  const d = rows.map(l => l.sleep_detail).filter(hasPhases)
+  return d.length ? Object.fromEntries(PHASES.map(p => [p.key, avg(d.map(x => x[p.key] ?? 0))])) : null
+}
+const sumPhases = (d) => PHASES.reduce((a, p) => a + d[p.key], 0)
 
 // Détail d'un point : heures de coucher / réveil (moyennes si semaine)
 function sleepTimes(rows, weekly) {

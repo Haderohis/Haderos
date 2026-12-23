@@ -98,6 +98,7 @@ export default function Goal() {
 // ── Challenge TFT (inspiré de dpm.lol/rush-master) ─────────────────────────────
 
 function TftMaster({ goal, user, onGoalChange, onDeleted }) {
+  const navigate = useNavigate()
   const { dark } = useTheme()
   const [games, setGames] = useState(null)
   const [sheet, setSheet] = useState(null) // { kind: 'game', game } | { kind: 'settings' } | { kind: 'stats' }
@@ -279,10 +280,13 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
       {/* Historique + reviews */}
       <div className="flex items-center justify-between px-1 -mb-2">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">Parties et reviews</p>
-        {url && <a href={url} target="_blank" rel="noreferrer" className="text-[12px] text-accent underline underline-offset-2 flex items-center">Voir sur tactics.tools</a>}
+        <div className="flex items-center gap-3">
+          <button onClick={() => setSheet({ kind: 'game', game: null })} className="text-[12px] text-accent underline underline-offset-2" style={NOMIN}>Ajouter à la main</button>
+          {url && <a href={url} target="_blank" rel="noreferrer" className="text-[12px] text-accent underline underline-offset-2 flex items-center">Voir sur tactics.tools</a>}
+        </div>
       </div>
       {n === 0 ? (
-        <EmptyState kicker="Challenge TFT" title="Aucune partie" subtitle="Ajoute ta première partie avec sa review." />
+        <EmptyState kicker="Challenge TFT" title="Aucune partie" subtitle="Synchronise ton compte, ou ajoute ta partie à la main." />
       ) : (
         <div className="flex flex-col gap-2">
           {shown.map(g => (
@@ -313,8 +317,8 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
       )}
 
       <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
-        <button onClick={() => setSheet({ kind: 'game', game: null })} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold">
-          Ajouter une partie
+        <button onClick={() => navigate(`/goals/${goal.id}/guide`)} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold">
+          Lancer une game
         </button>
       </div>
 

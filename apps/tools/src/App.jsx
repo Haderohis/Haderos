@@ -48,6 +48,7 @@ const Games = lazy(() => import('./pages/Games'))
 const SurveyGame = lazy(() => import('./pages/SurveyGame'))
 const FlagGame = lazy(() => import('./pages/FlagGame'))
 const Goal = lazy(() => import('./pages/Goal'))
+const GameGuide = lazy(() => import('./pages/GameGuide'))
 const Goals = lazy(() => import('./pages/Goals'))
 const Health = lazy(() => import('./pages/Health'))
 const Withings = lazy(() => import('./pages/Withings'))
@@ -58,7 +59,7 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 // le premier passage sur un onglet n'attend plus le téléchargement de son code.
 const NEXT_PAGES = [
   () => import('./pages/Calendar'), () => import('./pages/Sport'), () => import('./pages/Health'),
-  () => import('./pages/Goals'), () => import('./pages/Goal'), () => import('./pages/Photos'),
+  () => import('./pages/Goals'), () => import('./pages/Goal'), () => import('./pages/GameGuide'), () => import('./pages/Photos'),
   () => import('./pages/Collection'), () => import('./pages/Kitchen'), () => import('./pages/Timeline'),
   () => import('./pages/Travel'), () => import('./pages/Games'), () => import('./pages/Settings'), () => import('./pages/Home'),
 ]
@@ -120,6 +121,7 @@ export default function App() {
           <Route path="/games/flags" element={<ProtectedRoute><FlagGame /></ProtectedRoute>} />
           <Route path="/goals" element={<ProtectedRoute><Goals /></ProtectedRoute>} />
           <Route path="/goals/:id" element={<ProtectedRoute><Goal /></ProtectedRoute>} />
+          <Route path="/goals/:id/guide" element={<ProtectedRoute><GameGuide /></ProtectedRoute>} />
           <Route
             path="/dashboard"
             element={

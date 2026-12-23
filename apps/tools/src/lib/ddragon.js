@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 // Noms français et images de Riot (Data Dragon : données statiques officielles, sans clé) pour l'écran
 // « Plus de stats ». Chaque fichier est réduit à { clé: { name, url, … } } et gardé 1 jour dans localStorage.
+// `en: true` : garde aussi le nom anglais (recherche dans les deux langues, guide « Lancer une game »).
 // Hors ligne ou fichier absent → {} : l'écran affiche alors les identifiants lisibles, sans image.
 const BASE = 'https://ddragon.leagueoflegends.com'
 const DAY = 86400000
@@ -19,6 +20,8 @@ const image = (ver, img, file = img?.full) => (file ? `${BASE}/cdn/${ver}/img/${
 const FILES = {
   'tft-item': { key: c => c.id.toLowerCase(), value: (c, ver) => ({ name: c.name, url: image(ver, c.image) }) },
   'tft-trait': { key: c => shortId(c.id), value: (c, ver) => ({ name: c.name, url: image(ver, c.image) }) },
+  'tft-champion': { en: true, key: c => c.id.toLowerCase(), value: (c, ver) => ({ name: c.name, cost: c.cost, url: image(ver, c.image, c.image?.icon) }) },
+  'tft-augments': { key: c => c.id.toLowerCase(), value: (c, ver) => ({ name: c.name, url: image(ver, c.image) }) },
   champion: { key: c => c.id.toLowerCase(), value: (c, ver) => ({ name: c.name, url: image(ver, c.image) }) },
   // final = objet terminé (ni composant, ni consommable, ni objet de départ)
   item: {
@@ -37,7 +40,7 @@ let version = null
 
 async function load(file) {
   if (memo[file]) return memo[file]
-  const store = `ddragon_${file}_v1`
+  const store = `ddragon_${file}_v${FILES[file].en ? 2 : 1}`
   try {
     const cached = JSON.parse(localStorage.getItem(store) ?? 'null')
     if (cached && Date.now() - cached.at < DAY) return (memo[file] = cached.map)
@@ -45,10 +48,11 @@ async function load(file) {
   pending[file] ??= (async () => {
     version ??= fetch(`${BASE}/api/versions.json`).then(r => r.json()).then(v => v[0])
     const ver = await version
-    const data = (await fetch(`${BASE}/cdn/${ver}/data/fr_FR/${file}.json`).then(r => r.json())).data ?? {}
-    const { key, value } = FILES[file]
+    const { key, value, en } = FILES[file]
+    const read = async (lang) => (await fetch(`${BASE}/cdn/${ver}/data/${lang}/${file}.json`).then(r => r.json())).data ?? {}
+    const [data, english] = await Promise.all([read('fr_FR'), en ? read('en_US') : null])
     const map = {}
-    for (const [id, c] of Object.entries(data)) map[key(c, id)] = value(c, ver)
+    for (const [id, c] of Object.entries(data)) map[key(c, id)] = { ...value(c, ver), ...(en ? { en: english[id]?.name } : null) }
     try { localStorage.setItem(store, JSON.stringify({ at: Date.now(), map })) } catch { /* quota */ }
     return (memo[file] = map)
   })().catch(() => { version = null; delete pending[file]; return {} }) // réessayé à la prochaine ouverture

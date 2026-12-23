@@ -35,6 +35,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 | `/travel/:id` | Détail d'un voyage (jour par jour) | Oui |
 | `/goals` | Liste des objectifs (entrée « Objectifs » du menu) | Oui |
 | `/goals/:id` | Objectif (écran selon le type, ex. Challenge TFT) | Oui |
+| `/goals/:id/guide` | Guide TFT « Lancer une game » | Oui |
 
 ## Structure des fichiers
 
@@ -713,6 +714,15 @@ Demande utilisateur (2026-12-19) : « même principe que Challenge TFT ». Saisi
 - **Pas d'augments** : Riot les a retirés de l'historique TFT en novembre 2024 (set 13). Ne pas afficher de stat vide ; l'utilisateur a renoncé à cette stat (pas de saisie à la main).
 - Noms français et images : `lib/ddragon.js` (Data Dragon, `useDdragon([...fichiers])`, cache 1 jour). Depuis le set 19 les identifiants commencent par `DA_` (`DA_Arcanist19`) et non plus `TFT19_` : passer par `shortId`. `compLabel` affiche une compo importée en français.
 - `ranked_games.details` (jsonb, `supabase/ranked_games_details.sql`) : `{ items: [ids] }` (LoL) ou `{ weapons: [{ name, kills }] }` (Valorant), rempli par `lol-sync` / `valorant-sync`, qui complètent aussi les anciennes parties (20 / 10 par synchro). Sans la colonne, l'import marche comme avant. TFT n'a besoin d'aucun SQL (`units[].items` existait déjà).
+
+## Guide TFT « Lancer une game » (`pages/GameGuide.jsx`, demande utilisateur 2026-12-23)
+
+Bouton du bas de Challenge TFT (remplace « Ajouter une partie », devenu le lien « Ajouter à la main » au-dessus de la liste). **TFT seulement** : LoL et Valorant gardent « Ajouter une partie » (demande utilisateur, « on verra plus tard »).
+- On note ses composants (un toucher = un de plus), objets terminés et augments ; la page donne les objets faisables et trie les compos du moment (`lib/guideTft.js` : objets prêts, puis champions / traits / objets **cités par le texte** de l'augment, puis place moyenne). Partie gardée 2 h dans `localStorage` (`guide_tft_<goal>`).
+- **Recherche en français et en anglais**, sans accents, les deux noms affichés (demande utilisateur) : `matches()` dans `lib/guide.js`.
+- **Données** : `server/api/guide.php` lit le serveur MCP public d'OP.GG (`mcp-api.op.gg`, fait pour les outils) et garde la réponse 3 h dans `~/haderos-photos/guide/` ; si OP.GG ne répond pas, dernière version connue + avertissement. Toujours les compos du patch en cours, donc rien à changer au nouveau set. Patch et date affichés en bas. **Ne pas lire tftable.cc par script** : ses conditions l'interdisent (simple lien).
+- **Règles de Riot** (développeurs, TFT) : pas de suivi des adversaires, pas de consigne unique dictée en direct. Garder une saisie à la main et plusieurs choix ; ne pas brancher sur la partie en cours. Pas de taux de victoire par augment (OP.GG n'en donne pas).
+- En dev : `VITE_GUIDE_API` vers un serveur PHP (`php -S`).
 
 ## Objectif Master Set Pokémon (`kind = 'pokemon_master_set'`)
 

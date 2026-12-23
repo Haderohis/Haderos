@@ -94,6 +94,10 @@ Onglet à part du menu (`/tools/photos`, pas dans l'Agenda : demande utilisateur
 - PROPFIND WebDAV pour lister, `index.php/core/preview` pour les miniatures (256) et l'affichage (2048, gère le HEIC), GET WebDAV pour l'original, PUT pour l'ajout (jamais d'écrasement : « nom (2).jpg »). Images servies par liens signés HMAC (~1 h).
 - `_nextcloud.php` : accès WebDAV partagé avec `photos.php`. `_common.php` : fonctions partagées (auth Supabase, réponse JSON, clé de signature) ; les `_*.php` et `config.php` sont interdits en accès direct (`.htaccess`).
 
+## Guide TFT (`server/api/guide.php`)
+
+Compos, objets et augments TFT lus chez OP.GG (MCP public), gardés 3 h dans `~/haderos-photos/guide/`, réservés aux comptes connectés. Détails : `apps/tools/CLAUDE.md` « Guide TFT ».
+
 ## Base Vite (conditionnel dev/prod)
 
 Chaque app utilise `base: command === 'build' ? '/xxx/' : '/'` dans son `vite.config.js` pour que les assets soient préfixés correctement en prod sans casser le dev local.

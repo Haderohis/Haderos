@@ -5,6 +5,7 @@
 // et la dernière version connue est servie (stale = true) si OP.GG ne répond pas.
 //   ?action=tft                              compos du moment, optimisations, recettes d'objets
 //   ?action=tft-item&id=DA_InfinityEdge      champions qui portent le mieux un objet
+//   ?action=tft-champ&id=DA_Jhin19           résultats d'un champion, objet par objet
 declare(strict_types=1);
 
 require_once __DIR__ . '/_common.php';
@@ -103,21 +104,67 @@ function load_tft_item(string $id): ?array {
   return array_map(fn($c) => pick($c, ['characterId', 'totalCount', 'top4Rate', 'avgPlacement']), $list['data'] ?? $list);
 }
 
-function cached(string $key, int $ttl, callable $load): void {
+// OP.GG donne les trios d'objets d'un champion (≥ 10 parties chacun) : on les additionne objet par objet.
+function load_tft_champ(string $id): ?array {
+  $d = rows(mcp(['x' => ['tft_get_champion_item_build', ['champion_id' => $id]]])['x']);
+  $builds = $d['data'] ?? null;
+  if (!is_array($builds)) return null;
+  $games = 0;
+  $items = [];
+  foreach ($builds as $b) {
+    $n = (int) $b['itemCount'];
+    $games += $n;
+    foreach (array_unique($b['itemNames']) as $i) {
+      $items[$i] ??= ['id' => $i, 'count' => 0, 'places' => 0.0, 'top4' => 0];
+      $items[$i]['count'] += $n;
+      $items[$i]['places'] += $n * $b['avgPlacement'];
+      $items[$i]['top4'] += $b['top4Count'];
+    }
+  }
+  if (!$games) return ['total' => 0, 'items' => []];
+  return ['total' => (int) ($builds[0]['totalChampionCount'] ?? $games), 'items' => array_values(array_map(fn($i) => [
+    'id' => $i['id'], 'count' => $i['count'], 'share' => round($i['count'] / $games, 4), 'avg' => round($i['places'] / $i['count'], 3), 'top4' => round($i['top4'] / $i['count'], 4),
+  ], array_filter($items, fn($i) => $i['count'] > 0)))];
+}
+
+// Les trios ci-dessus ne contiennent jamais de radiant : OP.GG les donne à part, objet par objet.
+// → { id de champion: [{ id, count, avg, top4 }] }
+function load_tft_radiants(): ?array {
+  $tft = remember('tft-v2', 3 * HOUR, 'load_tft');
+  if (!$tft) return null;
+  $calls = [];
+  foreach ($tft['data']['items'] as $i) {
+    if ($i['category'] === 'radiant') $calls[$i['apiName']] = ['tft_list_champions_for_item', ['item_id' => $i['apiName']]];
+  }
+  $out = [];
+  foreach (mcp($calls) as $id => $text) {
+    $list = rows($text);
+    if ($list === null) return null; // tableau incomplet : on réessaiera
+    foreach ($list['data'] ?? $list as $c) {
+      $out[$c['characterId']][] = ['id' => $id, 'count' => $c['totalCount'], 'avg' => $c['avgPlacement'], 'top4' => $c['top4Rate']];
+    }
+  }
+  return $out;
+}
+
+// Donnée du cache, rechargée si elle a plus de $ttl secondes → { at, data, stale }, ou null si rien n'est disponible
+function remember(string $key, int $ttl, callable $load): ?array {
   $dir = photos_root() . '/guide';
   if (!is_dir($dir)) @mkdir($dir, 0700, true);
   $file = "$dir/$key.json";
   $old = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
-  if ($old && time() - $old['at'] < $ttl) out(200, $old + ['stale' => false]);
+  if ($old && time() - $old['at'] < $ttl) return $old + ['stale' => false];
   $data = $load();
-  if ($data === null) {
-    if ($old) out(200, $old + ['stale' => true]);
-    out(502, ['error' => 'source']);
-  }
+  if ($data === null) return $old ? $old + ['stale' => true] : null;
   $new = ['at' => time(), 'data' => $data];
   $tmp = "$file." . bin2hex(random_bytes(4));
   if (@file_put_contents($tmp, json_encode($new)) !== false) @rename($tmp, $file);
-  out(200, $new + ['stale' => false]);
+  return $new + ['stale' => false];
+}
+
+function cached(string $key, int $ttl, callable $load): void {
+  $res = remember($key, $ttl, $load);
+  $res ? out(200, $res) : out(502, ['error' => 'source']);
 }
 
 auth(); // réservé aux comptes Haderos
@@ -135,6 +182,17 @@ switch ($_GET['action'] ?? '') {
   case 'tft-item':
     $id = param('id', '/^\w{3,60}$/D');
     cached("tft-item-$id", 12 * HOUR, fn() => load_tft_item($id));
+    break;
+  case 'tft-champ':
+    $id = param('id', '/^\w{3,60}$/D');
+    $champ = remember("tft-champ-$id", 12 * HOUR, fn() => load_tft_champ($id));
+    if (!$champ) out(502, ['error' => 'source']);
+    $radiants = remember('tft-radiants', 12 * HOUR, 'load_tft_radiants');
+    $total = max(1, $champ['data']['total']);
+    // null = radiants indisponibles (à ne pas confondre avec « jamais porté »)
+    $champ['data']['radiants'] = $radiants === null ? null
+      : array_map(fn($r) => $r + ['share' => min(1, round($r['count'] / $total, 4))], $radiants['data'][$id] ?? []);
+    out(200, $champ);
     break;
   default: out(400, ['error' => 'action']);
 }

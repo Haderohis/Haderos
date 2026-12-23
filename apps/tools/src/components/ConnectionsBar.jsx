@@ -96,6 +96,10 @@ export default function ConnectionsBar({ onSynced }) {
           <h2 className="text-[20px] font-semibold tracking-tight text-dark">Connexions</h2>
           <ServiceList title="Actuelles" empty="Aucune connexion pour le moment" services={current} />
           <ServiceList title="Possibles" empty="Tout est déjà connecté" services={available} />
+          <p className="text-[12px] text-muted">
+            Tes données servent seulement à remplir tes encarts Santé. Elles ne sont ni vendues, ni visibles par les autres.{' '}
+            <a href="/confidentialite/" target="_blank" rel="noopener" className="text-dark underline">Confidentialité</a>
+          </p>
         </BottomSheet>
       )}
     </>

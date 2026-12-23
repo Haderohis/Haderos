@@ -111,6 +111,12 @@ export default function Settings() {
 
         {/* Partage global : agenda + collection + mot du jour */}
         <GlobalShareSection user={user} />
+
+        <p className="text-[12px] text-muted text-center">
+          <a href="/confidentialite/" target="_blank" rel="noopener" className="underline">Confidentialité</a>
+          {' · '}
+          <a href="/conditions/" target="_blank" rel="noopener" className="underline">Conditions d’utilisation</a>
+        </p>
       </main>
     </div>
   )

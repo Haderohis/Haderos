@@ -39,6 +39,19 @@ export const fmtDateYear = (d) => (new Date(d).getFullYear() === new Date().getF
 export const jobGrams = (job) => (job.filaments ?? []).reduce((a, f) => a + (Number(f.grams) || 0), 0)
 export const spoolLabel = (s) => [s.material, s.finish].filter(Boolean).join(' ')
 
+/**
+ * Bobines identiques (même type, finition et couleur) ensemble, pour l'affichage seulement : [[bobine, …], …].
+ * Dans un groupe : celles de l'AMS d'abord, puis la plus entamée.
+ */
+export function groupSpools(spools) {
+  const groups = new Map()
+  for (const s of spools) {
+    const key = [s.material, s.finish ?? '', s.color].join('|').toLowerCase()
+    groups.set(key, [...(groups.get(key) ?? []), s])
+  }
+  return [...groups.values()].map(g => g.sort((a, b) => (a.ams_slot ?? 9) - (b.ams_slot ?? 9) || a.left - b.left))
+}
+
 /** Grammes utilisés par bobine : Map(spool_id → g) */
 export function usedBySpool(jobs) {
   const used = new Map()

@@ -6,7 +6,7 @@ import Pill from '../Pill'
 import { AxisRow, TipRow } from '../ChartKit'
 import { TextField, SegmentedControl, SubmitButton, FieldLabel } from '../FormFields'
 import { DeleteButton, Dot, FormError, SectionTitle, SheetHeader, Spool } from './Parts'
-import { COLORS, MATERIALS, consumption, fmtGrams, isLow, parseNum, spoolLabel } from '../../lib/print3d'
+import { COLORS, MATERIALS, consumption, groupSpools, fmtGrams, isLow, parseNum, spoolLabel } from '../../lib/print3d'
 
 const RANGES = [['1m', '30 j'], ['6m', '6 mois'], ['1y', '1 an']]
 
@@ -97,7 +97,8 @@ function Ams({ spools, onOpen, onEmpty }) {
 export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
   const stock = spools.filter(s => s.left > 0)
   const done = spools.filter(s => s.left <= 0)
-  const low = stock.filter(isLow).length
+  const low = groupSpools(stock).filter(list => list.every(isLow)).length // une bobine d'avance = rien à racheter
+  const [open, setOpen] = useState(null) // groupe de bobines identiques déplié
   const groups = new Map()
   for (const s of stock) groups.set(s.material, [...(groups.get(s.material) ?? []), s])
   const row = (s) => (
@@ -113,6 +114,44 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
       </span>
     </button>
   )
+  // Bobines identiques : une seule ligne « ×2 », à déplier pour retrouver chacune (demande utilisateur)
+  const line = (list) => {
+    if (list.length === 1) return row(list[0])
+    const [s] = list
+    const id = list.map(x => x.id).sort()[0]
+    const left = list.reduce((a, x) => a + x.left, 0)
+    const slots = list.map(x => x.ams_slot).filter(Boolean).sort()
+    const brand = list.every(x => x.brand === s.brand) && s.brand
+    return (
+      <div key={id} className="border-b border-line last:border-0">
+        <button onClick={() => setOpen(open === id ? null : id)} aria-expanded={open === id} className="w-full flex items-center gap-3 px-4 py-3 text-left">
+          <Spool color={s.color} ratio={left / list.reduce((a, x) => a + Number(x.spool_grams), 0)} size={44} />
+          <span className="flex-1 min-w-0">
+            <span className="flex items-center gap-2 min-w-0">
+              <span className="text-[15px] font-semibold text-dark truncate">{s.color_name}</span>
+              <span aria-label={`${list.length} bobines`} className="shrink-0 px-2 py-0.5 rounded-full bg-soft border border-line-strong text-[12px] font-semibold text-dark leading-none">×{list.length}</span>
+            </span>
+            <span className="block text-[12px] text-muted truncate">{[spoolLabel(s), slots.length > 0 && `AMS ${slots.join(', ')}`, brand].filter(Boolean).join(' · ')}</span>
+          </span>
+          <span className="text-right shrink-0">
+            <span className="block text-[15px] font-semibold text-dark">{left > 0 ? fmtGrams(left) : 'Terminées'}</span>
+            {left > 0 && list.every(isLow) && <span className="block text-[12px] text-warn font-medium">Bientôt vides</span>}
+          </span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 -ml-1 text-muted transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
+        </button>
+        {open === id && (
+          <div className="mx-4 mb-3 rounded-[16px] bg-soft overflow-hidden">
+            {list.map((x, i) => (
+              <button key={x.id} onClick={() => onOpen(x)} className="w-full flex items-center justify-between gap-3 px-4 py-2.5 border-b border-line last:border-0 text-left text-[13px]">
+                <span className="text-dark font-medium">Bobine {i + 1}{x.ams_slot && <span className="text-muted font-normal"> · AMS {x.ams_slot}</span>}</span>
+                <span className={`font-semibold ${isLow(x) ? 'text-warn' : 'text-dark'}`}>{x.left > 0 ? fmtGrams(x.left) : 'Terminée'}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    )
+  }
   return (
     <>
       {spools.length === 0 ? <EmptyState kicker="Filament" title="Aucune bobine" subtitle="Ajoute tes bobines : chaque impression retire ensuite ses grammes." /> : (
@@ -124,13 +163,13 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
           {[...groups].sort((a, b) => b[1].length - a[1].length).map(([material, list]) => (
             <div key={material} className="rounded-[24px] bg-surface border border-line overflow-hidden">
               <div className="flex justify-between px-4 pt-3 text-[12px] text-muted"><span className="font-semibold text-dark">{material}</span><span>{list.length} bobine{list.length > 1 ? 's' : ''} · {fmtGrams(list.reduce((a, s) => a + s.left, 0))}</span></div>
-              {list.sort((a, b) => a.color_name.localeCompare(b.color_name, 'fr') || a.left - b.left).map(row)}
+              {groupSpools(list).sort(([a], [b]) => a.color_name.localeCompare(b.color_name, 'fr')).map(line)}
             </div>
           ))}
         </>
       )}
       {jobs.length > 0 && <Consumption jobs={jobs} />}
-      {done.length > 0 && <><SectionTitle>Terminées</SectionTitle><div className="rounded-[24px] bg-surface border border-line overflow-hidden">{done.map(row)}</div></>}
+      {done.length > 0 && <><SectionTitle>Terminées</SectionTitle><div className="rounded-[24px] bg-surface border border-line overflow-hidden">{groupSpools(done).map(line)}</div></>}
     </>
   )
 }

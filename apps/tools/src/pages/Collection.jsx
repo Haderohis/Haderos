@@ -454,7 +454,6 @@ function AddMangaSheet({ onClose, onSaved, category }) {
   const { user } = useAuth()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(null)
-  const [loadingDetail, setLoadingDetail] = useState(false)
   const [owned, setOwned] = useState([])
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
@@ -463,22 +462,10 @@ function AddMangaSheet({ onClose, onSaved, category }) {
   const comicsSearch = useComicsSearch(category === 'Comics' ? query : '')
   const { results, loading: searching, error: searchError } = category === 'Comics' ? comicsSearch : mangaSearch
 
-  const handleSelect = async (manga) => {
+  const handleSelect = (manga) => {
     setSelected(manga)
     setOwned([])
     setQuery('')
-    if (manga.volumes == null && category !== 'Comics') {
-      setLoadingDetail(true)
-      try {
-        const res = await fetch(`https://api.jikan.moe/v4/manga/${manga.mal_id}`)
-        if (res.ok) {
-          const json = await res.json()
-          const detail = json.data
-          setSelected({ ...manga, volumes: detail.volumes ?? null, ongoing: detail.publishing ?? manga.ongoing })
-        }
-      } catch {}
-      setLoadingDetail(false)
-    }
   }
 
   const handleCreateManual = () => {
@@ -556,7 +543,7 @@ function AddMangaSheet({ onClose, onSaved, category }) {
               ))}
             </ul>
           )}
-          {!searching && query.trim() && (
+          {query.trim() && (
             <button
               onClick={handleCreateManual}
               className="w-full h-11 border border-dashed border-accent rounded-[12px] text-[13px] font-medium text-primary"
@@ -588,8 +575,7 @@ function AddMangaSheet({ onClose, onSaved, category }) {
                 className="w-full text-[15px] font-semibold text-dark bg-transparent outline-none border-b border-accent pb-0.5 truncate"
               />
               <p className="text-[12px] text-primary mt-1">
-                {loadingDetail ? 'Récupération...'
-                  : selected.volumes
+                {selected.volumes
                     ? `${selected.volumes} tome${selected.volumes > 1 ? 's' : ''} ${selected.ongoing ? 'parus' : 'au total'}`
                     : selected.ongoing ? 'Nombre de tomes inconnu' : 'Terminé'
                 }
@@ -598,9 +584,7 @@ function AddMangaSheet({ onClose, onSaved, category }) {
             </div>
             <button onClick={() => setSelected(null)} className="text-muted text-[12px] underline shrink-0">Changer</button>
           </div>
-          {!loadingDetail && (
-            <VolumeGrid owned={owned} total={selected.volumes} ongoing={selected.ongoing} onChange={setOwned} />
-          )}
+          <VolumeGrid owned={owned} total={selected.volumes} ongoing={selected.ongoing} onChange={setOwned} />
           {saveError && <p className="text-[12px] text-red-500">{saveError}</p>}
           <button
             onClick={handleSave}

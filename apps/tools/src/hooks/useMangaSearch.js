@@ -1,55 +1,73 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 
-const JIKAN_BASE = 'https://api.jikan.moe/v4'
+const ANILIST = 'https://graphql.anilist.co'
 const DEBOUNCE_MS = 500
+const TIMEOUT_MS = 10000
+// Série absente de MyAnimeList : identifiant à part, hors de la plage des vrais mal_id
+const NO_MAL_OFFSET = 1_000_000_000
+
+const SEARCH = `query ($q: String) {
+  Page(perPage: 8) {
+    media(search: $q, type: MANGA, sort: SEARCH_MATCH) {
+      id idMal volumes status title { romaji english } coverImage { large }
+    }
+  }
+}`
 
 export function useMangaSearch(query) {
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
-  const timerRef = useRef(null)
-  const abortRef = useRef(null)
 
   useEffect(() => {
-    clearTimeout(timerRef.current)
-    abortRef.current?.abort()
-
-    if (!query.trim()) {
+    const q = query.trim()
+    setError(null)
+    if (!q) {
       setResults([])
       setLoading(false)
       return
     }
 
+    // Une recherche remplacée par une autre ne touche plus à l'affichage
+    let stale = false
+    let timeout
+    const controller = new AbortController()
     setLoading(true)
-    timerRef.current = setTimeout(async () => {
-      const controller = new AbortController()
-      abortRef.current = controller
 
+    const timer = setTimeout(async () => {
+      timeout = setTimeout(() => controller.abort(), TIMEOUT_MS)
       try {
-        const url = `${JIKAN_BASE}/manga?q=${encodeURIComponent(query.trim())}&limit=5`
-        const res = await fetch(url, { signal: controller.signal })
-        if (!res.ok) throw new Error(`Jikan ${res.status}`)
+        const res = await fetch(ANILIST, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ query: SEARCH, variables: { q } }),
+          signal: controller.signal,
+        })
+        if (!res.ok) throw new Error(`AniList ${res.status}`)
         const json = await res.json()
-        setResults(
-          (json.data ?? []).map(m => ({
-            mal_id: m.mal_id,
-            title: m.title,
-            volumes: m.volumes ?? null,
-            ongoing: m.publishing ?? false,
-            cover_url: m.images?.jpg?.image_url ?? null,
-          }))
-        )
-        setError(null)
-      } catch (e) {
-        if (e.name !== 'AbortError') setError('Erreur de recherche')
+        if (stale) return
+        setResults((json.data?.Page?.media ?? []).map(m => ({
+          mal_id: m.idMal ?? NO_MAL_OFFSET + m.id,
+          title: m.title?.romaji ?? m.title?.english ?? 'Sans titre',
+          volumes: m.volumes ?? null,
+          ongoing: m.status === 'RELEASING' || m.status === 'HIATUS',
+          cover_url: m.coverImage?.large ?? null,
+        })))
+      } catch {
+        if (stale) return
+        setResults([])
+        setError('La recherche ne répond pas. Réessaie dans un instant, ou crée la série à la main.')
       } finally {
-        setLoading(false)
+        clearTimeout(timeout)
+        if (!stale) setLoading(false)
       }
     }, DEBOUNCE_MS)
 
     return () => {
-      clearTimeout(timerRef.current)
-      abortRef.current?.abort()
+      stale = true
+      clearTimeout(timer)
+      clearTimeout(timeout)
+      controller.abort()
     }
   }, [query])
 

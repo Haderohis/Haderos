@@ -71,12 +71,13 @@ export function RankPicker({ value, onChange }) {
 }
 
 // Ajout / modification d'une partie. La review est obligatoire.
-export function GameSheet({ game, lastRank, synced = false, pastComps = [], onClose, onSave, onDelete }) {
+export function GameSheet({ game, lastRank, synced = false, pastComps = [], champions, compName = '', onClose, onSave, onDelete }) {
   const isNew = !game?.id
   const imported = !!game?.match_id
   const [placement, setPlacement] = useState(game?.placement ?? null)
   const [rank, setRank] = useState(game ? { tier: game.tier, division: game.division, lp: game.lp } : (lastRank ?? { tier: 'GOLD', division: 'IV', lp: 0 }))
-  const [comp, setComp] = useState(game?.comp ?? '')
+  const [comp, setComp] = useState(compName) // nom lisible ; « 6 DA_Arcanist19 » reste tel quel en base tant qu'on ne le change pas
+  const compValue = comp === compName ? game?.comp ?? null : comp.trim() || null
   const [comment, setComment] = useState(game?.comment ?? '')
   const [incident, setIncident] = useState(game?.incident ?? null)
   const [saveError, setSaveError] = useState('')
@@ -90,7 +91,7 @@ export function GameSheet({ game, lastRank, synced = false, pastComps = [], onCl
     setSaveError('')
     // La colonne incident n'est envoyée que si besoin : sans la migration, les parties normales s'enregistrent quand même
     const extra = incident || game?.incident ? { incident } : {}
-    const err = await onSave(imported ? { comp: comp.trim() || null, comment: comment.trim(), ...extra } : {
+    const err = await onSave(imported ? { comp: compValue, comment: comment.trim(), ...extra } : {
       ...extra,
       placement,
       // Compte synchronisé : le rang n'est pas modifiable ici (la synchro le met à jour)
@@ -99,7 +100,7 @@ export function GameSheet({ game, lastRank, synced = false, pastComps = [], onCl
         division: isApex(rank.tier) ? null : (rank.division ?? 'IV'),
         lp: Number(rank.lp) || 0,
       }),
-      comp: comp.trim() || null,
+      comp: compValue,
       comment: comment.trim(),
     })
     setSaving(false)
@@ -139,6 +140,21 @@ export function GameSheet({ game, lastRank, synced = false, pastComps = [], onCl
         <span className="text-[12px] font-medium text-muted">Rang après la partie</span>
         <RankPicker value={rank} onChange={setRank} />
       </div>}
+
+      {/* Champions de la partie, sous les yeux pour donner un titre à la compo (demande utilisateur) */}
+      {game?.units?.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <span className="text-[12px] font-medium text-muted">Champions joués</span>
+          <ul className="grid grid-cols-6 gap-x-1.5 gap-y-3">
+            {sortUnits(game.units).map((u, i) => (
+              <li key={i} className="min-w-0 flex flex-col items-center gap-2">
+                <ChampionIcon unit={u} champions={champions} size={42} />
+                <span className="w-full text-center text-[10px] leading-tight text-muted truncate">{champName(u.id, champions)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <label className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Compo jouée (facultatif)</span>
@@ -262,6 +278,9 @@ export function TierEmblem({ tier, division, size = 64 }) {
     </svg>
   )
 }
+
+// Champions d'une partie : les plus chers d'abord, puis les plus étoilés
+export const sortUnits = (units) => [...(units ?? [])].sort((a, b) => (b.rarity ?? 0) - (a.rarity ?? 0) || (b.tier ?? 0) - (a.tier ?? 0))
 
 // Icône de champion (Data Dragon) avec étoiles ; initiales si l'image manque
 export function ChampionIcon({ unit, champions, size = 34 }) {

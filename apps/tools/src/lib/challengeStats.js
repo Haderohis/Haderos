@@ -53,8 +53,11 @@ export function tftDetails(list, { items = {}, traits = {}, champions = {} }) {
     if (!comp) return []
     const trait = traitOf(comp)
     if (trait && isUnique(trait)) return []
-    const key = trait ? `t:${shortId(trait)}` : comp.toLowerCase()
-    if (!names.has(key)) names.set(key, trait ? { name: traits[shortId(trait)]?.name ?? words(trait), url: traits[shortId(trait)]?.url } : { name: comp })
+    // Regroupées par nom affiché : « 6 DA_Arcanist19 » (import) et « 6 Arcaniste » (repris à la main) = la même
+    const hit = trait ? traits[shortId(trait)] : null
+    const name = trait ? hit?.name ?? words(trait) : comp
+    const key = `${trait ? 't:' : ''}${name.toLowerCase()}`
+    if (!names.get(key)?.url) names.set(key, { name, url: hit?.url })
     return [key]
   }).map(r => ({ ...r, ...names.get(r.key) }))
   // Un champion posé deux fois dans la même partie compte une seule fois

@@ -81,10 +81,11 @@ function Ams({ spools, onOpen, onEmpty }) {
         {[1, 2, 3, 4].map(slot => {
           const s = spools.find(x => x.ams_slot === slot && !x.finished)
           return (
-            <button key={slot} onClick={() => (s ? onOpen(s) : onEmpty(slot))} aria-label={s ? `Emplacement ${slot} : ${s.color_name}, ${fmtGrams(s.left)}` : `Emplacement ${slot} vide`}
+            <button key={slot} onClick={() => (s ? onOpen(s) : onEmpty(slot))} aria-label={s ? `Emplacement ${slot} : ${s.color_name}, ${spoolLabel(s)}, ${fmtGrams(s.left)}` : `Emplacement ${slot} vide`}
               className={`flex flex-col items-center gap-1.5 min-w-0 ${s ? '' : 'opacity-45'}`}>
               <Spool size={56} color={s?.color} ratio={s ? s.left / s.spool_grams : 0} />
               <span className="text-[12px] font-medium text-dark truncate max-w-full">{s ? s.color_name : 'Vide'}</span>
+              {s && <span className="-mt-1 text-[11px] text-muted truncate max-w-full">{spoolLabel(s)}</span>}
               <span className={`text-[11px] ${s && isLow(s) ? 'text-warn font-medium' : 'text-muted'}`}>{s ? fmtGrams(s.left) : `N° ${slot}`}</span>
             </button>
           )

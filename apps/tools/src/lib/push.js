@@ -34,7 +34,9 @@ export function ensurePushSubscription() {
   if (ensured) return ensured
   ensured = (async () => {
     try {
-      const reg = await navigator.serviceWorker.ready
+      // `ready` n'aboutit jamais si le service worker n'a pas pu s'enregistrer : ne pas rester bloqué sur « Un instant… »
+      const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 10000))])
+      if (!reg) return false
       let sub = await reg.pushManager.getSubscription()
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(VAPID_PUBLIC_KEY) })
       const { data: { user } } = await supabase.auth.getUser()

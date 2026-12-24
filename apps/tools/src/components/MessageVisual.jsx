@@ -17,18 +17,33 @@ const STARS = spread(34, 37, 11, 100).map((x, i) => ({ x, y: (i * 23 + 7) % 78, 
 const PETALS = spread(12, 29, 6, 100).map((x, i) => ({ x, s: 12 + (i % 4) * 5, d: -i * 1.3, t: 11 + (i % 5) * 1.6, o: 0.55 + (i % 3) * 0.2 }))
 const HEARTS = spread(11, 31, 9, 100).map((x, i) => ({ x, s: 12 + (i % 4) * 8, d: -i * 1.1, t: 10 + (i % 4) * 2, o: 0.2 + (i % 3) * 0.18 }))
 
-// « Nuit » dans le thème Bassin de koï : volontairement abstrait (demande utilisateur 2026-12-24), quelques
-// grands aplats qui évoquent des feuilles de nénuphar et une tache de carpe. Ni détail, ni contour.
+// « Nuit » dans le thème Bassin de koï : minimaliste mais reconnaissable (demande utilisateur 2026-12-24), comme
+// la lune et les montagnes des autres thèmes. Une carpe et des feuilles de nénuphar en aplats, sans texture ni ombre.
+const Feuille = ({ x, y, r, tour, fond, nervure }) => (
+  <g transform={`translate(${x} ${y}) rotate(${tour}) scale(${r / 50})`}>
+    <path d="M0 0 L47 -17 A50 50 0 1 0 47 17 Z" fill={fond} />
+    <path d="M-38 0 H0 M-25 -28 L0 0 L-25 28 M9 -37 L0 0 L9 37" stroke={nervure} strokeWidth="2.4" strokeLinecap="round" />
+  </g>
+)
+
 function NuitBassin() {
   return (
     <div className="absolute inset-0" style={{ background: '#12342D' }}>
-      <svg className="absolute left-0 bottom-0" width="300" height="120" viewBox="0 0 300 120">
-        <circle cx="42" cy="112" r="86" fill="#164036" />
+      <svg className="absolute left-0 bottom-0" width="300" height="60" viewBox="0 0 300 60" fill="none">
+        <Feuille x={197} y={44} r={33} tour={-58} fond="#2C6B4A" nervure="#4C8E62" />
       </svg>
-      <svg className="absolute right-0 top-0" width="220" height="200" viewBox="0 0 220 200">
-        <path d="M150 34 L52 62 A102 102 0 1 0 92 -50 Z" fill="#1F5A4B" />
-        <circle cx="206" cy="150" r="46" fill="#2A6F5C" />
-        <circle cx="172" cy="42" r="23" fill="#FF7A4A" />
+      <svg className="absolute right-0 top-0" width="230" height="150" viewBox="0 0 230 150" fill="none">
+        <Feuille x={198} y={36} r={40} tour={128} fond="#357A50" nervure="#5BA06C" />
+        <g transform="translate(46 30) rotate(9)">
+          <path d="M27 -10 C29 -21 37 -27 47 -27 C47 -19 42 -12 36 -9 Z M27 10 C29 21 37 27 47 27 C47 19 42 12 36 9 Z" fill="#D9CDB6" />
+          <path d="M84 -2 C93 -4 101 -11 109 -15 C105 -5 105 5 110 14 C101 11 93 5 84 3 Z" fill="#FF7A4A" />
+          <clipPath id="koi-mot"><path d="M0 0 C7 -12 27 -15 46 -11 C62 -8 76 -4 89 -2.5 V3 C76 5 62 9 46 11.5 C27 14 7 12 0 0 Z" /></clipPath>
+          <g clipPath="url(#koi-mot)">
+            <path d="M-2 -20 H92 V20 H-2 Z" fill="#F8F0E2" />
+            <path d="M14 -2 C15 -9 25 -9 26 -2 C27 6 16 7 14 -2 Z M32 -16 C44 -20 58 -14 55 -3 C52 6 42 8 35 1 C31 -4 29 -11 32 -16 Z M62 14 C58 6 64 -1 72 0 C79 1 80 9 74 14 Z" fill="#FF7A4A" />
+          </g>
+          <circle cx="10" cy="-5.8" r="1.6" fill="#12342D" /><circle cx="10" cy="5.8" r="1.6" fill="#12342D" />
+        </g>
       </svg>
     </div>
   )

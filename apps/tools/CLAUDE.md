@@ -871,7 +871,7 @@ Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniqu
 - Vert d'eau profond, crème, vermillon. Mêmes règles que Ciel doré : aplats, mêmes emplacements, seules les couleurs et les visuels changent.
 - `selon(kaizen, ciel)` et `teinte()` transposent tout seuls les couleurs de Ciel doré (`KOI_HEX`, `KOI_RGB` dans `palette.js`). 3e valeur facultative : `selon(kaizen, ciel, koi)`. Une nouvelle couleur de Ciel doré doit avoir son équivalence dans ces tables.
 - Accueil : `KoiPond.jsx` (WebGL : reflets, réfraction, ombres au fond, 5 carpes qui suivent un ovale, ronds au toucher ; 30 images/s, pause hors écran, image fixe si animations réduites). Nénuphars = `<img>` posés dessus.
-- **Mot du jour** (`MessageVisual.jsx`) : fond abstrait, grands aplats seulement, dans tous les thèmes (demande utilisateur 2026-12-24 : « c'est le but d'être un peu abstrait »).
+- **Mot du jour** (`MessageVisual.jsx`) : **minimaliste mais reconnaissable** dans tous les thèmes (demande utilisateur 2026-12-24 : « il faut comprendre quand même ce que l'on voit ») : peu d'éléments, en aplats. Ni dessin détaillé, ni formes abstraites.
 - Visuels `assets/koi/*.webp` : dessins originaux à 3 px par point, jamais agrandis. `carpes.webp` = 2 × 2 carpes, tête à gauche, réduites à la taille d'affichage au chargement. **Pas de mipmaps** dans `KoiPond` : lues dans un `if`, elles dessinaient un cadre blanc autour des carpes sur téléphone (retour utilisateur 2026-12-24).
 
 ### CSS variables (`src/styles/index.css`)

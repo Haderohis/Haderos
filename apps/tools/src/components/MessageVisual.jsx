@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { CIEL, KOI, selon } from '../lib/palette'
 import { ETOILES_MOT, OMBRE_SOLEIL } from '../lib/cielTraces'
+import mot from '../assets/koi/mot.webp'
 
 // Décors du mot du jour (fond animé en CSS, classes .dm-* dans styles/index.css).
 export const MESSAGE_VISUALS = [
@@ -17,25 +18,18 @@ const STARS = spread(34, 37, 11, 100).map((x, i) => ({ x, y: (i * 23 + 7) % 78, 
 const PETALS = spread(12, 29, 6, 100).map((x, i) => ({ x, s: 12 + (i % 4) * 5, d: -i * 1.3, t: 11 + (i % 5) * 1.6, o: 0.55 + (i % 3) * 0.2 }))
 const HEARTS = spread(11, 31, 9, 100).map((x, i) => ({ x, s: 12 + (i % 4) * 8, d: -i * 1.1, t: 10 + (i % 4) * 2, o: 0.2 + (i % 3) * 0.18 }))
 
-// « Nuit » dans le thème Bassin de koï : la lune et ses ronds sur l'eau, en aplats
-function NuitBassin() {
+// « Nuit » dans le thème Bassin de koï : le bassin vu de haut, fleur blanche et carpe, sur un aplat sombre
+function NuitBassin({ small }) {
   return (
-    <div className="absolute inset-0" style={{ background: '#12342D' }}>
-      <svg className="absolute right-0 top-0" width="358" height="200" viewBox="0 0 358 200" fill="none" stroke="#2C6A5B">
-        {[34, 50, 70, 94, 122].map((r, i) => <ellipse key={r} cx="312" cy="42" rx={r * 1.25} ry={r} strokeWidth={1.6 - i * 0.25} opacity={1 - i * 0.17} />)}
-        <circle cx="312" cy="42" r="21" fill="#F6E7CF" stroke="none" />
-      </svg>
-      <svg className="absolute inset-x-0 bottom-0 w-full h-[30%]" viewBox="0 0 400 70" preserveAspectRatio="none">
-        <path d="M0 30 Q50 16 100 30 T200 30 T300 30 T400 30 V70 H0Z" fill="#17463B" />
-        <path d="M0 50 Q60 36 120 50 T240 50 T360 50 T480 50 V70 H0Z" fill="#0B221D" />
-      </svg>
+    <div className="absolute inset-0" style={{ background: '#0F2F29' }}>
+      <img src={mot} alt="" width="380" height="220" className="absolute max-w-none" style={small ? { width: 190, height: 110, right: -10, top: -4 } : { right: 0, top: 0 }} />
     </div>
   )
 }
 
 function Decor({ visual, small }) {
   if (small && !['nuit', 'soleil', 'petales', 'coeurs'].includes(visual)) return <div className="absolute inset-0 bg-aurora" /> // flou trop large pour une vignette
-  if (visual === 'nuit' && KOI) return <NuitBassin />
+  if (visual === 'nuit' && KOI) return <NuitBassin small={small} />
   if (visual === 'nuit') return (
     <div className="absolute inset-0" style={{ background: selon('linear-gradient(180deg, #070B24 0%, #1B1F4E 60%, #45397A 100%)', '#132F3E') }}>
       {CIEL ? (

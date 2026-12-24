@@ -25,6 +25,7 @@ precision mediump float;
 uniform vec2 uRes;          // taille en pixels CSS
 uniform float uDpr, uTime;
 uniform sampler2D uTex;     // 2 x 2 carpes, tête à gauche
+uniform sampler2D uOmbre;   // les mêmes en tout petit, donc floues : ombres au fond
 uniform vec4 uPos[${N}];    // x, y, direction (cos, sin)
 uniform vec4 uNage[${N}];   // longueur, courbure, phase, profondeur
 uniform vec3 uRond[${RONDS}]; // x, y, âge en secondes
@@ -61,17 +62,27 @@ float filets(vec2 q, float t) {
 }
 
 // Une carpe au point q : le corps suit la courbe de sa trajectoire et ondule vers la queue
-vec4 carpe(vec2 q, vec4 pos, vec4 nage, vec2 tuile, float flou) {
+// (position dans sa case ; négatif = en dehors)
+vec2 carpe(vec2 q, vec4 pos, vec4 nage) {
   vec2 d = q - pos.xy;
   float len = nage.x;
-  if (dot(d, d) > len * len * 0.55) return vec4(0.0);
+  if (dot(d, d) > len * len * 0.55) return vec2(-1.0);
   float a = dot(d, pos.zw), l = dot(d, vec2(-pos.w, pos.z));
   l -= 0.5 * nage.y * a * a;
   float u = 0.42 - a / len;
   l += len * (0.006 + 0.060 * u * u) * sin(u * 5.2 - nage.z);
   float v = 0.5 + l / (len * 0.5);
-  if (u < 0.004 || u > 0.996 || v < 0.008 || v > 0.992) return vec4(0.0);
-  return texture2D(uTex, (vec2(u, v) + tuile) * 0.5, flou);
+  if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0) return vec2(-1.0);
+  return vec2(u, v);
+}
+
+// Lecture d'une case, fondue à ses bords. Les textures n'ont pas de mipmaps : sur un vrai téléphone, le niveau
+// choisi au bord d'un « if » est faux et dessinait un cadre blanc autour de chaque carpe.
+vec4 lire(sampler2D tex, vec2 p, float i, float marge) {
+  float m = mod(i, 4.0);
+  vec2 b = smoothstep(vec2(0.0), vec2(marge, marge * 2.0), min(p, 1.0 - p));
+  vec2 c = clamp(p, 0.006, 0.994);
+  return texture2D(tex, (c + vec2(mod(m, 2.0), floor(m * 0.5))) * 0.5) * b.x * b.y;
 }
 
 void main() {
@@ -88,13 +99,11 @@ void main() {
   vec2 r = q + g * 3.2;
   float ombre = 0.0;
   for (int i = 0; i < ${N}; i++) {
-    float k = float(i), m = mod(k, 4.0);
-    ombre = max(ombre, carpe(r - vec2(9.0, 17.0), uPos[i], uNage[i], vec2(mod(m, 2.0), floor(m * 0.5)), 3.0).a);
+    ombre = max(ombre, lire(uOmbre, carpe(r - vec2(9.0, 17.0), uPos[i], uNage[i]), float(i), 0.05).a);
   }
   col *= 1.0 - 0.52 * ombre;
   for (int i = 0; i < ${N}; i++) {
-    float k = float(i), m = mod(k, 4.0);
-    vec4 c = carpe(r, uPos[i], uNage[i], vec2(mod(m, 2.0), floor(m * 0.5)), -0.4);
+    vec4 c = lire(uTex, carpe(r, uPos[i], uNage[i]), float(i), 0.012);
     float prof = uNage[i].w;
     vec3 t = mix(c.rgb * (1.0 + 0.30 * lum), eau * 1.5 * c.a, prof);
     col = t + col * (1.0 - c.a * (1.0 - prof * 0.35));
@@ -168,13 +177,20 @@ export default function KoiPond() {
     const loc = gl.getAttribLocation(prog, 'p')
     gl.enableVertexAttribArray(loc)
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
-    const u = Object.fromEntries(['uRes', 'uDpr', 'uTime', 'uPos', 'uNage', 'uRond'].map(n => [n, gl.getUniformLocation(prog, n)]))
+    const u = Object.fromEntries(['uRes', 'uDpr', 'uTime', 'uPos', 'uNage', 'uRond', 'uTex', 'uOmbre'].map(n => [n, gl.getUniformLocation(prog, n)]))
 
     // Transparent tant que l'image n'est pas là : l'eau s'affiche tout de suite, les carpes ensuite
-    const tex = gl.createTexture()
-    gl.bindTexture(gl.TEXTURE_2D, tex)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    const texs = [u.uTex, u.uOmbre].map((lieu, n) => {
+      const tex = gl.createTexture()
+      gl.activeTexture(gl.TEXTURE0 + n)
+      gl.bindTexture(gl.TEXTURE_2D, tex)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+      gl.uniform1i(lieu, n)
+      return tex
+    })
 
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -210,10 +226,17 @@ export default function KoiPond() {
     const img = new Image()
     img.onload = () => {
       if (!vivant) return
+      // Réduite ici à sa taille d'affichage (carpes) ou presque à rien (ombres) : pas besoin de mipmaps
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
-      gl.generateMipmap(gl.TEXTURE_2D)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+      ;[Math.min(1024, Math.round(150 * dpr) * 2), 96].forEach((w, n) => {
+        const c = document.createElement('canvas')
+        c.width = w; c.height = w / 2
+        const ctx = c.getContext('2d')
+        ctx.imageSmoothingQuality = 'high'
+        ctx.drawImage(img, 0, 0, c.width, c.height)
+        gl.activeTexture(gl.TEXTURE0 + n)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c)
+      })
       draw()
     }
     img.src = carpes
@@ -254,7 +277,7 @@ export default function KoiPond() {
       io.disconnect()
       zone.removeEventListener('pointerdown', touche)
       document.removeEventListener('visibilitychange', onVis)
-      gl.deleteTexture(tex)
+      texs.forEach(tex => gl.deleteTexture(tex))
       gl.deleteProgram(prog)
       gl.deleteBuffer(buf)
     }
@@ -267,7 +290,7 @@ export default function KoiPond() {
         <img src={bassin} alt="" width="720" height="200" className="absolute right-0 bottom-0 max-w-none" />
       ) : (
         <>
-          <img src={coin} alt="" width="120" height="100" className="koi-flotte-2 absolute max-w-none" style={{ left: -26, top: -26 }} />
+          <img src={coin} alt="" width="150" height="110" className="koi-flotte-2 absolute max-w-none" style={{ left: -26, top: -26 }} />
           <img src={feuilles} alt="" width="230" height="200" className="koi-flotte absolute max-w-none" style={{ right: -46, bottom: -34 }} />
         </>
       )}

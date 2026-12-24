@@ -12,7 +12,7 @@ function setTheme(id) {
   window.location.reload()
 }
 
-const VALUE = { theme: THEME, dark: THEME === 'kaizen' || THEME === 'ciel', setTheme }
+const VALUE = { theme: THEME, dark: ['kaizen', 'ciel', 'koi'].includes(THEME), setTheme }
 
 export function ThemeProvider({ children }) {
   useEffect(() => {

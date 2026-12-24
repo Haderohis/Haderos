@@ -15,7 +15,8 @@ import { usePC } from '../hooks/usePC'
 import AppHeader from '../components/AppHeader'
 import LiquidShader from '../components/LiquidShader'
 import CielHero from '../components/CielHero'
-import { CIEL } from '../lib/palette'
+import KoiPond from '../components/KoiPond'
+import { CIEL, KOI } from '../lib/palette'
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -60,7 +61,7 @@ export default function Home() {
   // Encart du haut : shader animé + bonjour
   const hero = (
     <section className="relative h-[210px] pc:h-[260px] rounded-[28px] overflow-hidden border border-line">
-      {CIEL ? <CielHero /> : <LiquidShader />}
+      {CIEL ? <CielHero /> : KOI ? <KoiPond /> : <LiquidShader />}
     <div className="voile absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
     {todayEvents && <TodayEventBadge events={todayEvents} onClick={() => navigate('/calendar')} />}
     <div className="relative h-full flex flex-col justify-end p-5">

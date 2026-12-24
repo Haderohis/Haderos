@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { geoOrthographic, geoEquirectangular, geoPath, geoContains, geoCentroid, geoBounds } from 'd3-geo'
 import { feature } from 'topojson-client'
 import { numericToAlpha2 } from '../lib/travel'
-import { AURORE, CIEL, teinte } from '../lib/palette'
+import { AURORE, CIEL, KOI, teinte } from '../lib/palette'
 
 // Globe 3D (projection orthographique sur un canvas) : glisser = tourner, pincer / molette / boutons = zoomer,
 // toucher un pays = onPick(code ISO alpha-2). colors : { FR: '#FF8A4C', … } colore les pays.
@@ -51,7 +51,7 @@ function landDots(world) {
 // Bords haut/bas en fondu quand on zoome (le globe dépasse du cadre)
 const FADE = 'linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent)'
 const AURORA = AURORE
-const THEMES_SOMBRES = ['kaizen', 'ciel']
+const THEMES_SOMBRES = ['kaizen', 'ciel', 'koi']
 const MIN_ZOOM = 0.9
 const MAX_ZOOM = 8
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -149,7 +149,7 @@ export default function Globe({ colors = {}, selected = null, focus = null, rout
       ctx.save()
       ctx.globalAlpha = 0.55
       const halo = ctx.createRadialGradient(cx, cy, r * 0.96, cx, cy, r * 1.22)
-      halo.addColorStop(0, `rgba(183,169,247,${CIEL ? 0 : 0.35})`); halo.addColorStop(1, 'rgba(183,169,247,0)')
+      halo.addColorStop(0, `rgba(183,169,247,${CIEL || KOI ? 0 : 0.35})`); halo.addColorStop(1, 'rgba(183,169,247,0)')
       ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(cx, cy, r * 1.22, 0, Math.PI * 2); ctx.fill()
       ctx.restore()
 

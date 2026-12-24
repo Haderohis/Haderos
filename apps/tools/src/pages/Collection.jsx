@@ -64,14 +64,94 @@ function ConfirmSheet({ title, message, confirmLabel = 'Supprimer', onConfirm, o
   )
 }
 
+// ─── VolumeSheet ──────────────────────────────────────────────────────────────
+// Collection partagée : à qui est ce tome ? Un choix qui retire le tome à quelqu'un demande confirmation.
+function VolumeSheet({ n, title, mine, theirs, partnerName, onSave, onClose }) {
+  const [pending, setPending] = useState(null) // choix à confirmer
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const owned = mine || theirs
+
+  const save = async (choice) => {
+    setBusy(true)
+    setFailed(false)
+    const ok = await onSave(choice)
+    setBusy(false)
+    if (ok) onClose()
+    else setFailed(true)
+  }
+  const pick = (choice) => {
+    if (choice.mine === mine && choice.theirs === theirs) onClose()
+    else if ((mine && !choice.mine) || (theirs && !choice.theirs)) { setFailed(false); setPending(choice) }
+    else save(choice)
+  }
+
+  const error = failed && <p role="alert" className="text-[13px] text-danger">Tome non enregistré. Réessaie dans un instant.</p>
+
+  if (pending) {
+    const loseMine = mine && !pending.mine
+    const loseTheirs = theirs && !pending.theirs
+    const from = loseMine && loseTheirs ? `de vos deux collections` : loseMine ? 'de ta collection' : `de la collection de ${partnerName}`
+    const to = pending.mine && !mine ? ' et ajouté à la tienne' : pending.theirs && !theirs ? ` et ajouté à celle de ${partnerName}` : ''
+    return (
+      <BottomSheet onClose={onClose}>
+        <h2 className="text-[17px] tracking-tight font-semibold text-dark">Retirer le tome {n} ?</h2>
+        <p className="text-[14px] text-muted leading-snug">Le tome {n} de « {title} » sera retiré {from}{to}.</p>
+        {error}
+        <div className="flex gap-3 mt-2">
+          <button onClick={() => setPending(null)} disabled={busy} className="flex-1 h-12 bg-soft text-primary font-semibold rounded-full disabled:opacity-40">Annuler</button>
+          <button onClick={() => save(pending)} disabled={busy} className="flex-1 h-12 bg-danger-strong text-white font-semibold rounded-full disabled:opacity-40">Retirer</button>
+        </div>
+      </BottomSheet>
+    )
+  }
+
+  const choices = [
+    { label: 'Moi', swatch: 'vol-mine', mine: true, theirs: false },
+    { label: partnerName, swatch: 'bg-shared', mine: false, theirs: true },
+    { label: 'Les deux', swatch: 'vol-both', mine: true, theirs: true },
+  ]
+  return (
+    <BottomSheet onClose={onClose}>
+      <div>
+        <h2 className="text-[17px] tracking-tight font-semibold text-dark">{owned ? `À qui est le tome ${n} ?` : `Ajouter le tome ${n} pour`}</h2>
+        <p className="text-[13px] text-muted mt-1 truncate">{title}</p>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {choices.map(c => {
+          const on = c.mine === mine && c.theirs === theirs
+          return (
+            <button
+              key={c.swatch}
+              onClick={() => pick(c)}
+              disabled={busy}
+              aria-pressed={on}
+              className={`min-w-0 h-[84px] px-2 rounded-[18px] border flex flex-col items-center justify-center gap-2.5 text-[14px] font-medium text-dark disabled:opacity-40 ${on ? 'bg-soft border-dark' : 'bg-surface border-line'}`}
+            >
+              <span className={`w-6 h-6 rounded-[8px] ${c.swatch}`} />
+              <span className="max-w-full truncate">{c.label}</span>
+            </button>
+          )
+        })}
+      </div>
+      {error}
+      {owned && (
+        <button onClick={() => pick({ mine: false, theirs: false })} disabled={busy} className="h-12 w-full rounded-full bg-soft text-danger font-semibold text-[14px] disabled:opacity-40">
+          Retirer le tome
+        </button>
+      )}
+    </BottomSheet>
+  )
+}
+
 // ─── MangaCard ────────────────────────────────────────────────────────────────
-function MangaCard({ item, items, onPlace, onDelete, onUpdateOwned, onCreateOwned, onEdit, isCottagecore = false }) {
+function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, isCottagecore = false }) {
   const [open, setOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   useBackClose(open, () => setOpen(false))
-  const [confirm, setConfirm] = useState(null) // { type: 'volume', n } | { type: 'series' }
+  const [confirm, setConfirm] = useState(null) // { type: 'volume', n } | { type: 'owner', n } | { type: 'series' }
   const [editTitle, setEditTitle] = useState(item.title)
-  const [myOwned, setMyOwned] = useState(item.myOwned ?? [])
+  const myOwned = item.myOwned ?? []
   const [ongoing, setOngoing] = useState(item.ongoing ?? true)
   const [displayMax, setDisplayMax] = useState(() => {
     const allOwned = [...(item.myOwned ?? []), ...(item.theirOwned ?? [])]
@@ -98,20 +178,10 @@ function MangaCard({ item, items, onPlace, onDelete, onUpdateOwned, onCreateOwne
     return 'bg-soft text-muted'
   }
 
-  const toggleVolume = async (n, confirmed = false) => {
-    if (myOwned.includes(n) && !confirmed) {
-      setConfirm({ type: 'volume', n })
-      return
-    }
-    const next = myOwned.includes(n)
-      ? myOwned.filter(v => v !== n)
-      : [...myOwned, n].sort((a, b) => a - b)
-    setMyOwned(next)
-    if (item.myItemId) {
-      await onUpdateOwned(item.myItemId, next)
-    } else {
-      await onCreateOwned(item, next)
-    }
+  const toggleVolume = (n) => {
+    if (item.partner) setConfirm({ type: 'owner', n })
+    else if (myOwned.includes(n)) setConfirm({ type: 'volume', n })
+    else onVolume(item, n, { mine: true, theirs: false })
   }
 
   const changeDisplayMax = async (next) => {
@@ -196,7 +266,7 @@ function MangaCard({ item, items, onPlace, onDelete, onUpdateOwned, onCreateOwne
               <section className="rounded-[24px] bg-surface border border-line p-5">
                 <div className="flex items-center justify-between">
                   <h2 className="text-[12px] text-muted">Tomes</h2>
-                  <p className="text-[11px] text-accent">Touche un tome pour le cocher</p>
+                  <p className="text-[11px] text-accent">{item.partner ? 'Touche un tome pour choisir à qui il est' : 'Touche un tome pour le cocher'}</p>
                 </div>
                 <div className="grid grid-cols-6 gap-2 mt-3">
                   {Array.from({ length: displayMax }, (_, i) => i + 1).map(n => (
@@ -204,7 +274,7 @@ function MangaCard({ item, items, onPlace, onDelete, onUpdateOwned, onCreateOwne
                       key={n}
                       data-cell={Math.min(Math.floor((n - 1) / 6) + ((n - 1) % 6), 8)}
                       onClick={() => toggleVolume(n)}
-                      aria-pressed={myOwned.includes(n)}
+                      aria-pressed={myOwned.includes(n) || item.theirOwned.includes(n)}
                       className={`h-11 flex items-center justify-center rounded-[12px] text-[15px] font-semibold transition-colors ${chipStyle(n)}`}
                     >
                       {n}
@@ -222,8 +292,8 @@ function MangaCard({ item, items, onPlace, onDelete, onUpdateOwned, onCreateOwne
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-[11px] text-muted">
                   <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] vol-mine" />À moi</span>
-                  {item.theirName && <>
-                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] bg-shared" />À {item.theirName}</span>
+                  {item.partner && <>
+                    <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] bg-shared" />À {item.partner.name}</span>
                     <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] vol-both" />Aux deux</span>
                   </>}
                   <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] bg-soft" />Manquant</span>
@@ -265,7 +335,18 @@ function MangaCard({ item, items, onPlace, onDelete, onUpdateOwned, onCreateOwne
         <ConfirmSheet
           title={`Supprimer le tome ${confirm.n} ?`}
           message={`Le tome ${confirm.n} de « ${item.title} » sera retiré de ta collection.`}
-          onConfirm={() => toggleVolume(confirm.n, true)}
+          onConfirm={() => onVolume(item, confirm.n, { mine: false, theirs: false })}
+          onClose={() => setConfirm(null)}
+        />
+      )}
+      {confirm?.type === 'owner' && (
+        <VolumeSheet
+          n={confirm.n}
+          title={item.title}
+          mine={myOwned.includes(confirm.n)}
+          theirs={item.theirOwned.includes(confirm.n)}
+          partnerName={item.partner.name}
+          onSave={choice => onVolume(item, confirm.n, choice)}
           onClose={() => setConfirm(null)}
         />
       )}
@@ -711,7 +792,7 @@ export default function Collection() {
 
     const [{ data: myItems }, { data: shares }] = await Promise.all([
       supabase.from('manga_collection').select('*').eq('user_id', user.id).eq('category', category).order('created_at', { ascending: false }),
-      supabase.from('collection_shares').select('owner_id').eq('shared_with_id', user.id).eq('status', 'accepted'),
+      supabase.from('collection_shares').select('owner_id').eq('shared_with_id', user.id).eq('status', 'accepted').order('created_at'),
     ])
 
     const ownerIds = shares?.map(s => s.owner_id) ?? []
@@ -726,29 +807,34 @@ export default function Collection() {
       ownerProfiles = profiles ?? []
     }
 
+    // Avec qui choisir à qui est un tome : la personne qui a déjà la série, sinon la première qui partage
+    const person = (id) => ({ id, name: displayName(ownerProfiles.find(p => p.id === id)) })
+    const partner = ownerIds.length ? person(ownerIds[0]) : null
+
     const byMalId = {}
     for (const it of (myItems ?? [])) {
       byMalId[it.mal_id] = {
         mal_id: it.mal_id, title: it.title, cover_url: it.cover_url,
         total_volumes: it.total_volumes, ongoing: it.ongoing, category: it.category,
         myItemId: it.id, myOwned: it.owned_volumes ?? [],
-        theirItemId: null, theirOwned: [], theirName: null,
+        theirItemId: null, theirOwned: [], theirName: null, partner,
         places: knownPlaces(it.places),
       }
     }
     for (const it of sharedItems) {
-      const name = displayName(ownerProfiles.find(p => p.id === it.user_id))
+      const owner = person(it.user_id)
       if (byMalId[it.mal_id]) {
         byMalId[it.mal_id].theirItemId = it.id
         byMalId[it.mal_id].theirOwned = it.owned_volumes ?? []
-        byMalId[it.mal_id].theirName = name
+        byMalId[it.mal_id].theirName = owner.name
+        byMalId[it.mal_id].partner = owner
         if (!byMalId[it.mal_id].places.length) byMalId[it.mal_id].places = knownPlaces(it.places)
       } else {
         byMalId[it.mal_id] = {
           mal_id: it.mal_id, title: it.title, cover_url: it.cover_url,
           total_volumes: it.total_volumes, ongoing: it.ongoing, category: it.category,
           myItemId: null, myOwned: [],
-          theirItemId: it.id, theirOwned: it.owned_volumes ?? [], theirName: name,
+          theirItemId: it.id, theirOwned: it.owned_volumes ?? [], theirName: owner.name, partner: owner,
           places: knownPlaces(it.places),
         }
       }
@@ -810,9 +896,60 @@ export default function Collection() {
     }).filter(Boolean))
   }
 
-  const handleUpdateOwned = async (id, newOwned) => {
-    await supabase.from('manga_collection').update({ owned_volumes: newOwned }).eq('id', id)
-    setMangas(prev => prev.map(m => m.myItemId === id ? { ...m, myOwned: newOwned } : m))
+  // Mon tome : la liste est relue juste avant d'écrire, l'autre personne peut l'avoir changée entre-temps
+  const saveMyVolume = async (item, n, owned) => {
+    const { data: row, error } = await supabase.from('manga_collection')
+      .select('id, owned_volumes').eq('user_id', user.id).eq('mal_id', item.mal_id).maybeSingle()
+    if (error) return null
+    const others = (row?.owned_volumes ?? []).filter(v => v !== n)
+    const next = owned ? [...others, n].sort((a, b) => a - b) : others
+    const { data } = row
+      ? await supabase.from('manga_collection').update({ owned_volumes: next }).eq('id', row.id).select('id').single()
+      : await supabase.from('manga_collection').insert({
+        user_id: user.id, mal_id: item.mal_id, title: item.title,
+        total_volumes: item.total_volumes, owned_volumes: next,
+        cover_url: item.cover_url, ongoing: item.ongoing,
+        category: item.category ?? category,
+      }).select('id').single()
+    return data && { myItemId: data.id }
+  }
+
+  // Le tome de l'autre : sa ligne n'est modifiable que par la fonction SQL
+  const savePartnerVolume = async (item, n, owned) => {
+    const { data: id } = await supabase.rpc('set_partner_volume', { p_person: item.partner.id, p_mal_id: item.mal_id, p_volume: n, p_owned: owned })
+    return id && { theirItemId: id, theirName: item.partner.name }
+  }
+
+  // À qui est le tome `n` : { mine, theirs }. Une écriture à la fois, pour que des touches rapides ne s'écrasent pas.
+  const writes = useRef(Promise.resolve())
+  const handleVolume = (item, n, { mine, theirs }) => {
+    const change = (fn) => setMangas(prev => prev.map(m => m.mal_id === item.mal_id ? { ...m, ...fn(m) } : m))
+    const mark = (key, owned) => change(m => {
+      const others = m[key].filter(v => v !== n)
+      return { [key]: owned ? [...others, n].sort((a, b) => a - b) : others }
+    })
+    // Les ajouts d'abord : si la suite échoue, le tome n'a disparu de nulle part
+    const steps = [['myOwned', mine, saveMyVolume], ['theirOwned', theirs, savePartnerVolume]]
+      .filter(([key, owned]) => owned !== item[key].includes(n))
+      .sort((a, b) => b[1] - a[1])
+    // Collection non partagée : la case change tout de suite, sans attendre l'enregistrement
+    if (!item.partner) mark('myOwned', mine)
+
+    const run = async () => {
+      for (const [key, owned, saveVolume] of steps) {
+        const saved = await saveVolume(item, n, owned).catch(() => null)
+        if (!saved) {
+          mark(key, !owned)
+          return false
+        }
+        change(() => saved)
+        mark(key, owned)
+      }
+      return true
+    }
+    const result = writes.current.then(run)
+    writes.current = result
+    return result
   }
 
   // Même mur pour les deux : la fonction SQL écrit l'emplacement sur la ligne de chacun
@@ -828,18 +965,6 @@ export default function Collection() {
   const handleEdit = async (id, { title, ongoing }) => {
     await supabase.from('manga_collection').update({ title, ongoing }).eq('id', id)
     setMangas(prev => prev.map(m => m.myItemId === id ? { ...m, title, ongoing } : m))
-  }
-
-  const handleCreateOwned = async (mergedItem, newOwned) => {
-    const { data } = await supabase.from('manga_collection').upsert({
-      user_id: user.id, mal_id: mergedItem.mal_id, title: mergedItem.title,
-      total_volumes: mergedItem.total_volumes, owned_volumes: newOwned,
-      cover_url: mergedItem.cover_url, ongoing: mergedItem.ongoing,
-      category: mergedItem.category ?? category,
-    }, { onConflict: 'user_id,mal_id' }).select().single()
-    if (data) {
-      setMangas(prev => prev.map(m => m.mal_id === mergedItem.mal_id ? { ...m, myItemId: data.id, myOwned: newOwned } : m))
-    }
   }
 
   // Ordre alphabétique (sans tenir compte des accents ni des majuscules, « Tome 2 » avant « Tome 10 »)
@@ -907,7 +1032,7 @@ export default function Collection() {
             ) : (
               <div className="flex flex-col gap-3">
                 {filtered.map((item, _idx) => (
-                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onUpdateOwned={handleUpdateOwned} onCreateOwned={handleCreateOwned} onEdit={handleEdit} isCottagecore={isCottagecore} />
+                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onVolume={handleVolume} onEdit={handleEdit} isCottagecore={isCottagecore} />
                 ))}
               </div>
             )

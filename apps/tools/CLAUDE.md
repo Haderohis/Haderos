@@ -81,6 +81,7 @@ supabase/
 ├── manga_collection_add_ongoing.sql
 ├── manga_collection_owned_as_array.sql
 ├── manga_collection_add_category.sql   # ALTER: ajoute colonne category text default 'Mangas'
+├── manga_collection_volume_owner.sql   # set_partner_volume() (cocher un tome pour l'autre)
 ├── manga_collection_places.sql         # places text[] + set_collection_places() (mur d'étagères)
 ├── collection_shares_migration.sql     # Table collection_shares + policy shared_collection_read
 ├── collection_shares_recipient_delete.sql  # Policy: recipient peut supprimer un partage
@@ -539,12 +540,13 @@ Affichage des `manga_collection` avec volumes, partage, etc.
 
 #### Vignettes et écran détail (refonte 2026-12)
 - Liste = vignettes (`MangaCard`) : pochette (ou initiale), titre, « tomes possédés / total » + barre de progression aurore (union de mes tomes et de ceux de la personne qui partage), pastilles propriétaires « Moi » / prénom (amber). Clic → écran plein écran de la série.
-- Écran détail (dans `MangaCard`, état `open`) : résumé (pochette, N / total, barre aurore, propriétaires), grille de tous les tomes (6 colonnes, clic = cocher/décocher, `+` si en cours), légende des couleurs, actions : Modifier le titre · Marquer terminée / en cours · Retirer le dernier tome · Supprimer la série (seules celles autorisées s'affichent pour une série du partenaire).
+- Écran détail (dans `MangaCard`, état `open`) : résumé (pochette, N / total, barre aurore, propriétaires), grille de tous les tomes (6 colonnes, clic = cocher/décocher, ou choisir à qui il est si la collection est partagée, `+` si en cours), légende des couleurs, actions : Modifier le titre · Marquer terminée / en cours · Retirer le dernier tome · Supprimer la série (seules celles autorisées s'affichent pour une série du partenaire).
 
 #### Confirmation de suppression (`ConfirmSheet`, dans `Collection.jsx`)
 BottomSheet avec titre, message, boutons **Annuler** (`bg-soft text-primary`) / **Supprimer** (`bg-[#ef4444]`).
 - Décocher un tome que je possède (chip de volume) → « Supprimer le tome N ? » avant `toggleVolume(n, true)`
 - Cocher un tome reste immédiat (pas de confirmation)
+- **Collection partagée** (demande utilisateur 2026-12-24) : toucher un tome ouvre `VolumeSheet`, « Moi / prénom / Les deux » + « Retirer le tome ». Un ajout est immédiat ; un choix qui retire le tome à quelqu'un demande confirmation. Écriture par `handleVolume` (une à la fois, ma liste est relue avant d'écrire car l'autre peut la modifier) ; la ligne de l'autre passe par la fonction SQL `set_partner_volume` (migration `manga_collection_volume_owner.sql`), qui crée la série chez elle si besoin. `item.partner` = `{ id, name }`, null si pas de partage.
 - Menu ⋮ → Supprimer → confirmation avant `onDelete`
 
 #### Couleurs des chips de volumes (partage)

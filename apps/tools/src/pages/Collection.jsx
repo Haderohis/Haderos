@@ -19,6 +19,7 @@ import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor
 import BottomSheet from '../components/BottomSheet'
 import Cover from '../components/Cover'
 import CoverSheet from '../components/CoverSheet'
+import MoreMenu from '../components/MoreMenu'
 import ShelfPlace from '../components/ShelfWall'
 import { ShareButton, ShareSheet } from '../components/Share'
 import { useTabShares } from '../lib/shares'
@@ -225,7 +226,16 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
     </>
   )
 
-  const actionCls = 'h-11 px-2 rounded-full bg-soft text-[12px] font-medium text-dark inline-flex items-center justify-center gap-2 disabled:opacity-40'
+  const actions = [
+    item.myItemId && { label: 'Modifier le titre', onClick: () => { setEditTitle(item.title); setEditOpen(true) } },
+    { label: 'Modifier la pochette', onClick: () => setCoverOpen(true) },
+    item.myItemId && {
+      label: ongoing ? 'Marquer terminée' : 'Marquer en cours',
+      onClick: () => { setOngoing(!ongoing); onEdit(item.myItemId, { title: item.title, ongoing: !ongoing }) },
+    },
+    { label: 'Retirer le dernier tome', onClick: () => changeDisplayMax(Math.max(displayMax - 1, myOwned.length > 0 ? Math.max(...myOwned) : 0)) },
+    item.myItemId && { label: 'Supprimer la série', onClick: () => setConfirm({ type: 'series' }), danger: true },
+  ]
 
   return (
     <>
@@ -280,8 +290,8 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
 
           <div className="flex-1 overflow-y-auto">
             <div className={`max-w-xl mx-auto px-4 pt-[92px] ${picked ? 'pb-28' : 'pb-10'} flex flex-col gap-4`}>
-              {/* Résumé + actions */}
-              <section className="rounded-[24px] bg-surface border border-line p-5">
+              {/* Résumé + menu des actions */}
+              <section className="relative rounded-[24px] bg-surface border border-line p-5">
                 <div className="flex gap-4 items-center">
                   <button onClick={() => setCoverOpen(true)} aria-label="Modifier la pochette" className="relative shrink-0 rounded-[14px]">
                     <Cover url={item.cover_url} title={item.title} className="w-[72px] h-[100px] rounded-[14px] text-[26px]" />
@@ -300,26 +310,7 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
                     <div className="flex flex-wrap items-center gap-1.5 mt-3">{owners}</div>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2 mt-5 pt-4 border-t border-line">
-                  {item.myItemId && (
-                    <button onClick={() => { setEditTitle(item.title); setEditOpen(true) }} className={actionCls}>Modifier le titre</button>
-                  )}
-                  <button onClick={() => setCoverOpen(true)} className={actionCls}>Modifier la pochette</button>
-                  {item.myItemId && (
-                    <button onClick={async () => { const next = !ongoing; setOngoing(next); await onEdit(item.myItemId, { title: item.title, ongoing: next }) }} className={actionCls}>
-                      {ongoing ? 'Marquer terminée' : 'Marquer en cours'}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => changeDisplayMax(Math.max(displayMax - 1, myOwned.length > 0 ? Math.max(...myOwned) : 0))}
-                    className={actionCls}
-                  >
-                    Retirer le dernier tome
-                  </button>
-                  {item.myItemId && (
-                    <button onClick={() => setConfirm({ type: 'series' })} className={`${actionCls} col-span-2 !text-danger`}>Supprimer la série</button>
-                  )}
-                </div>
+                <MoreMenu label="Actions de la série" actions={actions} className="!absolute top-2 right-2" />
               </section>
 
               {/* Tomes */}

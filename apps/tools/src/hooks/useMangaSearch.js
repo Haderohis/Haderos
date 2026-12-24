@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react'
+import { NO_MAL_OFFSET, plain } from '../lib/seriesMatch'
 
 const ANILIST = 'https://graphql.anilist.co'
 const DEBOUNCE_MS = 500
 const TIMEOUT_MS = 10000
-// Série absente de MyAnimeList : identifiant à part, hors de la plage des vrais mal_id
-const NO_MAL_OFFSET = 1_000_000_000
 
 const SEARCH = `query ($q: String) {
   Page(perPage: 8) {
@@ -13,8 +12,6 @@ const SEARCH = `query ($q: String) {
     }
   }
 }`
-
-const plain = s => (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
 // Nom affiché : celui que la personne a tapé (« L'Attaque des Titans » est dans les synonymes),
 // sinon le titre international. Le titre japonais ne sert qu'en dernier recours.
@@ -67,6 +64,7 @@ export function useMangaSearch(query) {
         setResults(found.map(({ m, title }) => ({
           mal_id: m.idMal ?? NO_MAL_OFFSET + m.id,
           title,
+          names: [m.title?.english, m.title?.romaji, ...(m.synonyms ?? [])],
           novel: m.format === 'NOVEL',
           volumes: m.volumes ?? null,
           ongoing: m.status === 'RELEASING' || m.status === 'HIATUS',

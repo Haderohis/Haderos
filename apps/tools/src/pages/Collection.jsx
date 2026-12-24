@@ -27,6 +27,7 @@ import { TextField, FieldLabel } from '../components/FormFields'
 import { FOND } from '../lib/visuels'
 import { resizeImage } from '../lib/coverImage'
 import { knownPlaces } from '../lib/shelves'
+import { findSame, titleId } from '../lib/seriesMatch'
 
 const CATEGORIES = ['Mangas', 'Comics']
 
@@ -171,15 +172,16 @@ function VolumeSheet({ volumes, title, myOwned, theirOwned, partnerName, onSave,
 }
 
 // ─── MangaCard ────────────────────────────────────────────────────────────────
-function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, added = false, onOpened, isCottagecore = false }) {
+function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, added = null, onOpened, isCottagecore = false }) {
   const [open, setOpen] = useState(false) // true, ou 'place' pour descendre jusqu'à l'emplacement
   const [editOpen, setEditOpen] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
   useBackClose(!!open, () => setOpen(false))
-  // Série qui vient d'être ajoutée : sa fiche s'ouvre toute seule, sur l'emplacement s'il reste à choisir
+  // Fiche ouverte depuis la fenêtre d'ajout : série déjà là ('known'), ou qui vient d'être ajoutée ('new'),
+  // et alors sur l'emplacement s'il reste à choisir
   useEffect(() => {
     if (!added) return
-    setOpen(item.places?.length ? true : 'place')
+    setOpen(added === 'new' && !item.places?.length ? 'place' : true)
     onOpened()
   }, [added]) // eslint-disable-line react-hooks/exhaustive-deps
   const [picked, setPicked] = useState(null) // tomes sélectionnés, null hors sélection
@@ -522,35 +524,38 @@ function VolumeGrid({ owned, total, ongoing, onChange }) {
   )
 }
 
-// Hash string → positive int (pour les créations manuelles)
-const strHash = (str) => {
-  let h = 0
-  for (let i = 0; i < str.length; i++) { h = Math.imul(31, h) + str.charCodeAt(i) | 0 }
-  return Math.abs(h) || 1
-}
-
 // ─── AddMangaSheet ────────────────────────────────────────────────────────────
-function AddMangaSheet({ onClose, onAdd, onAdded, category, known, partner: defaultPartner }) {
+function AddMangaSheet({ onClose, onAdd, onOpen, category, known, partner }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(null)
   const [owned, setOwned] = useState([])
   const [owner, setOwner] = useState({ mine: true, theirs: false }) // pour qui, si la collection est partagée
   const [saving, setSaving] = useState(false)
+  const [started, setStarted] = useState(false)
   const [saveError, setSaveError] = useState(null)
 
   const mangaSearch = useMangaSearch(category === 'Comics' ? '' : query)
   const comicsSearch = useComicsSearch(category === 'Comics' ? query : '')
   const { results, loading: searching, error: searchError } = category === 'Comics' ? comicsSearch : mangaSearch
 
+  // Une série déjà dans la collection (la mienne ou celle de l'autre) ne s'ajoute pas une 2e fois : on ouvre sa fiche.
+  // Le nom tapé peut aussi être un autre nom d'un résultat déjà possédé (« Attack on Titan »).
+  const typed = { mal_id: titleId(query.trim()), title: query.trim() }
+  const typedSame = findSame(known, typed)
+    ?? results.map(m => findSame([{ mal_id: 0, title: m.title }, ...(m.names ?? []).map(title => ({ mal_id: 0, title }))], typed) && findSame(known, m)).find(Boolean)
+  // La fenêtre se ferme d'abord : son retour d'historique refermerait la fiche qui s'ouvre
+  const openKnown = (item) => leaveOverlays(() => onOpen(item.mal_id))
+
   const handleSelect = (manga) => {
-    // Déjà dans la collection commune : on garde la pochette choisie
-    setSelected({ ...manga, cover_url: known.find(m => m.mal_id === manga.mal_id)?.cover_url ?? manga.cover_url })
+    setSelected(manga)
+    setStarted(false)
     setOwned([])
     setQuery('')
   }
 
   const handleCreateManual = () => {
-    setSelected({ mal_id: strHash(query || Date.now().toString()), title: query, volumes: null, ongoing: false, cover_url: null })
+    setSelected({ mal_id: titleId(query.trim()), title: query.trim(), volumes: null, ongoing: false, cover_url: null })
+    setStarted(false)
     setOwned([])
   }
 
@@ -566,22 +571,23 @@ function AddMangaSheet({ onClose, onAdd, onAdded, category, known, partner: defa
     }
   }
 
-  const already = selected && known.find(m => m.mal_id === selected.mal_id)
-  const partner = already?.partner ?? defaultPartner
+  // Le titre a pu être modifié, ou l'autre ajouter la série entre-temps. Plus de contrôle une fois l'ajout lancé :
+  // la série est alors dans la collection, et on doit pouvoir réessayer si une partie a échoué.
+  const same = selected && !started && findSame(known, selected)
 
   const handleSave = async () => {
-    if (!selected || owned.length === 0) return
+    if (!selected || same || owned.length === 0) return
     setSaving(true)
+    setStarted(true)
     setSaveError(null)
     const error = await onAdd({
       mal_id: selected.mal_id, title: selected.title, cover_url: selected.cover_url,
       total_volumes: selected.volumes, ongoing: selected.ongoing, category, partner,
-      myItemId: already?.myItemId ?? null, theirItemId: already?.theirItemId ?? null,
+      myItemId: null, theirItemId: null,
     }, owned, owner)
     setSaving(false)
     if (error) setSaveError(error)
-    // La fenêtre se ferme d'abord : son retour d'historique refermerait la fiche qui s'ouvre
-    else leaveOverlays(() => onAdded(selected.mal_id))
+    else leaveOverlays(() => onOpen(selected.mal_id, true))
   }
 
   const isComics = category === 'Comics'
@@ -603,14 +609,16 @@ function AddMangaSheet({ onClose, onAdd, onAdded, category, known, partner: defa
           {searchError && <p className="text-[12px] text-red-500">{searchError}</p>}
           {!searching && results.length > 0 && (
             <ul className="flex flex-col divide-y divide-soft">
-              {results.map(m => (
+              {results.map(m => {
+                const mine = findSame(known, m)
+                return (
                 <li key={m.mal_id}>
-                  <button onClick={() => handleSelect(m)} className="flex items-center gap-3 w-full py-3 text-left">
+                  <button onClick={() => (mine ? openKnown(mine) : handleSelect(m))} className="flex items-center gap-3 w-full py-3 text-left">
                     {m.cover_url
                       ? <img src={m.cover_url} alt={m.title} className="w-10 h-14 object-cover rounded-[6px] shrink-0" />
                       : <div className="w-10 h-14 bg-soft rounded-[6px] shrink-0" />
                     }
-                    <div>
+                    <div className="flex-1 min-w-0">
                       <p className="text-[14px] font-medium text-dark">{m.title}</p>
                       <p className="text-[12px] text-muted">
                         {isComics
@@ -619,17 +627,19 @@ function AddMangaSheet({ onClose, onAdd, onAdded, category, known, partner: defa
                         }
                       </p>
                     </div>
+                    {mine && <span className="shrink-0 h-6 px-2.5 inline-flex items-center rounded-full bg-soft text-[11px] font-medium text-dark whitespace-nowrap">Déjà ajouté</span>}
                   </button>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           )}
           {query.trim() && (
             <button
-              onClick={handleCreateManual}
+              onClick={() => (typedSame ? openKnown(typedSame) : handleCreateManual())}
               className="w-full h-11 border border-dashed border-accent rounded-[12px] text-[13px] font-medium text-primary"
             >
-              Créer « {query} » manuellement
+              {typedSame ? `Déjà ajouté : ouvrir « ${typedSame.title} »` : `Créer « ${query.trim()} » manuellement`}
             </button>
           )}
         </>
@@ -652,7 +662,7 @@ function AddMangaSheet({ onClose, onAdd, onAdded, category, known, partner: defa
             <div className="flex-1 min-w-0">
               <input
                 value={selected.title}
-                onChange={e => setSelected(prev => ({ ...prev, title: e.target.value }))}
+                onChange={e => setSelected(prev => ({ ...prev, title: e.target.value, renamed: true }))}
                 className="w-full text-[15px] font-semibold text-dark bg-transparent outline-none border-b border-accent pb-0.5 truncate"
               />
               <p className="text-[12px] text-primary mt-1">
@@ -672,14 +682,19 @@ function AddMangaSheet({ onClose, onAdd, onAdded, category, known, partner: defa
               <OwnerChoice partnerName={partner.name} mine={owner.mine} theirs={owner.theirs} onPick={setOwner} disabled={saving} />
             </div>
           )}
+          {same && <p role="alert" className="text-[13px] text-danger">« {same.title} » est déjà dans la collection.</p>}
           {saveError && <p role="alert" className="text-[13px] text-danger">{saveError}</p>}
-          <button
+          {same ? (
+            <button onClick={() => openKnown(same)} className="h-12 w-full bg-primary text-on-primary font-semibold text-[15px] rounded-full">
+              Ouvrir sa fiche
+            </button>
+          ) : <button
             onClick={handleSave}
             disabled={saving || owned.length === 0}
             className="h-12 w-full bg-primary text-on-primary font-semibold text-[15px] rounded-full disabled:opacity-40"
           >
             {saving ? 'Enregistrement...' : owned.length === 0 ? 'Sélectionne au moins un tome' : !owner.theirs ? 'Ajouter à ma collection' : owner.mine ? 'Ajouter à nos deux collections' : `Ajouter pour ${partner.name}`}
-          </button>
+          </button>}
         </>
       )}
     </BottomSheet>
@@ -845,7 +860,7 @@ export default function Collection() {
   const [elsewhere, setElsewhere] = useState([]) // séries des autres catégories : elles sont sur le même mur
   const [loading, setLoading] = useState(() => !recall('collection.Mangas'))
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [added, setAdded] = useState(null) // mal_id de la série ajoutée, le temps que sa fiche s'ouvre
+  const [added, setAdded] = useState(null) // { id, as } : série dont la fiche doit s'ouvrir
   const [shareOpen, setShareOpen] = useState(false)
   const [category, setCategory] = useState('Mangas')
   const [search, setSearch] = useState('')
@@ -1158,7 +1173,7 @@ export default function Collection() {
             ) : (
               <div className="flex flex-col gap-3">
                 {filtered.map((item, _idx) => (
-                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onVolume={handleVolumes} onEdit={handleEdit} onCover={handleCover} added={item.mal_id === added} onOpened={() => setAdded(null)} isCottagecore={isCottagecore} />
+                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onVolume={handleVolumes} onEdit={handleEdit} onCover={handleCover} added={item.mal_id === added?.id ? added.as : null} onOpened={() => setAdded(null)} isCottagecore={isCottagecore} />
                 ))}
               </div>
             )
@@ -1198,7 +1213,7 @@ export default function Collection() {
       </div>
 
       {sheetOpen && viewMode === 'collection' && (
-        <AddMangaSheet onClose={() => setSheetOpen(false)} onAdd={handleAdd} onAdded={id => { setSearch(''); setAdded(id) }} category={category} known={mangas} partner={partner} />
+        <AddMangaSheet onClose={() => setSheetOpen(false)} onAdd={handleAdd} onOpen={(id, isNew) => { setSearch(''); setAdded({ id, as: isNew ? 'new' : 'known' }) }} category={category} known={mangas} partner={partner} />
       )}
       {sheetOpen && viewMode === 'envies' && (
         <AddWishlistSheet onClose={() => setSheetOpen(false)} onSaved={fetchWishlist} category={category} />

@@ -225,7 +225,7 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
     </>
   )
 
-  const actionCls = 'h-11 px-4 rounded-full bg-surface border border-line text-[13px] font-medium text-dark inline-flex items-center justify-center gap-2 disabled:opacity-40'
+  const actionCls = 'h-11 px-2 rounded-full bg-soft text-[12px] font-medium text-dark inline-flex items-center justify-center gap-2 disabled:opacity-40'
 
   return (
     <>
@@ -255,7 +255,7 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgb(var(--color-muted))" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d="M9 18l6-6-6-6" /></svg>
       </div>
 
-      {/* ── Écran détail : tous les tomes + actions ── */}
+      {/* ── Écran détail : résumé et actions, tous les tomes, emplacement ── */}
       {open && (
         <div className="fixed inset-0 z-50 bg-base flex flex-col" role="dialog" aria-modal="true" aria-label={item.title}>
           <header className="absolute top-0 inset-x-0 z-10 h-[76px] flex items-center gap-3 px-4 glass-header">
@@ -271,27 +271,45 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
 
           <div className="flex-1 overflow-y-auto">
             <div className={`max-w-xl mx-auto px-4 pt-[92px] ${picked ? 'pb-28' : 'pb-10'} flex flex-col gap-4`}>
-              {/* Résumé */}
-              <section className="rounded-[24px] bg-surface border border-line p-5 flex gap-4 items-center">
-                {item.myItemId ? (
+              {/* Résumé + actions */}
+              <section className="rounded-[24px] bg-surface border border-line p-5">
+                <div className="flex gap-4 items-center">
                   <button onClick={() => setCoverOpen(true)} aria-label="Modifier la pochette" className="relative shrink-0 rounded-[14px]">
                     <Cover url={item.cover_url} title={item.title} className="w-[72px] h-[100px] rounded-[14px] text-[26px]" />
                     <span className="absolute -right-1.5 -bottom-1.5 w-7 h-7 rounded-full bg-elevated border border-line-strong text-dark flex items-center justify-center">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
                     </span>
                   </button>
-                ) : (
-                  <Cover url={item.cover_url} title={item.title} className="w-[72px] h-[100px] rounded-[14px] text-[26px]" />
-                )}
-                <div className="flex-1 min-w-0">
-                  <p className="text-[12px] text-muted">{ongoing ? 'En cours' : 'Terminée'}</p>
-                  <p className="text-[34px] leading-none font-semibold tracking-tight text-dark mt-1">
-                    <AnimatedNumber value={ownedCount} /><span className="text-[16px] text-muted font-medium ml-1">/ {displayMax} tome{displayMax > 1 ? 's' : ''}</span>
-                  </p>
-                  <div className="h-1.5 rounded-full bg-soft overflow-hidden mt-3">
-                    <div className="bar-fill h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[12px] text-muted">{ongoing ? 'En cours' : 'Terminée'}</p>
+                    <p className="text-[34px] leading-none font-semibold tracking-tight text-dark mt-1">
+                      <AnimatedNumber value={ownedCount} /><span className="text-[16px] text-muted font-medium ml-1">/ {displayMax} tome{displayMax > 1 ? 's' : ''}</span>
+                    </p>
+                    <div className="h-1.5 rounded-full bg-soft overflow-hidden mt-3">
+                      <div className="bar-fill h-full rounded-full bg-aurora transition-[width]" style={{ width: `${displayMax ? (ownedCount / displayMax) * 100 : 0}%` }} />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-3">{owners}</div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-3">{owners}</div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mt-5 pt-4 border-t border-line">
+                  {item.myItemId && (
+                    <button onClick={() => { setEditTitle(item.title); setEditOpen(true) }} className={actionCls}>Modifier le titre</button>
+                  )}
+                  <button onClick={() => setCoverOpen(true)} className={actionCls}>Modifier la pochette</button>
+                  {item.myItemId && (
+                    <button onClick={async () => { const next = !ongoing; setOngoing(next); await onEdit(item.myItemId, { title: item.title, ongoing: next }) }} className={actionCls}>
+                      {ongoing ? 'Marquer terminée' : 'Marquer en cours'}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => changeDisplayMax(Math.max(displayMax - 1, myOwned.length > 0 ? Math.max(...myOwned) : 0))}
+                    className={actionCls}
+                  >
+                    Retirer le dernier tome
+                  </button>
+                  {item.myItemId && (
+                    <button onClick={() => setConfirm({ type: 'series' })} className={`${actionCls} col-span-2 !text-danger`}>Supprimer la série</button>
+                  )}
                 </div>
               </section>
 
@@ -349,33 +367,6 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
 
               {/* Emplacement sur les étagères */}
               <ShelfPlace item={item} items={items} onSave={onPlace} />
-
-              {/* Actions */}
-              <section className="flex flex-col gap-2">
-                <h2 className="text-[12px] text-muted px-1">Actions</h2>
-                <div className="grid grid-cols-2 gap-2">
-                  {item.myItemId && (
-                    <button onClick={() => { setEditTitle(item.title); setEditOpen(true) }} className={actionCls}>Modifier le titre</button>
-                  )}
-                  {item.myItemId && (
-                    <button onClick={() => setCoverOpen(true)} className={actionCls}>Modifier la pochette</button>
-                  )}
-                  {item.myItemId && (
-                    <button onClick={async () => { const next = !ongoing; setOngoing(next); await onEdit(item.myItemId, { title: item.title, ongoing: next }) }} className={actionCls}>
-                      {ongoing ? 'Marquer terminée' : 'Marquer en cours'}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => changeDisplayMax(Math.max(displayMax - 1, myOwned.length > 0 ? Math.max(...myOwned) : 0))}
-                    className={actionCls}
-                  >
-                    Retirer le dernier tome
-                  </button>
-                  {item.myItemId && (
-                    <button onClick={() => setConfirm({ type: 'series' })} className={`${actionCls} !text-danger`}>Supprimer la série</button>
-                  )}
-                </div>
-              </section>
             </div>
           </div>
 
@@ -439,7 +430,8 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
           title={item.title}
           url={item.cover_url}
           category={item.category}
-          onSave={url => onCover(item.myItemId, url)}
+          partnerName={item.partner?.name}
+          onSave={url => onCover(item, url)}
           onClose={() => setCoverOpen(false)}
         />
       )}
@@ -508,7 +500,7 @@ const strHash = (str) => {
 }
 
 // ─── AddMangaSheet ────────────────────────────────────────────────────────────
-function AddMangaSheet({ onClose, onSaved, category }) {
+function AddMangaSheet({ onClose, onSaved, category, known }) {
   const { user } = useAuth()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(null)
@@ -521,7 +513,8 @@ function AddMangaSheet({ onClose, onSaved, category }) {
   const { results, loading: searching, error: searchError } = category === 'Comics' ? comicsSearch : mangaSearch
 
   const handleSelect = (manga) => {
-    setSelected(manga)
+    // Déjà dans la collection commune : on garde la pochette choisie
+    setSelected({ ...manga, cover_url: known.find(m => m.mal_id === manga.mal_id)?.cover_url ?? manga.cover_url })
     setOwned([])
     setQuery('')
   }
@@ -1024,12 +1017,18 @@ export default function Collection() {
     setMangas(prev => prev.map(m => m.myItemId === id ? { ...m, title, ongoing } : m))
   }
 
-  // Ma ligne seulement : l'autre personne garde sa propre pochette. Renvoie false si rien n'est enregistré.
-  const handleCover = async (id, cover_url) => {
-    const { data, error } = await supabase.from('manga_collection').update({ cover_url }).eq('id', id).select('id').maybeSingle()
-    if (error || !data) return false
-    setMangas(prev => prev.map(m => m.myItemId === id ? { ...m, cover_url } : m))
-    return true
+  // Même pochette pour les deux : la fonction SQL l'écrit sur la ligne de chacun.
+  // Renvoie true, 'mine' (changée pour moi seulement) ou false.
+  const handleCover = async (item, cover_url) => {
+    const put = () => setMangas(prev => prev.map(m => m.mal_id === item.mal_id ? { ...m, cover_url } : m))
+    const { data, error } = await supabase.rpc('set_collection_cover', { p_mal_id: item.mal_id, p_cover: cover_url })
+    if (!error && data) { put(); return true }
+    // Fonction pas encore ajoutée dans Supabase : au moins ma ligne
+    if (error?.code !== 'PGRST202' || !item.myItemId) return false
+    const { data: row } = await supabase.from('manga_collection').update({ cover_url }).eq('id', item.myItemId).select('id').maybeSingle()
+    if (!row) return false
+    put()
+    return item.partner ? 'mine' : true
   }
 
   // Ordre alphabétique (sans tenir compte des accents ni des majuscules, « Tome 2 » avant « Tome 10 »)
@@ -1137,7 +1136,7 @@ export default function Collection() {
       </div>
 
       {sheetOpen && viewMode === 'collection' && (
-        <AddMangaSheet onClose={() => setSheetOpen(false)} onSaved={fetchCollection} category={category} />
+        <AddMangaSheet onClose={() => setSheetOpen(false)} onSaved={fetchCollection} category={category} known={mangas} />
       )}
       {sheetOpen && viewMode === 'envies' && (
         <AddWishlistSheet onClose={() => setSheetOpen(false)} onSaved={fetchWishlist} category={category} />

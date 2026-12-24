@@ -82,6 +82,7 @@ supabase/
 ├── manga_collection_owned_as_array.sql
 ├── manga_collection_add_category.sql   # ALTER: ajoute colonne category text default 'Mangas'
 ├── manga_collection_volume_owner.sql   # set_partner_volume() (cocher un tome pour l'autre)
+├── manga_collection_cover.sql          # set_collection_cover() (pochette commune)
 ├── manga_collection_places.sql         # places text[] + set_collection_places() (mur d'étagères)
 ├── collection_shares_migration.sql     # Table collection_shares + policy shared_collection_read
 ├── collection_shares_recipient_delete.sql  # Policy: recipient peut supprimer un partage
@@ -540,9 +541,9 @@ Affichage des `manga_collection` avec volumes, partage, etc.
 
 #### Vignettes et écran détail (refonte 2026-12)
 - Liste = vignettes (`MangaCard`) : pochette (ou initiale), titre, « tomes possédés / total » + barre de progression aurore (union de mes tomes et de ceux de la personne qui partage), pastilles propriétaires « Moi » / prénom (amber). Clic → écran plein écran de la série.
-- Écran détail (dans `MangaCard`, état `open`) : résumé (pochette, N / total, barre aurore, propriétaires), grille de tous les tomes (6 colonnes, clic = cocher/décocher, ou choisir à qui il est si la collection est partagée, `+` si en cours), légende des couleurs, actions : Modifier le titre · Modifier la pochette · Marquer terminée / en cours · Retirer le dernier tome · Supprimer la série (seules celles autorisées s'affichent pour une série du partenaire).
+- Écran détail (dans `MangaCard`, état `open`) : résumé avec les actions dans le même encart, tout en haut (demande utilisateur 2026-12-24), grille de tous les tomes (6 colonnes, clic = cocher/décocher, ou choisir à qui il est si la collection est partagée, `+` si en cours), légende des couleurs, actions : Modifier le titre · Modifier la pochette · Marquer terminée / en cours · Retirer le dernier tome · Supprimer la série (seules celles autorisées s'affichent pour une série du partenaire).
 
-- **Modifier la pochette** (demande utilisateur 2026-12-24, `components/CoverSheet.jsx`) : toucher la pochette de la fiche, ou l'action du même nom. Image de l'appareil (`lib/coverImage.js`, 200×280 en base64) ou pochette trouvée par la recherche (AniList / Open Library), aperçu puis Enregistrer. Écrit `cover_url` sur ma ligne seulement ; absent pour une série que seul le partenaire possède.
+- **Modifier la pochette** (demande utilisateur 2026-12-24, `components/CoverSheet.jsx`) : toucher la pochette de la fiche, ou l'action du même nom. Image de l'appareil (`lib/coverImage.js`, 200×280 en base64) ou pochette trouvée par la recherche (AniList / Open Library), aperçu puis Enregistrer. La pochette change pour les deux personnes (demande utilisateur 2026-12-24), aussi sur une série que seul le partenaire possède : fonction SQL `set_collection_cover(p_mal_id, p_cover)` (`manga_collection_cover.sql`). Sans elle, seule ma ligne change et la fenêtre le dit.
 
 #### Confirmation de suppression (`ConfirmSheet`, dans `Collection.jsx`)
 BottomSheet avec titre, message, boutons **Annuler** (`bg-soft text-primary`) / **Supprimer** (`bg-[#ef4444]`).

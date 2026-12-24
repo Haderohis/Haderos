@@ -12,7 +12,7 @@ import { usePC } from '../hooks/usePC'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
-const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/photos', '/games', '/collection', '/health', '/sport', '/kitchen', '/impression-3d']
+const VISIBLE_PATHS = ['/', '/goals', '/calendar', '/photos', '/games', '/collection', '/health', '/sport', '/kitchen', '/impression-3d', '/langues']
 
 export const NAV_ITEMS = [
   {
@@ -120,6 +120,15 @@ export const NAV_ITEMS = [
     icon: (active) => (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="3" width="18" height="18" rx="3" /><path d="M3 8h18M12 8v3M10.5 11h3" /><path d="M8.5 17.5v-3h7v3M6.5 17.5h11" />
+      </svg>
+    ),
+  },
+  {
+    path: '/langues',
+    label: 'Langues',
+    icon: (active) => (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? 'rgb(var(--color-dark))' : 'rgb(var(--color-muted))'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 5.5h11M8.5 3v2.5M12 5.5c-.9 4.2-4 7.3-8 8.8M5.5 8.8c1.4 2.6 3.6 4.4 6.3 5.4" /><path d="M11.5 21l4.7-11 4.7 11M13.1 17.4h6.2" />
       </svg>
     ),
   },

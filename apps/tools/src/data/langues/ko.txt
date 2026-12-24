@@ -1,0 +1,423 @@
+# Premiers mots
+안녕하세요|Bonjour|안녕하세요, 저는 민수예요.|Bonjour, je suis Minsu.
+감사합니다|Merci|도와주셔서 감사합니다.|Merci de m’avoir aidé.
+네|Oui|네, 알겠어요.|Oui, d’accord.
+아니요|Non|아니요, 저는 학생이 아니에요.|Non, je ne suis pas étudiant.
+죄송합니다|Pardon, désolé|늦어서 죄송합니다.|Désolé d’être en retard.
+괜찮아요|Ça va, ce n’est pas grave|저는 괜찮아요.|Moi, ça va.
+안녕히 가세요|Au revoir (à la personne qui part)|안녕히 가세요, 내일 봐요.|Au revoir, à demain.
+# Se présenter
+저|Je, moi (poli)|저는 프랑스 사람이에요.|Je suis français.
+이름|Nom, prénom|이름이 뭐예요?|Comment tu t’appelles ?
+사람|Personne|저 사람은 누구예요?|Qui est cette personne ?
+한국|La Corée|한국에 가고 싶어요.|J’ai envie d’aller en Corée.
+프랑스|La France|저는 프랑스에서 왔어요.|Je viens de France.
+한국어|Le coréen (la langue)|한국어를 공부해요.|J’étudie le coréen.
+친구|Ami|제 친구를 소개할게요{소개할께요}.|Je vous présente mon ami.
+# À table
+물|Eau|물 좀 주세요.|De l’eau, s’il vous plaît.
+밥|Riz cuit, repas|밥 먹었어요?|Tu as mangé ?
+먹다|Manger|저는 사과를 먹어요.|Je mange une pomme.
+마시다|Boire|커피를 마셔요.|Je bois un café.
+맛있다|Être bon, délicieux|이 음식은 정말 맛있어요.|Ce plat est vraiment délicieux.
+김치|Kimchi (chou fermenté)|김치가 조금 매워요.|Le kimchi est un peu piquant.
+고기|Viande|오늘은 고기를 먹고 싶어요.|Aujourd’hui, j’ai envie de manger de la viande.
+배고프다|Avoir faim|지금 너무 배고파요.|J’ai très faim maintenant.
+# La famille
+가족|Famille|우리 가족은 네 명이에요.|Nous sommes quatre dans ma famille.
+엄마|Maman|엄마, 어디에 있어요?|Maman, tu es où ?
+아빠|Papa|아빠는 요리를 잘해요.|Papa cuisine bien.
+동생|Petit frère, petite sœur|동생이 두 명 있어요.|J’ai deux frères et sœurs plus jeunes.
+언니|Grande sœur (dit par une femme)|언니는 서울에 살아요.|Ma grande sœur vit à Séoul.
+오빠|Grand frère (dit par une femme)|오빠는 키가 커요.|Mon grand frère est grand.
+할머니|Grand-mère|할머니를 만나러 가요.|Je vais voir ma grand-mère.
+아이|Enfant|아이가 공원에서 놀아요.|L’enfant joue au parc.
+# Le temps qui passe
+오늘|Aujourd’hui|오늘 뭐 해요?|Tu fais quoi aujourd’hui ?
+내일|Demain|내일 만나요.|On se voit demain.
+어제|Hier|어제 영화를 봤어요.|Hier, j’ai regardé un film.
+지금|Maintenant|지금 집에 있어요.|Je suis à la maison maintenant.
+시간|Temps, heure|시간이 없어요.|Je n’ai pas le temps.
+아침|Matin, petit-déjeuner|아침에 커피를 마셔요.|Le matin, je bois un café.
+저녁|Soir, dîner|저녁에 운동해요.|Le soir, je fais du sport.
+밤|Nuit|밤에 별이 보여요.|La nuit, on voit les étoiles.
+# Les verbes de base
+가다|Aller|학교에 가요.|Je vais à l’école.
+오다|Venir|친구가 우리 집에 와요.|Un ami vient chez moi.
+있다|Être là, avoir|고양이가 방에 있어요.|Le chat est dans la chambre.
+없다|Ne pas être là, ne pas avoir|돈이 없어요.|Je n’ai pas d’argent.
+하다|Faire|숙제를 해요.|Je fais mes devoirs.
+보다|Regarder, voir|드라마를 봐요.|Je regarde une série.
+좋아하다|Aimer bien|저는 음악을 좋아해요.|J’aime la musique.
+알다|Savoir, connaître|그 노래를 알아요.|Je connais cette chanson.
+# Poser une question
+뭐|Quoi|이게 뭐예요?|C’est quoi ?
+누구|Qui|누구세요?|Qui est-ce ?
+어디|Où|화장실이 어디예요?|Où sont les toilettes ?
+언제|Quand|생일이 언제예요?|C’est quand, ton anniversaire ?
+왜|Pourquoi|왜 웃어요?|Pourquoi tu ris ?
+어떻게|Comment|이거 어떻게 먹어요?|Comment ça se mange ?
+얼마|Combien (prix)|이거 얼마예요?|C’est combien ?
+몇|Combien (nombre)|몇 개 있어요?|Il y en a combien ?
+# Compter à la coréenne
+하나|Un|하나만 주세요.|Un seul, s’il vous plaît.
+둘|Deux|우리 둘이 같이 가요.|On y va tous les deux.
+셋|Trois|하나, 둘, 셋!|Un, deux, trois !
+넷|Quatre|아이가 넷이에요.|J’ai quatre enfants.
+다섯|Cinq|사과 다섯 개 주세요.|Cinq pommes, s’il vous plaît.
+열|Dix|열까지 세어 보세요.|Compte jusqu’à dix.
+한 시|Une heure|한 시에 만나요.|On se voit à une heure.
+# Compter à la chinoise
+일|Un (dates, prix, étages)|일 층에 있어요.|C’est au rez-de-chaussée.
+이|Deux (dates, prix, étages)|이 층으로 가세요.|Allez au premier étage.
+삼|Trois (dates, prix, étages)|삼 분만 기다려 주세요.|Attendez trois minutes, s’il vous plaît.
+십|Dix (dates, prix, étages)|십 분 걸려요.|Ça prend dix minutes.
+백|Cent|백까지 셀 수 있어요.|Je sais compter jusqu’à cent.
+천|Mille|이 사탕은 천 원이에요.|Ce bonbon coûte mille wons.
+만|Dix mille|만 원 있어요?|Tu as dix mille wons ?
+# À la maison
+집|Maison, chez soi|집에 가고 싶어요.|J’ai envie de rentrer à la maison.
+방|Chambre, pièce|제 방은 작아요.|Ma chambre est petite.
+문|Porte|문을 열어 주세요.|Ouvrez la porte, s’il vous plaît.
+창문|Fenêtre|창문을 닫아도 돼요?|Je peux fermer la fenêtre ?
+화장실|Toilettes|화장실에 갔다 올게요{올께요}.|Je vais aux toilettes et je reviens.
+부엌|Cuisine (la pièce)|엄마는 부엌에 있어요.|Maman est dans la cuisine.
+침대|Lit|침대가 정말 편해요.|Le lit est vraiment confortable.
+의자|Chaise|의자에 앉으세요.|Asseyez-vous sur la chaise.
+# Les animaux
+고양이|Chat|고양이가 자고 있어요.|Le chat est en train de dormir.
+강아지|Chiot, petit chien|강아지가 너무 귀여워요.|Le chiot est trop mignon.
+새|Oiseau|새가 노래해요.|L’oiseau chante.
+물고기{물꼬기}|Poisson (vivant)|바다에 물고기{물꼬기}가 많아요.|Il y a beaucoup de poissons dans la mer.
+토끼|Lapin|토끼는 당근을 좋아해요.|Le lapin aime les carottes.
+호랑이|Tigre|호랑이는 한국의 상징이에요.|Le tigre est un symbole de la Corée.
+곰|Ours|곰은 꿀을 먹어요.|L’ours mange du miel.
+# Les couleurs
+색|Couleur|무슨 색을 좋아해요?|Tu aimes quelle couleur ?
+빨간색|Rouge|빨간색 가방을 샀어요.|J’ai acheté un sac rouge.
+파란색|Bleu|하늘은 파란색이에요.|Le ciel est bleu.
+노란색|Jaune|노란색 꽃이 예뻐요.|La fleur jaune est jolie.
+검은색|Noir|검은색 옷을 자주 입어요.|Je porte souvent du noir.
+하얀색|Blanc|눈은 하얀색이에요.|La neige est blanche.
+초록색|Vert|초록색 차를 마셔요.|Je bois un thé de couleur verte.
+# Décrire
+크다|Être grand|이 집은 아주 커요.|Cette maison est très grande.
+작다|Être petit|신발이 너무 작아요.|Les chaussures sont trop petites.
+좋다|Être bien, bon|오늘 날씨가 좋아요.|Il fait beau aujourd’hui.
+나쁘다|Être mauvais|기분이 나빠요.|Je suis de mauvaise humeur.
+예쁘다|Être joli|꽃이 참 예뻐요.|La fleur est vraiment jolie.
+비싸다|Être cher|이 가방은 너무 비싸요.|Ce sac est trop cher.
+싸다|Être bon marché|시장에서는 과일이 싸요.|Au marché, les fruits ne sont pas chers.
+새롭다|Être nouveau|새로운 단어를 배워요.|J’apprends un nouveau mot.
+# La météo
+날씨|Temps, météo|내일 날씨가 어때요?|Quel temps fera-t-il demain ?
+비|Pluie|밖에 비가 와요.|Il pleut dehors.
+눈|Neige, œil|겨울에 눈이 와요.|En hiver, il neige.
+바람|Vent|바람이 많이 불어요.|Il y a beaucoup de vent.
+해|Soleil|해가 떴어요.|Le soleil s’est levé.
+구름|Nuage|구름이 많아요.|Il y a beaucoup de nuages.
+춥다|Faire froid|오늘은 너무 추워요.|Il fait très froid aujourd’hui.
+덥다|Faire chaud|여름은 더워요.|L’été, il fait chaud.
+우산|Parapluie|우산을 가져가세요.|Prenez un parapluie.
+# Les saisons
+봄|Printemps|봄에는 꽃이 피어요.|Au printemps, les fleurs s’ouvrent.
+여름|Été|여름에 바다에 가요.|En été, je vais à la mer.
+가을|Automne|가을 하늘이 예뻐요.|Le ciel d’automne est beau.
+겨울|Hiver|겨울에는 스키를 타요.|En hiver, je fais du ski.
+달|Lune, mois|오늘 달이 밝아요.|La lune brille ce soir.
+별|Étoile|별이 반짝반짝 빛나요.|Les étoiles scintillent.
+하늘|Ciel|하늘을 보세요.|Regardez le ciel.
+# En ville
+학교|École|학교가 집에서 가까워요.|L’école est près de chez moi.
+병원|Hôpital, médecin|아파서 병원에 갔어요.|J’étais malade, je suis allé à l’hôpital.
+은행|Banque|은행이 문을 닫았어요.|La banque est fermée.
+시장|Marché|시장에서 과일을 사요.|J’achète des fruits au marché.
+식당|Restaurant|이 식당은 유명해요.|Ce restaurant est connu.
+편의점|Supérette ouverte 24 h/24|편의점에서 라면을 샀어요.|J’ai acheté des nouilles à la supérette.
+공원|Parc|공원에서 산책해요.|Je me promène au parc.
+도서관|Bibliothèque|도서관에서 책을 빌렸어요.|J’ai emprunté un livre à la bibliothèque.
+# Se déplacer
+버스|Bus|버스를 타고 가요.|J’y vais en bus.
+지하철|Métro|지하철이 빨라요.|Le métro est rapide.
+기차|Train|기차로 부산에 가요.|Je vais à Busan en train.
+비행기|Avion|비행기를 처음 타요.|Je prends l’avion pour la première fois.
+택시|Taxi|택시를 불러 주세요.|Appelez un taxi, s’il vous plaît.
+역|Gare, station|역에서 만나요.|On se retrouve à la gare.
+길|Chemin, rue|길을 잃었어요.|Je suis perdu.
+타다|Monter dans, prendre (transport)|몇 번 버스를 타요?|Je prends quel bus ?
+내리다|Descendre|다음 역에서 내려요.|Je descends à la prochaine station.
+# S’orienter
+여기|Ici|여기에 앉아도 돼요?|Je peux m’asseoir ici ?
+저기|Là-bas|저기 산이 보여요.|On voit une montagne là-bas.
+왼쪽|Gauche|왼쪽으로 가세요.|Allez à gauche.
+오른쪽|Droite|오른쪽에 은행이 있어요.|Il y a une banque à droite.
+앞|Devant|학교 앞에서 기다려요.|J’attends devant l’école.
+뒤|Derrière|고양이가 문 뒤에 있어요.|Le chat est derrière la porte.
+위|Dessus, sur|책이 책상 위에 있어요.|Le livre est sur le bureau.
+아래|Dessous, sous|의자 아래를 보세요.|Regardez sous la chaise.
+안|Dedans, dans|가방 안에 뭐가 있어요?|Qu’est-ce qu’il y a dans le sac ?
+# Le corps
+머리|Tête, cheveux|머리가 아파요.|J’ai mal à la tête.
+손|Main|손을 씻으세요.|Lavez-vous les mains.
+발|Pied|발이 아파요.|J’ai mal aux pieds.
+얼굴|Visage|얼굴이 빨개요.|Tu es tout rouge.
+입|Bouche|입을 크게 벌리세요.|Ouvrez grand la bouche.
+코|Nez|코가 막혔어요.|J’ai le nez bouché.
+귀|Oreille|귀가 차가워요.|J’ai les oreilles froides.
+배|Ventre, poire, bateau|배가 불러요.|Je n’ai plus faim.
+마음|Cœur, sentiments|마음에 들어요.|Ça me plaît.
+# La santé
+아프다|Avoir mal, être malade|어디가 아파요?|Tu as mal où ?
+약|Médicament|약을 먹었어요?|Tu as pris ton médicament ?
+감기|Rhume|감기에 걸렸어요.|J’ai attrapé un rhume.
+열이 나다|Avoir de la fièvre|어제부터 열이 나요.|J’ai de la fièvre depuis hier.
+건강|Santé|건강이 제일 중요해요.|La santé, c’est le plus important.
+쉬다|Se reposer|집에서 푹 쉬세요.|Reposez-vous bien à la maison.
+피곤하다|Être fatigué|오늘은 좀 피곤해요.|Je suis un peu fatigué aujourd’hui.
+# Une journée
+일어나다|Se lever|일곱 시에 일어나요.|Je me lève à sept heures.
+자다|Dormir|아이가 자고 있어요.|L’enfant dort.
+씻다|Se laver|얼굴을 씻어요.|Je me lave le visage.
+입다|Porter, enfiler (un vêtement)|따뜻한 옷을 입으세요.|Mettez des vêtements chauds.
+일하다|Travailler|저는 병원에서 일해요.|Je travaille à l’hôpital.
+공부하다|Étudier|매일 한국어를 공부해요.|J’étudie le coréen tous les jours.
+운동하다|Faire du sport|일주일{일쭈일}에 세 번 운동해요.|Je fais du sport trois fois par semaine.
+만나다|Rencontrer, retrouver|주말에 친구를 만나요.|Je retrouve un ami ce week-end.
+전화하다|Téléphoner|나중에 전화할게요{전화할께요}.|Je t’appelle plus tard.
+# La semaine
+월요일|Lundi|월요일은 바빠요.|Le lundi, je suis occupé.
+화요일|Mardi|화요일에 시험이 있어요.|J’ai un examen mardi.
+수요일|Mercredi|수요일에 만날까요?|On se voit mercredi ?
+목요일|Jeudi|목요일에는 수업이 없어요.|Je n’ai pas cours le jeudi.
+금요일|Vendredi|금요일 저녁에 시간 있어요?|Tu es libre vendredi soir ?
+토요일|Samedi|토요일에 늦게 일어나요.|Le samedi, je me lève tard.
+일요일|Dimanche|일요일에는 집에서 쉬어요.|Le dimanche, je me repose à la maison.
+주말|Week-end|주말 잘 보내세요.|Bon week-end.
+# Les vêtements
+옷|Vêtement|이 옷은 얼마예요?|Combien coûte ce vêtement ?
+신발|Chaussures|신발을 벗어 주세요.|Enlevez vos chaussures, s’il vous plaît.
+바지|Pantalon|바지가 너무 길어요.|Le pantalon est trop long.
+치마|Jupe|치마를 입었어요.|Elle porte une jupe.
+모자|Chapeau, casquette|모자를 쓰고 있어요.|Je porte un chapeau.
+가방|Sac|가방이 무거워요.|Le sac est lourd.
+안경|Lunettes|안경을 잃어버렸어요.|J’ai perdu mes lunettes.
+양말|Chaussettes|양말이 젖었어요.|Mes chaussettes sont mouillées.
+# Faire les courses
+돈|Argent|돈을 모으고 있어요.|J’économise de l’argent.
+사다|Acheter|우유를 사야 해요.|Je dois acheter du lait.
+팔다|Vendre|여기서 표를 팔아요?|On vend des billets ici ?
+카드|Carte|카드로 계산해도 돼요?|Je peux payer par carte ?
+가게|Magasin|가게가 열 시{씨}에 열어요.|Le magasin ouvre à dix heures.
+선물|Cadeau|이건 선물이에요.|C’est un cadeau.
+주다|Donner|친구에게 꽃을 줬어요.|J’ai offert des fleurs à un ami.
+필요하다|Avoir besoin de|도움이 필요해요.|J’ai besoin d’aide.
+# Fruits et légumes
+사과|Pomme, excuses|사과가 달아요.|La pomme est sucrée.
+딸기|Fraise|딸기 우유를 좋아해요.|J’aime le lait à la fraise.
+수박|Pastèque|여름에는 수박이 최고예요.|En été, rien ne vaut la pastèque.
+포도|Raisin|포도를 씻어 주세요.|Lave le raisin, s’il te plaît.
+과일|Fruit|과일을 자주 먹어요.|Je mange souvent des fruits.
+야채|Légume|야채를 많이 드세요.|Mangez beaucoup de légumes.
+감자|Pomme de terre|감자를 삶았어요.|J’ai fait cuire des pommes de terre.
+마늘|Ail|한국 요리에는 마늘이 많이 들어가요.|Il y a beaucoup d’ail dans la cuisine coréenne.
+# Les plats coréens
+비빔밥{비빔빱}|Bibimbap (riz mélangé)|비빔밥{비빔빱} 하나 주세요.|Un bibimbap, s’il vous plaît.
+불고기|Bulgogi (bœuf mariné)|불고기를 만들어 봤어요.|J’ai essayé de faire du bulgogi.
+떡볶이|Tteokbokki (gâteaux de riz épicés)|떡볶이는 아주 매워요.|Les tteokbokki sont très piquants.
+김밥|Kimbap (rouleau de riz et d’algue)|소풍 갈 때 김밥을 싸요.|Je prépare des kimbap pour le pique-nique.
+라면|Nouilles instantanées, ramyeon|라면 먹고 갈래요?|Tu restes manger des nouilles ?
+치킨|Poulet frit|오늘 저녁은 치킨이에요.|Ce soir, c’est poulet frit.
+만두|Raviolis coréens, mandu|만두를 쪄서 먹어요.|On mange les raviolis à la vapeur.
+국|Soupe|국이 아직 뜨거워요.|La soupe est encore chaude.
+떡|Gâteau de riz|설날에는 떡국을 먹어요.|Au Nouvel An, on mange de la soupe aux gâteaux de riz.
+# Les boissons
+커피|Café|아이스 커피 한 잔 주세요.|Un café glacé, s’il vous plaît.
+차|Thé, voiture|따뜻한 차를 마시고 싶어요.|J’ai envie d’un thé chaud.
+우유|Lait|우유가 냉장고에 있어요.|Le lait est au frigo.
+맥주|Bière|맥주 두 병 주세요.|Deux bières, s’il vous plaît.
+소주|Soju (alcool de riz)|소주는 좀 세요.|Le soju est un peu fort.
+건배|Santé ! (pour trinquer)|다 같이 건배!|Tous ensemble, santé !
+얼음|Glaçon, glace|얼음은 빼 주세요.|Sans glaçons, s’il vous plaît.
+# Les goûts
+맵다|Être piquant|이 찌개는 안 매워요.|Ce ragoût n’est pas piquant.
+달다|Être sucré|초콜릿이 너무 달아요.|Le chocolat est trop sucré.
+짜다|Être salé|국이 좀 짜요.|La soupe est un peu trop salée.
+시다|Être acide|레몬은 아주 셔요.|Le citron est très acide.
+쓰다|Être amer, écrire, utiliser|이 약은 써요.|Ce médicament est amer.
+뜨겁다|Être brûlant|조심하세요, 뜨거워요.|Attention, c’est brûlant.
+차갑다|Être froid (au toucher)|물이 정말 차가워요.|L’eau est vraiment froide.
+# Au restaurant
+메뉴|Menu, carte|메뉴 좀 보여 주세요.|Montrez-moi la carte, s’il vous plaît.
+주문하다|Commander|지금 주문해도 돼요?|On peut commander maintenant ?
+여기요|S’il vous plaît ! (pour appeler)|여기요, 물 좀 주세요.|S’il vous plaît, de l’eau !
+숟가락|Cuillère|숟가락이 없어요.|Je n’ai pas de cuillère.
+젓가락|Baguettes|젓가락을 잘 써요.|Tu te sers bien des baguettes.
+계산서|Addition|계산서 주세요.|L’addition, s’il vous plaît.
+잘 먹겠습니다|Bon appétit (avant de manger)|와, 맛있겠다! 잘 먹겠습니다.|Oh, ça a l’air bon ! Bon appétit.
+잘 먹었습니다|Merci pour ce repas (après)|정말 맛있었어요. 잘 먹었습니다.|C’était délicieux. Merci pour ce repas.
+# Les émotions
+행복하다|Être heureux|당신과 함께 있어서 행복해요.|Je suis heureux d’être avec toi.
+슬프다|Être triste|영화가 너무 슬퍼요.|Le film est trop triste.
+기쁘다|Être content|만나서 기뻐요.|Je suis content de te voir.
+화나다|Se mettre en colère|왜 화났어요?|Pourquoi tu es en colère ?
+무섭다|Avoir peur, être effrayant|저는 거미가 무서워요.|J’ai peur des araignées.
+외롭다|Se sentir seul|가끔 외로워요.|Je me sens parfois seul.
+웃다|Rire, sourire|웃는 얼굴이 예뻐요.|Tu as un joli sourire.
+울다|Pleurer|울지 마세요.|Ne pleurez pas.
+걱정하다|S’inquiéter|걱정하지 마세요.|Ne vous inquiétez pas.
+# L’amour
+사랑해요|Je t’aime|저도 사랑해요.|Moi aussi, je t’aime.
+사랑|Amour|사랑은 어려워요.|L’amour, c’est compliqué.
+남자친구|Petit ami|제 남자친구는 요리사예요.|Mon petit ami est cuisinier.
+여자친구|Petite amie|여자친구에게 편지를 썼어요.|J’ai écrit une lettre à ma petite amie.
+데이트|Rendez-vous amoureux|오늘 첫 데이트를 해요.|Aujourd’hui, c’est notre premier rendez-vous.
+보고 싶다|Avoir envie de voir, manquer|많이 보고 싶어요.|Tu me manques beaucoup.
+결혼하다|Se marier|내년에 결혼해요.|On se marie l’année prochaine.
+약속|Promesse, rendez-vous|약속을 지켜 주세요.|Tiens ta promesse.
+# À l’école
+학생|Élève, étudiant|저는 이 학교 학생이에요.|Je suis élève dans cette école.
+선생님|Professeur|선생님, 질문이 있어요.|Professeur, j’ai une question.
+책|Livre|이 책은 재미있어요.|Ce livre est intéressant.
+단어|Mot|하루에 단어 하나를 외워요.|J’apprends un mot par jour.
+질문|Question|질문 있어요?|Vous avez des questions ?
+시험|Examen|시험이 어려웠어요.|L’examen était difficile.
+숙제|Devoirs|숙제를 다 했어요.|J’ai fini mes devoirs.
+연필|Crayon|연필 좀 빌려주세요.|Prête-moi un crayon, s’il te plaît.
+배우다|Apprendre|피아노를 배우고 있어요.|J’apprends le piano.
+# Parler
+말하다|Parler, dire|천천히 말해 주세요.|Parlez lentement, s’il vous plaît.
+듣다|Écouter, entendre|매일 음악을 들어요.|J’écoute de la musique tous les jours.
+읽다|Lire|한글을 읽을 수 있어요.|Je sais lire l’alphabet coréen.
+한글|Hangeul (alphabet coréen)|한글은 배우기 쉬워요.|L’alphabet coréen est facile à apprendre.
+이해하다|Comprendre|이해했어요?|Tu as compris ?
+모르다|Ne pas savoir|저도 잘 몰라요.|Moi non plus, je ne sais pas trop.
+천천히|Lentement|천천히 드세요.|Mangez tranquillement.
+다시|Encore, de nouveau|다시 한번 말해 주세요.|Répétez encore une fois, s’il vous plaît.
+뜻|Sens, signification|이 말은 무슨 뜻이에요?|Que veut dire ce mot ?
+# Au travail
+회사|Entreprise, bureau|회사에 늦었어요.|Je suis arrivé en retard au travail.
+회사원|Employé de bureau|아버지는 회사원이에요.|Mon père est employé de bureau.
+회의{회이}|Réunion|세 시에 회의{회이}가 있어요.|J’ai une réunion à trois heures.
+의사|Médecin|의사가 되고 싶어요.|Je veux devenir médecin.
+요리사|Cuisinier|그 요리사는 유명해요.|Ce cuisinier est connu.
+경찰|Police, policier|경찰을 불러 주세요!|Appelez la police !
+가수|Chanteur|그 가수는 춤도 잘 춰요.|Ce chanteur danse bien aussi.
+바쁘다|Être occupé|요즘 많이 바빠요.|Je suis très occupé en ce moment.
+끝나다|Se terminer|수업이 다섯 시에 끝나요.|Le cours se termine à cinq heures.
+# Le téléphone et l’ordinateur
+휴대폰|Téléphone portable|휴대폰을 집에 두고 왔어요.|J’ai oublié mon téléphone à la maison.
+컴퓨터|Ordinateur|컴퓨터가 느려요.|L’ordinateur est lent.
+사진|Photo|사진 좀 찍어 주세요.|Prenez-moi en photo, s’il vous plaît.
+번호|Numéro|전화번호가 뭐예요?|C’est quoi, ton numéro de téléphone ?
+비밀번호|Mot de passe|비밀번호를 잊어버렸어요.|J’ai oublié mon mot de passe.
+보내다|Envoyer|사진을 보내 줄게요{줄께요}.|Je t’envoie la photo.
+인터넷|Internet|인터넷이 안 돼요.|Internet ne marche pas.
+# Les loisirs
+취미|Loisir, passe-temps|취미가 뭐예요?|C’est quoi, tes loisirs ?
+영화|Film|영화 보러 갈까요?|On va voir un film ?
+음악|Musique|어떤 음악을 들어요?|Tu écoutes quel genre de musique ?
+노래|Chanson|이 노래를 정말 좋아해요.|J’adore cette chanson.
+춤|Danse|춤을 배우고 싶어요.|Je veux apprendre à danser.
+게임|Jeu vidéo|동생이랑 게임을 해요.|Je joue aux jeux vidéo avec mon frère.
+만화|Manga, bande dessinée|만화책을 모아요.|Je collectionne les mangas.
+그림|Dessin, tableau|그림을 잘 그려요.|Tu dessines bien.
+축구|Football|우리 같이 축구해요.|On joue au foot ensemble ?
+수영|Natation|매주 수영을 해요.|Je fais de la natation chaque semaine.
+# La nature
+바다|Mer|바다가 보고 싶어요.|J’ai envie de voir la mer.
+산|Montagne|산에 올라가요.|Je monte à la montagne.
+꽃|Fleur|꽃을 선물 받았어요.|On m’a offert des fleurs.
+나무|Arbre|큰 나무 아래에 앉았어요.|Je me suis assis sous un grand arbre.
+강|Fleuve, rivière|한강에서 자전거를 타요.|Je fais du vélo au bord du fleuve Han.
+섬|Île|제주도는 아름다운 섬이에요.|Jeju est une très belle île.
+공기|Air|아침 공기가 시원해요.|L’air du matin est frais.
+불|Feu, lumière|불 좀 꺼 주세요.|Éteignez la lumière, s’il vous plaît.
+# En voyage
+여행|Voyage|여행을 가고 싶어요.|J’ai envie de partir en voyage.
+공항|Aéroport|공항까지 얼마나 걸려요?|Il faut combien de temps jusqu’à l’aéroport ?
+여권{여꿘}|Passeport|여권{여꿘}을 보여 주세요.|Montrez-moi votre passeport, s’il vous plaît.
+호텔|Hôtel|호텔을 예약했어요.|J’ai réservé un hôtel.
+표|Billet, ticket|표 두 장 주세요.|Deux billets, s’il vous plaît.
+지도|Carte, plan|지도를 보고 찾았어요.|J’ai trouvé grâce au plan.
+예약하다|Réserver|자리를 예약하고 싶어요.|Je voudrais réserver une place.
+도착하다|Arriver|방금 도착했어요.|Je viens d’arriver.
+출발하다|Partir|몇 시에 출발해요?|On part à quelle heure ?
+외국인|Étranger|여기에는 외국인이 많아요.|Il y a beaucoup d’étrangers ici.
+# Des verbes utiles
+만들다|Fabriquer, préparer|케이크를 만들었어요.|J’ai fait un gâteau.
+찾다|Chercher, trouver|열쇠{열쐬}를 찾고 있어요.|Je cherche mes clés.
+기다리다|Attendre|잠깐만 기다려 주세요.|Attendez un instant, s’il vous plaît.
+열다|Ouvrir|창문을 열까요?|J’ouvre la fenêtre ?
+닫다|Fermer|문을 닫아 주세요.|Fermez la porte, s’il vous plaît.
+앉다|S’asseoir|여기 앉으세요.|Asseyez-vous ici.
+걷다|Marcher|우리 좀 걸을까요?|On marche un peu ?
+뛰다|Courir, sauter|복도에서 뛰지 마세요.|Ne courez pas dans le couloir.
+돕다|Aider|제가 도와줄게요{도와줄께요}.|Je vais t’aider.
+시작하다|Commencer|이제 시작해요!|On commence !
+# D’autres verbes utiles
+생각하다|Penser|어떻게 생각해요?|Qu’en penses-tu ?
+기억하다|Se souvenir|저를 기억해요?|Tu te souviens de moi ?
+잊다|Oublier|약속을 잊지 마세요.|N’oublie pas le rendez-vous.
+살다|Vivre, habiter|어디에 살아요?|Tu habites où ?
+놀다|Jouer, s’amuser|주말에 같이 놀아요.|On s’amuse ensemble ce week-end.
+청소하다|Faire le ménage|방을 청소했어요.|J’ai rangé et nettoyé ma chambre.
+요리하다|Cuisiner|저는 매일 요리해요.|Je cuisine tous les jours.
+운전하다|Conduire|밤에 운전하는 게 싫어요.|Je n’aime pas conduire la nuit.
+바꾸다|Changer|비밀번호를 바꾸세요.|Changez votre mot de passe.
+# Dire quand et combien
+항상|Toujours|그는 항상 친절해요.|Il est toujours gentil.
+자주|Souvent|여기에 자주 와요?|Tu viens souvent ici ?
+가끔|Parfois|가끔 혼자 영화를 봐요.|Je regarde parfois un film seul.
+아직|Encore, pas encore|아직 안 먹었어요.|Je n’ai pas encore mangé.
+벌써|Déjà|벌써 열두 시예요!|Il est déjà midi !
+빨리|Vite|빨리 오세요!|Venez vite !
+많이|Beaucoup|많이 드세요.|Mangez bien.
+조금|Un peu|한국어를 조금 할 수 있어요.|Je parle un peu coréen.
+정말|Vraiment|정말 고마워요.|Merci vraiment.
+같이|Ensemble|같이 갈까요?|On y va ensemble ?
+# Relier ses phrases
+그리고|Et, et puis|커피 그리고 케이크 주세요.|Un café et un gâteau, s’il vous plaît.
+하지만|Mais|비싸요. 하지만 맛있어요.|C’est cher. Mais c’est bon.
+그래서|Donc, alors|늦었어요. 그래서 뛰었어요.|J’étais en retard. Alors j’ai couru.
+왜냐하면|Parce que|집에 있어요. 왜냐하면 비가 오기 때문이에요.|Je reste à la maison, parce qu’il pleut.
+혹시|Par hasard, est-ce que|혹시 한국 사람이에요?|Vous seriez coréen, par hasard ?
+아마|Peut-être, sans doute|아마 내일 비가 올 거예요.|Il pleuvra sans doute demain.
+만약|Si, au cas où|만약 시간이 있으면 전화하세요.|Si vous avez le temps, appelez-moi.
+# Les contraires
+길다|Être long|머리가 아주 길어요.|Tu as les cheveux très longs.
+짧다|Être court|겨울은 낮이 짧아요.|En hiver, les journées sont courtes.
+빠르다|Être rapide|지하철이 버스보다 빨라요.|Le métro est plus rapide que le bus.
+느리다|Être lent|거북이는 느려요.|La tortue est lente.
+무겁다|Être lourd|이 상자는 무거워요.|Cette boîte est lourde.
+가볍다|Être léger|새 노트북은 가벼워요.|Le nouvel ordinateur portable est léger.
+쉽다|Être facile|이 문제는 쉬워요.|Cet exercice est facile.
+어렵다|Être difficile|한국어 발음은 어려워요.|La prononciation du coréen est difficile.
+가깝다|Être proche|바다가 여기서 가까워요.|La mer est proche d’ici.
+멀다|Être loin|회사가 집에서 멀어요.|Le bureau est loin de chez moi.
+# Les gens
+귀엽다|Être mignon|아기가 정말 귀여워요.|Le bébé est vraiment mignon.
+멋있다|Être classe, avoir de l’allure|오늘 정말 멋있어요!|Tu es super classe aujourd’hui !
+친절하다|Être gentil|점원이 친절했어요.|Le vendeur était gentil.
+재미있다|Être amusant, intéressant|이 게임은 재미있어요.|Ce jeu est amusant.
+똑똑하다|Être intelligent|제 동생은 똑똑해요.|Mon petit frère est intelligent.
+젊다{점따}|Être jeune|할아버지는 마음이 젊어요.|Grand-père est jeune dans sa tête.
+유명하다|Être connu|이 배우는 아주 유명해요.|Cet acteur est très connu.
+조용하다|Être calme, silencieux|도서관은 조용해요.|La bibliothèque est silencieuse.
+# Les fêtes
+생일|Anniversaire|생일 축하해요!|Joyeux anniversaire !
+축하하다|Féliciter|합격을 축하해요!|Félicitations pour ta réussite !
+파티|Fête, soirée|토요일에 파티가 있어요.|Il y a une fête samedi.
+크리스마스|Noël|메리 크리스마스!|Joyeux Noël !
+설날|Nouvel An lunaire|설날에 가족이 모여요.|La famille se réunit au Nouvel An lunaire.
+새해|Nouvelle année|새해 복 많이 받으세요.|Bonne année.
+추석|Chuseok (fête des récoltes)|추석에는 고향에 가요.|À Chuseok, on rentre dans sa région natale.
+한복|Hanbok (tenue traditionnelle)|한복을 입어 보고 싶어요.|J’aimerais essayer un hanbok.
+케이크|Gâteau|생일 케이크를 샀어요.|J’ai acheté un gâteau d’anniversaire.
+# Pour s’encourager
+화이팅|Courage ! Allez !|오늘도 화이팅!|Courage pour aujourd’hui !
+꿈|Rêve|제 꿈은 가수예요.|Mon rêve, c’est d’être chanteur.
+희망|Espoir|희망을 잃지 마세요.|Ne perdez pas espoir.
+할 수 있다|Pouvoir, être capable|당신은 할 수 있어요!|Tu peux le faire !
+노력하다|Faire des efforts|매일 조금씩 노력해요.|Je fais un petit effort chaque jour.
+매일|Tous les jours|매일 단어를 하나 배워요.|J’apprends un mot tous les jours.
+수고하셨습니다|Bravo pour le travail accompli|오늘도 수고하셨습니다.|Bravo pour le travail d’aujourd’hui.

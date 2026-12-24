@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react'
 // Entrées d'historique dont l'écran est encore ouvert
 const live = new Set()
 const current = () => window.history.state?.__overlay
+// `live` garde l'ordre d'ouverture : a est-il ouvert par-dessus b ?
+const isAbove = (a, b) => { const keys = [...live]; return keys.indexOf(a) > keys.indexOf(b) }
 
 // Une entrée dont l'écran est déjà fermé (écran quitté en changeant de page, bouton « suivant »…)
 // ne montre rien : on la saute, sinon un retour semblerait ne rien faire.
@@ -37,6 +39,7 @@ export function useBackClose(open, onClose) {
     live.add(key)
     const onPop = () => {
       if (current() === key) return
+      if (isAbove(current(), key)) return // un écran ouvert par-dessus celui-ci est encore là
       if (current() && !live.has(current())) return // entrée périmée : un autre retour suit
       cb.current()
       // Fermeture refusée (enregistrement en cours) : on remet l'entrée, le prochain retour ne quittera pas l'onglet

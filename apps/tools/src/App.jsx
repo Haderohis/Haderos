@@ -7,6 +7,7 @@ import { Sidebar } from './components/Drawer'
 import RestTimerHost from './components/RestTimer'
 import { useAuth } from './hooks/useAuth'
 import { rememberFor } from './lib/remember'
+import { refreshTabs } from './lib/tabs'
 
 // Après une mise en prod, les anciens fichiers de pages (noms hashés) n'existent plus sur le serveur :
 // une app restée ouverte échouait à charger l'onglet et affichait une page noire. On recharge alors
@@ -90,6 +91,14 @@ function Session() {
     const t = setTimeout(preloadPages, 2500) // après les animations et les requêtes du premier écran
     return () => clearTimeout(t)
   }, [id, loading])
+  // Onglets affichés : relus à l'ouverture et au retour dans l'app, pour suivre un choix fait sur un autre appareil
+  useEffect(() => {
+    if (!id) return
+    refreshTabs()
+    const onShow = () => { if (document.visibilityState === 'visible') refreshTabs() }
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [id])
   return null
 }
 

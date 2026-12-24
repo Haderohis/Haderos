@@ -134,6 +134,8 @@ export default function Settings() {
 // Grille compacte d'icônes : allumée = affichée dans le menu, éteinte = masquée.
 function TabsSection() {
   const { isHidden, toggle } = useHiddenTabs()
+  const [failed, setFailed] = useState(false)
+  const change = async (path) => { setFailed(false); setFailed(!(await toggle(path))) }
   const icon = (path, on) => NAV_ITEMS.find(n => n.path === path)?.icon(on)
   const tile = 'relative h-[62px] rounded-[16px] border flex flex-col items-center justify-center gap-1 transition-colors'
   return (
@@ -155,7 +157,7 @@ function TabsSection() {
         {OPTIONAL_TABS.map(t => {
           const on = !isHidden(t.path)
           return (
-            <button key={t.path} onClick={() => toggle(t.path)} role="switch" aria-checked={on}
+            <button key={t.path} onClick={() => change(t.path)} role="switch" aria-checked={on}
               className={`${tile} ${on ? 'bg-soft border-line-strong' : 'border-dashed border-line opacity-45'}`}>
               {icon(t.path, on)}
               <span className={`text-[11px] font-medium ${on ? 'text-dark' : 'text-muted'}`}>{t.label}</span>
@@ -164,6 +166,7 @@ function TabsSection() {
           )
         })}
       </div>
+      {failed && <p role="alert" className="text-[12px] text-muted mt-3">Pas enregistré. Vérifie ta connexion et réessaie.</p>}
     </div>
   )
 }

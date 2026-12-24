@@ -546,7 +546,7 @@ Affichage des `manga_collection` avec volumes, partage, etc.
 - **Modifier la pochette** (demande utilisateur 2026-12-24, `components/CoverSheet.jsx`) : toucher la pochette de la fiche, ou l'action du même nom. Image de l'appareil (`lib/coverImage.js`, 200×280 en base64) ou pochette trouvée par la recherche (AniList / Open Library), aperçu puis Enregistrer. La pochette change pour les deux personnes (demande utilisateur 2026-12-24), aussi sur une série que seul le partenaire possède : fonction SQL `set_collection_cover(p_mal_id, p_cover)` (`manga_collection_cover.sql`). Sans elle, seule ma ligne change et la fenêtre le dit.
 
 #### Filtres (demande utilisateur 2026-12-24)
-Bouton à côté de la recherche → `FilterSheet`, règles dans `matchesFilter` :
+Bouton rond en bas, à droite de « Ajouter un manga » (demande utilisateur 2026-12-24, comme dans Photos) → `FilterSheet`, règles dans `matchesFilter` :
 - **À qui ?** (seulement si partagée) : Tous / Moi / prénom / Les deux. « Moi » = moi seul y ai des tomes ; « Les deux » = chacun y a au moins un tome (`seriesOwners`, utilisé aussi par les pastilles de la vignette).
 - **État** : Tomes à acheter (il manque un tome dans la collection commune, comme la barre de la vignette ; une série en cours y est donc toujours, l'app ne connaît pas le dernier tome paru) / Terminées (parution finie, `ongoing = false`, même s'il manque des tomes).
 - Les filtres actifs s'affichent au-dessus de la liste (toucher = retirer). La série dont la fiche est ouverte (`openId`) reste dans la liste même si elle sort du filtre, sinon sa fiche se fermerait. Ouvrir une série depuis la fenêtre d'ajout retire les filtres.

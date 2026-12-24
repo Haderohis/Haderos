@@ -13,6 +13,7 @@ import {
 import { toDateStr } from '../lib/date'
 import { useSharePeople } from '../lib/shares'
 import AnimatedNumber from './AnimatedNumber'
+import { DisableGoal } from './GoalOff'
 import BottomSheet from './BottomSheet'
 import { ShareSheet } from './Share'
 import EmptyState from './EmptyState'
@@ -608,6 +609,7 @@ function DuoSettings({ goal, user, games, onClose, onSaved, onDeleted }) {
         </>
       )}
       {error && <p role="alert" className="text-[12px]" style={{ color: CORAL }}>{error}</p>}
+      <DisableGoal goal={goal} onDone={onDeleted} />
       {confirm ? (
         <>
           <p className="text-[13px] text-dark">{owner

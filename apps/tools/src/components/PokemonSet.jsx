@@ -5,6 +5,7 @@ import TopTabs, { UNDER_TOP_TABS } from './TopTabs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useTheme } from '../contexts/ThemeContext'
+import { DisableGoal } from './GoalOff'
 import BottomSheet from './BottomSheet'
 import EmptyState from './EmptyState'
 import AnimatedNumber from './AnimatedNumber'
@@ -607,6 +608,7 @@ function PokemonSettings({ goal, onClose, onSaved, onDeleted }) {
       </label>
       <button onClick={async () => { await supabase.from('goals').update({ title: title.trim() || goal.title }).eq('id', goal.id); onSaved() }}
         className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold">Enregistrer</button>
+      <DisableGoal goal={goal} onDone={onDeleted} />
       {confirmDel ? (
         <div className="flex gap-2">
           <button onClick={() => setConfirmDel(false)} className="flex-1 h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Annuler</button>

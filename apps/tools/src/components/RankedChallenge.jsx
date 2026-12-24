@@ -1,6 +1,7 @@
 import { GameLogo } from './GameLogo'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AnimatedNumber from './AnimatedNumber'
+import { DisableGoal } from './GoalOff'
 import BottomSheet from './BottomSheet'
 import { DivisionBar, PointsStepper, TierCarousel, targetRules, useTargetAboveStart } from './RankSelect'
 import EmptyState from './EmptyState'
@@ -712,6 +713,7 @@ function RankedSettings({ def, goal, onClose, onSaved, onDeleted }) {
       </label>
       <RankedNewFields def={def} value={value} onChange={setValue} />
       <button onClick={save} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold">Enregistrer</button>
+      <DisableGoal goal={goal} onDone={onDeleted} />
       {confirmDel ? (
         <div className="flex gap-2">
           <button onClick={() => setConfirmDel(false)} className="flex-1 h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Annuler</button>

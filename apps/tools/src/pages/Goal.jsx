@@ -2,7 +2,7 @@ import RiotKeyModal from '../components/RiotKeyModal'
 import Pill from '../components/Pill'
 import RevealText from '../components/RevealText'
 import RankUpModal from '../components/RankUpModal'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AnimatedNumber from '../components/AnimatedNumber'
 import PokemonMasterSet from '../components/PokemonSet'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -26,6 +26,8 @@ import DuoAlbum, { DuoShareSheet } from '../components/DuoAlbum'
 import { ShareButton } from '../components/Share'
 import { DUO_KIND } from '../lib/duo'
 import { isRankedKind } from '../lib/ranked'
+import { DisableGoal, EnableGoalButton } from '../components/GoalOff'
+import { goalsOff, refreshGoalsOff } from '../lib/goalsOff'
 import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, goalTitle, ladder, pastSets, rankLabel, targetLabel, targetOf, tacticsUrl, tftStats, tierAt, tierIndex } from '../lib/tft'
 import { FOND_BAS } from '../lib/visuels'
 import { AURORE, teinte } from '../lib/palette'
@@ -54,16 +56,23 @@ export default function Goal() {
   const { id } = useParams()
   const { user } = useAuth()
   const navigate = useNavigate()
-  // Objectif supprimé : on remplace sa page, un retour n'y revient pas
-  const leave = () => leaveOverlays(() => navigate('/goals', { replace: true }))
+  // Objectif supprimé ou désactivé : on remplace sa page, un retour n'y revient pas
+  const leaving = useRef(false)
+  const leave = () => { leaving.current = true; leaveOverlays(() => navigate('/goals', { replace: true })) }
   const [goal, setGoal] = useState(undefined)
+  const [off, setOff] = useState(false) // désactivé : rien à voir ici, et pas de synchro Riot
   const [sharing, setSharing] = useState(false) // objectif à deux
   // Titre connu grâce à la liste ; sinon vide en attendant (un titre provisoire rejouait l'animation)
   const titled = goal ?? recall('goals.list')?.find(g => g.id === id)
 
   const load = useCallback(async () => {
     if (!user) return
-    const { data } = await supabase.from('goals').select('*').eq('id', id).maybeSingle() // les miens, et ceux à deux où on m'a ajouté (RLS)
+    const [{ data }] = await Promise.all([
+      supabase.from('goals').select('*').eq('id', id).maybeSingle(), // les miens, et ceux à deux où on m'a ajouté (RLS)
+      refreshGoalsOff(),
+    ])
+    if (leaving.current) return
+    setOff(goalsOff(user).includes(id))
     setGoal(data ?? null)
   }, [id, user])
   useEffect(() => { load() }, [load])
@@ -75,7 +84,7 @@ export default function Goal() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
         <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark pc:static pc:translate-x-0 pc:ml-4 pc:text-[24px] max-w-[60%] truncate"><RevealText text={titled ? goalTitle(titled) : goal === null ? 'Objectif' : ''} /></h1>
-        {goal?.kind === DUO_KIND && (
+        {goal?.kind === DUO_KIND && !off && (
           <div className="ml-auto"><ShareButton label="Partager l’objectif" shared={!!goal.partner_id} onClick={() => setSharing(true)} /></div>
         )}
       </header>
@@ -87,6 +96,11 @@ export default function Goal() {
             <div className="h-[200px] rounded-[24px] bg-surface border border-line animate-pulse" />
           ) : goal === null ? (
             <EmptyState kicker="Objectif" title="Introuvable" subtitle="Cet objectif n'existe plus." />
+          ) : off ? (
+            <>
+              <EmptyState kicker="Désactivé" title="Objectif en pause" subtitle="Réactive-le pour y accéder à nouveau. Rien n’a été effacé." />
+              <EnableGoalButton goal={goal} onDone={load} className="self-center" />
+            </>
           ) : goal.kind === 'pokemon_master_set' ? (
             <PokemonMasterSet goal={goal} onGoalChange={load} onDeleted={leave} />
           ) : goal.kind === DUO_KIND ? (
@@ -644,6 +658,7 @@ function GoalSettings({ goal, current, onClose, onSaved, onDeleted }) {
           <button onClick={() => setConfirmReset(true)} className="h-10 rounded-full bg-surface border border-line-strong text-dark text-[13px] font-semibold">Effacer l’historique</button>
         )}
       </div>
+      <DisableGoal goal={goal} onDone={onDeleted} />
       {confirmDel ? (
         <div className="flex gap-2">
           <button onClick={() => setConfirmDel(false)} className="flex-1 h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Annuler</button>

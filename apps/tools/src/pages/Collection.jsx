@@ -3,7 +3,7 @@ import ContentSwap from '../components/ContentSwap'
 import Pill from '../components/Pill'
 import TopTabs, { UNDER_TOP_TABS } from '../components/TopTabs'
 import RevealText from '../components/RevealText'
-import { useBackClose } from '../hooks/useBackClose'
+import { leaveOverlays, useBackClose } from '../hooks/useBackClose'
 import AnimatedNumber from '../components/AnimatedNumber'
 import { scrollToTop } from '../lib/scroll'
 import { PAGE_EXIT, reducedMotion } from '../lib/motion'
@@ -171,11 +171,17 @@ function VolumeSheet({ volumes, title, myOwned, theirOwned, partnerName, onSave,
 }
 
 // ─── MangaCard ────────────────────────────────────────────────────────────────
-function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, isCottagecore = false }) {
-  const [open, setOpen] = useState(false)
+function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, added = false, onOpened, isCottagecore = false }) {
+  const [open, setOpen] = useState(false) // true, ou 'place' pour descendre jusqu'à l'emplacement
   const [editOpen, setEditOpen] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
-  useBackClose(open, () => setOpen(false))
+  useBackClose(!!open, () => setOpen(false))
+  // Série qui vient d'être ajoutée : sa fiche s'ouvre toute seule, sur l'emplacement s'il reste à choisir
+  useEffect(() => {
+    if (!added) return
+    setOpen(item.places?.length ? true : 'place')
+    onOpened()
+  }, [added]) // eslint-disable-line react-hooks/exhaustive-deps
   const [picked, setPicked] = useState(null) // tomes sélectionnés, null hors sélection
   useBackClose(!!picked, () => setPicked(null))
   const [confirm, setConfirm] = useState(null) // { type: 'volume', n } | { type: 'owner', n } | { type: 'several' } | { type: 'series' }
@@ -388,7 +394,7 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
               </section>
 
               {/* Emplacement sur les étagères */}
-              <ShelfPlace item={item} items={items} onSave={onPlace} />
+              <ShelfPlace item={item} items={items} onSave={onPlace} reveal={open === 'place'} />
             </div>
           </div>
 
@@ -524,7 +530,7 @@ const strHash = (str) => {
 }
 
 // ─── AddMangaSheet ────────────────────────────────────────────────────────────
-function AddMangaSheet({ onClose, onAdd, category, known, partner: defaultPartner }) {
+function AddMangaSheet({ onClose, onAdd, onAdded, category, known, partner: defaultPartner }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(null)
   const [owned, setOwned] = useState([])
@@ -574,7 +580,8 @@ function AddMangaSheet({ onClose, onAdd, category, known, partner: defaultPartne
     }, owned, owner)
     setSaving(false)
     if (error) setSaveError(error)
-    else onClose()
+    // La fenêtre se ferme d'abord : son retour d'historique refermerait la fiche qui s'ouvre
+    else leaveOverlays(() => onAdded(selected.mal_id))
   }
 
   const isComics = category === 'Comics'
@@ -838,6 +845,7 @@ export default function Collection() {
   const [elsewhere, setElsewhere] = useState([]) // séries des autres catégories : elles sont sur le même mur
   const [loading, setLoading] = useState(() => !recall('collection.Mangas'))
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [added, setAdded] = useState(null) // mal_id de la série ajoutée, le temps que sa fiche s'ouvre
   const [shareOpen, setShareOpen] = useState(false)
   const [category, setCategory] = useState('Mangas')
   const [search, setSearch] = useState('')
@@ -943,6 +951,8 @@ export default function Collection() {
     setWishlist(data ?? [])
     setWishlistLoading(false)
   }, [user, category])
+
+  useEffect(() => { setAdded(null) }, [category, viewMode])
 
   useEffect(() => {
     if (viewMode === 'envies') fetchWishlist()
@@ -1148,7 +1158,7 @@ export default function Collection() {
             ) : (
               <div className="flex flex-col gap-3">
                 {filtered.map((item, _idx) => (
-                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onVolume={handleVolumes} onEdit={handleEdit} onCover={handleCover} isCottagecore={isCottagecore} />
+                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onVolume={handleVolumes} onEdit={handleEdit} onCover={handleCover} added={item.mal_id === added} onOpened={() => setAdded(null)} isCottagecore={isCottagecore} />
                 ))}
               </div>
             )
@@ -1188,7 +1198,7 @@ export default function Collection() {
       </div>
 
       {sheetOpen && viewMode === 'collection' && (
-        <AddMangaSheet onClose={() => setSheetOpen(false)} onAdd={handleAdd} category={category} known={mangas} partner={partner} />
+        <AddMangaSheet onClose={() => setSheetOpen(false)} onAdd={handleAdd} onAdded={id => { setSearch(''); setAdded(id) }} category={category} known={mangas} partner={partner} />
       )}
       {sheetOpen && viewMode === 'envies' && (
         <AddWishlistSheet onClose={() => setSheetOpen(false)} onSaved={fetchWishlist} category={category} />

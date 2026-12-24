@@ -37,6 +37,84 @@ function formatOwnedLabel(ownedArr, total) {
   return `${count} tome${count !== 1 ? 's' : ''}`
 }
 
+// Nombre de tomes affiché : le total connu ; une série en cours garde toujours quelques tomes d'avance
+function shownTotal(item) {
+  const all = [...(item.myOwned ?? []), ...(item.theirOwned ?? [])]
+  const last = all.length ? Math.max(...all) : 0
+  const base = item.total_volumes ?? last
+  return item.ongoing ? Math.max(base, last + 5) : base
+}
+
+// Tomes présents dans la collection commune (les miens + ceux de la personne avec qui je partage)
+const countOwned = (item, total) => new Set([...(item.myOwned ?? []), ...(item.theirOwned ?? [])].filter(n => n <= total)).size
+
+// À qui est la série : ceux qui y ont au moins un tome (aucun tome nulle part : ceux qui l'ont dans leur liste)
+function seriesOwners(item) {
+  const mine = item.myOwned?.length > 0
+  const theirs = item.theirOwned?.length > 0
+  return mine || theirs ? { mine, theirs } : { mine: !!item.myItemId, theirs: !!item.theirItemId }
+}
+
+// ─── Filtres ──────────────────────────────────────────────────────────────────
+const NO_FILTER = { owner: 'all', state: 'all' }
+const STATES = [['all', 'Toutes'], ['buy', 'Tomes à acheter'], ['finished', 'Terminées']]
+const ownerOptions = (partnerName) => [['all', 'Tous'], ['mine', 'Moi'], ['theirs', partnerName], ['both', 'Les deux']]
+
+function matchesFilter(item, { owner, state }) {
+  if (owner !== 'all') {
+    const { mine, theirs } = seriesOwners(item)
+    if (owner !== (mine && theirs ? 'both' : mine ? 'mine' : 'theirs')) return false
+  }
+  if (state === 'finished') return item.ongoing === false
+  if (state === 'buy') {
+    const total = shownTotal(item)
+    return countOwned(item, total) < total
+  }
+  return true
+}
+
+function FilterChoice({ label, options, value, onChange }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <FieldLabel>{label}</FieldLabel>
+      <div role="group" aria-label={label} className="relative flex flex-wrap gap-2">
+        <Pill axis="xy" className="rounded-full bg-primary" />
+        {options.map(([id, text]) => (
+          <button
+            key={id}
+            data-on={value === id}
+            aria-pressed={value === id}
+            onClick={() => onChange(id)}
+            className={`relative h-11 px-4 max-w-full truncate rounded-full text-[13px] font-semibold border ${value === id ? 'text-on-primary border-transparent' : 'bg-soft text-dark border-line'}`}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function FilterSheet({ value, partner, countFor, onApply, onClose }) {
+  const [draft, setDraft] = useState(value)
+  const count = countFor(draft)
+  return (
+    <BottomSheet onClose={onClose}>
+      <h2 className="text-[17px] tracking-tight font-semibold text-dark">Filtrer la collection</h2>
+      {partner && (
+        <FilterChoice label="À qui ?" options={ownerOptions(partner.name)} value={draft.owner} onChange={owner => setDraft(d => ({ ...d, owner }))} />
+      )}
+      <FilterChoice label="État" options={STATES} value={draft.state} onChange={state => setDraft(d => ({ ...d, state }))} />
+      <div className="flex gap-3 mt-2">
+        <button onClick={() => setDraft(NO_FILTER)} className="h-12 px-5 bg-soft text-primary font-semibold rounded-full">Réinitialiser</button>
+        <button onClick={() => { onApply(draft); onClose() }} className="flex-1 h-12 bg-primary text-on-primary font-semibold rounded-full">
+          {count ? `Voir ${count} série${count > 1 ? 's' : ''}` : 'Aucune série'}
+        </button>
+      </div>
+    </BottomSheet>
+  )
+}
+
 // ─── ConfirmSheet ─────────────────────────────────────────────────────────────
 function ConfirmSheet({ title, message, confirmLabel = 'Supprimer', onConfirm, onClose }) {
   const [busy, setBusy] = useState(false)
@@ -172,11 +250,17 @@ function VolumeSheet({ volumes, title, myOwned, theirOwned, partnerName, onSave,
 }
 
 // ─── MangaCard ────────────────────────────────────────────────────────────────
-function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, added = null, onOpened, isCottagecore = false }) {
+function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onTotal, onCover, added = null, onOpened, onToggle, isCottagecore = false }) {
   const [open, setOpen] = useState(false) // true, ou 'place' pour descendre jusqu'à l'emplacement
   const [editOpen, setEditOpen] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
   useBackClose(!!open, () => setOpen(false))
+  // La page garde dans la liste la série dont la fiche est ouverte, même si elle sort du filtre
+  useEffect(() => {
+    if (!open) return
+    onToggle(item.mal_id, true)
+    return () => onToggle(item.mal_id, false)
+  }, [!!open]) // eslint-disable-line react-hooks/exhaustive-deps
   // Fiche ouverte depuis la fenêtre d'ajout : série déjà là ('known'), ou qui vient d'être ajoutée ('new'),
   // et alors sur l'emplacement s'il reste à choisir
   useEffect(() => {
@@ -190,15 +274,9 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
   const [editTitle, setEditTitle] = useState(item.title)
   const myOwned = item.myOwned ?? []
   const [ongoing, setOngoing] = useState(item.ongoing ?? true)
-  const [displayMax, setDisplayMax] = useState(() => {
-    const allOwned = [...(item.myOwned ?? []), ...(item.theirOwned ?? [])]
-    const maxOwned = allOwned.length ? Math.max(...allOwned) : 0
-    const base = item.total_volumes ?? maxOwned
-    return item.ongoing ? Math.max(base, maxOwned + 5) : base
-  })
-
-  // Tomes présents dans la collection commune (les miens + ceux de la personne avec qui je partage)
-  const ownedCount = new Set([...myOwned, ...(item.theirOwned ?? [])].filter(n => n <= displayMax)).size
+  const [displayMax, setDisplayMax] = useState(() => shownTotal(item))
+  const ownedCount = countOwned(item, displayMax)
+  const { mine: isMine, theirs: isTheirs } = seriesOwners(item)
 
   const handleEditSave = async () => {
     if (!editTitle.trim()) return
@@ -242,15 +320,17 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
   const changeDisplayMax = async (next) => {
     setDisplayMax(next)
     const id = item.myItemId ?? item.theirItemId
-    if (id) await supabase.from('manga_collection').update({ total_volumes: next }).eq('id', id)
+    if (!id) return
+    onTotal(item, next)
+    await supabase.from('manga_collection').update({ total_volumes: next }).eq('id', id)
   }
 
   const owners = (
     <>
-      {item.myItemId && (
+      {isMine && (
         <span className="h-6 px-2.5 inline-flex items-center rounded-full border border-line text-[11px] font-medium text-muted whitespace-nowrap">Moi</span>
       )}
-      {item.theirName && (
+      {isTheirs && item.theirName && (
         <span className="h-6 px-2.5 inline-flex items-center rounded-full bg-shared/15 text-[11px] font-medium text-shared whitespace-nowrap">{item.theirName}</span>
       )}
     </>
@@ -864,6 +944,9 @@ export default function Collection() {
   const [shareOpen, setShareOpen] = useState(false)
   const [category, setCategory] = useState('Mangas')
   const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState(NO_FILTER)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [openId, setOpenId] = useState(null) // série dont la fiche est ouverte
   const [viewMode, setViewMode] = useState('collection')
   const [wishlist, setWishlist] = useState([])
   const [wishlistLoading, setWishlistLoading] = useState(false)
@@ -1094,6 +1177,9 @@ export default function Collection() {
     setMangas(prev => prev.map(m => m.myItemId === id ? { ...m, title, ongoing } : m))
   }
 
+  const handleTotal = (item, total_volumes) =>
+    setMangas(prev => prev.map(m => m.mal_id === item.mal_id ? { ...m, total_volumes } : m))
+
   // Même pochette pour les deux : la fonction SQL l'écrit sur la ligne de chacun.
   // Renvoie true, 'mine' (changée pour moi seulement) ou false.
   const handleCover = async (item, cover_url) => {
@@ -1109,12 +1195,21 @@ export default function Collection() {
   }
 
   // Ordre alphabétique (sans tenir compte des accents ni des majuscules, « Tome 2 » avant « Tome 10 »)
-  const filtered = useMemo(() =>
-    (search.trim()
-      ? mangas.filter(m => m.title.toLowerCase().includes(search.toLowerCase()))
-      : [...mangas]
-    ).sort((a, b) => a.title.localeCompare(b.title, 'fr', { sensitivity: 'base', numeric: true }))
-  , [mangas, search])
+  const found = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return mangas
+      .filter(m => !q || m.mal_id === openId || m.title.toLowerCase().includes(q))
+      .sort((a, b) => a.title.localeCompare(b.title, 'fr', { sensitivity: 'base', numeric: true }))
+  }, [mangas, search, openId])
+
+  // Sans partage, « À qui ? » n'est pas proposé : un choix fait avant l'arrêt du partage ne compte plus
+  const owner = partner ? filter.owner : 'all'
+  const { state } = filter
+  const activeFilters = [
+    owner !== 'all' && { key: 'owner', text: `À qui : ${ownerOptions(partner.name).find(([id]) => id === owner)[1]}` },
+    state !== 'all' && { key: 'state', text: STATES.find(([id]) => id === state)[1] },
+  ].filter(Boolean)
+  const filtered = useMemo(() => found.filter(m => m.mal_id === openId || matchesFilter(m, { owner, state })), [found, openId, owner, state])
 
   const onWall = useMemo(() => [...mangas, ...elsewhere], [mangas, elsewhere])
 
@@ -1157,13 +1252,43 @@ export default function Collection() {
                 className="flex-1 min-w-0 bg-transparent text-[14px] text-dark placeholder:text-accent outline-none"
               />
             </div>
+            {viewMode === 'collection' && (
+              <button
+                onClick={() => setFiltersOpen(true)}
+                aria-label={activeFilters.length ? `Filtres (${activeFilters.length} actif${activeFilters.length > 1 ? 's' : ''})` : 'Filtres'}
+                className={`relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center border shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)] ${activeFilters.length ? 'bg-primary text-on-primary border-transparent' : 'bg-elevated text-dark border-line-strong'}`}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+                {activeFilters.length > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-aurora text-black text-[11px] font-bold flex items-center justify-center">{activeFilters.length}</span>
+                )}
+              </button>
+            )}
             <CategoryDropdown value={category} onChange={setCategory} />
           </div>
 
-          <ContentSwap id={`${viewMode}|${category}`}>
+          <ContentSwap id={viewMode === 'collection' ? `collection|${category}|${owner}|${state}` : `envies|${category}`} className="flex flex-col gap-3">
+          {/* Filtres actifs : toucher pour retirer */}
+          {viewMode === 'collection' && !loading && activeFilters.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[13px] text-muted mr-1">{filtered.length} série{filtered.length > 1 ? 's' : ''}</p>
+              {activeFilters.map(({ key, text }) => (
+                <button key={key} onClick={() => setFilter(f => ({ ...f, [key]: 'all' }))} aria-label={`Retirer le filtre ${text}`}
+                  className="relative !min-h-0 h-8 pl-3 pr-2.5 max-w-full inline-flex items-center gap-1.5 rounded-full bg-soft border border-line text-[12px] font-medium text-dark after:absolute after:-inset-y-1.5 after:inset-x-0">
+                  <span className="truncate">{text}</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className="shrink-0" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              ))}
+            </div>
+          )}
           {viewMode === 'collection' ? (
             loading ? (
               <div className="h-[120px] rounded-[24px] bg-surface border border-line animate-pulse" />
+            ) : filtered.length === 0 && activeFilters.length > 0 && mangas.length > 0 ? (
+              <div className="flex flex-col gap-3">
+                <EmptyState kicker="Filtres" title="Aucune série" subtitle={search.trim() ? 'Aucune série ne correspond à la recherche et aux filtres.' : 'Aucune série ne correspond à ces filtres.'} />
+                <button onClick={() => setFilter(NO_FILTER)} className="h-11 rounded-full bg-soft border border-line text-[13px] font-semibold text-dark">Retirer les filtres</button>
+              </div>
             ) : filtered.length === 0 ? (
               <EmptyState
                 kicker={search ? 'Recherche' : categoryLabel}
@@ -1173,7 +1298,7 @@ export default function Collection() {
             ) : (
               <div className="flex flex-col gap-3">
                 {filtered.map((item, _idx) => (
-                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onVolume={handleVolumes} onEdit={handleEdit} onCover={handleCover} added={item.mal_id === added?.id ? added.as : null} onOpened={() => setAdded(null)} isCottagecore={isCottagecore} />
+                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onVolume={handleVolumes} onEdit={handleEdit} onTotal={handleTotal} onCover={handleCover} added={item.mal_id === added?.id ? added.as : null} onOpened={() => setAdded(null)} onToggle={(id, isOpen) => setOpenId(cur => isOpen ? id : cur === id ? null : cur)} isCottagecore={isCottagecore} />
                 ))}
               </div>
             )
@@ -1213,10 +1338,19 @@ export default function Collection() {
       </div>
 
       {sheetOpen && viewMode === 'collection' && (
-        <AddMangaSheet onClose={() => setSheetOpen(false)} onAdd={handleAdd} onOpen={(id, isNew) => { setSearch(''); setAdded({ id, as: isNew ? 'new' : 'known' }) }} category={category} known={mangas} partner={partner} />
+        <AddMangaSheet onClose={() => setSheetOpen(false)} onAdd={handleAdd} onOpen={(id, isNew) => { setSearch(''); setFilter(NO_FILTER); setAdded({ id, as: isNew ? 'new' : 'known' }) }} category={category} known={mangas} partner={partner} />
       )}
       {sheetOpen && viewMode === 'envies' && (
         <AddWishlistSheet onClose={() => setSheetOpen(false)} onSaved={fetchWishlist} category={category} />
+      )}
+      {filtersOpen && (
+        <FilterSheet
+          value={{ owner, state }}
+          partner={partner}
+          countFor={f => found.filter(m => matchesFilter(m, f)).length}
+          onApply={f => { setFilter(f); scrollToTop() }}
+          onClose={() => setFiltersOpen(false)}
+        />
       )}
       {shareOpen && (
         <CollectionShareSheet user={user} onClose={() => setShareOpen(false)} onChange={fetchCollection} />

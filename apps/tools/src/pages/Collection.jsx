@@ -597,7 +597,7 @@ function AddMangaSheet({ onClose, onSaved, category }) {
                       <p className="text-[12px] text-muted">
                         {isComics
                           ? (m.author ?? 'Auteur inconnu')
-                          : (m.volumes ? `${m.volumes} tome${m.volumes > 1 ? 's' : ''}${m.ongoing ? ' parus' : ''}` : m.ongoing ? 'En cours' : 'Terminé')
+                          : (m.novel ? 'Roman · ' : '') + (m.volumes ? `${m.volumes} tome${m.volumes > 1 ? 's' : ''}${m.ongoing ? ' parus' : ''}` : m.ongoing ? 'En cours' : 'Terminé')
                         }
                       </p>
                     </div>

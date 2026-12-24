@@ -812,6 +812,7 @@ Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniqu
 - `POST https://graphql.anilist.co` (GraphQL, appelé depuis le navigateur). Remplace Jikan, arrêté définitivement le 2026-10-01.
 - `mal_id` = `idMal` d'AniList (mêmes identifiants que les séries déjà enregistrées) ; série absente de MyAnimeList : 1 000 000 000 + id AniList.
 - `volumes` est vide tant que la série est en cours.
+- Titre affiché et enregistré (demande utilisateur 2026-12-24) : le nom connu en France, jamais le japonais s'il en existe un autre. `displayTitle` prend le synonyme qui contient le texte tapé, sinon le titre international. Les romans portent la mention « Roman ».
 
 ### Open Library (sans clé)
 - Recherche : `GET https://openlibrary.org/search.json?q={query}&limit=5&fields=key,title,cover_i,author_name`

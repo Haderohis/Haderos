@@ -856,7 +856,7 @@ Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniqu
 
 ## Système de thèmes
 
-### Thèmes au choix : `kaizen` (défaut, affiché « Liquid Chrome » depuis 2026-12-23, clé inchangée) · `ciel` (« Ciel doré »)
+### Thèmes au choix : `kaizen` (défaut, affiché « Liquid Chrome » depuis 2026-12-23, clé inchangée) · `ciel` (« Ciel doré ») · `koi` (« Bassin de koï »)
 - Liste et lecture du choix : `src/lib/palette.js` (`THEMES`, `THEME`, `CIEL`, localStorage `tools_theme`, par appareil ; un ancien choix violet / cottagecore retombe sur Kaizen). `setTheme(id)` **recharge la page**, car les couleurs des graphiques sont calculées au démarrage.
 - `useTheme()` → `{ theme, dark, setTheme }`. `dark` = thème sombre (Kaizen ou Ciel doré) : l'utiliser au lieu de `theme === 'kaizen'`.
 - **Couleurs dans le JS** : `teinte('#FF5A5F')` (accepte aussi #RRGGBBAA, rgba, dégradés), `AURORE[0..3]` pour les dégradés aurore, `selon(kaizen, ciel)` pour une valeur à part. Dans les classes : jetons `danger`, `danger-strong`, `success`, `warn`, `warn-deep`, `shared`. Une nouvelle couleur en dur doit avoir son équivalence dans `palette.js`, sinon elle reste celle de Kaizen.
@@ -866,6 +866,12 @@ Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniqu
 - « Ne change pas l'implémentation, juste l'esthétique » : fonds **unis**, mêmes emplacements et mêmes icônes que Kaizen, autres couleurs.
 - Nuages et étoiles au niveau de finesse de son image (gravure : trait d'or irrégulier, pointillé, étoiles à bras inégaux). Dessins originaux : `assets/ciel/*.webp` (3 px par point, affichés à taille réelle, jamais agrandis) et `lib/cielTraces.js` (étoiles, rayons).
 - Accueil : `CielHero.jsx` à la place du shader (soleil qui tourne en 3 min, nuages qui dérivent de quelques pixels, immobiles si animations réduites). Garder les étoiles hors des textes.
+
+### Bassin de koï (`koi`, test demandé le 2026-12-24)
+- Vert d'eau profond, crème, vermillon. Mêmes règles que Ciel doré : aplats, mêmes emplacements, seules les couleurs et les visuels changent.
+- `selon(kaizen, ciel)` et `teinte()` transposent tout seuls les couleurs de Ciel doré (`KOI_HEX`, `KOI_RGB` dans `palette.js`). 3e valeur facultative : `selon(kaizen, ciel, koi)`. Une nouvelle couleur de Ciel doré doit avoir son équivalence dans ces tables.
+- Accueil : `KoiPond.jsx` (WebGL : reflets, réfraction, ombres au fond, 5 carpes qui suivent un ovale, ronds au toucher ; 30 images/s, pause hors écran, image fixe si animations réduites). Nénuphars = `<img>` posés dessus.
+- Visuels `assets/koi/*.webp` : dessins originaux à 3 px par point, jamais agrandis. `carpes.webp` = 2 × 2 carpes, tête à gauche, côtés en puissance de 2 (mipmaps).
 
 ### CSS variables (`src/styles/index.css`)
 - Tokens RGB sans virgule pour supporter l'opacité : `rgb(var(--color-primary) / 0.08)`

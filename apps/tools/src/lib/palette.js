@@ -1,5 +1,6 @@
 // Couleurs écrites en dur dans le JS (graphiques, globe, légendes), adaptées au thème.
-// Kaizen = valeurs d'origine ; « Ciel doré » = équivalences ci-dessous.
+// Kaizen = valeurs d'origine ; « Ciel doré » = équivalences ci-dessous ; « Bassin de koï » = celles de Ciel
+// doré, transposées une à une (KOI_HEX, KOI_RGB).
 // Le thème est lu une seule fois au démarrage : setTheme (ThemeContext) recharge la page.
 // Dans une classe Tailwind : utiliser les jetons (danger, success, warn…) au lieu d'un #hex.
 
@@ -7,6 +8,7 @@ export const THEME_KEY = 'tools_theme'
 export const THEMES = [
   { id: 'kaizen', label: 'Liquid Chrome', meta: '#000000' },
   { id: 'ciel', label: 'Ciel doré', meta: '#0A1620' },
+  { id: 'koi', label: 'Bassin de koï', meta: '#071512' },
 ]
 
 function savedTheme() {
@@ -18,10 +20,29 @@ function savedTheme() {
 
 export const THEME = savedTheme()
 export const CIEL = THEME === 'ciel'
+export const KOI = THEME === 'koi'
 document.documentElement.setAttribute('data-theme', THEME) // avant le premier rendu
 
-/** Valeur selon le thème */
-export const selon = (kaizen, ciel) => (CIEL ? ciel : kaizen)
+// Ciel doré → Bassin de koï : l'or devient vermillon, les bleus pétrole deviennent des verts d'eau.
+const KOI_HEX = {
+  F2C078: '#FF7A4A', F4C27C: '#FF8A5C', '8CBAC4': '#7FC4AE', B98AA0: '#F29BB5', DB775E: '#F2647F', D6807A: '#F2849C',
+  '8FB78C': '#9CCB5E', '5E9AA8': '#4FA58E', '8F86AB': '#B79BD0', '4A8296': '#3E8C77', E2B77E: '#F29BB5',
+  '0A1620': '#071512', '10242F': '#0F2420', '17313F': '#18352E', '132F3E': '#12342D', '17394A': '#16443A', '2B5A6C': '#226253',
+  '335A6B': '#2F5C50', '9DB0B2': '#A3B8AE', '5B7683': '#5F8377', A8593F: '#B34A2C', '7E3F33': '#8C3420', '7A3A34': '#8A2F4A',
+  '5C3E3A': '#7A3524', '3C5449': '#2F5E38',
+}
+const KOI_RGB = {
+  '140,186,196': '127,196,174', '242,192,120': '255,122,74', '132,122,160': '140,120,165', '201,112,108': '232,110,140',
+  '190,82,62': '205,60,90', '205,140,70': '235,110,60', '104,148,104': '110,160,75', '62,124,140': '52,132,112',
+  '92,130,172': '90,140,170', '226,166,80': '243,184,75', '219,119,94': '242,100,127', '143,183,140': '156,203,94',
+}
+const remplace = (css, hex, rgb) => css
+  .replace(/#([0-9a-f]{6})/gi, (m, h) => hex[h.toUpperCase()] ?? m)
+  .replace(/(rgba?\()(\d+), ?(\d+), ?(\d+)/g, (m, f, r, g, b) => (rgb[`${r},${g},${b}`] ? f + rgb[`${r},${g},${b}`] : m))
+const versKoi = v => (typeof v === 'string' ? remplace(v, KOI_HEX, KOI_RGB) : Array.isArray(v) ? v.map(versKoi) : v)
+
+/** Valeur selon le thème. Sans 3e valeur, « Bassin de koï » reprend celle de Ciel doré, transposée. */
+export const selon = (kaizen, ciel, koi) => (CIEL ? ciel : KOI ? koi ?? versKoi(ciel) : kaizen)
 
 const OR = '#F2C078'
 /** Dégradé aurore (bleu, lavande, rose, orange) : or uni dans « Ciel doré » */
@@ -45,8 +66,7 @@ const RGB = {
 
 /** Couleur ou valeur CSS (#RRGGBB, #RRGGBBAA, rgba) dans le thème courant */
 export function teinte(css) {
-  if (!CIEL) return css
-  return css
-    .replace(/#([0-9a-f]{6})/gi, (m, h) => HEX[h.toUpperCase()] ?? m)
-    .replace(/(rgba?\()(\d+), ?(\d+), ?(\d+)/g, (m, f, r, g, b) => (RGB[`${r},${g},${b}`] ? f + RGB[`${r},${g},${b}`] : m))
+  if (!CIEL && !KOI) return css
+  const ciel = remplace(css, HEX, RGB)
+  return KOI ? versKoi(ciel) : ciel
 }

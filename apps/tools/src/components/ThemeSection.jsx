@@ -3,12 +3,14 @@ import { ETOILES, RAYONS, OMBRE_SOLEIL } from '../lib/cielTraces'
 import chromeLiquide from '../assets/chrome-liquide.jpg'
 import arriere from '../assets/ciel/arriere.webp'
 import devant from '../assets/ciel/devant.webp'
+import bassin from '../assets/koi/bassin.webp'
 
 // Vignette = le vrai visuel de chaque thème (indépendant du thème affiché) et son titre.
 // Rangée qui défile : deux thèmes et demi visibles d'un coup sur téléphone (demande utilisateur 2026-12-23).
 const APERCUS = {
   kaizen: { fond: '#000000', Visuel: VisuelChrome },
   ciel: { fond: '#0A1620', Visuel: VisuelCiel },
+  koi: { fond: '#12403A', Visuel: VisuelKoi },
 }
 
 function VisuelChrome() {
@@ -28,6 +30,10 @@ function VisuelCiel() {
       <img src={devant} alt="" className="absolute max-w-none" style={{ width: 58, right: -14, bottom: -8 }} />
     </>
   )
+}
+
+function VisuelKoi() {
+  return <img src={bassin} alt="" className="absolute max-w-none" style={{ width: 430, right: -8, bottom: -14 }} />
 }
 
 export default function ThemeSection() {

@@ -82,6 +82,34 @@
   color-scheme: dark;
 }
 
+[data-theme="koi"] {
+  /* « Bassin de koï » : vert d'eau profond, crème et vermillon. Aplats unis, mêmes emplacements que Kaizen. */
+  --color-primary:    248 240 226;
+  --color-on-primary: 7 21 18;
+  --color-dark:       248 240 226;
+  --color-base:       7 21 18;
+  --color-muted:      163 184 174;
+  --color-soft:       24 53 46;
+  --color-accent:     127 162 148;
+  --c-surface:     #0F2420;
+  --c-elevated:    #132C27;
+  --c-line:        #1C3B34;
+  --c-line-strong: #3F7264;
+  --c-scrim:       rgb(2 10 8 / 0.72);
+  --aurora:        linear-gradient(#FF7A4A, #FF7A4A);
+  --progress:      var(--aurora);
+  --aurora-v:      var(--aurora);
+  --c-danger:        242 100 127;
+  --c-danger-strong: 242 100 127;
+  --c-success:       156 203 94;
+  --c-warn:          243 184 75;
+  --c-warn-deep:     243 184 75;
+  --c-shared:        243 184 75;
+  --ease-app:      cubic-bezier(.165, .84, .44, 1);
+  --font-sans:     'Inter Tight Variable', 'Inter Tight', ui-sans-serif, system-ui, sans-serif;
+  color-scheme: dark;
+}
+
 [data-theme="violet"] {
   --color-primary:    108 99 255;
   --color-on-primary: 255 255 255;
@@ -130,6 +158,7 @@
 }
 [data-theme="kaizen"] { --shelf-plank: #85858F; --shelf-post: #6A6A74; --shelf-book-0: #4A4A52; --shelf-book-1: #36363C; --shelf-book-2: #5C5C66; }
 [data-theme="ciel"] { --shelf-plank: #7FA9B6; --shelf-post: #5F8C9D; --shelf-book-0: #38657A; --shelf-book-1: #2A4F60; --shelf-book-2: #4A7A8E; }
+[data-theme="koi"] { --shelf-plank: #7DB39F; --shelf-post: #4F8A76; --shelf-book-0: #2F6B58; --shelf-book-1: #235144; --shelf-book-2: #438570; }
 .shelf-side { fill: var(--shelf-side); }
 .shelf-plank { fill: var(--shelf-plank); }
 .shelf-post { fill: var(--shelf-post); }
@@ -143,7 +172,8 @@
 .vol-both { background: rgb(var(--color-primary)); color: rgb(var(--color-on-primary)); }
 [data-theme="kaizen"] .vol-mine { background: #F5F5F7; color: #000; }
 [data-theme="ciel"] .vol-mine { background: #F8ECD6; color: #0A1620; }
-:is([data-theme="kaizen"], [data-theme="ciel"]) .vol-both { background-image: var(--aurora); color: #000; }
+[data-theme="koi"] .vol-mine { background: #F8F0E2; color: #071512; }
+:is([data-theme="kaizen"], [data-theme="ciel"], [data-theme="koi"]) .vol-both { background-image: var(--aurora); color: #000; }
 
 /* Carte « héro » : halo aurore discret dans les coins (Kaizen uniquement) */
 [data-theme="kaizen"] .hero-glow {
@@ -155,7 +185,7 @@
 }
 
 /* Les halos colorés des thèmes clairs n'ont pas leur place sur le fond noir */
-:is([data-theme="kaizen"], [data-theme="ciel"]) .blob { display: none; }
+:is([data-theme="kaizen"], [data-theme="ciel"], [data-theme="koi"]) .blob { display: none; }
 
 
 /* Visuel de carte (lib/visuels.js) et son voile de lisibilité */
@@ -164,20 +194,29 @@
 .rest-carte { background: rgb(14 14 16 / 0.95); border-color: #1C1C1F; }
 
 /* « Ciel doré » : fonds unis (ni voile, ni halo, ni flou), nuages à taille réelle calés en bas à droite */
-[data-theme="ciel"] .voile { display: none; }
-[data-theme="ciel"] .hero-glow { background: var(--c-surface); }
-[data-theme="ciel"] .fond { background-size: 720px auto; background-position: right bottom; background-repeat: no-repeat; }
-[data-theme="ciel"] .fond-bas { background-position: right bottom -20px; } /* le bas de la carte porte des légendes */
-[data-theme="ciel"] .fond-img { inset: auto 0 0 auto; width: 720px; height: auto; max-width: none; }
+:is([data-theme="ciel"], [data-theme="koi"]) .voile { display: none; }
+:is([data-theme="ciel"], [data-theme="koi"]) .hero-glow { background: var(--c-surface); }
+:is([data-theme="ciel"], [data-theme="koi"]) .fond { background-size: 720px auto; background-position: right bottom; background-repeat: no-repeat; }
+:is([data-theme="ciel"], [data-theme="koi"]) .fond-bas { background-position: right bottom -20px; } /* le bas de la carte porte des légendes */
+:is([data-theme="ciel"], [data-theme="koi"]) .fond-img { inset: auto 0 0 auto; width: 720px; height: auto; max-width: none; }
 [data-theme="ciel"] .rest-carte { background: rgb(16 36 47 / 0.97); border-color: var(--c-line); }
-[data-theme="ciel"] .dm-blob { filter: none; opacity: 1; }
+[data-theme="koi"] .rest-carte { background: rgb(15 36 32 / 0.97); border-color: var(--c-line); }
+:is([data-theme="ciel"], [data-theme="koi"]) .dm-blob { filter: none; opacity: 1; }
 [data-theme="ciel"] .accueil-titre { text-shadow: 0 0 2px rgb(10 22 32 / 0.9), 0 1px 12px rgb(10 22 32 / 0.85); } /* lisible sur les nuages */
+[data-theme="koi"] .accueil-titre { text-shadow: 0 1px 14px rgb(4 18 15 / 0.75); } /* lisible quand une carpe passe dessous */
 .ciel-soleil { animation: ciel-tourne 180s linear infinite; }
 .ciel-lent { animation: ciel-derive 22s ease-in-out infinite alternate; }
 .ciel-vite { animation: ciel-derive 14s ease-in-out infinite alternate-reverse; }
 @keyframes ciel-tourne { to { transform: rotate(360deg) } }
 @keyframes ciel-derive { from { transform: translateX(-5px) } to { transform: translateX(6px) } }
 @media (prefers-reduced-motion: reduce) { .ciel-soleil, .ciel-lent, .ciel-vite { animation: none } }
+
+/* « Bassin de koï » : nénuphars de l'accueil, posés sur l'eau */
+.koi-flotte { transform-origin: 70% 65%; animation: koi-flotte 13s ease-in-out infinite alternate; }
+.koi-flotte-2 { animation: koi-flotte 17s ease-in-out infinite alternate-reverse; }
+.koi-pause > * { animation-play-state: paused; }
+@keyframes koi-flotte { from { transform: translate(-2px, 1px) rotate(-1.4deg) } to { transform: translate(3px, -2px) rotate(1.6deg) } }
+@media (prefers-reduced-motion: reduce) { .koi-flotte, .koi-flotte-2 { animation: none } }
 
 [data-theme="cottagecore"] .cc-border {
   border-color: #490D0D;
@@ -195,9 +234,9 @@
     font-family: var(--font-sans);
   }
 
-  :is([data-theme="kaizen"], [data-theme="ciel"]) h1,
-  :is([data-theme="kaizen"], [data-theme="ciel"]) h2,
-  :is([data-theme="kaizen"], [data-theme="ciel"]) h3 {
+  :is([data-theme="kaizen"], [data-theme="ciel"], [data-theme="koi"]) h1,
+  :is([data-theme="kaizen"], [data-theme="ciel"], [data-theme="koi"]) h2,
+  :is([data-theme="kaizen"], [data-theme="ciel"], [data-theme="koi"]) h3 {
     letter-spacing: -0.02em;
   }
 
@@ -283,7 +322,7 @@
     border-bottom: 1px solid rgb(255 255 255 / 0.08);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 10px 30px -18px rgb(0 0 0 / 0.8);
   }
-  [data-theme="ciel"] .glass-header {
+  :is([data-theme="ciel"], [data-theme="koi"]) .glass-header {
     background: rgb(var(--color-base));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

@@ -1252,18 +1252,6 @@ export default function Collection() {
                 className="flex-1 min-w-0 bg-transparent text-[14px] text-dark placeholder:text-accent outline-none"
               />
             </div>
-            {viewMode === 'collection' && (
-              <button
-                onClick={() => setFiltersOpen(true)}
-                aria-label={activeFilters.length ? `Filtres (${activeFilters.length} actif${activeFilters.length > 1 ? 's' : ''})` : 'Filtres'}
-                className={`relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center border shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)] ${activeFilters.length ? 'bg-primary text-on-primary border-transparent' : 'bg-elevated text-dark border-line-strong'}`}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-                {activeFilters.length > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-aurora text-black text-[11px] font-bold flex items-center justify-center">{activeFilters.length}</span>
-                )}
-              </button>
-            )}
             <CategoryDropdown value={category} onChange={setCategory} />
           </div>
 
@@ -1319,14 +1307,26 @@ export default function Collection() {
         </div>
       </main>
 
-      {/* Bouton fixe en bas */}
-      <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
+      {/* Fixes en bas : ajout + filtres (à cet endroit à la demande de l'utilisateur) */}
+      <div className="fixed bottom-4 left-4 right-4 z-10 flex gap-2" style={{ height: 48 }}>
         <button
           onClick={() => setSheetOpen(true)}
-          className={`w-full h-full bg-primary text-on-primary font-semibold text-[14px] rounded-full${isCottagecore ? ' cc-border border-2' : ''}`}
+          className={`flex-1 min-w-0 h-full bg-primary text-on-primary font-semibold text-[14px] rounded-full${isCottagecore ? ' cc-border border-2' : ''}`}
         >
           {viewMode === 'envies' ? `Ajouter une envie` : `Ajouter un ${categoryLabel}`}
         </button>
+        {viewMode === 'collection' && (
+          <button
+            onClick={() => setFiltersOpen(true)}
+            aria-label={activeFilters.length ? `Filtres (${activeFilters.length} actif${activeFilters.length > 1 ? 's' : ''})` : 'Filtres'}
+            className={`relative w-12 h-12 shrink-0 rounded-full flex items-center justify-center border shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)] ${activeFilters.length ? 'bg-primary text-on-primary border-transparent' : 'bg-elevated text-dark border-line-strong'}`}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+            {activeFilters.length > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-aurora text-black text-[11px] font-bold flex items-center justify-center">{activeFilters.length}</span>
+            )}
+          </button>
+        )}
         {isCottagecore && <>
           <LeafSmall width={15} rotate={-40} style={{ position:'absolute', left:-6,    top:-8,    zIndex:11, pointerEvents:'none' }} />
           <Flower    width={15} rotate={25}  style={{ position:'absolute', left:16,    top:-9,    zIndex:11, pointerEvents:'none' }} />

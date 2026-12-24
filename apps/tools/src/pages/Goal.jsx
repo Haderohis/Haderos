@@ -14,7 +14,7 @@ import { useTheme } from '../contexts/ThemeContext'
 import BottomSheet from '../components/BottomSheet'
 import EmptyState from '../components/EmptyState'
 import { TipRow, AxisRow, HitZones, Marker, labelIndices } from '../components/ChartKit'
-import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TargetPicker, TierEmblem, ChampionIcon, RankProgressBar, IncidentChip } from '../components/TftParts'
+import { PlacementBadge, DeltaLp, GameSheet, RankPicker, TargetPicker, TierEmblem, ChampionIcon, sortUnits, RankProgressBar, IncidentChip } from '../components/TftParts'
 import { useChampions } from '../lib/tftChampions'
 import { useDdragon } from '../lib/ddragon'
 import { compLabel } from '../lib/challengeStats'
@@ -319,7 +319,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
               {/* Champions + petit indicateur de review (le commentaire complet est dans la fiche de la partie) */}
               {g.units?.length > 0 && <div className="flex items-center gap-2">
                 <div className="flex-1 min-w-0 flex flex-wrap gap-1.5">
-                  {[...(g.units ?? [])].sort((a, b) => (b.rarity ?? 0) - (a.rarity ?? 0) || (b.tier ?? 0) - (a.tier ?? 0)).map((u, i) => <ChampionIcon key={i} unit={u} champions={champions} size={30} />)}
+                  {sortUnits(g.units).map((u, i) => <ChampionIcon key={i} unit={u} champions={champions} size={30} />)}
                 </div>
                 <ReviewDot done={!!g.comment?.trim()} />
               </div>}
@@ -342,7 +342,9 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
           game={sheet.game}
           lastRank={s.current}
           synced={!!goal.config?.last_sync}
-          pastComps={pastComps(games)}
+          compName={compLabel(sheet.game?.comp, traits) ?? ''}
+          pastComps={pastComps(games, traits)}
+          champions={champions}
           onClose={() => setSheet(null)}
           onSave={saveGame}
           onDelete={deleteGame}
@@ -698,10 +700,10 @@ function ReviewDot({ done }) {
 }
 
 // Compos déjà jouées, de la plus fréquente à la moins fréquente (autocomplétion du champ « Compo »)
-function pastComps(games) {
+function pastComps(games, traits) {
   const count = new Map()
   for (const g of games ?? []) {
-    const c = g.comp?.trim()
+    const c = compLabel(g.comp, traits)?.trim()
     if (!c) continue
     const k = c.toLowerCase()
     const cur = count.get(k) ?? { name: c, n: 0 }

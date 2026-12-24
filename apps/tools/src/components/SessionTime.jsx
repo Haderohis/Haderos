@@ -19,7 +19,7 @@ export function SessionRunningBar({ session, unfinished, onFinish }) {
   }, [confirm])
 
   return (
-    <div className="flex-1 min-w-0 h-full rounded-full bg-elevated/90 backdrop-blur-md border border-line-strong pl-4 pr-1 flex items-center gap-2.5">
+    <div className="flex-1 min-w-0 h-full rounded-full bg-elevated/90 backdrop-blur-md border border-line-strong pl-4 pr-1 flex items-center gap-2.5 pc:gap-4">
       <span className="w-2.5 h-2.5 shrink-0 rounded-full bg-aurora animate-pulse" />
       <span role="timer" aria-label="Temps de la séance" className="flex-1 text-[18px] font-semibold tracking-tight tabular-nums text-dark">
         {fmtChrono(sessionSeconds(session, now))}

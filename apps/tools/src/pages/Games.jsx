@@ -25,14 +25,14 @@ export default function Games() {
   return (
     <div className="min-h-dvh bg-base">
       <AppHeader title="Jeux" />
-      <main className="relative pt-[92px] pb-16 px-4">
-        <div className="max-w-xl mx-auto flex flex-col gap-4">
+      <main className="relative pt-[92px] pb-16 px-4 pc:px-8">
+        <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page pc:grid pc:grid-cols-2">
           {GAMES.map(g => (
             <button key={g.slug} onClick={() => navigate(`/games/${g.slug}`)}
               className="relative overflow-hidden text-left rounded-[24px] border border-line bg-surface min-h-[190px] p-5 flex flex-col justify-end">
               <div className="absolute inset-0 fond opacity-80" style={{ backgroundImage: `url(${FOND})` }} />
               {g.tint && <div className="absolute inset-0 mix-blend-color" style={{ background: g.tint }} />}
-              <div className="voile absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
+              <div className="voile absolute inset-0 bg-gradient-to-t pc:bg-gradient-to-r from-black/85 via-black/40 to-transparent" />
               <div className="relative">
                 <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{g.kicker}</p>
                 <p className="text-[26px] font-semibold tracking-tight text-dark leading-tight mt-1">{g.title}</p>

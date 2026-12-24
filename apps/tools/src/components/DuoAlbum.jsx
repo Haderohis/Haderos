@@ -242,11 +242,11 @@ export default function DuoAlbum({ goal, user, onGoalChange, onShare, onDeleted 
       {error && <p role="alert" className="text-[13px] px-1" style={{ color: CORAL }}>{error}</p>}
 
       {games == null ? (
-        <div className="grid grid-cols-4 gap-2">{[0, 1, 2, 3].map(i => <div key={i} className="aspect-[4/5] rounded-[6px] bg-surface animate-pulse" />)}</div>
+        <div className="grid grid-cols-4 pc:grid-cols-6 xl:grid-cols-8 gap-2 pc:gap-4">{[0, 1, 2, 3].map(i => <div key={i} className="aspect-[4/5] rounded-[6px] bg-surface animate-pulse" />)}</div>
       ) : games.length === 0 ? (
         !error && <EmptyState kicker="Album" title="Aucun jeu" subtitle="Ajoutez un jeu, puis une photo de vous deux dedans." />
       ) : (
-        <div className="grid grid-cols-4 gap-x-2 gap-y-3">
+        <div className="grid grid-cols-4 pc:grid-cols-6 xl:grid-cols-8 gap-x-2 gap-y-3 pc:gap-4">
           {games.map((g, i) => (
             <div key={g.id} data-cell={i} className="min-w-0">
               <Polaroid game={g} person={people[g.photos[0]?.photo_by]} stamped={g.id === stampedId} onOpen={() => setOpenId(g.id)} />
@@ -255,7 +255,7 @@ export default function DuoAlbum({ goal, user, onGoalChange, onShare, onDeleted 
         </div>
       )}
 
-      <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+      <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto pc-action">
         <button onClick={() => setSheet('add')} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold">Ajouter un jeu</button>
       </div>
 

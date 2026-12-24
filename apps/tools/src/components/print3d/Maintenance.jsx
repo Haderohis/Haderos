@@ -30,8 +30,8 @@ export function MaintenanceTab({ tasks, hours, rhythm, onOpen, onDone }) {
     </div>
   )
   return (
-    <>
-      <section className="rounded-[24px] bg-surface border border-line p-5 grid grid-cols-2 gap-3">
+    <div className="contents pc-board">
+      <section className="pc-full rounded-[24px] bg-surface border border-line p-5 grid grid-cols-2 gap-3">
         <div>
           <p className="text-[24px] font-semibold tracking-tight text-dark leading-none"><AnimatedNumber value={hours} format={v => `${Math.round(v).toLocaleString('fr-FR')} h`} /></p>
           <p className="text-[12px] text-muted mt-1.5">d’impression suivies</p>
@@ -41,10 +41,10 @@ export function MaintenanceTab({ tasks, hours, rhythm, onOpen, onDone }) {
           <p className="text-[12px] text-muted mt-1.5">par semaine en ce moment</p>
         </div>
       </section>
-      {!tasks.length && <EmptyState kicker="Entretien" title="Aucun entretien" subtitle="Ajoute celui que tu veux suivre." />}
+      {!tasks.length && <EmptyState className="pc-full" kicker="Entretien" title="Aucun entretien" subtitle="Ajoute celui que tu veux suivre." />}
       {due.length > 0 && <><SectionTitle>À faire · {due.length}</SectionTitle>{due.map(card)}</>}
       {next.length > 0 && <><SectionTitle>À venir</SectionTitle>{next.map(card)}</>}
-    </>
+    </div>
   )
 }
 

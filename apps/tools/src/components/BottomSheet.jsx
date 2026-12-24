@@ -11,7 +11,7 @@ export default function BottomSheet({ onClose, children, innerClassName }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-scrim sheet-scrim"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-scrim sheet-scrim pc:items-center pc:p-8"
       onPointerDown={e => { pressedOnBackdrop.current = e.target === e.currentTarget }}
       onClick={e => {
         const shouldClose = pressedOnBackdrop.current && e.target === e.currentTarget
@@ -20,7 +20,7 @@ export default function BottomSheet({ onClose, children, innerClassName }) {
       }}
     >
       <div
-        className={`sheet-panel w-full bg-elevated border-t border-x border-line rounded-t-[28px] p-6 flex flex-col gap-4 max-h-[85dvh] [&>*]:shrink-0 ${innerClassName ?? 'overflow-y-auto'}`}
+        className={`sheet-panel w-full bg-elevated border-t border-x border-line rounded-t-[28px] p-6 flex flex-col gap-4 max-h-[85dvh] pc:max-w-[560px] pc:rounded-[1.75rem] pc:border-b [&>*]:shrink-0 ${innerClassName ?? 'overflow-y-auto'}`}
       >
         {children}
       </div>

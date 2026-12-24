@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { isPC } from './usePC'
 
 // Entrées d'historique dont l'écran est encore ouvert
 const live = new Set()
@@ -10,6 +11,13 @@ const isAbove = (a, b) => { const keys = [...live]; return keys.indexOf(a) > key
 // ne montre rien : on la saute, sinon un retour semblerait ne rien faire.
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', () => { if (current() && !live.has(current())) window.history.back() })
+  // PC : Échap = retour, ferme l'écran ou la fenêtre du dessus. Les écrans qui écoutent déjà Échap
+  // (récaps, photo plein écran) se ferment pendant l'événement : on regarde donc après eux.
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !isPC()) return
+    const key = current()
+    if (live.has(key)) setTimeout(() => { if (live.has(key) && current() === key) window.history.back() }, 30)
+  })
 }
 
 /**

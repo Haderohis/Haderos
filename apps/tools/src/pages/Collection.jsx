@@ -13,6 +13,7 @@ import { supabase } from '../lib/supabase'
 import { keep, recall } from '../lib/remember'
 import { useMangaSearch } from '../hooks/useMangaSearch'
 import { useComicsSearch } from '../hooks/useComicsSearch'
+import { isPC } from '../hooks/usePC'
 import AppHeader from '../components/AppHeader'
 import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
@@ -386,8 +387,8 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onTotal, 
 
       {/* ── Écran détail : résumé et actions, tous les tomes, emplacement ── */}
       {open && (
-        <div className="fixed inset-0 z-50 bg-base flex flex-col" role="dialog" aria-modal="true" aria-label={item.title}>
-          <header className="absolute top-0 inset-x-0 z-10 h-[76px] flex items-center gap-3 px-4 glass-header">
+        <div className="fixed inset-0 z-50 bg-base flex flex-col pc:left-side" role="dialog" aria-modal="true" aria-label={item.title}>
+          <header className="absolute top-0 inset-x-0 z-10 h-[76px] flex items-center gap-3 px-4 glass-header pc:px-gut">
             <button
               onClick={() => setOpen(false)}
               className="w-11 h-11 shrink-0 rounded-full bg-surface border border-line flex items-center justify-center text-dark"
@@ -395,11 +396,12 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onTotal, 
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
             </button>
-            <h1 className="flex-1 min-w-0 text-[18px] font-semibold tracking-tight text-dark truncate"><RevealText text={item.title} /></h1>
+            <h1 className="flex-1 min-w-0 text-[18px] pc:text-[24px] font-semibold tracking-tight text-dark truncate"><RevealText text={item.title} /></h1>
           </header>
 
           <div className="flex-1 overflow-y-auto">
-            <div className={`max-w-xl mx-auto px-4 pt-[92px] ${picked ? 'pb-28' : 'pb-10'} flex flex-col gap-4`}>
+            <div className={`max-w-xl mx-auto px-4 pt-[92px] ${picked ? 'pb-28' : 'pb-10'} flex flex-col gap-4 pc-wide pc:grid pc:grid-cols-2 pc:items-start`}>
+              <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
               {/* Résumé + menu des actions */}
               <section className="relative rounded-[24px] bg-surface border border-line p-5">
                 <div className="flex gap-4 items-center">
@@ -442,7 +444,7 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onTotal, 
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-6 gap-2 mt-3">
+                <div className="grid grid-cols-6 pc:grid-cols-8 gap-2 mt-3">
                   {Array.from({ length: displayMax }, (_, i) => i + 1).map(n => (
                     <button
                       key={n}
@@ -475,7 +477,9 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onTotal, 
                 </div>
               </section>
 
-              {/* Emplacement sur les étagères */}
+              </div>
+
+              {/* Emplacement sur les étagères (à droite sur PC) */}
               <ShelfPlace item={item} items={items} onSave={onPlace} reveal={open === 'place'} />
             </div>
           </div>
@@ -1222,8 +1226,8 @@ export default function Collection() {
 
       <AppHeader title="Collection" right={<ShareButton label="Partager la collection" shared={mangas.some(m => m.theirName)} onClick={() => setShareOpen(true)} />} />
 
-      <main className="relative pt-[92px] pb-28 px-4">
-        <div className="max-w-xl mx-auto flex flex-col gap-4">
+      <main className="relative pt-[92px] pb-28 px-4 pc:px-8 pc:pb-10">
+        <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page">
           {/* ── Encart résumé ── */}
           <CollectionHero
             category={category}
@@ -1236,11 +1240,12 @@ export default function Collection() {
             shared={mangas.some(m => m.theirName)}
           />
 
-          {/* Collection / Envies */}
+          {/* Collection / Envies. PC : sélecteur, recherche et catégorie sur une seule ligne collante */}
+          <div className="contents pc:flex pc:items-center pc:gap-3 pc:sticky pc:top-[92px] pc:z-20">
           <TopTabs label="Vue" value={viewMode} onChange={mode => { setViewMode(mode); scrollToTop() }} options={[['collection', 'Collection'], ['envies', 'Envies']]} />
 
           {/* Recherche + catégorie : restent sous le sélecteur quand on fait défiler */}
-          <div className={`sticky ${UNDER_TOP_TABS} z-20 flex gap-2`}>
+          <div className={`sticky ${UNDER_TOP_TABS} z-20 flex gap-2 pc:static pc:flex-1`}>
             <div className="flex-1 min-w-0 flex items-center gap-2 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))" className="shrink-0">
                 <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
@@ -1253,6 +1258,7 @@ export default function Collection() {
               />
             </div>
             <CategoryDropdown value={category} onChange={setCategory} />
+          </div>
           </div>
 
           <ContentSwap id={viewMode === 'collection' ? `collection|${category}|${owner}|${state}` : `envies|${category}`} className="flex flex-col gap-3">
@@ -1281,10 +1287,10 @@ export default function Collection() {
               <EmptyState
                 kicker={search ? 'Recherche' : categoryLabel}
                 title={search ? 'Aucun résultat' : 'Collection vide'}
-                subtitle={search ? 'Essaie un autre titre.' : 'Ajoute ta première série avec le bouton en bas.'}
+                subtitle={search ? 'Essaie un autre titre.' : `Ajoute ta première série avec le bouton ${isPC() ? 'en haut' : 'en bas'}.`}
               />
             ) : (
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-3 pc:grid pc:grid-cols-2 xl:grid-cols-3 pc:items-start">
                 {filtered.map((item, _idx) => (
                   <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onVolume={handleVolumes} onEdit={handleEdit} onTotal={handleTotal} onCover={handleCover} added={item.mal_id === added?.id ? added.as : null} onOpened={() => setAdded(null)} onToggle={(id, isOpen) => setOpenId(cur => isOpen ? id : cur === id ? null : cur)} isCottagecore={isCottagecore} />
                 ))}
@@ -1296,7 +1302,7 @@ export default function Collection() {
             ) : wishlist.length === 0 ? (
               <EmptyState kicker="Envies" title="Aucune envie" subtitle="Note ici les séries que tu veux acheter." />
             ) : (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2 pc:grid pc:grid-cols-2 xl:grid-cols-3 pc:gap-3 pc:items-start">
                 {wishlist.map(item => (
                   <WishlistCard key={item.id} item={item} onDelete={handleDeleteWish} isCottagecore={isCottagecore} />
                 ))}
@@ -1308,7 +1314,7 @@ export default function Collection() {
       </main>
 
       {/* Fixes en bas : ajout + filtres (à cet endroit à la demande de l'utilisateur) */}
-      <div className="fixed bottom-4 left-4 right-4 z-10 flex gap-2" style={{ height: 48 }}>
+      <div className="fixed bottom-4 left-4 right-4 z-10 flex gap-2 pc-action [--slot:104px]" style={{ height: 48 }}>
         <button
           onClick={() => setSheetOpen(true)}
           className={`flex-1 min-w-0 h-full bg-primary text-on-primary font-semibold text-[14px] rounded-full${isCottagecore ? ' cc-border border-2' : ''}`}

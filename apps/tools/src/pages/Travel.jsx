@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { usePC } from '../hooks/usePC'
 import AppHeader from '../components/AppHeader'
 import AgendaSwitch from '../components/AgendaSwitch'
 import EmptyState from '../components/EmptyState'
@@ -19,6 +20,7 @@ import { toDateStr } from '../lib/date'
 const PRIORITY = { current: 3, past: 2, future: 1 }
 
 export default function Travel() {
+  const pc = usePC()
   const { user } = useAuth()
   const me = useProfile(user)
   const navigate = useNavigate()
@@ -79,15 +81,17 @@ export default function Travel() {
       <AppHeader title="Agenda" />
       <AgendaSwitch current="/travel" />
 
-      <main className="relative pt-[140px] pb-28 px-4">
-        <div className="max-w-xl mx-auto flex flex-col gap-4">
+      <main className="relative pt-[140px] pb-28 px-4 pc:px-8 pc:pb-10">
+        <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page">
           {missing ? (
             <EmptyState kicker="Configuration" title="Tables à créer"
               subtitle="Lance le script supabase/travel_migration.sql dans Supabase (SQL Editor) pour activer les voyages." />
           ) : loading && !trips.length ? (
             <div className="h-[380px] rounded-[24px] bg-surface border border-line animate-pulse" />
           ) : (
-            <>
+            <div className="contents pc:grid pc:grid-cols-2 pc:gap-6 pc:items-start">
+              {/* PC : le globe reste à gauche, les voyages défilent à droite */}
+              <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0 pc:sticky pc:top-[140px]">
               <section className="rounded-[24px] bg-surface border border-line overflow-hidden">
                 <div className="p-4 pb-0 flex items-start justify-between gap-3">
                   <div>
@@ -101,7 +105,7 @@ export default function Travel() {
                     <p><span className="text-dark font-semibold">{travelDays}</span> jour{travelDays > 1 ? 's' : ''} sur la route</p>
                   </div>
                 </div>
-                <Globe colors={colors} selected={country} height={320}
+                <Globe colors={colors} selected={country} height={pc ? 460 : 320}
                   onPick={(c) => setCountry(c && countryStatus[c] ? (c === country ? null : c) : null)} />
                 <div className="px-4 pb-4 flex items-center gap-3 flex-wrap">
                   {['past', 'current', 'future'].map(k => (
@@ -110,7 +114,7 @@ export default function Travel() {
                       {k === 'past' ? 'Visité' : k === 'current' ? 'En cours' : 'Prévu'}
                     </span>
                   ))}
-                  <span className="ml-auto text-[11px] text-accent">Glisse pour tourner, pince pour zoomer</span>
+                  <span className="ml-auto text-[11px] text-accent">{pc ? 'Glisse pour tourner, + et − pour zoomer' : 'Glisse pour tourner, pince pour zoomer'}</span>
                 </div>
               </section>
 
@@ -122,6 +126,9 @@ export default function Travel() {
                 </button>
               )}
 
+              </div>
+
+              <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
               {trips.length === 0 ? (
                 <EmptyState kicker="Voyages" title="Aucun voyage" subtitle="Ajoute un voyage passé ou à venir : ses pays se colorent sur le globe." />
               ) : (
@@ -141,13 +148,14 @@ export default function Travel() {
                   </section>
                 ))
               )}
-            </>
+              </div>
+            </div>
           )}
         </div>
       </main>
 
       {!missing && (
-        <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+        <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto pc-action">
           <button onClick={() => setSheet(true)} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2">
             <Icon name="plus" size={16} />Nouveau voyage
           </button>

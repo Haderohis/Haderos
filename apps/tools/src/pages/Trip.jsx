@@ -102,7 +102,7 @@ export default function Trip() {
     return (
       <div className="min-h-dvh bg-base">
         {header}
-        <main className="pt-[92px] px-4 pb-10">
+        <main className="pt-[92px] px-4 pb-10 pc:px-8">
           <div className="max-w-xl mx-auto flex flex-col gap-4">
             <BackLink onClick={() => navigate('/travel')} />
             {state === 'loading' ? <div className="h-[260px] rounded-[24px] bg-surface border border-line animate-pulse" />
@@ -136,8 +136,10 @@ export default function Trip() {
   return (
     <div className="min-h-dvh bg-base overflow-x-clip">
       {header}
-      <main className="relative pt-[92px] pb-[120px] px-4">
-        <div className="max-w-xl mx-auto flex flex-col gap-4">
+      <main className="relative pt-[92px] pb-[120px] px-4 pc:px-8">
+        <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page pc:grid pc:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] pc:gap-6 pc:items-start">
+          {/* PC : le voyage à gauche, ses journées à droite */}
+          <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
           <BackLink onClick={() => navigate('/travel')} />
 
           {/* En-tête du voyage */}
@@ -181,6 +183,9 @@ export default function Trip() {
           <FlightsCard key={trip.updated_at} trip={trip} canEdit={mine} onEdit={() => setFlightsOpen(true)} onDoc={setDocView} today={today} />
           <LodgingsCard trip={trip} days={days} items={items} onOpen={() => setLodgingsOpen({})} onAdd={() => setLodgingsOpen({ add: true })} onPhoto={setViewer} />
 
+          </div>
+
+          <div className="contents pc:flex pc:flex-col pc:gap-6 pc:min-w-0">
           {/* Jour choisi, ou tous les jours (« Tout ») */}
           {(day ? [day] : days).map(ds => {
             const i = days.indexOf(ds)
@@ -225,12 +230,13 @@ export default function Trip() {
               </section>
             )
           })}
+          </div>
         </div>
       </main>
 
       {/* Bande des jours, fixée en bas : « Tout » puis J1…Jn */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-base/90 backdrop-blur-md border-t border-line" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="Jours du voyage">
-        <div ref={stripRef} className="max-w-xl mx-auto flex gap-1.5 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav className="fixed bottom-0 inset-x-0 pc:left-side z-30 bg-base/90 backdrop-blur-md border-t border-line" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="Jours du voyage">
+        <div ref={stripRef} className="max-w-xl mx-auto pc-wide flex gap-1.5 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button data-day="all" onClick={() => setDay(null)} style={NOMIN}
             className={`shrink-0 w-[58px] h-[62px] rounded-[16px] border flex flex-col items-center justify-center gap-1 ${!day ? 'bg-primary text-on-primary border-transparent' : 'bg-surface border-line text-dark'}`}>
             <span className={`text-[10px] font-semibold uppercase tracking-[0.06em] ${!day ? '' : 'text-muted'}`}>{days.length} j</span>

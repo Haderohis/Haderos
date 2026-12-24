@@ -18,7 +18,7 @@ export function SheetHeader({ title, subtitle, onClose }) {
 
 export function SectionTitle({ children, right }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-1 pt-1">
+    <div className="pc-full flex items-center justify-between gap-3 px-1 pt-1">
       <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{children}</p>
       {right}
     </div>
@@ -72,7 +72,7 @@ export function DeleteButton({ onDelete, children = 'Supprimer', disabled }) {
 
 export function BottomButton({ children, onClick }) {
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+    <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto pc-action">
       <button onClick={onClick} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold">{children}</button>
     </div>
   )

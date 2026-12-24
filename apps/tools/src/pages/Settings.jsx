@@ -62,8 +62,9 @@ export default function Settings() {
 
       <AppHeader title="Paramètres" />
 
-      <main className="pt-[92px] px-4 pb-8 flex flex-col gap-4">
+      <main className="pt-[92px] px-4 pb-8 flex flex-col gap-4 pc-wide pc:mx-auto pc:grid pc:grid-cols-2 pc:gap-4 pc:items-start">
 
+        <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
         {/* Section Profil */}
         <div className={`bg-surface border backdrop-blur-md rounded-[24px] p-5 relative ${isCottagecore ? 'cc-border' : 'border-line'}`}>
           {isCottagecore && <>
@@ -110,13 +111,17 @@ export default function Settings() {
         {/* Section Onglets : afficher / masquer (Accueil et Calendrier obligatoires) */}
         <TabsSection />
 
+        </div>
+
+        <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
         {/* Choix du thème : Liquid Chrome (défaut) ou Ciel doré */}
         <ThemeSection />
 
         {/* Partage global : agenda + collection + mot du jour */}
         <GlobalShareSection user={user} />
+        </div>
 
-        <p className="text-[12px] text-muted text-center">
+        <p className="pc-full text-[12px] text-muted text-center">
           <a href="/confidentialite/" target="_blank" rel="noopener" className="underline">Confidentialité</a>
           {' · '}
           <a href="/conditions/" target="_blank" rel="noopener" className="underline">Conditions d’utilisation</a>

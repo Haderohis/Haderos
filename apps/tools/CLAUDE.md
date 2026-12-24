@@ -926,3 +926,17 @@ Exporte 4 SVG inline réutilisables : `LeafSmall` · `LeafBig` · `Flower` · `M
 - Animer `transform` / `opacity`, pas `left` / `top` (Pill ne le fait plus que si la taille change). Fond animé de l'accueil : 30 images/s. Décors du mot du jour en pause hors de l'écran (`.dm-pause`).
 - Notifications : une seule écoute en direct partagée par toutes les pages (`useNotifications`).
 - **Une seule apparition** : `lib/motion.js` lance les animations dès l'ajout au DOM, avant l'affichage (jamais via `requestAnimationFrame` : le contenu clignotait). Pas de titre provisoire dans `RevealText`, ni de carte affichée avant que tous ses chiffres soient connus : le changement rejouerait l'entrée.
+
+## Version PC (demande utilisateur 2026-12-24 : « sans changer le mobile »)
+
+À partir de **1024 px** de large, l'app a une vraie mise en page PC. En dessous, rien ne change : tout est derrière la variante Tailwind `pc:` ou dans la media query en bas de `styles/index.css`. **Tout nouvel écran doit avoir sa mise en page PC, sans toucher au mobile.**
+
+- **Menu fixe** : `<Sidebar>` (`Drawer.jsx`, monté une fois dans `App.jsx`, 248 px, absent des écrans de connexion). `--side` = sa largeur (0 sur mobile). Tout élément `fixed` ancré à gauche prend `pc:left-side` ; un écran plein `fixed inset-0 z-50` aussi (le menu reste visible).
+- **Largeur** : page de 1320 px max. `pc-page` dans un `<main>` qui a déjà `pc:px-8` ; `pc-wide` sur un élément qui porte ses propres marges. En-têtes : `pc:px-gut` (`--gut`, aligné sur la page), titre à gauche en 24 px.
+- **Colonnes** : envelopper un groupe dans `<div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">`. `contents` ne change rien sur mobile, le groupe devient une colonne sur PC. `pc-board` = grille de 2 cartes (sélecteurs, titres, textes et `.pc-full` sur toute la largeur) ; `pc-grid` = un enfant seul prend toute la largeur. Proportions en `fr`, pas en px : à 1024 px il ne reste que ~710 px.
+- **`usePC()` / `isPC()`** (`hooks/usePC.js`) seulement quand la structure ou un nombre change (Accueil, hauteur du globe).
+- **Bouton principal fixé en bas** : ajouter `pc-action` → il passe en haut à droite dans l'en-tête. `[--slot:…]` = place prise à droite : `56px` par défaut (cloche), `104px` avec un bouton de partage, `0px` sans rien. Dans un écran plein ou pour une bulle : `pc-bottom`.
+- **Fenêtres** : `BottomSheet` se centre toute seule. **Échap** ferme ce qui est ouvert avec `useBackClose` : rien à ajouter.
+- **Gestes** : tout glissement doit avoir un équivalent à la souris (croix au survol des séries de Sport, flèches de `PhotoViewer`, carrousels passés en grille). La molette fait défiler la page même au-dessus du globe (Ctrl + molette = zoom).
+- **Piège** : ne pas écrire `pc:rounded-[16px]` à `pc:rounded-[28px]` sur un conteneur : `lib/motion.js` cherche ces textes dans les classes et le prendrait pour une carte, même sur mobile.
+- Vérifier à 1024, 1440 et 1920 px, dans les deux thèmes, et que le mobile (390 px) est identique au pixel près.

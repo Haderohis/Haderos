@@ -7,6 +7,10 @@ export default {
   ],
   theme: {
     extend: {
+      // Version PC : `pc:` ne s'applique qu'à partir de 1024 px, le mobile n'est jamais touché
+      screens: { pc: '1024px' },
+      // largeur du menu fixe (0 sur mobile et sans menu), voir index.css « Version PC »
+      spacing: { side: 'var(--side)', gut: 'var(--gut)' },
       colors: {
         primary: 'rgb(var(--color-primary) / <alpha-value>)',
         dark:    'rgb(var(--color-dark)    / <alpha-value>)',

@@ -15,8 +15,8 @@ export default function AgendaTabs({ current }) {
   const navigate = useNavigate()
   const [sel, setSel] = useState(current) // la pastille part au toucher, sans attendre la page
   return (
-    <nav className="fixed top-[76px] inset-x-0 z-20 h-12 glass-header border-b border-line" role="tablist">
-      <div className="relative max-w-xl mx-auto h-full px-4 flex items-stretch gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <nav className="fixed top-[76px] inset-x-0 pc:left-side z-20 h-12 glass-header border-b border-line" role="tablist">
+      <div className="relative max-w-xl mx-auto h-full px-4 pc:max-w-none pc:px-gut flex items-stretch gap-6 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <Pill remember="agenda" className="bottom-0 h-[2px] rounded-full bg-aurora" />
         {AGENDA_TABS.map(it => {
           const active = it.path === sel

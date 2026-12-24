@@ -41,6 +41,7 @@ export function JobsTab({ jobs, linked, thumbs, onVisible, onOpen }) {
 
   return (
     <>
+      <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
       <section className="rounded-[24px] bg-surface border border-line p-5">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted mb-3">Ce mois-ci</p>
         <div className="grid grid-cols-3 gap-3">
@@ -61,6 +62,10 @@ export function JobsTab({ jobs, linked, thumbs, onVisible, onOpen }) {
         <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Chercher une impression, un filament…" aria-label="Chercher une impression"
           className="h-11 w-full rounded-full bg-surface border border-line px-4 text-[14px] text-dark placeholder:text-accent outline-none focus:border-line-strong" />
       )}
+      </div>
+
+      {/* PC : la liste occupe toute la colonne de droite */}
+      <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0 pc:col-start-2 pc:row-start-1 pc:row-span-2">
       {!found.length && <EmptyState size="sm" kicker="Recherche" title="Rien trouvé" subtitle="Essaie un autre mot." />}
 
       {groups.map(g => (
@@ -84,6 +89,7 @@ export function JobsTab({ jobs, linked, thumbs, onVisible, onOpen }) {
         </div>
       ))}
       {found.length > shown && <button onClick={() => setShown(s => s + PAGE)} className="h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Voir plus</button>}
+      </div>
     </>
   )
 }

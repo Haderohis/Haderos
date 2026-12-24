@@ -710,7 +710,7 @@ export default function Expenses() {
       </main>
 
       {/* Bouton Nouvelle dépense */}
-      <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
+      <div className="fixed bottom-4 left-4 right-4 z-10 pc-action" style={{ height: 48 }}>
         <button
           onClick={() => setShowNew(true)}
           className={`w-full h-full bg-primary rounded-full text-on-primary text-[14px] font-semibold${isCottagecore ? ' cc-border border-2' : ''}`}

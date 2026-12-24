@@ -3,6 +3,7 @@ import ContentSwap from '../components/ContentSwap'
 import Pill from '../components/Pill'
 import TopTabs from '../components/TopTabs'
 import EmptyState from '../components/EmptyState'
+import { usePC } from '../hooks/usePC'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import { useAuth } from '../hooks/useAuth'
@@ -145,7 +146,7 @@ const inputCls = 'h-11 w-full rounded-[14px] bg-soft border border-line px-3 tex
 
 function SectionTitle({ children, right }) {
   return (
-    <div className="flex items-center justify-between px-1 pt-1">
+    <div className="pc-full flex items-center justify-between px-1 pt-1">
       <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{children}</p>
       {right}
     </div>
@@ -183,7 +184,7 @@ function CheckIcon({ size = 14 }) {
 
 function BottomButton({ children, onClick, disabled }) {
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+    <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto pc-action">
       <button
         onClick={onClick}
         disabled={disabled}
@@ -249,6 +250,7 @@ function PantryRow({ item, onOpen, onToList, onList }) {
 }
 
 function FridgeTab({ pantry, shopping, onOpen, onToList }) {
+  const pc = usePC()
   const onListIds = useMemo(() => {
     const ids = new Set()
     const names = new Set()
@@ -277,9 +279,11 @@ function FridgeTab({ pantry, shopping, onOpen, onToList }) {
     </div>
   )
 
+  const empties = empty.length > 0 && (<><SectionTitle>Épuisés</SectionTitle>{list(empty)}</>)
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2 pc:gap-4">
         {[
           { label: 'En stock', value: inStock.length },
           { label: 'À consommer', value: urgent.length, accent: urgent.length > 0 },
@@ -292,9 +296,18 @@ function FridgeTab({ pantry, shopping, onOpen, onToList }) {
         ))}
       </div>
 
-      {urgent.length > 0 && (<><SectionTitle>À consommer vite</SectionTitle>{list(urgent)}</>)}
-      {rest.length > 0 && (<><SectionTitle>Dans le frigo</SectionTitle>{list(rest)}</>)}
-      {empty.length > 0 && (<><SectionTitle>Épuisés</SectionTitle>{list(empty)}</>)}
+      <div className="contents pc:grid pc:grid-cols-2 pc:gap-4 pc:items-start pc-grid">
+        {(urgent.length > 0 || empty.length > 0) && (
+          <div className="contents pc:flex pc:flex-col pc:gap-3 pc:min-w-0">
+            {urgent.length > 0 && (<><SectionTitle>À consommer vite</SectionTitle>{list(urgent)}</>)}
+            {pc && empties}
+          </div>
+        )}
+        {rest.length > 0 && (
+          <div className="contents pc:flex pc:flex-col pc:gap-3 pc:min-w-0"><SectionTitle>Dans le frigo</SectionTitle>{list(rest)}</div>
+        )}
+      </div>
+      {!pc && empties}
     </div>
   )
 }
@@ -429,18 +442,20 @@ function ShoppingTab({ shopping, pantry, onAdd, onToggle, onRemove }) {
         <EmptyState kicker="Courses" title="Liste vide" subtitle="Ajoute un produit ici, ou touche le caddie d'un produit du frigo quand il en manque." />
       )}
 
+      <div className="contents pc:grid pc:grid-cols-2 pc:gap-4 pc:items-start pc-grid">
       {todo.length > 0 && (
-        <>
+        <div className="contents pc:flex pc:flex-col pc:gap-3 pc:min-w-0">
           <SectionTitle>À acheter · {todo.length}</SectionTitle>
           <div className="rounded-[24px] bg-surface border border-line overflow-hidden">{todo.map(row)}</div>
-        </>
+        </div>
       )}
       {done.length > 0 && (
-        <>
+        <div className="contents pc:flex pc:flex-col pc:gap-3 pc:min-w-0">
           <SectionTitle>Dans le panier · {done.length}</SectionTitle>
           <div className="rounded-[24px] bg-surface border border-line overflow-hidden">{done.map(row)}</div>
-        </>
+        </div>
       )}
+      </div>
     </div>
   )
 }
@@ -572,7 +587,7 @@ function MealsTab({ meals, onOpen }) {
     <div className="flex flex-col gap-3">
       <PortionsCard />
       {groups.map(g => (
-        <div key={g.date} className="flex flex-col gap-2">
+        <div key={g.date} className="flex flex-col gap-2 pc:grid pc:grid-cols-2 xl:grid-cols-3 pc:gap-3 pc:items-start">
           <SectionTitle>{dayTitle(g.date)}</SectionTitle>
           {[...g.items].sort((a, b) => (typeOrder[a.meal_type] ?? 9) - (typeOrder[b.meal_type] ?? 9)).map(m => (
             <button key={m.id} onClick={() => onOpen(m)} className="text-left rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-2.5">
@@ -911,8 +926,8 @@ export default function Kitchen() {
     <div className="min-h-dvh bg-base">
       <AppHeader title="Cuisine" />
 
-      <main className="relative pt-[92px] pb-28 px-4">
-        <div className="max-w-xl mx-auto flex flex-col gap-4">
+      <main className="relative pt-[92px] pb-28 px-4 pc:px-8 pc:pb-10">
+        <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page">
           <TopTabs label="Vue" value={tab} onChange={setTab} options={tabs} />
 
           {error && (

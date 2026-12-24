@@ -192,9 +192,9 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
       })
   }, [user])
 
-  const cards = (
+  const metrics = (
     <>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 pc:gap-4 pc:col-span-2">
         {detailed
           ? <StepsCard logs={logs} today={today} onEdit={() => setSheet('steps-recap')} />
           : <SleepCard logs={logs} today={today} onEdit={() => setSheet('sleep-recap')} />}
@@ -210,7 +210,12 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
         </p>
       )}
 
-      {/* ── Sport (masquable dans Réglages → Onglets) ── */}
+    </>
+  )
+
+  // Sport (masquable dans Réglages → Onglets)
+  const sportCard = (
+    <>
       {showSport && <SportCard
         sessionDates={sessionDates}
         todayProgress={todayProgress}
@@ -226,6 +231,8 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
       )}
     </>
   )
+
+  const cards = <>{metrics}{sportCard}</>
 
   const sheets = (
     <>
@@ -275,7 +282,7 @@ export function useHealthCards({ user, today, firstName, morning = false, sport 
   )
 
   // Après « Actualiser » dans Connexions : l'encart cœur reprend aussi l'état de la synchro (réponse déjà en mémoire)
-  return { cards, sheets, refresh: () => { refresh(); fitbit.sync().then(r => setFitbitState(r ?? {})) } }
+  return { cards, metrics, sport: sportCard, sheets, refresh: () => { refresh(); fitbit.sync().then(r => setFitbitState(r ?? {})) } }
 }
 
 // ─── Cartes ───────────────────────────────────────────────────────────────────
@@ -389,7 +396,9 @@ function WeightCard({ logs, today, onEdit }) {
               </linearGradient>
             </defs>
             <path d={path} fill="none" stroke="url(#weight-aurora)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-            <circle cx={end[0]} cy={end[1]} r="2.6" fill="rgb(var(--color-dark))" vectorEffect="non-scaling-stroke" />
+            <circle cx={end[0]} cy={end[1]} r="2.6" fill="rgb(var(--color-dark))" vectorEffect="non-scaling-stroke" className="pc:hidden" />
+            {/* PC : la carte est large, le cercle serait étiré en ovale */}
+            <path d={`M${end[0]},${end[1]} h0`} stroke="rgb(var(--color-dark))" strokeWidth="7" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="hidden pc:block" />
           </svg>
         ) : (
           <div className="h-full flex items-center">

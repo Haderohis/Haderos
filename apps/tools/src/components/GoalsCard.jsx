@@ -114,21 +114,21 @@ export default function GoalsCard({ user }) {
           <div
             ref={track}
             onScroll={onScroll}
-            className="-mx-4 px-4 flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="-mx-4 px-4 pc:mx-0 pc:px-0 pc:grid pc:grid-cols-1 xl:grid-cols-2 pc:gap-4 pc:overflow-visible flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {slides.map(g => (
-              <div key={g.id} className={`${count > 1 ? 'w-[86%]' : 'w-full'} shrink-0 snap-start flex`}>
+              <div key={g.id} className={`${count > 1 ? 'w-[86%]' : 'w-full'} pc:w-full shrink-0 snap-start flex`}>
                 <GoalTile goal={g} games={games.filter(x => x.goal_id === g.id)} onOpen={() => navigate(`/goals/${g.id}`)} />
               </div>
             ))}
             {canAdd && (
-              <div className="w-[86%] shrink-0 snap-start flex">
+              <div className="w-[86%] pc:w-full shrink-0 snap-start flex">
                 <AddGoalTile onClick={() => setCreating(true)} />
               </div>
             )}
           </div>
           {count > 1 && (
-            <div className="flex justify-center gap-1.5">
+            <div className="flex justify-center gap-1.5 pc:hidden">
               {Array.from({ length: count }, (_, i) => (
                 <span key={i} className={`h-1.5 rounded-full transition-all ${i === page ? 'w-4 bg-dark' : 'w-1.5 bg-line-strong'}`} />
               ))}
@@ -295,7 +295,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
   const step = kind ? 2 : 1
 
   return (
-    <div className="fixed inset-0 z-50 bg-base flex flex-col sheet-panel" data-animate-root>
+    <div className="fixed inset-0 z-50 bg-base flex flex-col pc:left-side sheet-panel" data-animate-root>
       {/* En-tête : retour / fermer, titre, étape */}
       <div className="shrink-0 px-4 pt-4 pb-3 border-b border-line">
         <div className="max-w-xl mx-auto flex items-center gap-3">

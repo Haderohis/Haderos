@@ -7,6 +7,8 @@ import { useHiddenTabs } from '../lib/tabs'
 import BottomSheet from './BottomSheet'
 import Pill from './Pill'
 import { EASE_OUT, reducedMotion } from '../lib/motion'
+import { leaveOverlays } from '../hooks/useBackClose'
+import { usePC } from '../hooks/usePC'
 
 // Refonte en cours : on ne montre qu'une partie à la fois. Remettre un chemin
 // ici pour faire réapparaître son entrée dans le menu (les routes restent actives).
@@ -136,7 +138,24 @@ export const NAV_ITEMS = [
 const CLOSE_MS = 420
 let closingSince = -Infinity
 
-export default function Drawer({ open, onClose }) {
+// Version PC : le même menu, toujours visible à gauche. Posé une seule fois dans App.jsx, hors des pages,
+// il ne bouge pas quand on change d'onglet. Il réserve sa place avec --side (index.css « Version PC »).
+const NO_MENU = ['/login', '/reset-password', '/withings', '/fitbit']
+const noop = () => {}
+export function Sidebar() {
+  const pc = usePC()
+  const { pathname } = useLocation()
+  const { user, loading } = useAuth()
+  const shown = pc && (loading || !!user) && !NO_MENU.includes(pathname)
+  useLayoutEffect(() => {
+    if (!shown) return
+    document.documentElement.dataset.sidebar = ''
+    return () => { delete document.documentElement.dataset.sidebar }
+  }, [shown])
+  return shown ? <Drawer open pinned onClose={noop} /> : null
+}
+
+export default function Drawer({ open, onClose, pinned = false }) {
   const panelRef = useRef(null)
   const scrimRef = useRef(null)
   const [picked, setPicked] = useState(null) // page touchée : la pastille y glisse avant que le menu se ferme
@@ -145,7 +164,7 @@ export default function Drawer({ open, onClose }) {
   useEffect(() => { if (open) setPicked(null) }, [open])
   useLayoutEffect(() => {
     const elapsed = performance.now() - closingSince
-    if (elapsed > CLOSE_MS || reducedMotion() || !panelRef.current?.animate) return
+    if (pinned || elapsed > CLOSE_MS || reducedMotion() || !panelRef.current?.animate) return
     const opts = { duration: CLOSE_MS, easing: EASE_OUT }
     panelRef.current.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-100%)' }], opts).currentTime = elapsed
     scrimRef.current.animate([{ opacity: 1 }, { opacity: 0 }], opts).currentTime = elapsed
@@ -169,16 +188,17 @@ export default function Drawer({ open, onClose }) {
 
   // Menu ouvert : la page derrière ne défile plus (fenêtre + conteneurs <main> qui défilent eux-mêmes, ex. accueil)
   useEffect(() => {
-    if (!open) return
+    if (!open || pinned) return
     const els = [document.documentElement, document.body, ...document.querySelectorAll('main')]
     const prev = els.map(el => [el.style.overflow, el.style.overscrollBehavior])
     els.forEach(el => { el.style.overflow = 'hidden'; el.style.overscrollBehavior = 'none' })
     return () => els.forEach((el, i) => { el.style.overflow = prev[i][0]; el.style.overscrollBehavior = prev[i][1] })
   }, [open])
 
-  const isActive = (path) => location.pathname === path || (path === '/calendar' && (location.pathname === '/timeline' || location.pathname.startsWith('/travel')))
+  const isActive = (path) => location.pathname === path || (pinned && path !== '/' && location.pathname.startsWith(path + '/')) || (path === '/calendar' && (location.pathname === '/timeline' || location.pathname.startsWith('/travel')))
 
   const handleNav = (path) => {
+    if (pinned) { if (location.pathname !== path) leaveOverlays(() => navigate(path)); return }
     clearTimeout(pickTimer.current)
     // `picked` reste en place : l'ancienne page est encore là 120 ms, la pastille y repartirait en arrière
     const go = () => { closingSince = performance.now(); onClose(); navigate(path) }
@@ -195,14 +215,14 @@ export default function Drawer({ open, onClose }) {
   return (
     <>
       {/* Overlay */}
-      <div
+      {!pinned && <div
         ref={scrimRef}
         onClick={() => { clearTimeout(pickTimer.current); setPicked(null); onClose() }}
         onTouchMove={e => e.preventDefault()}
         className={`fixed inset-0 bg-scrim z-30 touch-none transition-opacity duration-[420ms] ease-app ${
           open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
-      />
+      />}
 
       {/* Drawer */}
       <nav
@@ -225,7 +245,7 @@ export default function Drawer({ open, onClose }) {
               <p className="text-[15px] font-semibold tracking-tight text-dark leading-tight truncate">{firstName} {lastName}</p>
               <p className="text-[12px] text-muted leading-tight truncate">{displayName}</p>
             </div>
-            <button onClick={() => { onClose(); navigate('/settings') }} className="shrink-0 w-6 h-6 flex items-center justify-center opacity-50">
+            <button onClick={() => { if (pinned) { handleNav('/settings'); return } onClose(); navigate('/settings') }} aria-label="Paramètres" className="shrink-0 w-6 h-6 flex items-center justify-center opacity-50">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
                 <path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96a7.02 7.02 0 00-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.477.477 0 00-.59.22L2.74 8.87a.47.47 0 00.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.47.47 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 00-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
               </svg>
@@ -244,8 +264,8 @@ export default function Drawer({ open, onClose }) {
                   key={path}
                   onClick={() => handleNav(path)}
                   data-on={active}
-                  style={open ? { animationDelay: `${60 + i * 40}ms` } : undefined}
-                  className={`${open ? 'menu-item ' : ''}relative flex items-center gap-2.5 w-full h-11 px-2.5 rounded-full shrink-0 transition-colors ${active ? '' : 'hover:bg-soft/50'}`}
+                  style={open && !pinned ? { animationDelay: `${60 + i * 40}ms` } : undefined}
+                  className={`${open && !pinned ? 'menu-item ' : ''}relative flex items-center gap-2.5 w-full h-11 px-2.5 rounded-full shrink-0 transition-colors ${active ? '' : 'hover:bg-soft/50'}`}
                 >
                   <div className="w-7 h-7 flex items-center justify-center shrink-0 overflow-hidden [&>svg]:w-[18px] [&>svg]:h-[18px]">
                     {icon(active)}

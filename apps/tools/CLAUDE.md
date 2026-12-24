@@ -865,7 +865,7 @@ Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniqu
 ### Ciel doré : règles (demandes utilisateur 2026-12-23)
 - « Ne change pas l'implémentation, juste l'esthétique » : fonds **unis**, mêmes emplacements et mêmes icônes que Kaizen, autres couleurs.
 - Nuages et étoiles au niveau de finesse de son image (gravure : trait d'or irrégulier, pointillé, étoiles à bras inégaux). Dessins originaux : `assets/ciel/*.webp` (3 px par point, affichés à taille réelle, jamais agrandis) et `lib/cielTraces.js` (étoiles, rayons).
-- Accueil : `CielHero.jsx` à la place du shader (soleil qui tourne en 3 min, nuages qui dérivent de quelques pixels, immobiles si animations réduites). Garder les étoiles hors des textes.
+- Accueil : `CielHero.jsx` (WebGL2, plus de mouvement demandé le 2026-12-24) : volumes des nuages en groupes qui glissent et ondulent (`assets/ciel/planche.webp`), banc du bas qui défile sans raccord, petits nuages qui traversent, rayons qui tournent et s'allongent, étoiles qui scintillent, étoile filante toutes les 7 s, onde + étoile filante au toucher. 30 images/s, pause hors écran, image fixe sans WebGL2 ou si animations réduites. Scène de 720 × 210 points calée en bas à droite. Garder les étoiles hors des textes.
 
 ### Bassin de koï (`koi`, validé par l’utilisateur le 2026-12-24)
 - Vert d'eau profond, crème, vermillon. Mêmes règles que Ciel doré : aplats, mêmes emplacements, seules les couleurs et les visuels changent.

@@ -15,6 +15,7 @@ export const OPTIONAL_TABS = [
   { path: '/sport', label: 'Sport', home: true },
   { path: '/kitchen', label: 'Cuisine' },
   { path: '/impression-3d', label: 'Impression 3D' },
+  { path: '/langues', label: 'Langues' },
   { path: '/goals', label: 'Objectifs', home: true },
 ]
 const KEY = 'tools_hidden_tabs'

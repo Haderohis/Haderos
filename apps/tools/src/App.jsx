@@ -42,6 +42,7 @@ const Sport = lazy(() => import('./pages/Sport'))
 const Calendar = lazy(() => import('./pages/Calendar'))
 const Kitchen = lazy(() => import('./pages/Kitchen'))
 const Print3D = lazy(() => import('./pages/Print3D'))
+const Languages = lazy(() => import('./pages/Languages'))
 const Timeline = lazy(() => import('./pages/Timeline'))
 const Travel = lazy(() => import('./pages/Travel'))
 const Trip = lazy(() => import('./pages/Trip'))
@@ -62,7 +63,7 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const NEXT_PAGES = [
   () => import('./pages/Calendar'), () => import('./pages/Sport'), () => import('./pages/Health'),
   () => import('./pages/Goals'), () => import('./pages/Goal'), () => import('./pages/GameGuide'), () => import('./pages/Photos'),
-  () => import('./pages/Collection'), () => import('./pages/Kitchen'), () => import('./pages/Print3D'), () => import('./pages/Timeline'),
+  () => import('./pages/Collection'), () => import('./pages/Kitchen'), () => import('./pages/Print3D'), () => import('./pages/Languages'), () => import('./pages/Timeline'),
   () => import('./pages/Travel'), () => import('./pages/Games'), () => import('./pages/Settings'), () => import('./pages/Home'),
 ]
 const whenIdle = () => new Promise(r => ('requestIdleCallback' in window ? requestIdleCallback(r, { timeout: 4000 }) : setTimeout(r, 300)))
@@ -116,6 +117,7 @@ export default function App() {
           <Route path="/calendar" element={<ProtectedRoute><Calendar /></ProtectedRoute>} />
           <Route path="/kitchen" element={<ProtectedRoute><Kitchen /></ProtectedRoute>} />
           <Route path="/impression-3d" element={<ProtectedRoute><Print3D /></ProtectedRoute>} />
+          <Route path="/langues" element={<ProtectedRoute><Languages /></ProtectedRoute>} />
           <Route path="/timeline" element={<ProtectedRoute><Timeline /></ProtectedRoute>} />
           <Route path="/travel" element={<ProtectedRoute><Travel /></ProtectedRoute>} />
           <Route path="/travel/:id" element={<ProtectedRoute><Trip /></ProtectedRoute>} />

@@ -548,7 +548,8 @@ Affichage des `manga_collection` avec volumes, partage, etc.
 BottomSheet avec titre, message, boutons **Annuler** (`bg-soft text-primary`) / **Supprimer** (`bg-[#ef4444]`).
 - Décocher un tome que je possède (chip de volume) → « Supprimer le tome N ? » avant `toggleVolume(n, true)`
 - Cocher un tome reste immédiat (pas de confirmation)
-- **Collection partagée** (demande utilisateur 2026-12-24) : toucher un tome ouvre `VolumeSheet`, « Moi / prénom / Les deux » + « Retirer le tome ». Un ajout est immédiat ; un choix qui retire le tome à quelqu'un demande confirmation. Écriture par `handleVolume` (une à la fois, ma liste est relue avant d'écrire car l'autre peut la modifier) ; la ligne de l'autre passe par la fonction SQL `set_partner_volume` (migration `manga_collection_volume_owner.sql`), qui crée la série chez elle si besoin. `item.partner` = `{ id, name }`, null si pas de partage.
+- **Collection partagée** (demande utilisateur 2026-12-24) : toucher un tome ouvre `VolumeSheet`, « Moi / prénom / Les deux » + « Retirer le tome ». Un ajout est immédiat ; un choix qui retire le tome à quelqu'un demande confirmation. Écriture par `handleVolumes` (une à la fois, ma liste est relue avant d'écrire car l'autre peut la modifier) ; la ligne de l'autre passe par la fonction SQL `set_partner_volume` (migration `manga_collection_volume_owner.sql`), qui crée la série chez elle si besoin. `item.partner` = `{ id, name }`, null si pas de partage.
+- **Plusieurs tomes d'un coup** (demande utilisateur 2026-12-24) : « Sélectionner » dans la carte Tomes (`picked`), raccourci « Tous les manquants », bouton fixe « Ajouter N tomes », puis le même choix de personne (sans partage : ajout direct). Ajout seulement, jamais de retrait. Pour l'autre : un appel `set_partner_volume` par tome.
 - Menu ⋮ → Supprimer → confirmation avant `onDelete`
 
 #### Couleurs des chips de volumes (partage)

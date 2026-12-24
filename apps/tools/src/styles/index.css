@@ -204,12 +204,6 @@
 :is([data-theme="ciel"], [data-theme="koi"]) .dm-blob { filter: none; opacity: 1; }
 [data-theme="ciel"] .accueil-titre { text-shadow: 0 0 2px rgb(10 22 32 / 0.9), 0 1px 12px rgb(10 22 32 / 0.85); } /* lisible sur les nuages */
 [data-theme="koi"] .accueil-titre { text-shadow: 0 1px 14px rgb(4 18 15 / 0.75); } /* lisible quand une carpe passe dessous */
-.ciel-soleil { animation: ciel-tourne 180s linear infinite; }
-.ciel-lent { animation: ciel-derive 22s ease-in-out infinite alternate; }
-.ciel-vite { animation: ciel-derive 14s ease-in-out infinite alternate-reverse; }
-@keyframes ciel-tourne { to { transform: rotate(360deg) } }
-@keyframes ciel-derive { from { transform: translateX(-5px) } to { transform: translateX(6px) } }
-@media (prefers-reduced-motion: reduce) { .ciel-soleil, .ciel-lent, .ciel-vite { animation: none } }
 
 /* « Bassin de koï » : nénuphars de l'accueil, posés sur l'eau */
 .koi-flotte { transform-origin: 70% 65%; animation: koi-flotte 13s ease-in-out infinite alternate; }

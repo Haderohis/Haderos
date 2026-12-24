@@ -235,7 +235,7 @@ Demande utilisateur 2026-12-21 : seulement Profil, Onglets et Partage, plus **Th
 
 ### Onglets masquables
 
-- `lib/tabs.js` : `REQUIRED_TABS` (Accueil, Agenda, toujours affichés) et `OPTIONAL_TABS`. `useHiddenTabs()` lit/écrit localStorage `tools_hidden_tabs` (par appareil). Affichage = grille compacte d'icônes (4 par ligne ; la liste à interrupteurs était jugée trop grande), icônes prises dans `NAV_ITEMS` de Drawer.
+- `lib/tabs.js` : `REQUIRED_TABS` (Accueil, Agenda, toujours affichés) et `OPTIONAL_TABS`. **Masqués par défaut** (`off: true`, demande utilisateur 2026-12-24) : Cuisine, Santé, Jeux, Impression 3D, Langues. **Même choix sur tous les appareils** (même demande) : `user_metadata.tabs = { '<chemin>': true|false }`, seulement les onglets touchés à la main ; copie locale `tools_tabs`, relue sur le serveur à l'ouverture et au retour dans l'app (`refreshTabs`, App.jsx). L'ancien choix par appareil (`tools_hidden_tabs`) est versé une fois dans le compte, sans écraser un choix déjà fait. Affichage = grille compacte d'icônes (4 par ligne ; la liste à interrupteurs était jugée trop grande), icônes prises dans `NAV_ITEMS` de Drawer.
 - Drawer filtre aussi par `isHidden` (en plus de `VISIBLE_PATHS`). Accueil : Sport masqué → pas de `SportCard` ; Objectifs masqué → pas de `GoalsCard`. Un nouvel onglet optionnel s'ajoute dans `OPTIONAL_TABS`.
 
 ### Partage : une seule icône, une seule fenêtre (`components/Share.jsx`)

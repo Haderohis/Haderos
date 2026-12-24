@@ -6,8 +6,8 @@ import { useMangaSearch } from '../hooks/useMangaSearch'
 import { useComicsSearch } from '../hooks/useComicsSearch'
 import { resizeImage } from '../lib/coverImage'
 
-/** Changer la pochette d'une série : une image de l'appareil, ou une pochette trouvée par la recherche. */
-export default function CoverSheet({ title, url, category, onSave, onClose }) {
+/** Changer la pochette d'une série, pour tous ceux qui partagent la collection : une image de l'appareil, ou une pochette trouvée par la recherche. */
+export default function CoverSheet({ title, url, category, partnerName, onSave, onClose }) {
   const isComics = category === 'Comics'
   const [picked, setPicked] = useState(url ?? null)
   const [query, setQuery] = useState(title)
@@ -37,7 +37,8 @@ export default function CoverSheet({ title, url, category, onSave, onClose }) {
     setError(null)
     const ok = await onSave(picked)
     setSaving(false)
-    if (ok) onClose()
+    if (ok === true) onClose()
+    else if (ok === 'mine') setError(`Pochette changée pour toi, mais pas encore pour ${partnerName} : il manque une étape dans Supabase.`)
     else setError('Pochette non enregistrée. Vérifie ta connexion et réessaie.')
   }
 

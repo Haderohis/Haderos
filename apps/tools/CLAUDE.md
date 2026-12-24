@@ -70,7 +70,7 @@ src/
 │   ├── useAuth.js           # Ré-exporte useAuth de @haderos/auth (auth partagée)
 │   ├── useProfile.js        # Prénom/nom/display_name depuis Supabase
 │   ├── useNotifications.js  # Abonnement temps réel + acceptShare/declineShare
-│   ├── useMangaSearch.js    # Recherche manga via Jikan API (debounce + abort)
+│   ├── useMangaSearch.js    # Recherche manga via AniList (debounce, abort, 10 s max)
 │   └── useComicsSearch.js   # Recherche comics via Open Library API (debounce + abort)
 ├── lib/
 │   ├── supabase.js          # Ré-exporte le client de @haderos/auth (même projet pour toutes les apps)
@@ -536,7 +536,7 @@ Switch compact pleine largeur (`h-8`, `bg-soft`) **Collection / Envies** au-dess
 Affichage des `manga_collection` avec volumes, partage, etc.
 
 #### Catégories
-`Mangas` (Jikan API) · `Comics` (Open Library API). Stockées dans `manga_collection.category`.
+`Mangas` (AniList) · `Comics` (Open Library API). Stockées dans `manga_collection.category`.
 
 #### Vignettes et écran détail (refonte 2026-12)
 - Liste = vignettes (`MangaCard`) : pochette (ou initiale), titre, « tomes possédés / total » + barre de progression aurore (union de mes tomes et de ceux de la personne qui partage), pastilles propriétaires « Moi » / prénom (amber). Clic → écran plein écran de la série.
@@ -562,9 +562,9 @@ BottomSheet avec titre, message, boutons **Annuler** (`bg-soft text-primary`) / 
 - Fenêtre commune (`CollectionShareSheet` → `ShareSheet`), arrêt dans les deux sens
 
 #### Recherche / ajout
-- Mangas : `useMangaSearch` → Jikan `/manga?q=&limit=5`, fallback detail si volumes null
+- Mangas : `useMangaSearch` → AniList (GraphQL), 10 s max puis message d'erreur
 - Comics : `useComicsSearch` → Open Library `/search.json?q=&limit=5&fields=key,title,cover_i,author_name`
-- Création manuelle disponible dès qu'il y a du texte (même si résultats présents)
+- Création manuelle disponible dès qu'il y a du texte (même pendant la recherche)
 - Titre éditable dans la vue de confirmation
 - Image cliquable → picker fichier → resize canvas → base64
 
@@ -805,10 +805,10 @@ Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniqu
 ### TCGdex (cartes Pokémon, sans clé)
 - `GET https://api.tcgdex.net/v2/ja/cards?rarity=eq:Illustration%20rare`, détail `/v2/ja/cards/{id}`, image `${image}/low.webp`
 
-### Jikan API v4 (MyAnimeList — sans clé)
-- Recherche : `GET https://api.jikan.moe/v4/manga?q={query}&limit=5`
-- Détail : `GET https://api.jikan.moe/v4/manga/{mal_id}`
-- Rate limit : ~3 req/s → debounce 500ms
+### AniList (mangas, sans clé)
+- `POST https://graphql.anilist.co` (GraphQL, appelé depuis le navigateur). Remplace Jikan, arrêté définitivement le 2026-10-01.
+- `mal_id` = `idMal` d'AniList (mêmes identifiants que les séries déjà enregistrées) ; série absente de MyAnimeList : 1 000 000 000 + id AniList.
+- `volumes` est vide tant que la série est en cours.
 
 ### Open Library (sans clé)
 - Recherche : `GET https://openlibrary.org/search.json?q={query}&limit=5&fields=key,title,cover_i,author_name`

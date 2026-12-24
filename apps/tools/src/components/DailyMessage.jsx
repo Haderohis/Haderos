@@ -123,7 +123,7 @@ export default function DailyMessage({ user, profile }) {
       <PushOptIn name={partners.length === 1 ? personFirstName(partners[0]) : 'on'} />
 
       {toast && (
-        <div className="fixed inset-x-0 bottom-6 z-40 px-4 flex justify-center pointer-events-none">
+        <div className="fixed inset-x-0 bottom-6 pc:left-side z-40 px-4 flex justify-center pointer-events-none">
           <p key={toast} role="status" className="sync-toast rounded-[20px] bg-elevated border border-line-strong px-4 py-2.5 text-[13px] font-medium text-dark text-center">{toast}</p>
         </div>
       )}

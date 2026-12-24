@@ -3,6 +3,7 @@ import { BrowserRouter, Route } from 'react-router-dom'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import PageTransition from './components/PageTransition'
+import { Sidebar } from './components/Drawer'
 import RestTimerHost from './components/RestTimer'
 import { useAuth } from './hooks/useAuth'
 import { rememberFor } from './lib/remember'
@@ -97,6 +98,7 @@ export default function App() {
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Session />
       <RestTimerHost />
+      <Sidebar />
       <PageErrorBoundary>
       <Suspense fallback={null}>
         <PageTransition>

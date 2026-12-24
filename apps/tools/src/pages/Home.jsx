@@ -11,6 +11,7 @@ import { toDateStr } from '../lib/date'
 import { useHiddenTabs } from '../lib/tabs'
 import { addDays, fmtTime } from '../lib/health'
 import { useHealthCards } from '../components/HealthCards'
+import { usePC } from '../hooks/usePC'
 import AppHeader from '../components/AppHeader'
 import LiquidShader from '../components/LiquidShader'
 import CielHero from '../components/CielHero'
@@ -53,39 +54,61 @@ export default function Home() {
 
   const firstName = profile?.first_name || profile?.display_name || ''
   const health = useHealthCards({ user, today, firstName, morning: true })
+  const pc = usePC()
   const dateLabel = today.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+  // Encart du haut : shader animé + bonjour
+  const hero = (
+    <section className="relative h-[210px] pc:h-[260px] rounded-[28px] overflow-hidden border border-line">
+      {CIEL ? <CielHero /> : <LiquidShader />}
+    <div className="voile absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+    {todayEvents && <TodayEventBadge events={todayEvents} onClick={() => navigate('/calendar')} />}
+    <div className="relative h-full flex flex-col justify-end p-5">
+      <p className="text-[12px] font-medium text-white/70 first-letter:uppercase">{dateLabel}</p>
+      <h2 className="accueil-titre text-[34px] leading-[1.05] font-semibold tracking-tight text-white overflow-hidden pb-1.5 -mb-1.5">
+        <RevealText text={firstName ? `Bonjour ${firstName}` : 'Bonjour'} wrap />
+      </h2>
+    </div>
+  </section>
+  )
+  // Mot du jour (partage global, Paramètres → Partage)
+  const message = <DailyMessage user={user} profile={profile} />
+  // Rappel : événement(s) demain (n'apparaît que s'il y en a)
+  const tomorrow = tomorrowEvents.length > 0 && <TomorrowCard events={tomorrowEvents} onClick={() => navigate('/calendar')} />
+  // Objectifs (masquable dans Réglages → Onglets)
+  const goals = !isHidden('/goals') && <GoalsCard user={user} />
 
   return (
     <div className="relative w-full h-dvh overflow-hidden bg-base">
       <AppHeader title="Toolbox" />
 
       <main className="absolute inset-0 overflow-y-auto">
-        <div className="px-4 pt-[92px] pb-10 flex flex-col gap-3 max-w-[720px] mx-auto">
+        <div className="px-4 pt-[92px] pb-10 flex flex-col gap-3 max-w-[720px] mx-auto pc-wide pc:grid pc:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] pc:gap-4 pc:items-start">
 
-          {/* ── Encart du haut : shader animé + bonjour ── */}
-          <section className="relative h-[210px] rounded-[28px] overflow-hidden border border-line">
-            {CIEL ? <CielHero /> : <LiquidShader />}
-            <div className="voile absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-            {todayEvents && <TodayEventBadge events={todayEvents} onClick={() => navigate('/calendar')} />}
-            <div className="relative h-full flex flex-col justify-end p-5">
-              <p className="text-[12px] font-medium text-white/70 first-letter:uppercase">{dateLabel}</p>
-              <h2 className="accueil-titre text-[34px] leading-[1.05] font-semibold tracking-tight text-white overflow-hidden pb-1.5 -mb-1.5">
-                <RevealText text={firstName ? `Bonjour ${firstName}` : 'Bonjour'} wrap />
-              </h2>
-            </div>
-          </section>
-
-          {/* ── Mot du jour (partage global, Paramètres → Partage) ── */}
-          <DailyMessage user={user} profile={profile} />
-
-          {/* ── Rappel : événement(s) demain (n'apparaît que s'il y en a) ── */}
-          {tomorrowEvents.length > 0 && <TomorrowCard events={tomorrowEvents} onClick={() => navigate('/calendar')} />}
-
-          {/* ── Sommeil, poids, sport (HealthCards, partagé avec l'onglet Santé) ── */}
-          {health.cards}
-
-          {/* ── Objectifs (masquable dans Réglages → Onglets) ── */}
-          {!isHidden('/goals') && <GoalsCard user={user} />}
+          {pc ? (
+            // PC : ma journée et mes objectifs à gauche, message, rappel et sport à droite
+            <>
+              <div className="flex flex-col gap-4 min-w-0">
+                {hero}
+                {health.metrics}
+                {goals}
+              </div>
+              <div className="flex flex-col gap-4 min-w-0">
+                {message}
+                {tomorrow}
+                {health.sport}
+              </div>
+            </>
+          ) : (
+            <>
+              {hero}
+              {message}
+              {tomorrow}
+              {/* Sommeil, poids, sport (HealthCards, partagé avec l'onglet Santé) */}
+              {health.cards}
+              {goals}
+            </>
+          )}
         </div>
       </main>
 

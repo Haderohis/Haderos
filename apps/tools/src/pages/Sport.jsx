@@ -211,7 +211,7 @@ function SwipeToDelete({ children, onDelete, disabled = false }) {
   }
   const remove = () => { setGone(true); setDx(-480); setTimeout(onDelete, 180) }
   return (
-    <div className="relative overflow-hidden" style={gone ? { maxHeight: 0, transition: 'max-height .18s ease .1s' } : { maxHeight: 80 }}>
+    <div className="relative overflow-hidden group" style={gone ? { maxHeight: 0, transition: 'max-height .18s ease .1s' } : { maxHeight: 80 }}>
       <button type="button" onClick={remove} tabIndex={dx ? 0 : -1} aria-hidden={!dx}
         className="absolute inset-y-0 right-0 flex items-center justify-center gap-1.5 bg-danger text-white text-[12px] font-semibold"
         style={{ width: -SWIPE_OPEN, opacity: Math.min(1, -dx / 60), minHeight: 0 }}>
@@ -224,6 +224,11 @@ function SwipeToDelete({ children, onDelete, disabled = false }) {
         style={{ transform: `translateX(${dx}px)`, transition: start.current ? 'none' : 'transform .2s ease', touchAction: 'pan-y' }}>
         {children}
       </div>
+      {/* PC : pas de glissement à la souris, une croix prend la place du numéro au survol */}
+      <button type="button" onClick={remove} aria-label="Supprimer" style={{ minWidth: 0, minHeight: 0 }}
+        className="hidden pc:flex absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-elevated border border-line-strong items-center justify-center text-dark opacity-0 group-hover:opacity-100 focus-visible:opacity-100">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
     </div>
   )
 }
@@ -763,8 +768,8 @@ export default function Sport() {
 
       <AppHeader title="Sport" />
 
-      <main className="relative pt-[92px] pb-28 px-4">
-      <div className="max-w-xl mx-auto flex flex-col gap-4">
+      <main className="relative pt-[92px] pb-28 px-4 pc:px-8 pc:pb-10">
+      <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page pc:grid pc:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] pc:items-start pc:[grid-template-rows:auto_auto_1fr]">
       {/* ── Semaine ── */}
       <div className="bg-surface border border-line cc-border rounded-[24px] p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between">
@@ -821,13 +826,17 @@ export default function Sport() {
         </div>
       </div>
 
-      {/* Content */}
-      <div className="flex flex-col gap-3">
+      {/* Content. PC : alertes et bilan sous la semaine, exercices (ou journée vide) dans la colonne de droite */}
+      <div className="flex flex-col gap-3 pc:contents">
 
+        <div className="contents pc:flex pc:flex-col pc:gap-3 pc:min-w-0 pc:empty:hidden">
         {selectedDate === TODAY && streakStatus?.atRisk && !sessionDone && (
           <StreakAlert streak={streakStatus.streak} />
         )}
 
+        </div>
+
+        <div className="contents pc:flex pc:flex-col pc:gap-3 pc:min-w-0 pc:empty:hidden pc:col-start-2 pc:row-start-1 pc:row-span-3">
         {loading && (
           <div className="h-[120px] rounded-[24px] bg-surface border border-line animate-pulse" />
         )}
@@ -849,6 +858,9 @@ export default function Sport() {
         )}
         {recoveryError && <p className="text-[12px] text-danger text-center -mt-1">Impossible d'enregistrer le jour de repos. Réessaie.</p>}
 
+        </div>
+
+        <div className="contents pc:flex pc:flex-col pc:gap-3 pc:min-w-0 pc:empty:hidden">
         {!loading && sessionDone && (
           <SessionDoneCard exercises={dayExercises}>
             {timed && <SessionTimeRow session={timing} note={heartNote} />}
@@ -875,11 +887,13 @@ export default function Sport() {
         )}
         {timingError && <p role="alert" className="text-[12px] text-danger text-center">{timingError}</p>}
 
+        </div>
+
         {!loading && dayExercises.length > 0 && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 pc:col-start-2 pc:row-start-1 pc:row-span-3 pc:min-w-0">
         {/* Carrousel : un exercice par écran, glisser pour passer au suivant */}
         <div ref={carouselRef} onScroll={onCarouselScroll}
-          className="flex items-start overflow-x-auto snap-x snap-mandatory -mx-4 px-4 gap-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          className="flex items-start pc:grid pc:grid-cols-1 xl:grid-cols-2 pc:gap-4 pc:mx-0 pc:px-0 pc:overflow-visible overflow-x-auto snap-x snap-mandatory -mx-4 px-4 gap-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {dayExercises.map((exo, exoIdx) => {
           const perf = lastPerfs[exo.name]
           const pendingRows = addingSet[exo.id] ?? []
@@ -1165,7 +1179,7 @@ export default function Sport() {
         })}
         </div>
         {dayExercises.length > 1 && (
-          <div className="flex items-center justify-center gap-1.5" aria-hidden="true">
+          <div className="flex items-center justify-center gap-1.5 pc:hidden" aria-hidden="true">
             {dayExercises.map((e, i) => (
               <span key={e.id} className={`h-1.5 rounded-full transition-all ${i === activeExo ? 'w-5 bg-dark' : 'w-1.5 bg-line-strong'}`} />
             ))}
@@ -1179,7 +1193,7 @@ export default function Sport() {
 
       {/* Séance : ajouter → commencer → chrono (pas sur un jour passé, sauf chrono encore en cours) */}
       {((selectedDate >= TODAY && !sessionDone) || running) && (
-      <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
+      <div className="fixed bottom-4 left-4 right-4 z-10 pc-action" style={{ height: 48 }}>
         <div className="flex gap-2 h-full">
           {running ? (
             <SessionRunningBar key={daySessionId} session={timing} unfinished={!sessionDone} onFinish={finishSession} />

@@ -135,7 +135,7 @@ function RestTimer({ endAt: end, onClose }) {
   const strokeDashoffset = circumference * (1 - remaining / DEFAULT_SECONDS)
 
   return (
-    <div className="fixed top-[84px] left-4 right-4 z-[29] max-w-[560px] mx-auto">
+    <div className="fixed top-[84px] left-4 right-4 z-[29] max-w-[560px] mx-auto pc-bottom">
       <div className="rest-carte border backdrop-blur-md rounded-[24px] px-5 py-4 flex items-center gap-4 shadow-xl">
         <div className="relative w-[68px] h-[68px] shrink-0">
           <svg width="68" height="68" viewBox="0 0 68 68">

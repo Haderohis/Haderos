@@ -79,8 +79,8 @@ export default function Photos() {
   return (
     <div className="min-h-dvh bg-base overflow-x-clip">
       <AppHeader title="Photos" />
-      <main className="relative pt-[92px] pb-28 px-4">
-        <div className="max-w-xl mx-auto flex flex-col gap-4">
+      <main className="relative pt-[92px] pb-28 px-4 pc:px-8 pc:pb-10">
+        <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page">
           {!status ? (
             <div className="h-[320px] rounded-[24px] bg-surface border border-line animate-pulse" />
           ) : status.error ? (
@@ -341,7 +341,7 @@ function Browser({ status, onReset }) {
 
       <ContentSwap id={`${path}|${filter.src}|${filter.from}|${filter.to}`} className="flex flex-col gap-4">
       {!data ? (
-        <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 12 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
+        <div className="grid grid-cols-3 pc:grid-cols-6 xl:grid-cols-8 gap-1.5">{Array.from({ length: 12 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
       ) : data.error ? (
         <EmptyState kicker="Nextcloud" title={data.error === 'login' ? 'Connexion refusée' : data.error === 'no_root' ? 'Dossier Photos-site introuvable' : 'Nextcloud injoignable'}
           subtitle={data.error === 'login' ? 'Le mot de passe d’application a peut-être été supprimé : déconnecte puis relie Nextcloud.'
@@ -349,7 +349,7 @@ function Browser({ status, onReset }) {
       ) : (
         <>
           {folders.length > 0 && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 pc:grid-cols-4 gap-2">
               {folders.map(f => (
                 <button key={f.path} onClick={() => { setTrail(t => [...t, path]); setPath(f.path) }} style={NOMIN}
                   className="h-14 rounded-[16px] bg-surface border border-line px-3.5 flex items-center gap-2.5 text-left">
@@ -370,7 +370,7 @@ function Browser({ status, onReset }) {
           {ranked(byDay(media.slice(0, shown))).map(g => (
             <section key={g.key} data-day={g.full} className="flex flex-col gap-2">
               <p data-animate className="text-[15px] font-semibold text-dark px-0.5 pt-1">{g.label}</p>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 pc:grid-cols-6 xl:grid-cols-8 gap-1.5">
                 {g.items.map((m, i) => <Tile key={m.path} rank={g.start + i} item={m} source={uses[appRef(m.name)]?.[0]?.kind}
                   selecting={!!sel} selected={!!sel?.has(m.path)} vanish={vanish[m.path]}
                   onLongPress={() => { if (!sel) setSel(new Set([m.path])); else toggle(m) }}
@@ -397,7 +397,7 @@ function Browser({ status, onReset }) {
       {sel && (
         <>
           {/* Barre du haut (par-dessus l'en-tête) : fermer, nombre, tout sélectionner */}
-          <div className="fixed top-0 inset-x-0 h-[76px] z-40 glass-header flex items-center gap-3 px-4 upl-in">
+          <div className="fixed top-0 inset-x-0 h-[76px] z-40 glass-header flex items-center gap-3 px-4 pc:left-side pc:px-gut upl-in">
             <button onClick={() => setSel(null)} disabled={!!deleting} aria-label="Quitter la sélection" style={NOMIN}
               className="w-11 h-11 rounded-full bg-soft border border-line text-dark flex items-center justify-center disabled:opacity-50">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -412,7 +412,7 @@ function Browser({ status, onReset }) {
           </div>
 
           {/* Dock d'actions en bas : icônes de même poids, la suppression en corail */}
-          <div className="fixed bottom-4 inset-x-0 z-20 flex justify-center pointer-events-none upl-in">
+          <div className="fixed bottom-4 inset-x-0 pc:left-side z-20 flex justify-center pointer-events-none upl-in">
             <div className="pointer-events-auto flex items-stretch gap-1 p-1.5 rounded-[24px] bg-surface/95 backdrop-blur border border-line shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]">
               {[
                 { key: 'share', label: 'Partager', onClick: () => setSharing([...sel]), icon: <ShareIcon size={20} /> },
@@ -454,7 +454,7 @@ function Browser({ status, onReset }) {
       )}
 
       {/* Bouton d'ajout fixé en bas, comme sur les autres pages ; pendant l'envoi, panneau animé au-dessus */}
-      {!sel && <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+      {!sel && <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto pc-action">
         {upload && <UploadTray {...upload} />}
         <div className="flex items-center gap-2">
         <label className={`relative overflow-hidden flex-1 h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2 cursor-pointer ${upload ? 'pointer-events-none' : ''}`}>
@@ -534,7 +534,7 @@ const overall = (items) => items.reduce((a, i) => a + (i.state === 'error' ? 1 :
 function UploadTray({ items, finished, leaving }) {
   const R = 15, C = 2 * Math.PI * R
   return (
-    <div className={`mb-2 rounded-[20px] bg-surface/95 backdrop-blur border border-line p-2.5 shadow-lg ${leaving ? 'upl-out' : 'upl-in'}`}>
+    <div className={`mb-2 pc:absolute pc:top-[calc(100%+20px)] pc:right-0 pc:mb-0 pc:w-[420px] rounded-[20px] bg-surface/95 backdrop-blur border border-line p-2.5 shadow-lg ${leaving ? 'upl-out' : 'upl-in'}`}>
       <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
         {items.map((it, i) => (
           <div key={it.id} className={`relative w-14 h-14 shrink-0 rounded-[12px] overflow-hidden bg-soft upl-card ${finished && it.state === 'done' ? 'upl-fly' : ''}`}
@@ -578,7 +578,7 @@ function Toast({ msg, onDone }) {
   const error = /échoué|impossible|réessaie/i.test(msg.text)
   return (
     <div key={msg.n} role="status" onAnimationEnd={onDone}
-      className="sync-toast fixed left-4 right-4 bottom-[76px] z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
+      className="sync-toast fixed left-4 right-4 bottom-[76px] pc-bottom z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
       style={error ? { color: teinte('#FF6B5E'), borderColor: teinte('#FF6B5E55'), animationDuration: '7s' } : { borderColor: 'var(--c-line-strong, rgba(255,255,255,0.12))' }}>
       <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${error ? '' : 'bg-aurora'}`} style={error ? { background: teinte('#FF6B5E') } : undefined} />
       <span className={`flex-1 ${error ? '' : 'text-dark'}`}>{msg.text}</span>
@@ -890,7 +890,7 @@ function SharedView() {
       }
     }).catch(() => setItems([]))
   }, [])
-  if (!items) return <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
+  if (!items) return <div className="grid grid-cols-3 pc:grid-cols-6 xl:grid-cols-8 gap-1.5">{Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-square rounded-[12px] bg-surface border border-line animate-pulse" />)}</div>
   if (!items.length) return <><Toast msg={msg} onDone={() => setMsg('')} /><EmptyState kicker="Partage" title="Rien pour l’instant" subtitle="Les photos que d’autres comptes te partagent apparaîtront ici." /></>
   const groups = []
   for (const it of items) {
@@ -903,7 +903,7 @@ function SharedView() {
       {ranked(groups).map(g => (
         <section key={g.from} className="flex flex-col gap-2">
           <p data-animate className="text-[13px] font-semibold text-dark">De {displayName(people[g.from])}</p>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 pc:grid-cols-6 xl:grid-cols-8 gap-1.5">
             {g.items.map((m, i) => <Tile key={m.id} rank={g.start + i} item={m} source={uses[appRef(m.name)]?.[0]?.kind} onOpen={() => m.type?.startsWith('video/') ? window.open(m.file, '_blank') : setViewer(m)} />)}
           </div>
         </section>

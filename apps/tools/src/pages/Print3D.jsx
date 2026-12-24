@@ -204,8 +204,8 @@ export default function Print3D() {
   return (
     <div className="min-h-dvh bg-base">
       <AppHeader title="Impression 3D" />
-      <main className="relative pt-[92px] pb-28 px-4">
-        <div className="max-w-xl mx-auto flex flex-col gap-4">
+      <main className="relative pt-[92px] pb-28 px-4 pc:px-8 pc:pb-10">
+        <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page">
           <TopTabs label="Vue" value={tab} onChange={setTab} options={TABS.map(([id, label]) => [id, id === 'care' && dueCount > 0
             ? <>{label}<span aria-label={`${dueCount} à faire`} className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-warn text-black text-[11px] font-bold leading-none align-[1px]">{dueCount}</span></>
             : label])} />
@@ -216,10 +216,10 @@ export default function Print3D() {
             ) : !ready ? (
               !error && <div className="h-[160px] rounded-[24px] bg-surface border border-line animate-pulse" />
             ) : tab === 'jobs' ? (
-              <>
+              <div className="contents pc:grid pc:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] pc:gap-6 pc:items-start pc:[grid-template-rows:auto_1fr]">
               {account && <PrinterCard account={account} note={note} syncing={syncing} onSync={syncNow} onAccount={merge} onConnect={() => setSheet({ kind: 'connect' })} onOpen={() => setSheet({ kind: 'printer' })} />}
               <JobsTab jobs={jobs} linked={linked} thumbs={thumbs} onVisible={loadThumbs} onOpen={job => setSheet({ kind: 'job', job })} />
-              </>
+              </div>
             ) : tab === 'spools' ? (
               <SpoolsTab spools={stock} jobs={jobs} onOpen={spool => setSheet({ kind: 'spool', spool })} onAdd={preset => setSheet({ kind: 'spool', preset })} />
             ) : (

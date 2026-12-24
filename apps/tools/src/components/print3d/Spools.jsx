@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import BottomSheet from '../BottomSheet'
+import { usePC } from '../../hooks/usePC'
 import EmptyState from '../EmptyState'
 import AnimatedNumber from '../AnimatedNumber'
 import Pill from '../Pill'
@@ -96,6 +97,7 @@ function Ams({ spools, onOpen, onEmpty }) {
 }
 
 export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
+  const pc = usePC()
   const stock = spools.filter(s => s.left > 0)
   const done = spools.filter(s => s.left <= 0)
   const low = groupSpools(stock).filter(list => list.every(isLow)).length // une bobine d'avance = rien à racheter
@@ -153,11 +155,13 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
       </div>
     )
   }
+  const finished = done.length > 0 && <><SectionTitle>Terminées</SectionTitle><div className="rounded-[24px] bg-surface border border-line overflow-hidden">{groupSpools(done).map(line)}</div></>
   return (
-    <>
+    <div className="contents pc:grid pc:grid-cols-2 pc:gap-6 pc:items-start pc-grid pc:[grid-template-rows:auto_1fr]">
       {spools.length === 0 ? <EmptyState kicker="Filament" title="Aucune bobine" subtitle="Ajoute tes bobines : chaque impression retire ensuite ses grammes." /> : (
         <>
           <Ams spools={spools} onOpen={onOpen} onEmpty={slot => onAdd({ ams_slot: slot })} />
+          <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0 pc:col-start-2 pc:row-start-1 pc:row-span-2">
           <SectionTitle right={low > 0 && <span className="text-[12px] text-warn font-medium">{low} bientôt vide{low > 1 ? 's' : ''}</span>}>
             Stock · {fmtGrams(stock.reduce((a, s) => a + s.left, 0))}
           </SectionTitle>
@@ -167,11 +171,13 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
               {groupSpools(list).sort(([a], [b]) => a.color_name.localeCompare(b.color_name, 'fr')).map(line)}
             </div>
           ))}
+          {pc && finished}
+          </div>
         </>
       )}
       {jobs.length > 0 && <Consumption jobs={jobs} />}
-      {done.length > 0 && <><SectionTitle>Terminées</SectionTitle><div className="rounded-[24px] bg-surface border border-line overflow-hidden">{groupSpools(done).map(line)}</div></>}
-    </>
+      {!pc && finished}
+    </div>
   )
 }
 

@@ -324,7 +324,9 @@ export default function Globe({ colors = {}, selected = null, focus = null, rout
         down = null
       }
     }
+    // La molette seule fait défiler la page (le globe prend la moitié de l'écran sur PC) ; Ctrl + molette ou pincement du pavé tactile = zoom
     const onWheel = (e) => {
+      if (!e.ctrlKey) return
       e.preventDefault()
       st.anim = null; st.lastInput = performance.now()
       st.zoom = clamp(st.zoom * Math.exp(-e.deltaY * 0.0015), MIN_ZOOM, MAX_ZOOM)

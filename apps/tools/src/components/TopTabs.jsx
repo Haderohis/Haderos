@@ -11,12 +11,12 @@ export const UNDER_TOP_TABS = 'top-[146px]'
 
 export default function TopTabs({ label, options, value, onChange }) {
   return (
-    <div className="sticky top-[92px] z-20 shrink-0 flex p-1 rounded-full bg-elevated border border-line-strong shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]" role="tablist" aria-label={label}>
+    <div className="sticky top-[92px] z-20 shrink-0 pc:justify-self-start pc:self-start pc:min-w-[300px] xl:min-w-[380px] flex p-1 rounded-full bg-elevated border border-line-strong shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]" role="tablist" aria-label={label}>
       <Pill className="inset-y-1 rounded-full bg-primary" />
       {options.map(([id, text]) => (
         <button key={id} role="tab" aria-selected={value === id} data-on={value === id} onClick={() => onChange(id)}
           style={{ minWidth: 0, minHeight: 0 }}
-          className={`relative flex-1 h-9 rounded-full text-[13px] font-semibold transition-colors ${value === id ? 'text-on-primary' : 'text-muted'}`}>
+          className={`relative flex-1 pc:px-5 pc:whitespace-nowrap h-9 rounded-full text-[13px] font-semibold transition-colors ${value === id ? 'text-on-primary' : 'text-muted'}`}>
           {text}
         </button>
       ))}

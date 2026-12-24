@@ -343,7 +343,8 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
   const tName = targetName(def, s.target)
 
   return (
-    <>
+    <div className="contents pc:grid pc:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] pc:gap-4 pc:items-start">
+      <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
       <section
         className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${dark ? 'fond fond-bas' : ''}`}
         style={dark ? { backgroundImage: `url(${FOND_BAS})` } : undefined}
@@ -390,7 +391,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
 
       {keyModal && <RiotKeyModal kicker={def.title} onClose={() => setKeyModal(false)} onRetry={async () => { setKeyModal(false); await runSync() }} />}
       {sync?.text && (
-        <div key={sync.text} className="sync-toast fixed left-4 right-4 bottom-[76px] z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
+        <div key={sync.text} className="sync-toast fixed left-4 right-4 bottom-[76px] pc-bottom z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
           style={sync.error ? { color: CORAL, borderColor: CORAL + '55', animationDuration: '7s' } : { borderColor: 'var(--c-line-strong, rgba(255,255,255,0.12))' }}
           onAnimationEnd={() => setSync(null)} role="status">
           <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${sync.error ? '' : 'bg-aurora'}`} style={sync.error ? { background: CORAL } : undefined} />
@@ -449,6 +450,10 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
         </section>
       )}
 
+      </div>
+
+      {/* Parties et reviews : à droite sur PC */}
+      <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
       <div className="flex items-center justify-between px-1 -mb-2">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">Parties et reviews</p>
         {url && <a href={url} target="_blank" rel="noreferrer" className="text-[12px] text-accent underline underline-offset-2">{def.linkLabel}</a>}
@@ -479,7 +484,9 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
         </div>
       )}
 
-      <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+      </div>
+
+      <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto pc-action [--slot:0px]">
         <button onClick={() => setSheet({ kind: 'game', game: null })} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold">
           Ajouter une partie
         </button>
@@ -492,7 +499,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
       {sheet?.kind === 'settings' && (
         <RankedSettings def={def} goal={goal} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
       )}
-    </>
+    </div>
   )
 }
 

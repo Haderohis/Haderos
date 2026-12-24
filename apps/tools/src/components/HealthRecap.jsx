@@ -75,8 +75,8 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm, he
   const buckets = useMemo(() => buildBuckets(logs, today, range, field), [logs, today, range, field])
 
   return (
-    <div className="fixed inset-0 z-50 bg-base flex flex-col" role="dialog" aria-modal="true" aria-label={`Récap : ${TITLES[kind]}`}>
-      <header className="absolute top-0 inset-x-0 z-10 h-[76px] flex items-center px-4 glass-header">
+    <div className="fixed inset-0 z-50 bg-base flex flex-col pc:left-side" role="dialog" aria-modal="true" aria-label={`Récap : ${TITLES[kind]}`}>
+      <header className="absolute top-0 inset-x-0 z-10 h-[76px] flex items-center px-4 glass-header pc:px-gut">
         <button
           onClick={onClose}
           className="w-11 h-11 rounded-full bg-surface border border-line flex items-center justify-center text-dark"
@@ -84,13 +84,13 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm, he
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark whitespace-nowrap overflow-hidden">
+        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark pc:static pc:translate-x-0 pc:ml-4 pc:text-[24px] whitespace-nowrap overflow-hidden">
           <RevealText text={TITLES[kind]} />
         </h1>
       </header>
 
       <div className="flex-1 overflow-y-auto" data-animate-root>
-        <div className="max-w-xl mx-auto px-4 pt-[92px] pb-10 flex flex-col gap-4">
+        <div className="max-w-xl mx-auto px-4 pt-[92px] pb-10 flex flex-col gap-4 pc-wide pc-board pc-recap">
           <TopTabs label="Période" value={rangeId} onChange={setRangeId} options={ranges.map(r => [r.id, r.label])} />
 
           {!loaded ? (
@@ -117,7 +117,7 @@ export default function HealthRecap({ kind, user, today, onClose, renderForm, he
       </div>
 
       {flash && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 h-10 rounded-full bg-elevated border border-line-strong text-[13px] text-dark flex items-center gap-2 shadow-lg">
+        <div className="fixed bottom-6 left-1/2 pc:left-[calc(50%+var(--side)/2)] -translate-x-1/2 z-[60] px-4 h-10 rounded-full bg-elevated border border-line-strong text-[13px] text-dark flex items-center gap-2 shadow-lg">
           <span className="w-2 h-2 rounded-full bg-aurora" />
           {flash}
         </div>

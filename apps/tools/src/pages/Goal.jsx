@@ -70,19 +70,19 @@ export default function Goal() {
 
   return (
     <div className="min-h-dvh bg-base">
-      <header className="fixed top-0 inset-x-0 z-30 h-[76px] flex items-center px-4 glass-header">
+      <header className="fixed top-0 inset-x-0 z-30 h-[76px] flex items-center px-4 glass-header pc:left-side pc:px-gut">
         <button onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/goals'))} className="w-11 h-11 rounded-full bg-surface border border-line flex items-center justify-center text-dark" aria-label="Retour">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
-        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark max-w-[60%] truncate"><RevealText text={titled ? goalTitle(titled) : goal === null ? 'Objectif' : ''} /></h1>
+        <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark pc:static pc:translate-x-0 pc:ml-4 pc:text-[24px] max-w-[60%] truncate"><RevealText text={titled ? goalTitle(titled) : goal === null ? 'Objectif' : ''} /></h1>
         {goal?.kind === DUO_KIND && (
           <div className="ml-auto"><ShareButton label="Partager l’objectif" shared={!!goal.partner_id} onClick={() => setSharing(true)} /></div>
         )}
       </header>
       {sharing && goal && <DuoShareSheet goal={goal} user={user} onClose={() => setSharing(false)} onGoalChange={load} onLeft={leave} />}
 
-      <main className="pt-[92px] pb-28 px-4">
-        <div className="max-w-xl mx-auto flex flex-col gap-4">
+      <main className="pt-[92px] pb-28 px-4 pc:px-8 pc:pb-10">
+        <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page">
           {goal === undefined ? (
             <div className="h-[200px] rounded-[24px] bg-surface border border-line animate-pulse" />
           ) : goal === null ? (
@@ -192,7 +192,8 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
   const url = tacticsUrl(goal.config)
 
   return (
-    <>
+    <div className="contents pc:grid pc:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] pc:gap-4 pc:items-start">
+      <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
       {/* Encart principal */}
       <section
         className={`relative rounded-[24px] overflow-hidden border border-line bg-surface ${dark ? 'fond fond-bas' : ''}`}
@@ -241,7 +242,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
 
       {/* Message de synchro : bulle flottante qui disparaît seule (demande utilisateur) */}
       {sync?.text && (
-        <div key={sync.text} className="sync-toast fixed left-4 right-4 bottom-[76px] z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
+        <div key={sync.text} className="sync-toast fixed left-4 right-4 bottom-[76px] pc-bottom z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
           style={sync.error ? { color: CORAL, borderColor: CORAL + '55', animationDuration: '7s' } : { borderColor: 'var(--c-line-strong, rgba(255,255,255,0.12))' }}
           onAnimationEnd={() => setSync(null)} role="status">
           <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${sync.error ? '' : 'bg-aurora'}`} style={sync.error ? { background: CORAL } : undefined} />
@@ -286,7 +287,10 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
 
       {previous.length > 0 && <PastSetsCard sets={previous} />}
 
-      {/* Historique + reviews */}
+      </div>
+
+      {/* Historique + reviews (à droite sur PC) */}
+      <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
       <div className="flex items-center justify-between px-1 -mb-2">
         <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">Parties et reviews</p>
         <div className="flex items-center gap-3">
@@ -325,7 +329,9 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
         </div>
       )}
 
-      <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+      </div>
+
+      <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto pc-action [--slot:0px]">
         <button onClick={() => navigate(`/goals/${goal.id}/guide`)} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold">
           Lancer une game
         </button>
@@ -346,7 +352,7 @@ function TftMaster({ goal, user, onGoalChange, onDeleted }) {
       {sheet?.kind === 'settings' && (
         <GoalSettings goal={goal} current={s.current} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange(); load() }} onDeleted={onDeleted} />
       )}
-    </>
+    </div>
   )
 }
 

@@ -216,8 +216,8 @@ function Binder({ data, slots, onOpen }) {
 
   return (
     <>
-      <div className={`sticky ${UNDER_TOP_TABS} z-20 flex flex-col gap-2`}>
-        <div className="flex items-center gap-2 bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]">
+      <div className={`sticky ${UNDER_TOP_TABS} z-20 flex flex-col gap-2 pc:flex-row pc:items-center pc:gap-3`}>
+        <div className="flex items-center gap-2 pc:w-[380px] bg-elevated border border-line-strong rounded-full pl-4 pr-3 h-11 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)]">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-accent))" className="shrink-0"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" /></svg>
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Nom ou numéro" className="flex-1 min-w-0 bg-transparent text-[14px] text-dark placeholder:text-accent outline-none" />
         </div>
@@ -230,7 +230,7 @@ function Binder({ data, slots, onOpen }) {
         </div>
       </div>
 
-      <ContentSwap id={filter} className="flex flex-col gap-4">
+      <ContentSwap id={filter} className={`flex flex-col gap-4 ${paged ? 'pc-board' : ''}`}>
       {list.length === 0 ? (
         <EmptyState kicker="Classeur" title="Aucune case" subtitle={query ? 'Aucun Pokémon ne correspond.' : 'Rien dans ce filtre pour le moment.'} />
       ) : paged ? (
@@ -245,7 +245,7 @@ function Binder({ data, slots, onOpen }) {
       ) : (
         <section className="rounded-[24px] bg-surface border border-line p-3">
           <p className="text-[11px] text-muted mb-2 px-1">{list.length} case{list.length > 1 ? 's' : ''}</p>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-4 pc:grid-cols-8 gap-2">
             {list.map((dex, k) => <Slot key={dex} rank={k} dex={dex} data={data} slot={slots[dex]} onOpen={onOpen} />)}
           </div>
         </section>

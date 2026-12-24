@@ -491,3 +491,50 @@
 [data-tilting] .polaroid-tilt::after { opacity: 1; transition-duration: .14s; }
 [data-tilt-lock], [data-tilt-lock] * { touch-action: pan-x pinch-zoom; }
 @media (prefers-reduced-motion: reduce) { .holo-stamped { animation: none } .polaroid-tilt { transform: none } }
+
+/* ── Version PC (à partir de 1024 px, variante Tailwind `pc:`) ─────────────────
+   Tout ce qui suit est dans une media query : le mobile n'est jamais touché. Voir CLAUDE.md « Version PC ». */
+:root { --side: 0px; --gut: 1rem; } /* --side = place prise par le menu fixe de gauche */
+@media (min-width: 1024px) {
+  /* --gut = marge de chaque côté de la page, pour aligner l'en-tête (pc:px-gut) sur le contenu */
+  :root { --gut: max(2rem, calc((100vw - var(--side) - 1320px) / 2)); }
+  :root[data-sidebar] { --side: 248px; }
+  #root { padding-left: var(--side); }
+
+  /* Largeur d'une page. pc-page : dans un parent déjà en pc:px-8. pc-wide : sur l'élément qui porte ses propres marges */
+  .pc-page { max-width: 1320px; }
+  .pc-wide { width: 100%; max-width: calc(1320px + 4rem); padding-left: 2rem; padding-right: 2rem; }
+
+  /* Deux colonnes de cartes ; sélecteurs, titres, textes et .pc-full prennent toute la largeur */
+  .pc-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+  .pc-board > :is([role='tablist'], p, h2, .pc-full, :only-child), .pc-full { grid-column: 1 / -1; }
+  /* Récap : le graphique à gauche sur deux rangées, chiffres puis formulaire à droite */
+  .pc-recap { grid-template-rows: auto auto 1fr; }
+  .pc-recap > [role='tablist'] + * { grid-row: span 2; }
+
+  /* Bouton principal d'une page (fixé en bas sur mobile) : en haut à droite, dans l'en-tête.
+     --slot = place déjà prise à droite par la cloche (56px), le partage (+ 48px), ou rien (0px) */
+  .pc-action {
+    left: auto; right: calc(var(--gut) + var(--slot, 56px)); top: 14px; bottom: auto;
+    width: auto; max-width: none; margin: 0; z-index: 31;
+  }
+  .pc-action :is(button, label):is(.w-full, .flex-1) { width: auto; padding-left: 22px; padding-right: 22px; white-space: nowrap; }
+
+  /* Bouton fixe d'un écran plein : reste en bas, centré dans la zone à droite du menu */
+  .pc-bottom { left: calc(var(--side) + 1rem); }
+
+  /* Grille de cartes : un élément seul (état vide, chargement) prend toute la largeur */
+  .pc-grid > :only-child { grid-column: 1 / -1; }
+
+  /* Fenêtres : au centre, elles arrivent en fondu au lieu de monter du bas */
+  .sheet-panel { animation: pc-sheet .32s var(--ease-app) backwards; }
+
+  /* Barres de défilement discrètes */
+  html, body, main, [data-animate-root], .overflow-y-auto, .overflow-x-auto { scrollbar-width: thin; scrollbar-color: var(--c-line-strong) transparent; }
+
+  /* Survol à la souris */
+  main button.bg-surface:hover, main [role="button"].bg-surface:hover { border-color: var(--c-line-strong); }
+  button:not(:disabled) { cursor: pointer; }
+}
+@keyframes pc-sheet { from { opacity: 0; transform: translateY(14px) scale(.98) } to { opacity: 1; transform: none } }
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) { .sheet-panel { animation: none } }

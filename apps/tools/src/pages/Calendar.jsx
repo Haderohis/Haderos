@@ -6,6 +6,7 @@ import { useRemembered } from '../lib/remember'
 import { useAuth } from '../hooks/useAuth'
 import { useProfile } from '../hooks/useProfile'
 import { useTheme } from '../contexts/ThemeContext'
+import { usePC } from '../hooks/usePC'
 import AppHeader from '../components/AppHeader'
 import BottomSheet from '../components/BottomSheet'
 import { ShareButton, ShareSheet } from '../components/Share'
@@ -728,12 +729,13 @@ export default function Calendar() {
     })
   }, [partnerUserId, myName])
 
+  const lane = usePC() ? 24 : 20 // hauteur d'une ligne d'événements
   const selectedDayLabel = selectedDay
     ? new Date(selectedDay + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
     : null
 
   return (
-    <div className="relative min-h-dvh bg-base overflow-hidden">
+    <div className="relative min-h-dvh bg-base overflow-hidden pc:overflow-clip">
       {/* Blobs décoratifs */}
       <div className="absolute -top-10 -left-10 w-72 h-72 rounded-full bg-[#c4b5fd] opacity-20 blur-3xl blob pointer-events-none" />
       <div className="absolute top-40 -right-16 w-64 h-64 rounded-full bg-[#a5f3fc] opacity-15 blur-3xl blob pointer-events-none" />
@@ -748,8 +750,11 @@ export default function Calendar() {
       )}
 
       <div className="pt-[124px]" data-page data-animate-root>
+        {/* PC : le mois à gauche, le jour choisi à droite */}
+        <div className={`contents pc:grid pc:gap-6 pc:items-start pc-wide pc:mx-auto ${selectedDay ? 'pc:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]' : ''}`}>
+        <div className="contents pc:block pc:min-w-0 pc:pb-10">
         {/* Navigation mois */}
-        <div className="sticky top-[124px] z-10 bg-base/90 backdrop-blur-sm px-4 py-2 flex items-center justify-between border-b border-line">
+        <div className="sticky top-[124px] z-10 bg-base/90 backdrop-blur-sm px-4 py-2 pc:px-0 pc:py-4 flex items-center justify-between border-b border-line">
           <button onClick={prevMonth} className="w-8 h-8 flex items-center justify-center" style={{ minWidth:0, minHeight:0 }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="rgb(var(--color-muted))">
               <path d="M15.41 16.59L10.83 12l4.58-4.59L14 6l-6 6 6 6z"/>
@@ -768,7 +773,7 @@ export default function Calendar() {
         </div>
 
         {/* Grille calendrier (swipe gauche/droite = mois suivant/précédent) */}
-        <div className="px-3 pt-3" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd}>
+        <div className="px-3 pt-3 pc:px-0" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd}>
           <div key={`${year}-${month}`} className={slideDir > 0 ? 'cal-slide-next' : slideDir < 0 ? 'cal-slide-prev' : ''}>
           {/* En-têtes jours */}
           <div className="grid grid-cols-7 mb-1">
@@ -783,9 +788,16 @@ export default function Calendar() {
             const allBars = allBarsPerWeek[weekIdx] ?? []
 
             return (
-              <div key={weekIdx}>
+              <div key={weekIdx} className="pc:relative pc:min-h-[112px] pc:pb-2 pc:border-t pc:border-line">
+                {/* PC : toute la case du jour se clique, pas seulement son numéro */}
+                <div className="hidden pc:grid grid-cols-7 absolute inset-0" aria-hidden="true">
+                  {week.map((d, di) => (
+                    <div key={di} onClick={d ? () => handleDayTap(d) : undefined}
+                      className={`border-l border-line first:border-l-0 ${d ? 'cursor-pointer hover:bg-soft/60' : ''} ${d && selectedDay === dayStr(d) ? 'bg-soft' : ''}`} />
+                  ))}
+                </div>
                 {/* Numéros de jours */}
-                <div className="grid grid-cols-7">
+                <div className="grid grid-cols-7 pc:relative pc:pointer-events-none">
                   {week.map((d, di) => {
                     if (!d) return <div key={di} />
                     const ds = dayStr(d)
@@ -795,7 +807,7 @@ export default function Calendar() {
                     const isPresent = presentielDays.has(ds)
                     const hasBday = !!birthdayDays[ds]
                     return (
-                      <div key={di} data-cell={slideDir ? undefined : weekIdx + di} className="flex flex-col items-center py-1 cursor-pointer" onClick={() => handleDayTap(d)}>
+                      <div key={di} data-cell={slideDir ? undefined : weekIdx + di} className="flex flex-col items-center py-1 cursor-pointer pc:pointer-events-auto" onClick={() => handleDayTap(d)}>
                         <div className={`relative w-8 h-8 flex items-center justify-center rounded-full transition-colors
                           ${isSelected ? 'bg-primary' : isToday ? 'border border-primary' : 'active:bg-soft'}`}
                         >
@@ -833,15 +845,15 @@ export default function Calendar() {
                 </div>
 
                 {/* Barres (tous les events) — hauteur min 20px même sans event */}
-                <div className="relative mb-1" style={{ height: Math.max(1, Math.max(...allBars.map(e => e.lane), -1) + 1) * 20 }}>
+                <div className="relative mb-1 pc:pointer-events-none" style={{ height: Math.max(1, Math.max(...allBars.map(e => e.lane), -1) + 1) * lane }}>
                     {allBars.map((e) => {
                       const endDs = e.end_date ?? e.event_date
                       return (
                         <div
                           key={e.id}
-                          className="absolute h-5 flex items-center cursor-pointer overflow-hidden"
+                          className="absolute h-5 pc:h-6 flex items-center cursor-pointer overflow-hidden pc:pointer-events-auto"
                           style={{
-                            top: e.lane * 20,
+                            top: e.lane * lane,
                             left: `calc(${e.startCol} / 7 * 100% + ${e.startsInWeek ? 3 : 0}px)`,
                             right: `calc((6 - ${e.endCol}) / 7 * 100% + ${e.endsInWeek ? 3 : 0}px)`,
                           }}
@@ -851,13 +863,13 @@ export default function Calendar() {
                           }}
                         >
                           <div
-                            className="h-[16px] w-full flex items-center justify-center px-1 overflow-hidden"
+                            className="h-[16px] pc:h-[21px] w-full flex items-center justify-center px-1 overflow-hidden"
                             style={{
                               background: getEventColor(e.color, e.isMine, isCottagecore).bar,
                               borderRadius: `${e.startsInWeek ? 4 : 0}px ${e.endsInWeek ? 4 : 0}px ${e.endsInWeek ? 4 : 0}px ${e.startsInWeek ? 4 : 0}px`,
                             }}
                           >
-                            <span className="text-[10px] font-semibold truncate leading-none"
+                            <span className="text-[10px] pc:text-[12px] font-semibold truncate leading-none pc:leading-[1.3]"
                               style={{ color: getEventColor(e.color, e.isMine, isCottagecore).text }}>
                               {e.title}
                             </span>
@@ -872,9 +884,11 @@ export default function Calendar() {
           </div>
         </div>
 
+        </div>
+
         {/* Panel événements du jour sélectionné */}
         {selectedDay && (
-          <div className="px-4 pt-4 pb-32">
+          <div className="px-4 pt-4 pb-32 pc:px-0 pc:pt-6 pc:pb-10 pc:sticky pc:top-[124px] pc:max-h-[calc(100dvh-124px)] pc:overflow-y-auto">
             <div className="flex items-center justify-between mb-3">
               <p className="text-[13px] font-semibold text-dark capitalize">{selectedDayLabel}</p>
               <div onClick={() => togglePresentiel(selectedDay)} className="flex items-center gap-1.5 cursor-pointer">
@@ -1031,10 +1045,11 @@ export default function Calendar() {
             )}
           </div>
         )}
+        </div>
       </div>
 
       {/* Bouton fixe */}
-      <div className="fixed bottom-4 left-4 right-4 z-10" style={{ height: 48 }}>
+      <div className="fixed bottom-4 left-4 right-4 z-10 pc-action [--slot:104px]" style={{ height: 48 }}>
         <button
           onClick={openAddEvent}
           className={`w-full h-full bg-primary text-on-primary font-semibold text-[15px] rounded-full ${isCottagecore ? 'cc-border border-2' : ''}`}

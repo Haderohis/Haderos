@@ -87,7 +87,8 @@ function Board({ goal, guide, champions }) {
   const [allItems, setAllItems] = useState(false)
 
   return (
-    <>
+    <div className="contents pc:grid pc:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] pc:gap-6 pc:items-start">
+      <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
       <Section
         title="Ma game"
         note="Touche un composant à chaque fois que tu en reçois un."
@@ -149,6 +150,10 @@ function Board({ goal, guide, champions }) {
         )}
       </Section>
 
+      </div>
+
+      {/* PC : les compos à droite */}
+      <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
       {game.deck && (
         <>
           <p className="px-1 -mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">Ma compo</p>
@@ -166,6 +171,7 @@ function Board({ goal, guide, champions }) {
         {shown.map(r => <DeckCard key={r.deck.id} result={r} guide={guide} champions={champions} onOpen={() => setSheet({ kind: 'deck', id: r.deck.id })} />)}
         {more && <div ref={ref} className="h-px" aria-hidden="true" />}
       </div>
+      </div>
 
       {sheet?.kind === 'items' && (
         <Picker title="Objet terminé" list={guide.finished} filters={KINDS} kindOf={x => x.category} labelOf={x => KIND_LABEL[x.category]} example="Ex. Lame d’infini, Infinity Edge…" onClose={close} onPick={id => { update(g => ({ made: [...g.made, id] })); close() }} />
@@ -182,7 +188,7 @@ function Board({ goal, guide, champions }) {
         <DeckSheet result={fit(guide, guide.decks.find(d => d.id === sheet.id), game)} guide={guide} champions={champions} pinned={game.deck?.id === sheet.id} onClose={close}
           onPin={() => { update(g => ({ deck: g.deck === sheet.id ? null : sheet.id })); close() }} />
       )}
-    </>
+    </div>
   )
 }
 

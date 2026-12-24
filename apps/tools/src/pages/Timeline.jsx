@@ -195,15 +195,17 @@ export default function Timeline() {
       <AppHeader title="Agenda" />
       <AgendaSwitch current="/timeline" />
 
-      <main className="relative pt-[140px] pb-28 px-4">
-        <div className="max-w-xl mx-auto flex flex-col gap-4">
+      <main className="relative pt-[140px] pb-28 px-4 pc:px-8 pc:pb-10">
+        <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page">
           {missing ? (
             <EmptyState kicker="Configuration" title="Table à créer"
               subtitle="Lance le script supabase/timeline_migration.sql dans Supabase (SQL Editor) pour activer la Timeline." />
           ) : loading && !allMoments.length ? (
             <div className="h-[220px] rounded-[24px] bg-surface border border-line animate-pulse" />
           ) : (
-            <>
+            <div className="contents pc:grid pc:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] pc:gap-6 pc:items-start">
+              {/* PC : l'année et la recherche restent à gauche, la frise défile à droite */}
+              <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0 pc:sticky pc:top-[140px]">
               <YearCard year={year} onYear={(y) => { setYear(y); setDay(null) }} moments={yearMoments} counts={counts} day={day}
                 onDay={(d) => setDay(d === day ? null : d)} onKind={(k) => setKind(kind === k ? 'all' : k)} kind={kind} />
 
@@ -228,6 +230,9 @@ export default function Timeline() {
                 )}
               </div>
 
+              </div>
+
+              <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
               {allMoments.length === 0 ? (
                 <EmptyState kicker="Timeline" title="Aucun moment" subtitle="Ajoute un film, une série, une activité… ils s’aligneront ici, année par année." />
               ) : filtered.length === 0 ? (
@@ -252,13 +257,14 @@ export default function Timeline() {
                   </section>
                 ))
               )}
-            </>
+              </div>
+            </div>
           )}
         </div>
       </main>
 
       {!missing && (
-        <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto">
+        <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto pc-action">
           <button onClick={() => setSheet({ mode: 'edit' })} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold flex items-center justify-center gap-2">
             <svg width="16" height="16" viewBox="0 0 24 24" {...STROKE} strokeWidth={2.4}><path d="M12 5v14M5 12h14" /></svg>
             Ajouter un moment
@@ -521,6 +527,13 @@ export function PhotoViewer({ src, name, onClose, onDelete, deleteNote, deleteLa
           </button>
         </div>
       </div>
+      {/* PC : flèches à la place du glissement (celles du clavier marchent aussi) */}
+      {[[-1, onPrev, 'Photo précédente', 'left-6', 'M15 18l-6-6 6-6'], [1, onNext, 'Photo suivante', 'right-6', 'M9 18l6-6-6-6']].map(([dir, fn, label, side, d]) => fn && (
+        <button key={dir} onClick={e => { e.stopPropagation(); go(dir) }} aria-label={label}
+          className={`hidden pc:flex absolute top-1/2 -translate-y-1/2 ${side} w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur items-center justify-center text-white`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+        </button>
+      ))}
       {onDelete && (
         <div className="absolute bottom-0 inset-x-0 flex flex-col items-center gap-2 p-4" style={{ paddingBottom: 'max(20px, env(safe-area-inset-bottom))' }} onClick={e => e.stopPropagation()}>
           {confirmDel && deleteNote && <p className="text-[12px] text-white/80 text-center max-w-[320px]">{deleteNote}</p>}

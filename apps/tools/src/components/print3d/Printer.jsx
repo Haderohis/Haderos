@@ -72,7 +72,7 @@ export function PrinterCard({ account, note, syncing, onSync, onConnect, onOpen,
 /** Résultat d'une synchro : bulle qui disparaît seule, comme dans le Challenge TFT. */
 export function SyncToast({ text, error, onClose }) {
   return (
-    <div className={`sync-toast fixed left-4 right-4 bottom-6 z-30 max-w-md mx-auto rounded-[16px] border bg-elevated px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)] ${error ? 'border-danger/40 text-danger' : 'border-line-strong text-dark'}`}
+    <div className={`sync-toast fixed left-4 right-4 bottom-6 pc-bottom z-30 max-w-md mx-auto rounded-[16px] border bg-elevated px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)] ${error ? 'border-danger/40 text-danger' : 'border-line-strong text-dark'}`}
       style={error ? { animationDuration: '7s' } : undefined} onAnimationEnd={onClose} role="status">
       <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${error ? 'bg-danger' : 'bg-aurora'}`} />
       <span className="flex-1">{text}</span>

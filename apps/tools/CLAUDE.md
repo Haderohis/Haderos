@@ -540,7 +540,9 @@ Affichage des `manga_collection` avec volumes, partage, etc.
 
 #### Vignettes et écran détail (refonte 2026-12)
 - Liste = vignettes (`MangaCard`) : pochette (ou initiale), titre, « tomes possédés / total » + barre de progression aurore (union de mes tomes et de ceux de la personne qui partage), pastilles propriétaires « Moi » / prénom (amber). Clic → écran plein écran de la série.
-- Écran détail (dans `MangaCard`, état `open`) : résumé (pochette, N / total, barre aurore, propriétaires), grille de tous les tomes (6 colonnes, clic = cocher/décocher, ou choisir à qui il est si la collection est partagée, `+` si en cours), légende des couleurs, actions : Modifier le titre · Marquer terminée / en cours · Retirer le dernier tome · Supprimer la série (seules celles autorisées s'affichent pour une série du partenaire).
+- Écran détail (dans `MangaCard`, état `open`) : résumé (pochette, N / total, barre aurore, propriétaires), grille de tous les tomes (6 colonnes, clic = cocher/décocher, ou choisir à qui il est si la collection est partagée, `+` si en cours), légende des couleurs, actions : Modifier le titre · Modifier la pochette · Marquer terminée / en cours · Retirer le dernier tome · Supprimer la série (seules celles autorisées s'affichent pour une série du partenaire).
+
+- **Modifier la pochette** (demande utilisateur 2026-12-24, `components/CoverSheet.jsx`) : toucher la pochette de la fiche, ou l'action du même nom. Image de l'appareil (`lib/coverImage.js`, 200×280 en base64) ou pochette trouvée par la recherche (AniList / Open Library), aperçu puis Enregistrer. Écrit `cover_url` sur ma ligne seulement ; absent pour une série que seul le partenaire possède.
 
 #### Confirmation de suppression (`ConfirmSheet`, dans `Collection.jsx`)
 BottomSheet avec titre, message, boutons **Annuler** (`bg-soft text-primary`) / **Supprimer** (`bg-[#ef4444]`).

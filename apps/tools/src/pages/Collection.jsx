@@ -17,11 +17,14 @@ import AppHeader from '../components/AppHeader'
 import { useTheme } from '../contexts/ThemeContext'
 import { LeafSmall, LeafBig, Flower, Mushroom } from '../components/CottageDecor'
 import BottomSheet from '../components/BottomSheet'
+import Cover from '../components/Cover'
+import CoverSheet from '../components/CoverSheet'
 import ShelfPlace from '../components/ShelfWall'
 import { ShareButton, ShareSheet } from '../components/Share'
 import { useTabShares } from '../lib/shares'
 import { TextField, FieldLabel } from '../components/FormFields'
 import { FOND } from '../lib/visuels'
+import { resizeImage } from '../lib/coverImage'
 import { knownPlaces } from '../lib/shelves'
 
 const CATEGORIES = ['Mangas', 'Comics']
@@ -145,9 +148,10 @@ function VolumeSheet({ n, title, mine, theirs, partnerName, onSave, onClose }) {
 }
 
 // ─── MangaCard ────────────────────────────────────────────────────────────────
-function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, isCottagecore = false }) {
+function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, isCottagecore = false }) {
   const [open, setOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+  const [coverOpen, setCoverOpen] = useState(false)
   useBackClose(open, () => setOpen(false))
   const [confirm, setConfirm] = useState(null) // { type: 'volume', n } | { type: 'owner', n } | { type: 'series' }
   const [editTitle, setEditTitle] = useState(item.title)
@@ -249,7 +253,16 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, isCottage
             <div className="max-w-xl mx-auto px-4 pt-[92px] pb-10 flex flex-col gap-4">
               {/* Résumé */}
               <section className="rounded-[24px] bg-surface border border-line p-5 flex gap-4 items-center">
-                <Cover url={item.cover_url} title={item.title} className="w-[72px] h-[100px] rounded-[14px] text-[26px]" />
+                {item.myItemId ? (
+                  <button onClick={() => setCoverOpen(true)} aria-label="Modifier la pochette" className="relative shrink-0 rounded-[14px]">
+                    <Cover url={item.cover_url} title={item.title} className="w-[72px] h-[100px] rounded-[14px] text-[26px]" />
+                    <span className="absolute -right-1.5 -bottom-1.5 w-7 h-7 rounded-full bg-elevated border border-line-strong text-dark flex items-center justify-center">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" /></svg>
+                    </span>
+                  </button>
+                ) : (
+                  <Cover url={item.cover_url} title={item.title} className="w-[72px] h-[100px] rounded-[14px] text-[26px]" />
+                )}
                 <div className="flex-1 min-w-0">
                   <p className="text-[12px] text-muted">{ongoing ? 'En cours' : 'Terminée'}</p>
                   <p className="text-[34px] leading-none font-semibold tracking-tight text-dark mt-1">
@@ -311,6 +324,9 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, isCottage
                     <button onClick={() => { setEditTitle(item.title); setEditOpen(true) }} className={actionCls}>Modifier le titre</button>
                   )}
                   {item.myItemId && (
+                    <button onClick={() => setCoverOpen(true)} className={actionCls}>Modifier la pochette</button>
+                  )}
+                  {item.myItemId && (
                     <button onClick={async () => { const next = !ongoing; setOngoing(next); await onEdit(item.myItemId, { title: item.title, ongoing: next }) }} className={actionCls}>
                       {ongoing ? 'Marquer terminée' : 'Marquer en cours'}
                     </button>
@@ -359,6 +375,16 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, isCottage
         />
       )}
 
+      {coverOpen && (
+        <CoverSheet
+          title={item.title}
+          url={item.cover_url}
+          category={item.category}
+          onSave={url => onCover(item.myItemId, url)}
+          onClose={() => setCoverOpen(false)}
+        />
+      )}
+
       {editOpen && (
         <BottomSheet onClose={() => setEditOpen(false)}>
           <h2 className="text-[17px] tracking-tight font-semibold text-dark mb-4">Modifier le titre</h2>
@@ -377,17 +403,6 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, isCottage
         </BottomSheet>
       )}
     </>
-  )
-}
-
-// Pochette, ou initiale du titre sur fond dégradé si pas d'image
-function Cover({ url, title, className = '' }) {
-  if (url) return <img src={url} alt="" className={`object-cover shrink-0 bg-soft ${className}`} />
-  return (
-    <div className={`shrink-0 bg-soft flex items-center justify-center font-semibold text-muted relative overflow-hidden ${className}`} aria-hidden="true">
-      <span className="absolute inset-x-0 bottom-0 h-1 bg-aurora" />
-      {title?.trim()?.[0]?.toUpperCase() ?? '?'}
-    </div>
   )
 }
 
@@ -433,22 +448,6 @@ const strHash = (str) => {
   return Math.abs(h) || 1
 }
 
-// Resize image file → base64 JPEG (max 200×280)
-const resizeImage = (file) => new Promise((resolve) => {
-  const img = new Image()
-  const url = URL.createObjectURL(file)
-  img.onload = () => {
-    const ratio = Math.min(200 / img.width, 280 / img.height, 1)
-    const canvas = document.createElement('canvas')
-    canvas.width = img.width * ratio
-    canvas.height = img.height * ratio
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
-    URL.revokeObjectURL(url)
-    resolve(canvas.toDataURL('image/jpeg', 0.82))
-  }
-  img.src = url
-})
-
 // ─── AddMangaSheet ────────────────────────────────────────────────────────────
 function AddMangaSheet({ onClose, onSaved, category }) {
   const { user } = useAuth()
@@ -476,8 +475,13 @@ function AddMangaSheet({ onClose, onSaved, category }) {
   const handleImagePick = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    const dataUrl = await resizeImage(file)
-    setSelected(prev => ({ ...prev, cover_url: dataUrl }))
+    try {
+      const dataUrl = await resizeImage(file)
+      setSaveError(null)
+      setSelected(prev => ({ ...prev, cover_url: dataUrl }))
+    } catch {
+      setSaveError('Cette image ne peut pas être lue. Essaie avec un JPEG ou un PNG.')
+    }
   }
 
   const handleSave = async () => {
@@ -951,6 +955,14 @@ export default function Collection() {
     setMangas(prev => prev.map(m => m.myItemId === id ? { ...m, title, ongoing } : m))
   }
 
+  // Ma ligne seulement : l'autre personne garde sa propre pochette. Renvoie false si rien n'est enregistré.
+  const handleCover = async (id, cover_url) => {
+    const { data, error } = await supabase.from('manga_collection').update({ cover_url }).eq('id', id).select('id').maybeSingle()
+    if (error || !data) return false
+    setMangas(prev => prev.map(m => m.myItemId === id ? { ...m, cover_url } : m))
+    return true
+  }
+
   // Ordre alphabétique (sans tenir compte des accents ni des majuscules, « Tome 2 » avant « Tome 10 »)
   const filtered = useMemo(() =>
     (search.trim()
@@ -1016,7 +1028,7 @@ export default function Collection() {
             ) : (
               <div className="flex flex-col gap-3">
                 {filtered.map((item, _idx) => (
-                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onVolume={handleVolume} onEdit={handleEdit} isCottagecore={isCottagecore} />
+                  <MangaCard key={item.mal_id} item={{ ...item, _decoIdx: _idx % 4 }} items={onWall} onPlace={handlePlace} onDelete={handleDelete} onVolume={handleVolume} onEdit={handleEdit} onCover={handleCover} isCottagecore={isCottagecore} />
                 ))}
               </div>
             )

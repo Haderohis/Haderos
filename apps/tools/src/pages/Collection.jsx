@@ -67,14 +67,53 @@ function ConfirmSheet({ title, message, confirmLabel = 'Supprimer', onConfirm, o
   )
 }
 
+// ─── OwnerChoice ──────────────────────────────────────────────────────────────
+// « Moi / prénom / Les deux », avec les couleurs des tomes
+function OwnerChoice({ partnerName, mine, theirs, onPick, disabled }) {
+  const choices = [
+    { label: 'Moi', swatch: 'vol-mine', mine: true, theirs: false },
+    { label: partnerName, swatch: 'bg-shared', mine: false, theirs: true },
+    { label: 'Les deux', swatch: 'vol-both', mine: true, theirs: true },
+  ]
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {choices.map(c => {
+        const on = c.mine === mine && c.theirs === theirs
+        return (
+          <button
+            key={c.swatch}
+            onClick={() => onPick({ mine: c.mine, theirs: c.theirs })}
+            disabled={disabled}
+            aria-pressed={on}
+            className={`min-w-0 h-[84px] px-2 rounded-[18px] border flex flex-col items-center justify-center gap-2.5 text-[14px] font-medium text-dark disabled:opacity-40 ${on ? 'bg-soft border-dark' : 'bg-surface border-line'}`}
+          >
+            <span className={`w-6 h-6 rounded-[8px] ${c.swatch}`} />
+            <span className="max-w-full truncate">{c.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 // ─── VolumeSheet ──────────────────────────────────────────────────────────────
-// Collection partagée : à qui est ce tome ? Un choix qui retire le tome à quelqu'un demande confirmation.
-// Avec `count` (plusieurs tomes sélectionnés), un choix ne fait qu'ajouter : rien n'est retiré à l'autre.
-function VolumeSheet({ n, count, title, mine = false, theirs = false, partnerName, onSave, onClose }) {
+// Collection partagée : à qui sont ces tomes (un ou plusieurs) ? Le choix vaut pour tous : « Camille » = à elle seule.
+// S'il retire un tome à quelqu'un, il demande confirmation.
+function VolumeSheet({ volumes, title, myOwned, theirOwned, partnerName, onSave, onClose }) {
   const [pending, setPending] = useState(null) // choix à confirmer
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
-  const owned = mine || theirs
+  const n = volumes[0]
+  const several = volumes.length > 1
+  const owned = volumes.some(v => myOwned.includes(v) || theirOwned.includes(v))
+  const is = (choice) => volumes.every(v => myOwned.includes(v) === choice.mine && theirOwned.includes(v) === choice.theirs)
+  const mine = is({ mine: true, theirs: false }) || is({ mine: true, theirs: true })
+  const theirs = is({ mine: false, theirs: true }) || is({ mine: true, theirs: true })
+  // Tomes que ce choix retire à chacun
+  const lost = (choice) => ({
+    mine: choice.mine ? [] : volumes.filter(v => myOwned.includes(v)),
+    theirs: choice.theirs ? [] : volumes.filter(v => theirOwned.includes(v)),
+  })
 
   const save = async (choice) => {
     setBusy(true)
@@ -85,62 +124,43 @@ function VolumeSheet({ n, count, title, mine = false, theirs = false, partnerNam
     else setFailed(true)
   }
   const pick = (choice) => {
-    if (count) save({ mine: choice.mine || undefined, theirs: choice.theirs || undefined })
-    else if (choice.mine === mine && choice.theirs === theirs) onClose()
-    else if ((mine && !choice.mine) || (theirs && !choice.theirs)) { setFailed(false); setPending(choice) }
+    const gone = lost(choice) // figé ici : le texte ne bouge pas pendant l'enregistrement
+    if (is(choice)) onClose()
+    else if (gone.mine.length || gone.theirs.length) { setFailed(false); setPending({ ...choice, gone }) }
     else save(choice)
   }
 
-  const error = failed && <p role="alert" className="text-[13px] text-danger">{count > 1 ? 'Certains tomes n’ont pas été enregistrés.' : 'Tome non enregistré.'} Réessaie dans un instant.</p>
+  const error = failed && <p role="alert" className="text-[13px] text-danger">{several ? 'Certains tomes n’ont pas été enregistrés.' : 'Tome non enregistré.'} Réessaie dans un instant.</p>
 
   if (pending) {
-    const loseMine = mine && !pending.mine
-    const loseTheirs = theirs && !pending.theirs
-    const from = loseMine && loseTheirs ? `de vos deux collections` : loseMine ? 'de ta collection' : `de la collection de ${partnerName}`
-    const to = pending.mine && !mine ? ' et ajouté à la tienne' : pending.theirs && !theirs ? ` et ajouté à celle de ${partnerName}` : ''
+    const { gone } = pending
+    const list = gone.mine.length ? gone.mine : gone.theirs
+    const from = gone.mine.length && gone.theirs.length ? 'de vos deux collections' : gone.mine.length ? 'de ta collection' : `de la collection de ${partnerName}`
+    const only = pending.mine ? 'toi' : partnerName
+    const what = list.length > 1 ? `${list.length} tomes de « ${title} » seront retirés ${from}` : `Le tome ${list[0]} de « ${title} » sera retiré ${from}`
+    const then = !pending.mine && !pending.theirs ? '' : list.length > 1 ? ` : ils ne seront plus qu’à ${only}` : ` : il ne sera plus qu’à ${only}`
     return (
       <BottomSheet onClose={onClose}>
-        <h2 className="text-[17px] tracking-tight font-semibold text-dark">Retirer le tome {n} ?</h2>
-        <p className="text-[14px] text-muted leading-snug">Le tome {n} de « {title} » sera retiré {from}{to}.</p>
+        <h2 className="text-[17px] tracking-tight font-semibold text-dark">{several ? `Changer à qui sont ces ${volumes.length} tomes ?` : `Retirer le tome ${n} ?`}</h2>
+        <p className="text-[14px] text-muted leading-snug">{what}{then}.</p>
         {error}
         <div className="flex gap-3 mt-2">
           <button onClick={() => setPending(null)} disabled={busy} className="flex-1 h-12 bg-soft text-primary font-semibold rounded-full disabled:opacity-40">Annuler</button>
-          <button onClick={() => save(pending)} disabled={busy} className="flex-1 h-12 bg-danger-strong text-white font-semibold rounded-full disabled:opacity-40">Retirer</button>
+          <button onClick={() => save(pending)} disabled={busy} className="flex-1 h-12 bg-danger-strong text-white font-semibold rounded-full disabled:opacity-40">{several ? 'Confirmer' : 'Retirer'}</button>
         </div>
       </BottomSheet>
     )
   }
 
-  const choices = [
-    { label: 'Moi', swatch: 'vol-mine', mine: true, theirs: false },
-    { label: partnerName, swatch: 'bg-shared', mine: false, theirs: true },
-    { label: 'Les deux', swatch: 'vol-both', mine: true, theirs: true },
-  ]
   return (
     <BottomSheet onClose={onClose}>
       <div>
-        <h2 className="text-[17px] tracking-tight font-semibold text-dark">{count ? `Ajouter ${count} tome${count > 1 ? 's' : ''} pour` : owned ? `À qui est le tome ${n} ?` : `Ajouter le tome ${n} pour`}</h2>
+        <h2 className="text-[17px] tracking-tight font-semibold text-dark">{several ? (owned ? `À qui sont ces ${volumes.length} tomes ?` : `Ajouter ${volumes.length} tomes pour`) : owned ? `À qui est le tome ${n} ?` : `Ajouter le tome ${n} pour`}</h2>
         <p className="text-[13px] text-muted mt-1 truncate">{title}</p>
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {choices.map(c => {
-          const on = c.mine === mine && c.theirs === theirs
-          return (
-            <button
-              key={c.swatch}
-              onClick={() => pick(c)}
-              disabled={busy}
-              aria-pressed={on}
-              className={`min-w-0 h-[84px] px-2 rounded-[18px] border flex flex-col items-center justify-center gap-2.5 text-[14px] font-medium text-dark disabled:opacity-40 ${on ? 'bg-soft border-dark' : 'bg-surface border-line'}`}
-            >
-              <span className={`w-6 h-6 rounded-[8px] ${c.swatch}`} />
-              <span className="max-w-full truncate">{c.label}</span>
-            </button>
-          )
-        })}
-      </div>
+      <OwnerChoice partnerName={partnerName} mine={mine} theirs={theirs} onPick={pick} disabled={busy} />
       {error}
-      {owned && (
+      {owned && !several && (
         <button onClick={() => pick({ mine: false, theirs: false })} disabled={busy} className="h-12 w-full rounded-full bg-soft text-danger font-semibold text-[14px] disabled:opacity-40">
           Retirer le tome
         </button>
@@ -186,11 +206,13 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
     return 'bg-soft text-muted'
   }
 
-  // Sélection de plusieurs tomes : ceux que tout le monde a déjà ne sont pas sélectionnables
-  const complete = (n) => myOwned.includes(n) && (!item.partner || item.theirOwned.includes(n))
+  // Sélection de plusieurs tomes. Sans partage elle ne sert qu'à ajouter : les miens ne sont pas sélectionnables
+  const locked = (n) => !item.partner && myOwned.includes(n)
   const missing = Array.from({ length: displayMax }, (_, i) => i + 1).filter(n => !myOwned.includes(n) && !item.theirOwned.includes(n))
   const allMissing = missing.length > 0 && missing.every(n => picked?.includes(n))
-  const plural = picked?.length > 1 ? 's' : ''
+  const pickedLabel = !picked?.length ? 'Sélectionne des tomes'
+    : picked.every(n => missing.includes(n)) ? `Ajouter ${picked.length} tome${picked.length > 1 ? 's' : ''}`
+    : picked.length > 1 ? `Choisir à qui sont ces ${picked.length} tomes` : 'Choisir à qui est ce tome'
 
   const addPicked = async () => {
     if (item.partner) { setConfirm({ type: 'several' }); return }
@@ -334,7 +356,7 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
                   </button>
                 </div>
                 <div className="flex items-center justify-between gap-3 mt-2 min-h-[20px]">
-                  <p className="text-[11px] text-accent">{picked ? 'Touche les tomes à ajouter' : item.partner ? 'Touche un tome pour choisir à qui il est' : 'Touche un tome pour le cocher'}</p>
+                  <p className="text-[11px] text-accent">{picked ? item.partner ? 'Touche les tomes voulus' : 'Touche les tomes à ajouter' : item.partner ? 'Touche un tome pour choisir à qui il est' : 'Touche un tome pour le cocher'}</p>
                   {picked && missing.length > 0 && (
                     <button onClick={() => setPicked(allMissing ? picked.filter(n => !missing.includes(n)) : [...new Set([...picked, ...missing])])} className="relative !min-h-0 h-5 after:absolute after:-inset-3 text-[12px] font-medium text-dark underline underline-offset-4 whitespace-nowrap">
                       {allMissing ? 'Désélectionner' : 'Tous les manquants'}
@@ -347,9 +369,9 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
                       key={n}
                       data-cell={Math.min(Math.floor((n - 1) / 6) + ((n - 1) % 6), 8)}
                       onClick={() => toggleVolume(n)}
-                      disabled={!!picked && complete(n)}
+                      disabled={!!picked && locked(n)}
                       aria-pressed={picked ? picked.includes(n) : myOwned.includes(n) || item.theirOwned.includes(n)}
-                      className={`h-11 flex items-center justify-center rounded-[12px] text-[15px] font-semibold transition-[background-color,opacity] ${chipStyle(n)} ${!picked ? '' : picked.includes(n) ? `ring-2 ring-dark ring-offset-1 ring-offset-surface ${myOwned.includes(n) || item.theirOwned.includes(n) ? '' : '!text-dark'}` : complete(n) ? 'opacity-25' : ''}`}
+                      className={`h-11 flex items-center justify-center rounded-[12px] text-[15px] font-semibold transition-[background-color,opacity] ${chipStyle(n)} ${!picked ? '' : picked.includes(n) ? `ring-2 ring-dark ring-offset-1 ring-offset-surface ${myOwned.includes(n) || item.theirOwned.includes(n) ? '' : '!text-dark'}` : locked(n) ? 'opacity-25' : ''}`}
                     >
                       {n}
                     </button>
@@ -386,7 +408,7 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
                 disabled={!picked.length}
                 className="w-full max-w-xl mx-auto block h-12 bg-primary text-on-primary font-semibold text-[14px] rounded-full disabled:bg-elevated disabled:text-muted disabled:border disabled:border-line"
               >
-                {picked.length ? `Ajouter ${picked.length} tome${plural}` : 'Sélectionne des tomes'}
+                {pickedLabel}
               </button>
             </div>
           )}
@@ -395,8 +417,10 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
 
       {confirm?.type === 'several' && picked && (
         <VolumeSheet
-          count={picked.length}
+          volumes={picked}
           title={item.title}
+          myOwned={myOwned}
+          theirOwned={item.theirOwned}
           partnerName={item.partner.name}
           onSave={async choice => {
             const ok = await onVolume(item, picked, choice)
@@ -416,10 +440,10 @@ function MangaCard({ item, items, onPlace, onDelete, onVolume, onEdit, onCover, 
       )}
       {confirm?.type === 'owner' && (
         <VolumeSheet
-          n={confirm.n}
+          volumes={[confirm.n]}
           title={item.title}
-          mine={myOwned.includes(confirm.n)}
-          theirs={item.theirOwned.includes(confirm.n)}
+          myOwned={myOwned}
+          theirOwned={item.theirOwned}
           partnerName={item.partner.name}
           onSave={choice => onVolume(item, [confirm.n], choice)}
           onClose={() => setConfirm(null)}
@@ -509,11 +533,11 @@ const strHash = (str) => {
 }
 
 // ─── AddMangaSheet ────────────────────────────────────────────────────────────
-function AddMangaSheet({ onClose, onSaved, category, known }) {
-  const { user } = useAuth()
+function AddMangaSheet({ onClose, onAdd, category, known, partner: defaultPartner }) {
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(null)
   const [owned, setOwned] = useState([])
+  const [owner, setOwner] = useState({ mine: true, theirs: false }) // pour qui, si la collection est partagée
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
 
@@ -545,27 +569,21 @@ function AddMangaSheet({ onClose, onSaved, category, known }) {
     }
   }
 
+  const already = selected && known.find(m => m.mal_id === selected.mal_id)
+  const partner = already?.partner ?? defaultPartner
+
   const handleSave = async () => {
-    if (!selected || !user || owned.length === 0) return
+    if (!selected || owned.length === 0) return
     setSaving(true)
     setSaveError(null)
-    const { error } = await supabase.from('manga_collection').upsert(
-      {
-        user_id: user.id,
-        mal_id: selected.mal_id,
-        title: selected.title,
-        total_volumes: selected.volumes,
-        owned_volumes: owned,
-        cover_url: selected.cover_url,
-        ongoing: selected.ongoing,
-        category: category ?? 'Mangas',
-      },
-      { onConflict: 'user_id,mal_id' }
-    )
+    const error = await onAdd({
+      mal_id: selected.mal_id, title: selected.title, cover_url: selected.cover_url,
+      total_volumes: selected.volumes, ongoing: selected.ongoing, category, partner,
+      myItemId: already?.myItemId ?? null, theirItemId: already?.theirItemId ?? null,
+    }, owned, owner)
     setSaving(false)
-    if (error) { setSaveError(error.message); return }
-    onSaved()
-    onClose()
+    if (error) setSaveError(error)
+    else onClose()
   }
 
   const isComics = category === 'Comics'
@@ -650,13 +668,19 @@ function AddMangaSheet({ onClose, onSaved, category, known }) {
             <button onClick={() => setSelected(null)} className="text-muted text-[12px] underline shrink-0">Changer</button>
           </div>
           <VolumeGrid owned={owned} total={selected.volumes} ongoing={selected.ongoing} onChange={setOwned} />
-          {saveError && <p className="text-[12px] text-red-500">{saveError}</p>}
+          {partner && (
+            <div className="flex flex-col gap-2">
+              <FieldLabel>Pour qui ?</FieldLabel>
+              <OwnerChoice partnerName={partner.name} mine={owner.mine} theirs={owner.theirs} onPick={setOwner} disabled={saving} />
+            </div>
+          )}
+          {saveError && <p role="alert" className="text-[13px] text-danger">{saveError}</p>}
           <button
             onClick={handleSave}
             disabled={saving || owned.length === 0}
             className="h-12 w-full bg-primary text-on-primary font-semibold text-[15px] rounded-full disabled:opacity-40"
           >
-            {saving ? 'Enregistrement...' : owned.length === 0 ? 'Sélectionne au moins un tome' : 'Ajouter à ma collection'}
+            {saving ? 'Enregistrement...' : owned.length === 0 ? 'Sélectionne au moins un tome' : !owner.theirs ? 'Ajouter à ma collection' : owner.mine ? 'Ajouter à nos deux collections' : `Ajouter pour ${partner.name}`}
           </button>
         </>
       )}
@@ -819,6 +843,7 @@ export default function Collection() {
   const { theme, dark } = useTheme()
   const isCottagecore = theme === 'cottagecore'
   const [mangas, setMangas] = useState(() => recall('collection.Mangas') ?? [])
+  const [partner, setPartner] = useState(null) // { id, name } : avec qui la collection est partagée
   const [elsewhere, setElsewhere] = useState([]) // séries des autres catégories : elles sont sur le même mur
   const [loading, setLoading] = useState(() => !recall('collection.Mangas'))
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -891,6 +916,7 @@ export default function Collection() {
 
     if (turn !== lastFetch.current) return // onglet changé entre-temps : réponse périmée
     setMangas(Object.values(byMalId))
+    setPartner(partner)
     setLoading(false)
 
     const { data: rest } = await supabase.from('manga_collection')
@@ -1005,6 +1031,32 @@ export default function Collection() {
         mark(key, list, owned)
       }
       return true
+    }
+    const result = writes.current.then(run)
+    writes.current = result
+    return result
+  }
+
+  // Nouvelle série (ou tomes en plus d'une série connue) pour moi, l'autre ou les deux. Renvoie un message d'erreur, ou null.
+  // La fonction SQL crée la série chez l'autre d'après ma ligne : si elle n'est que pour l'autre,
+  // ma ligne sert de modèle le temps de l'ajout, puis elle est retirée.
+  const handleAdd = (item, volumes, { mine, theirs }) => {
+    const run = async () => {
+      if (mine && !await saveMyVolumes(item, volumes, true).catch(() => null)) return 'Série non enregistrée. Réessaie dans un instant.'
+      if (theirs) {
+        const model = !mine && !item.myItemId && !item.theirItemId
+          ? await saveMyVolumes(item, [], true).catch(() => null)
+          : null
+        const saved = await savePartnerVolumes(item, volumes, true).catch(() => null)
+        // Seulement si elle est restée vide : l'autre a pu m'y ajouter un tome entre-temps
+        if (model) await supabase.from('manga_collection').delete().eq('id', model.myItemId).eq('owned_volumes', '{}')
+        if (!saved) {
+          fetchCollection() // une partie a pu passer
+          return mine ? `Ajouté chez toi, mais pas chez ${item.partner.name}. Réessaie dans un instant.` : 'Série non enregistrée. Réessaie dans un instant.'
+        }
+      }
+      fetchCollection()
+      return null
     }
     const result = writes.current.then(run)
     writes.current = result
@@ -1145,7 +1197,7 @@ export default function Collection() {
       </div>
 
       {sheetOpen && viewMode === 'collection' && (
-        <AddMangaSheet onClose={() => setSheetOpen(false)} onSaved={fetchCollection} category={category} known={mangas} />
+        <AddMangaSheet onClose={() => setSheetOpen(false)} onAdd={handleAdd} category={category} known={mangas} partner={partner} />
       )}
       {sheetOpen && viewMode === 'envies' && (
         <AddWishlistSheet onClose={() => setSheetOpen(false)} onSaved={fetchWishlist} category={category} />

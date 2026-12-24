@@ -20,6 +20,8 @@ import { personName } from '../lib/globalShare'
 import { useProfile } from '../hooks/useProfile'
 import { RankChooser, RankedIcon, RankedTile, rankedConfig, rankedNewDefaults } from './RankedChallenge'
 import { teinte } from '../lib/palette'
+import { DisabledGoal } from './GoalOff'
+import { refreshGoalsOff, useGoalsOff } from '../lib/goalsOff'
 
 export const KNOWN_KINDS = ['tft_master', ...RANKED_KINDS, 'pokemon_master_set', DUO_KIND]
 export const TypeIcon = ({ kind, size }) => (kind === DUO_KIND ? <DuoIcon size={size} /> : kind === 'pokemon_master_set' ? <PokeballIcon size={size} /> : isRankedKind(kind) ? <RankedIcon kind={kind} size={size} /> : <TftIcon size={size} />)
@@ -46,11 +48,13 @@ export function useGoals(user) {
   const [goals, setGoals] = useRemembered('goals.list', null)
   const [games, setGames] = useRemembered('goals.games', [])
   const [missing, setMissing] = useState(false)
+  const off = useGoalsOff(user)
   const load = useCallback(async () => {
     if (!user) return
     const [g, joined] = await Promise.all([
       supabase.from('goals').select('*').eq('user_id', user.id).eq('archived', false).order('position').order('created_at'),
       fetchJoinedGoals(user.id),
+      refreshGoalsOff(),
     ])
     if (isMissingTable(g.error)) { setMissing(true); setGoals([]); return }
     const all = [...(g.data ?? []), ...joined]
@@ -68,20 +72,22 @@ export function useGoals(user) {
     setGames([...(tft?.data ?? []), ...(ranked?.data ?? []), ...(duo?.games ?? [])])
   }, [user])
   useEffect(() => { load() }, [load])
-  return { goals, games, missing, reload: load }
+  // Affichables, séparés : les désactivés passent toujours en dernier
+  const shown = (goals ?? []).filter(g => KNOWN_KINDS.includes(g.kind))
+  return { goals, active: shown.filter(g => !off.includes(g.id)), disabled: shown.filter(g => off.includes(g.id)), games, missing, reload: load }
 }
 
 export default function GoalsCard({ user }) {
   const navigate = useNavigate()
-  const { goals, games, missing } = useGoals(user)
+  const { goals, active, disabled, games, missing } = useGoals(user)
   const [creating, setCreating] = useState(false)
   const [page, setPage] = useState(0)
   const track = useRef(null)
 
   if (!user) return null
   const canAdd = !missing && availableTypes(goals).length > 0
-  const slides = (goals ?? []).filter(g => KNOWN_KINDS.includes(g.kind))
-  const count = slides.length + (canAdd && slides.length ? 1 : 0)
+  const total = active.length + disabled.length
+  const count = total + (canAdd && total ? 1 : 0)
 
   const onScroll = () => {
     const el = track.current
@@ -105,7 +111,7 @@ export default function GoalsCard({ user }) {
         <div className="h-[184px] rounded-[24px] bg-surface border border-line animate-pulse" />
       ) : missing ? (
         <EmptyState kicker="Configuration" title="Tables à créer" subtitle="Lance supabase/goals_migration.sql dans Supabase." />
-      ) : slides.length === 0 ? (
+      ) : total === 0 ? (
         <button onClick={() => setCreating(true)} className="text-left w-full" style={{ minHeight: 0 }}>
           <EmptyState kicker="Objectifs" title="Aucun objectif" subtitle="Touche ici pour créer ton premier objectif." />
         </button>
@@ -116,7 +122,7 @@ export default function GoalsCard({ user }) {
             onScroll={onScroll}
             className="-mx-4 px-4 pc:mx-0 pc:px-0 pc:grid pc:grid-cols-1 xl:grid-cols-2 pc:gap-4 pc:overflow-visible flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {slides.map(g => (
+            {active.map(g => (
               <div key={g.id} className={`${count > 1 ? 'w-[86%]' : 'w-full'} pc:w-full shrink-0 snap-start flex`}>
                 <GoalTile goal={g} games={games.filter(x => x.goal_id === g.id)} onOpen={() => navigate(`/goals/${g.id}`)} />
               </div>
@@ -126,6 +132,11 @@ export default function GoalsCard({ user }) {
                 <AddGoalTile onClick={() => setCreating(true)} />
               </div>
             )}
+            {disabled.map(g => (
+              <div key={g.id} className={`${count > 1 ? 'w-[86%]' : 'w-full'} pc:w-full shrink-0 snap-start flex`}>
+                <DisabledGoal goal={g}><GoalTile goal={g} games={games.filter(x => x.goal_id === g.id)} /></DisabledGoal>
+              </div>
+            ))}
           </div>
           {count > 1 && (
             <div className="flex justify-center gap-1.5 pc:hidden">

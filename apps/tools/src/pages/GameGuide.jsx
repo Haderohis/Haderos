@@ -5,6 +5,7 @@ import RevealText from '../components/RevealText'
 import TftGuide from '../components/guide/TftGuide'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
+import { useGoalsOff } from '../lib/goalsOff'
 
 // « Lancer une game » (demande utilisateur 2026-12-23) : guide ouvert depuis Challenge TFT.
 // LoL et Valorant plus tard (demande utilisateur 2026-12-23).
@@ -13,6 +14,7 @@ export default function GameGuide() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [goal, setGoal] = useState(undefined)
+  const off = useGoalsOff(user).includes(id)
 
   useEffect(() => {
     if (!user) return
@@ -32,6 +34,7 @@ export default function GameGuide() {
       <main className="pt-[92px] pb-10 px-4 pc:px-8">
         <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page">
           {goal === undefined ? <div className="h-[200px] rounded-[24px] bg-surface border border-line animate-pulse" />
+            : off ? <EmptyState kicker="Désactivé" title="Objectif en pause" subtitle="Réactive Challenge TFT dans Objectifs pour ouvrir son guide." />
             : goal?.kind === 'tft_master' ? <TftGuide goal={goal} />
             : <EmptyState kicker="Guide" title="Introuvable" subtitle="Le guide n’existe que pour Challenge TFT." />}
         </div>

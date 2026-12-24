@@ -4,13 +4,14 @@ import { isPC } from '../hooks/usePC'
 import AppHeader from '../components/AppHeader'
 import EmptyState from '../components/EmptyState'
 import { useAuth } from '../hooks/useAuth'
-import { GoalTile, KNOWN_KINDS, NewGoalSheet, availableTypes, useGoals } from '../components/GoalsCard'
+import { DisabledGoal } from '../components/GoalOff'
+import { GoalTile, NewGoalSheet, availableTypes, useGoals } from '../components/GoalsCard'
 
 // Liste de tous les objectifs (entrée « Objectifs » du menu)
 export default function Goals() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const { goals, games, missing } = useGoals(user)
+  const { goals, active, disabled, games, missing } = useGoals(user)
   const [creating, setCreating] = useState(false)
   const canAdd = !missing && goals != null && availableTypes(goals).length > 0
 
@@ -26,9 +27,14 @@ export default function Goals() {
           ) : goals.length === 0 ? (
             <EmptyState kicker="Objectifs" title="Aucun objectif" subtitle={`Crée ton premier objectif avec le bouton ${isPC() ? 'en haut' : 'en bas'}.`} />
           ) : (
-            goals.filter(g => KNOWN_KINDS.includes(g.kind)).map(g => (
-              <GoalTile key={g.id} goal={g} games={games.filter(x => x.goal_id === g.id)} onOpen={() => navigate(`/goals/${g.id}`)} />
-            ))
+            <>
+              {active.map(g => (
+                <GoalTile key={g.id} goal={g} games={games.filter(x => x.goal_id === g.id)} onOpen={() => navigate(`/goals/${g.id}`)} />
+              ))}
+              {disabled.map(g => (
+                <DisabledGoal key={g.id} goal={g}><GoalTile goal={g} games={games.filter(x => x.goal_id === g.id)} /></DisabledGoal>
+              ))}
+            </>
           )}
           {!canAdd && goals?.length > 0 && (
             <p className="text-[12px] text-muted text-center px-6 mt-1">Un seul objectif par type. D’autres types d’objectifs arrivent bientôt.</p>

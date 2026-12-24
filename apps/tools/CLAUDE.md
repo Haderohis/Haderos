@@ -550,7 +550,7 @@ BottomSheet avec titre, message, boutons **Annuler** (`bg-soft text-primary`) / 
 - Décocher un tome que je possède (chip de volume) → « Supprimer le tome N ? » avant `toggleVolume(n, true)`
 - Cocher un tome reste immédiat (pas de confirmation)
 - **Collection partagée** (demande utilisateur 2026-12-24) : toucher un tome ouvre `VolumeSheet`, « Moi / prénom / Les deux » + « Retirer le tome ». Un ajout est immédiat ; un choix qui retire le tome à quelqu'un demande confirmation. Écriture par `handleVolumes` (une à la fois, ma liste est relue avant d'écrire car l'autre peut la modifier) ; la ligne de l'autre passe par la fonction SQL `set_partner_volume` (migration `manga_collection_volume_owner.sql`), qui crée la série chez elle si besoin. `item.partner` = `{ id, name }`, null si pas de partage.
-- **Dès l'ajout d'une série** (demande utilisateur 2026-12-24) : « Pour qui ? » dans `AddMangaSheet` (`OwnerChoice`, « Moi » par défaut, masqué sans partage), écrit par `handleAdd`. Pour l'autre seul, une ligne vide chez moi sert de modèle à `set_partner_volume`, puis est supprimée. Ajouter une série déjà connue complète ses tomes, sans remplacer la liste.
+- **Dès l'ajout d'une série** (demande utilisateur 2026-12-24) : « Pour qui ? » dans `AddMangaSheet` (`OwnerChoice`, « Moi » par défaut, masqué sans partage), écrit par `handleAdd`. Pour l'autre seul, une ligne vide chez moi sert de modèle à `set_partner_volume`, puis est supprimée.
 - **Plusieurs tomes d'un coup** (demande utilisateur 2026-12-24) : « Sélectionner » dans la carte Tomes (`picked`), raccourci « Tous les manquants », bouton fixe « Ajouter N tomes », puis le même choix de personne (sans partage : ajout direct). Le choix dit à qui sont tous les tomes sélectionnés (« Camille » = à elle seule, donc retirés chez moi, avec confirmation ; correction utilisateur 2026-12-24). Sans partage : ajout seulement. Pour l'autre : un appel `set_partner_volume` par tome.
 - Menu ⋮ → Supprimer → confirmation avant `onDelete`
 
@@ -570,6 +570,7 @@ BottomSheet avec titre, message, boutons **Annuler** (`bg-soft text-primary`) / 
 - Mangas : `useMangaSearch` → AniList (GraphQL), 10 s max puis message d'erreur
 - Comics : `useComicsSearch` → Open Library `/search.json?q=&limit=5&fields=key,title,cover_i,author_name`
 - Création manuelle disponible dès qu'il y a du texte (même pendant la recherche)
+- **Jamais deux fois la même série** (demande utilisateur 2026-12-24) : `findSame` (`lib/seriesMatch.js`) compare l'identifiant puis tous les noms connus (français, anglais, japonais) avec la collection commune. Résultat déjà présent = pastille « Déjà ajouté », le toucher ouvre sa fiche ; même contrôle pour la création manuelle et le titre modifié avant l'ajout. Un manga et son roman du même nom restent deux séries.
 - Titre éditable dans la vue de confirmation
 - Image cliquable → picker fichier → resize canvas → base64
 

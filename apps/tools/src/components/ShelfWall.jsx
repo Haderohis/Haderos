@@ -232,15 +232,21 @@ function WallBrowser({ items, start, onSave, onClose }) {
   )
 }
 
-/** Encart « Emplacement » de la fiche d'une série (sous les tomes) */
-export default function ShelfPlace({ item, items, onSave }) {
+/** Encart « Emplacement » de la fiche d'une série (sous les tomes). `reveal` : la fiche descend jusqu'à lui à l'ouverture. */
+export default function ShelfPlace({ item, items, onSave, reveal = false }) {
+  const box = useRef(null)
+  useEffect(() => {
+    if (!reveal) return
+    const t = setTimeout(() => box.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }), 450)
+    return () => clearTimeout(t)
+  }, [reveal])
   const [screen, setScreen] = useState(null) // 'pick' | 'wall'
   const close = () => setScreen(null)
   useBackClose(!!screen, close)
   const places = item.places ?? NONE
   return (
     <>
-      <section className="rounded-[24px] bg-surface border border-line overflow-hidden">
+      <section ref={box} className="scroll-mt-[92px] rounded-[24px] bg-surface border border-line overflow-hidden">
         <div className="px-5 pt-5 pb-2">
           <h2 className="text-[12px] text-muted">Emplacement</h2>
           <p className="text-[15px] font-semibold tracking-tight text-dark mt-1">

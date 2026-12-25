@@ -184,6 +184,25 @@ export default function Print3D() {
     if (!err && 'photo' in values) setThumbs(old => ({ ...old, [id]: values.photo }))
     return err
   }
+  // Une bobine pleine de 1 kg, identique à une autre, dans le stock ; annulable depuis la bulle
+  const adding = useRef(false)
+  const addKilo = async ({ material, finish, brand, color_name, color }) => {
+    if (adding.current) return
+    adding.current = true
+    const { data, error: e } = await supabase.from('print_spools').insert({ user_id: user.id, material, finish, brand, color_name, color, spool_grams: 1000, start_grams: 1000 }).select('id').single()
+    if (!e) await load()
+    adding.current = false
+    if (e) { setToast({ error: true, text: `La bobine n’a pas été ajoutée. ${e.message}` }); return }
+    setToast({
+      id: data.id, text: `1 kg de ${[color_name, material, finish].filter(Boolean).join(' ')} ajouté au stock`, action: 'Annuler',
+      onAction: async () => {
+        setToast(null)
+        const { error: undo } = await supabase.from('print_spools').delete().eq('id', data.id)
+        if (undo) setToast({ error: true, text: `L’ajout n’a pas été annulé. ${undo.message}` })
+        else load()
+      },
+    })
+  }
   const saveSpool = async (values, count, id) => {
     // Un emplacement de l'AMS ne contient qu'une bobine : l'ancienne en sort
     if (values.ams_slot) {
@@ -221,7 +240,7 @@ export default function Print3D() {
               <JobsTab jobs={jobs} linked={linked} thumbs={thumbs} onVisible={loadThumbs} onOpen={job => setSheet({ kind: 'job', job })} />
               </div>
             ) : tab === 'spools' ? (
-              <SpoolsTab spools={stock} jobs={jobs} onOpen={spool => setSheet({ kind: 'spool', spool })} onAdd={preset => setSheet({ kind: 'spool', preset })} />
+              <SpoolsTab spools={stock} jobs={jobs} onOpen={spool => setSheet({ kind: 'spool', spool })} onAdd={preset => setSheet({ kind: 'spool', preset })} onMore={addKilo} />
             ) : (
               <MaintenanceTab tasks={care} hours={jobs.reduce((a, j) => a + j.duration_minutes, 0) / 60} rhythm={rhythm} onOpen={task => setSheet({ kind: 'task', task })} onDone={markDone} />
             )}
@@ -236,7 +255,7 @@ export default function Print3D() {
         </BottomButton>
       )}
 
-      {toast && <SyncToast key={toast.text} {...toast} onClose={() => setToast(null)} />}
+      {toast && <SyncToast key={toast.id ?? toast.text} raised={tab !== 'jobs' || !linked} {...toast} onClose={() => setToast(null)} />}
 
       {sheet?.kind === 'job' && sheet.job?.external_id && (
         <ImportedSheet job={sheet.job} photo={thumbs[sheet.job.id]} spools={stock} onClose={close}
@@ -258,7 +277,7 @@ export default function Print3D() {
         <SpoolSheet key={sheet.spool?.id ?? 'nouvelle'} spool={sheet.spool} preset={sheet.preset} onClose={close}
           onSave={(values, count) => saveSpool(values, count, sheet.spool?.id)}
           onDelete={() => write(supabase.from('print_spools').delete().eq('id', sheet.spool.id))}
-          onAgain={() => { const { material, finish, brand, color_name, color, spool_grams } = sheet.spool; setSheet({ kind: 'spool', preset: { material, finish, brand, color_name, color, spool_grams } }) }} />
+          onMore={() => { close(); addKilo(sheet.spool) }} />
       )}
       {sheet?.kind === 'connect' && <ConnectSheet email={user?.email} onClose={close} onConnected={res => { merge(res); syncNow() }} />}
       {sheet?.kind === 'printer' && <PrinterSheet account={account} onClose={close} onDisconnected={() => { setAccount({ connected: false }); close() }} />}

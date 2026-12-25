@@ -405,6 +405,7 @@ Imprimante de l'utilisateur : **P1S avec AMS 2**. Trois onglets (`components/pri
   - État et lumière en MQTT (cloud, port 8883). État demandé au plus toutes les 5 min (`pushall` ralentit la P1S), gardé dans `bambu_accounts.printer`. Seule commande envoyée : la lumière. Ne pas ajouter de commande de mouvement ou de chauffe.
   - SQL pas relancé (colonnes absentes, 42703) : l'onglet marche comme avant, sans import.
 - **AMS ou stock** (demande utilisateur 2026-12-25) : une bobine placée dans l'AMS n'apparaît que dans l'encart de l'AMS ; la liste et le total « Stock » ne comptent que la réserve.
+- **« + 1 kg »** (demande utilisateur 2026-12-25) : sur chaque ligne du stock et dans la fiche d'une bobine, ajoute aussitôt une bobine pleine identique (`addKilo`), avec « Annuler » dans la bulle.
 - **Bobines identiques** (même type, finition et couleur) : une ligne « ×2 » qui se déplie (`groupSpools`, demande utilisateur 2026-12-24). Affichage seulement : chaque bobine garde son poids et son emplacement AMS. « Bientôt vide » ne compte un groupe que si toutes ses bobines le sont.
 - Dessin des bobines : `Spool` (`components/print3d/Parts.jsx`), l'épaisseur du fil suit le reste (redessiné à la demande de l'utilisateur).
 

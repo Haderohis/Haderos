@@ -74,13 +74,13 @@ function Consumption({ jobs }) {
   )
 }
 
-function Ams({ spools, onOpen, onEmpty }) {
+function Ams({ slots, onOpen, onEmpty }) {
   return (
     <section className="rounded-[24px] bg-surface border border-line p-5">
       <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted mb-3">Dans l’AMS 2</p>
       <div className="grid grid-cols-4 gap-2">
-        {[1, 2, 3, 4].map(slot => {
-          const s = spools.find(x => x.ams_slot === slot && !x.finished)
+        {slots.map((s, i) => {
+          const slot = i + 1
           return (
             <button key={slot} onClick={() => (s ? onOpen(s) : onEmpty(slot))} aria-label={s ? `Emplacement ${slot} : ${s.color_name}, ${spoolLabel(s)}, ${fmtGrams(s.left)}` : `Emplacement ${slot} vide`}
               className={`flex flex-col items-center gap-1.5 min-w-0 ${s ? '' : 'opacity-45'}`}>
@@ -98,8 +98,11 @@ function Ams({ spools, onOpen, onEmpty }) {
 
 export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
   const pc = usePC()
-  const stock = spools.filter(s => s.left > 0)
-  const done = spools.filter(s => s.left <= 0)
+  // Une bobine est soit dans l'AMS, soit dans le stock, jamais dans les deux listes (demande utilisateur)
+  const slots = [1, 2, 3, 4].map(slot => spools.find(s => s.ams_slot === slot && !s.finished))
+  const others = spools.filter(s => !slots.includes(s))
+  const stock = others.filter(s => s.left > 0)
+  const done = others.filter(s => s.left <= 0)
   const low = groupSpools(stock).filter(list => list.every(isLow)).length // une bobine d'avance = rien à racheter
   const [open, setOpen] = useState(null) // groupe de bobines identiques déplié
   const groups = new Map()
@@ -109,7 +112,7 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
       <Spool color={s.color} ratio={s.left / s.spool_grams} size={44} />
       <span className="flex-1 min-w-0">
         <span className="block text-[15px] font-semibold text-dark truncate">{s.color_name}</span>
-        <span className="block text-[12px] text-muted truncate">{[spoolLabel(s), s.brand, s.ams_slot && `AMS ${s.ams_slot}`].filter(Boolean).join(' · ')}</span>
+        <span className="block text-[12px] text-muted truncate">{[spoolLabel(s), s.brand].filter(Boolean).join(' · ')}</span>
       </span>
       <span className="text-right shrink-0">
         <span className="block text-[15px] font-semibold text-dark">{s.left > 0 ? fmtGrams(s.left) : 'Terminée'}</span>
@@ -123,7 +126,6 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
     const [s] = list
     const id = list.map(x => x.id).sort()[0]
     const left = list.reduce((a, x) => a + x.left, 0)
-    const slots = list.map(x => x.ams_slot).filter(Boolean).sort()
     const brand = list.every(x => x.brand === s.brand) && s.brand
     return (
       <div key={id} className="border-b border-line last:border-0">
@@ -134,7 +136,7 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
               <span className="text-[15px] font-semibold text-dark truncate">{s.color_name}</span>
               <span aria-label={`${list.length} bobines`} className="shrink-0 px-2 py-0.5 rounded-full bg-soft border border-line-strong text-[12px] font-semibold text-dark leading-none">×{list.length}</span>
             </span>
-            <span className="block text-[12px] text-muted truncate">{[spoolLabel(s), slots.length > 0 && `AMS ${slots.join(', ')}`, brand].filter(Boolean).join(' · ')}</span>
+            <span className="block text-[12px] text-muted truncate">{[spoolLabel(s), brand].filter(Boolean).join(' · ')}</span>
           </span>
           <span className="text-right shrink-0">
             <span className="block text-[15px] font-semibold text-dark">{left > 0 ? fmtGrams(left) : 'Terminées'}</span>
@@ -146,7 +148,7 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
           <div className="mx-4 mb-3 rounded-[16px] bg-soft overflow-hidden">
             {list.map((x, i) => (
               <button key={x.id} onClick={() => onOpen(x)} className="w-full flex items-center justify-between gap-3 px-4 py-2.5 border-b border-line last:border-0 text-left text-[13px]">
-                <span className="text-dark font-medium">Bobine {i + 1}{x.ams_slot && <span className="text-muted font-normal"> · AMS {x.ams_slot}</span>}</span>
+                <span className="text-dark font-medium">Bobine {i + 1}</span>
                 <span className={`font-semibold ${isLow(x) ? 'text-warn' : 'text-dark'}`}>{x.left > 0 ? fmtGrams(x.left) : 'Terminée'}</span>
               </button>
             ))}
@@ -160,11 +162,12 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
     <div className="contents pc:grid pc:grid-cols-2 pc:gap-6 pc:items-start pc-grid pc:[grid-template-rows:auto_1fr]">
       {spools.length === 0 ? <EmptyState kicker="Filament" title="Aucune bobine" subtitle="Ajoute tes bobines : chaque impression retire ensuite ses grammes." /> : (
         <>
-          <Ams spools={spools} onOpen={onOpen} onEmpty={slot => onAdd({ ams_slot: slot })} />
+          <Ams slots={slots} onOpen={onOpen} onEmpty={slot => onAdd({ ams_slot: slot })} />
           <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0 pc:col-start-2 pc:row-start-1 pc:row-span-2">
           <SectionTitle right={low > 0 && <span className="text-[12px] text-warn font-medium">{low} bientôt vide{low > 1 ? 's' : ''}</span>}>
             Stock · {fmtGrams(stock.reduce((a, s) => a + s.left, 0))}
           </SectionTitle>
+          {!stock.length && <p className="text-[13px] text-muted px-1">Aucune bobine en réserve.</p>}
           {[...groups].sort((a, b) => b[1].length - a[1].length).map(([material, list]) => (
             <div key={material} className="rounded-[24px] bg-surface border border-line overflow-hidden">
               <div className="flex justify-between px-4 pt-3 text-[12px] text-muted"><span className="font-semibold text-dark">{material}</span><span>{list.length} bobine{list.length > 1 ? 's' : ''} · {fmtGrams(list.reduce((a, s) => a + s.left, 0))}</span></div>

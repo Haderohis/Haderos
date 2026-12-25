@@ -96,7 +96,13 @@ function Ams({ slots, onOpen, onEmpty }) {
   )
 }
 
-export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
+// Une bobine identique de 1 kg en plus, en une touche (demande utilisateur)
+const MoreButton = ({ spool, onMore }) => (
+  <button onClick={() => onMore(spool)} aria-label={`Ajouter 1 kg de ${spool.color_name} ${spoolLabel(spool)}`} style={{ minWidth: 0, minHeight: 0 }}
+    className="h-9 px-3 mr-4 shrink-0 rounded-full bg-soft border border-line text-[12px] font-semibold text-dark whitespace-nowrap">+ 1 kg</button>
+)
+
+export function SpoolsTab({ spools, jobs, onOpen, onAdd, onMore }) {
   const pc = usePC()
   // Une bobine est soit dans l'AMS, soit dans le stock, jamais dans les deux listes (demande utilisateur)
   const slots = [1, 2, 3, 4].map(slot => spools.find(s => s.ams_slot === slot && !s.finished))
@@ -108,17 +114,20 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
   const groups = new Map()
   for (const s of stock) groups.set(s.material, [...(groups.get(s.material) ?? []), s])
   const row = (s) => (
-    <button key={s.id} onClick={() => onOpen(s)} className="w-full flex items-center gap-3 px-4 py-3 border-b border-line last:border-0 text-left">
-      <Spool color={s.color} ratio={s.left / s.spool_grams} size={44} />
-      <span className="flex-1 min-w-0">
-        <span className="block text-[15px] font-semibold text-dark truncate">{s.color_name}</span>
-        <span className="block text-[12px] text-muted truncate">{[spoolLabel(s), s.brand].filter(Boolean).join(' · ')}</span>
-      </span>
-      <span className="text-right shrink-0">
-        <span className="block text-[15px] font-semibold text-dark">{s.left > 0 ? fmtGrams(s.left) : 'Terminée'}</span>
-        {isLow(s) && <span className="block text-[12px] text-warn font-medium">Bientôt vide</span>}
-      </span>
-    </button>
+    <div key={s.id} className="flex items-center border-b border-line last:border-0">
+      <button onClick={() => onOpen(s)} className="flex-1 min-w-0 flex items-center gap-3 pl-4 pr-3 py-3 text-left">
+        <Spool color={s.color} ratio={s.left / s.spool_grams} size={44} />
+        <span className="flex-1 min-w-0">
+          <span className="block text-[15px] font-semibold text-dark truncate">{s.color_name}</span>
+          <span className="block text-[12px] text-muted truncate">{[spoolLabel(s), s.brand].filter(Boolean).join(' · ')}</span>
+        </span>
+        <span className="text-right shrink-0">
+          <span className="block text-[15px] font-semibold text-dark">{s.left > 0 ? fmtGrams(s.left) : 'Terminée'}</span>
+          {isLow(s) && <span className="block text-[12px] text-warn font-medium">Bientôt vide</span>}
+        </span>
+      </button>
+      <MoreButton spool={s} onMore={onMore} />
+    </div>
   )
   // Bobines identiques : une seule ligne « ×2 », à déplier pour retrouver chacune (demande utilisateur)
   const line = (list) => {
@@ -129,21 +138,24 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
     const brand = list.every(x => x.brand === s.brand) && s.brand
     return (
       <div key={id} className="border-b border-line last:border-0">
-        <button onClick={() => setOpen(open === id ? null : id)} aria-expanded={open === id} className="w-full flex items-center gap-3 px-4 py-3 text-left">
-          <Spool color={s.color} ratio={left / list.reduce((a, x) => a + Number(x.spool_grams), 0)} size={44} />
-          <span className="flex-1 min-w-0">
-            <span className="flex items-center gap-2 min-w-0">
-              <span className="text-[15px] font-semibold text-dark truncate">{s.color_name}</span>
-              <span aria-label={`${list.length} bobines`} className="shrink-0 px-2 py-0.5 rounded-full bg-soft border border-line-strong text-[12px] font-semibold text-dark leading-none">×{list.length}</span>
+        <div className="flex items-center">
+          <button onClick={() => setOpen(open === id ? null : id)} aria-expanded={open === id} className="flex-1 min-w-0 flex items-center gap-3 pl-4 pr-3 py-3 text-left">
+            <Spool color={s.color} ratio={left / list.reduce((a, x) => a + Number(x.spool_grams), 0)} size={44} />
+            <span className="flex-1 min-w-0">
+              <span className="flex items-center gap-2 min-w-0">
+                <span className="text-[15px] font-semibold text-dark truncate">{s.color_name}</span>
+                <span aria-label={`${list.length} bobines`} className="shrink-0 px-2 py-0.5 rounded-full bg-soft border border-line-strong text-[12px] font-semibold text-dark leading-none">×{list.length}</span>
+              </span>
+              <span className="block text-[12px] text-muted truncate">{[spoolLabel(s), brand].filter(Boolean).join(' · ')}</span>
             </span>
-            <span className="block text-[12px] text-muted truncate">{[spoolLabel(s), brand].filter(Boolean).join(' · ')}</span>
-          </span>
-          <span className="text-right shrink-0">
-            <span className="block text-[15px] font-semibold text-dark">{left > 0 ? fmtGrams(left) : 'Terminées'}</span>
-            {left > 0 && list.every(isLow) && <span className="block text-[12px] text-warn font-medium">Bientôt vides</span>}
-          </span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 -ml-1 text-muted transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
-        </button>
+            <span className="text-right shrink-0">
+              <span className="block text-[15px] font-semibold text-dark">{left > 0 ? fmtGrams(left) : 'Terminées'}</span>
+              {left > 0 && list.every(isLow) && <span className="block text-[12px] text-warn font-medium">Bientôt vides</span>}
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 -ml-1 text-muted transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <MoreButton spool={s} onMore={onMore} />
+        </div>
         {open === id && (
           <div className="mx-4 mb-3 rounded-[16px] bg-soft overflow-hidden">
             {list.map((x, i) => (
@@ -185,7 +197,7 @@ export function SpoolsTab({ spools, jobs, onOpen, onAdd }) {
 }
 
 /** `spool` : bobine à modifier ; `preset` : valeurs de départ d'une nouvelle. */
-export function SpoolSheet({ spool, preset, onClose, onSave, onDelete, onAgain }) {
+export function SpoolSheet({ spool, preset, onClose, onSave, onDelete, onMore }) {
   const base = spool ?? preset
   const [material, setMaterial] = useState(base?.material ?? 'PLA')
   const [finish, setFinish] = useState(base?.finish ?? '')
@@ -254,7 +266,7 @@ export function SpoolSheet({ spool, preset, onClose, onSave, onDelete, onAgain }
         <SubmitButton disabled={busy || !name.trim()}>{busy ? 'Enregistrement…' : spool ? 'Enregistrer' : 'Ajouter'}</SubmitButton>
         {spool && (
           <div className="flex gap-2">
-            <button type="button" onClick={onAgain} className="flex-1 h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Racheter la même</button>
+            <button type="button" onClick={onMore} className="flex-1 h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Ajouter 1 kg</button>
             <DeleteButton onDelete={async () => { const err = await onDelete(); if (err) setError(err) }} />
           </div>
         )}

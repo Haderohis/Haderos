@@ -404,6 +404,7 @@ Imprimante de l'utilisateur : **P1S avec AMS 2**. Trois onglets (`components/pri
   - **Choix de la bobine** (demande 2026-12-23, `assignSpools` dans `lib/print3d.js`) : d'abord celle rangée dans l'app à l'emplacement AMS donné par Bambu Lab (`amsDetailMapping[].ams`, numéro à plat ; `amsId`/`slotId` restent à 0), si type et couleur collent ; sinon même type et couleur la plus proche. Bobine finie en route : le surplus passe sur la suivante de même type et couleur (Bambu Lab n'indique pas ce changement).
   - État et lumière en MQTT (cloud, port 8883). État demandé au plus toutes les 5 min (`pushall` ralentit la P1S), gardé dans `bambu_accounts.printer`. Seule commande envoyée : la lumière. Ne pas ajouter de commande de mouvement ou de chauffe.
   - SQL pas relancé (colonnes absentes, 42703) : l'onglet marche comme avant, sans import.
+- **AMS ou stock** (demande utilisateur 2026-12-25) : une bobine placée dans l'AMS n'apparaît que dans l'encart de l'AMS ; la liste et le total « Stock » ne comptent que la réserve.
 - **Bobines identiques** (même type, finition et couleur) : une ligne « ×2 » qui se déplie (`groupSpools`, demande utilisateur 2026-12-24). Affichage seulement : chaque bobine garde son poids et son emplacement AMS. « Bientôt vide » ne compte un groupe que si toutes ses bobines le sont.
 - Dessin des bobines : `Spool` (`components/print3d/Parts.jsx`), l'épaisseur du fil suit le reste (redessiné à la demande de l'utilisateur).
 

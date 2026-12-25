@@ -31,7 +31,7 @@ App disponible sur `haderos.com/tools` (prod) · `localhost:5174` (dev).
 | `/calendar` | Calendrier | Oui |
 | `/kitchen` | Cuisine (frigo, courses, repas) | Oui |
 | `/impression-3d` | Impression 3D (impressions, filament, entretien) | Oui |
-| `/langues` | Langues (un mot par jour, coréen) | Oui |
+| `/langues` | Langues (un mot par jour, coréen et japonais) | Oui |
 | `/timeline` | Timeline (moments de vie partageables) | Oui |
 | `/travel` | Voyage (globe + frise des voyages, onglet de l'Agenda) | Oui |
 | `/travel/:id` | Détail d'un voyage (jour par jour) | Oui |
@@ -411,12 +411,13 @@ Imprimante de l'utilisateur : **P1S avec AMS 2**. Trois onglets (`components/pri
 
 ## Page Langues (`/langues`, `pages/Languages.jsx`, demande utilisateur 2026-12-24)
 
-Choisir une langue (seul le coréen est disponible, les autres sont affichées « Bientôt »), puis un mot par jour avec sa prononciation et une phrase.
+Choisir une langue (coréen ; japonais ajouté le 2026-12-25 à la demande de l'utilisateur ; les autres sont affichées « Bientôt »), puis un mot par jour avec sa prononciation et une phrase.
 - **Listes** : `data/langues/<langue>.txt`, « # Thème » puis `mot|sens|phrase|traduction`. L'ordre du fichier = l'ordre des jours : **ajouter à la fin, ne jamais déplacer ni insérer**, sinon les mots déjà vus changent. Coréen : 377 mots, puis on recommence.
 - **Prononciation calculée** (`lib/hangul.js`), à la française (« an-nyong-ha-sé-yô ») avec les liaisons du coréen. Exceptions entre accolades dans la liste : `물고기{물꼬기}` (affiché 물고기, prononcé 물꼬기).
+- **Japonais** (`lib/kana.js`, 389 mots) : dans la liste, la lecture des kanjis est entre accolades (`食{た}べる`, affichée au-dessus en `<ruby>`) et les mots sont séparés par des espaces, non affichés, qui isolent les particules (は dit « wa », へ dit « é »). Voyelle longue = accent circonflexe.
 - **Son** : voix de l'appareil (`lib/speech.js`, `speechSynthesis`), pas de fichier audio. Sans voix coréenne, un message le dit.
 - **Pas de table** : `user_metadata.languages = { current, start: { ko: 'AAAA-MM-JJ' } }` dans le compte Supabase, donc le même mot sur tous les appareils. Ne rien y ajouter qui grossit (ça voyage dans le jeton de connexion) ; un suivi mot par mot demanderait une table.
-- Nouvelle langue : une liste, une ligne dans `LANGUAGES` (`lib/languages.js`) avec `words` et `voice`, et sa règle de prononciation.
+- Nouvelle langue : une liste, une ligne dans `LANGUAGES` (`lib/languages.js`) avec `words`, `voice` et `sounds` (aide à la lecture), et sa règle de prononciation.
 
 ## Fusion Calendrier + Timeline (test du 2026-12-18)
 

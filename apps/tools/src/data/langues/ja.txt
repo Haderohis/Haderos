@@ -1,0 +1,435 @@
+# Premiers mots
+こんにちは|Bonjour (dans la journée)|こんにちは、 はじめまして。|Bonjour, enchanté.
+ありがとう|Merci|手伝{てつだ}って くれて ありがとう。|Merci de m’avoir aidé.
+はい|Oui|はい、 わかりました。|Oui, j’ai compris.
+いいえ|Non|いいえ、 学生{がくせい} では ありません。|Non, je ne suis pas étudiant.
+すみません|Excusez-moi, pardon|すみません、 駅{えき} は どこ です か？|Excusez-moi, où est la gare ?
+大丈夫{だいじょうぶ}|Ça va, pas de problème|私{わたし} は 大丈夫{だいじょうぶ} です。|Moi, ça va.
+お願{ねが}いします|S’il vous plaît (pour demander)|水{みず} を お願{ねが}いします。|De l’eau, s’il vous plaît.
+さようなら|Au revoir|先生{せんせい}、 さようなら。|Au revoir, professeur.
+# Se présenter
+私{わたし}|Je, moi|私{わたし} は フランス人{じん} です。|Je suis français.
+名前{なまえ}|Nom, prénom|お名前{なまえ} は 何{なん} です か？|Comment vous appelez-vous ?
+人{ひと}|Personne|あの 人{ひと} は だれ です か？|Qui est cette personne ?
+日本{にほん}|Le Japon|日本{にほん} に 行{い}きたい です。|J’ai envie d’aller au Japon.
+フランス|La France|フランス から 来{き}ました。|Je viens de France.
+日本語{にほんご}|Le japonais (la langue)|日本語{にほんご} を 勉強{べんきょう}して います。|J’étudie le japonais.
+友達{ともだち}|Ami|友達{ともだち} と 遊{あそ}びます。|Je m’amuse avec un ami.
+# À table
+水{みず}|Eau|水{みず} を 飲{の}みます。|Je bois de l’eau.
+ご飯{はん}|Riz cuit, repas|もう ご飯{はん} を 食{た}べました か？|Tu as déjà mangé ?
+食{た}べる|Manger|りんご を 食{た}べます。|Je mange une pomme.
+飲{の}む|Boire|毎朝{まいあさ} コーヒー を 飲{の}みます。|Je bois un café tous les matins.
+おいしい|Être bon, délicieux|この ラーメン は とても おいしい です。|Ces ramen sont délicieux.
+肉{にく}|Viande|肉{にく} は あまり 食{た}べません。|Je ne mange pas beaucoup de viande.
+魚{さかな}|Poisson|魚{さかな} が 好{す}き です。|J’aime le poisson.
+お腹{なか}|Ventre|お腹{なか} が すきました。|J’ai faim.
+# La famille
+家族{かぞく}|Famille|家族{かぞく} は 四人{よにん} です。|Nous sommes quatre dans ma famille.
+お母{かあ}さん|Maman, mère|お母{かあ}さん は 元気{げんき} です か？|Ta mère va bien ?
+お父{とう}さん|Papa, père|お父{とう}さん は 料理{りょうり} が 上手{じょうず} です。|Papa cuisine bien.
+お姉{ねえ}さん|Grande sœur|お姉{ねえ}さん は 東京{とうきょう} に 住{す}んで います。|Ta grande sœur vit à Tokyo.
+お兄{にい}さん|Grand frère|お兄{にい}さん は 背{せ} が 高{たか}い です。|Ton grand frère est grand.
+妹{いもうと}|Petite sœur|妹{いもうと} が 二人{ふたり} います。|J’ai deux petites sœurs.
+弟{おとうと}|Petit frère|弟{おとうと} は 十歳{じゅっさい} です。|Mon petit frère a dix ans.
+子供{こども}|Enfant|子供{こども} が 公園{こうえん} で 遊{あそ}んで います。|Les enfants jouent au parc.
+# Le temps qui passe
+今日{きょう}|Aujourd’hui|今日{きょう} は 暇{ひま} です。|Je suis libre aujourd’hui.
+明日{あした}|Demain|明日{あした} 会{あ}いましょう。|On se voit demain.
+昨日{きのう}|Hier|昨日{きのう} 映画{えいが} を 見{み}ました。|Hier, j’ai regardé un film.
+今{いま}|Maintenant|今{いま} 家{いえ} に います。|Je suis à la maison maintenant.
+時間{じかん}|Temps, heure|時間{じかん} が ありません。|Je n’ai pas le temps.
+朝{あさ}|Matin|朝{あさ} は 寒{さむ}い です。|Le matin, il fait froid.
+昼{ひる}|Midi, journée|昼{ひる} に 電話{でんわ} します。|J’appelle à midi.
+夜{よる}|Soir, nuit|夜{よる} 本{ほん} を 読{よ}みます。|Le soir, je lis.
+# Les verbes de base
+行{い}く|Aller|学校{がっこう} へ 行{い}きます。|Je vais à l’école.
+来{く}る|Venir|友達{ともだち} が 家{うち} に 来{き}ます。|Un ami vient chez moi.
+いる|Être là (personne, animal)|猫{ねこ} が 部屋{へや} に います。|Le chat est dans la chambre.
+ある|Être là (objet), avoir|机{つくえ} の 上{うえ} に 本{ほん} が あります。|Il y a un livre sur le bureau.
+する|Faire|宿題{しゅくだい} を します。|Je fais mes devoirs.
+見{み}る|Regarder, voir|テレビ を 見{み}ます。|Je regarde la télé.
+好{す}き|Aimer, qui plaît|音楽{おんがく} が 好{す}き です。|J’aime la musique.
+知{し}る|Savoir, connaître|この 歌{うた} を 知{し}って います か？|Tu connais cette chanson ?
+# Poser une question
+何{なに}|Quoi|何{なに} を して います か？|Qu’est-ce que tu fais ?
+だれ|Qui|それ は だれ の 傘{かさ} です か？|À qui est ce parapluie ?
+どこ|Où|トイレ は どこ です か？|Où sont les toilettes ?
+いつ|Quand|誕生日{たんじょうび} は いつ です か？|C’est quand, ton anniversaire ?
+どうして|Pourquoi|どうして 笑{わら}って います か？|Pourquoi tu ris ?
+どう|Comment|日本{にほん} は どう です か？|Comment tu trouves le Japon ?
+いくら|Combien (prix)|これ は いくら です か？|C’est combien ?
+どれ|Lequel|あなた の かばん は どれ です か？|Lequel est ton sac ?
+# Compter
+一{いち}|Un|一{いち} から 数{かぞ}えます。|Je compte à partir de un.
+二{に}|Deux|二{に} 足{た}す 二{に} は 四{よん} です。|Deux plus deux font quatre.
+三{さん}|Trois|三時{さんじ} に 会{あ}いましょう。|On se voit à trois heures.
+五{ご}|Cinq|五分{ごふん} 待{ま}って ください。|Attendez cinq minutes, s’il vous plaît.
+十{じゅう}|Dix|十{じゅう} まで 数{かぞ}えて ください。|Comptez jusqu’à dix.
+百{ひゃく}|Cent|百円{ひゃくえん} の お菓子{かし} です。|C’est un gâteau à cent yens.
+千{せん}|Mille|千円{せんえん} しか ありません。|Je n’ai que mille yens.
+一万{いちまん}|Dix mille|この 靴{くつ} は 一万円{いちまんえん} です。|Ces chaussures coûtent dix mille yens.
+# Compter les objets
+一{ひと}つ|Un, une (objet)|一{ひと}つ ください。|Un seul, s’il vous plaît.
+二{ふた}つ|Deux (objets)|りんご を 二{ふた}つ 買{か}いました。|J’ai acheté deux pommes.
+三{みっ}つ|Trois (objets)|質問{しつもん} が 三{みっ}つ あります。|J’ai trois questions.
+一人{ひとり}|Une personne, seul|一人{ひとり} で 旅行{りょこう} します。|Je voyage seul.
+二人{ふたり}|Deux personnes, à deux|二人{ふたり} で 行{い}きましょう。|Allons-y tous les deux.
+全部{ぜんぶ}|Tout|全部{ぜんぶ} 食{た}べました。|J’ai tout mangé.
+半分{はんぶん}|Moitié|半分{はんぶん} あげます。|Je te donne la moitié.
+# À la maison
+家{いえ}|Maison|私{わたし} の 家{いえ} は 小{ちい}さい です。|Ma maison est petite.
+部屋{へや}|Chambre, pièce|部屋{へや} を 掃除{そうじ} しました。|J’ai fait le ménage dans ma chambre.
+ドア|Porte|ドア を 開{あ}けて ください。|Ouvrez la porte, s’il vous plaît.
+窓{まど}|Fenêtre|窓{まど} を 閉{し}めて も いい です か？|Je peux fermer la fenêtre ?
+台所{だいどころ}|Cuisine (la pièce)|母{はは} は 台所{だいどころ} に います。|Ma mère est dans la cuisine.
+お風呂{ふろ}|Bain|毎晩{まいばん} お風呂{ふろ} に 入{はい}ります。|Je prends un bain tous les soirs.
+椅子{いす}|Chaise|椅子{いす} に 座{すわ}って ください。|Asseyez-vous sur la chaise.
+机{つくえ}|Bureau, table|机{つくえ} の 下{した} に 猫{ねこ} が います。|Il y a un chat sous le bureau.
+# Les animaux
+猫{ねこ}|Chat|猫{ねこ} が 寝{ね}て います。|Le chat dort.
+犬{いぬ}|Chien|犬{いぬ} と 散歩{さんぽ} します。|Je me promène avec le chien.
+鳥{とり}|Oiseau|鳥{とり} が 飛{と}んで います。|Un oiseau vole.
+うさぎ|Lapin|うさぎ は 耳{みみ} が 長{なが}い です。|Le lapin a de longues oreilles.
+馬{うま}|Cheval|馬{うま} に 乗{の}った こと が あります。|Je suis déjà monté à cheval.
+熊{くま}|Ours|山{やま} に 熊{くま} が います。|Il y a des ours dans la montagne.
+猿{さる}|Singe|猿{さる} が 温泉{おんせん} に 入{はい}って います。|Des singes se baignent dans la source chaude.
+# Les couleurs
+色{いろ}|Couleur|何{なに}色{いろ} が 好{す}き です か？|Tu aimes quelle couleur ?
+赤{あか}い|Rouge|赤{あか}い かばん を 買{か}いました。|J’ai acheté un sac rouge.
+青{あお}い|Bleu|空{そら} が 青{あお}い です。|Le ciel est bleu.
+黄色{きいろ}い|Jaune|黄色{きいろ}い 花{はな} が きれい です。|Les fleurs jaunes sont jolies.
+黒{くろ}い|Noir|黒{くろ}い 服{ふく} を よく 着{き}ます。|Je porte souvent du noir.
+白{しろ}い|Blanc|雪{ゆき} は 白{しろ}い です。|La neige est blanche.
+緑{みどり}|Vert|緑{みどり} の 木{き} が 見{み}えます。|On voit des arbres verts.
+# Décrire
+大{おお}きい|Être grand, gros|この 犬{いぬ} は 大{おお}きい です ね。|Ce chien est gros, dis donc.
+小{ちい}さい|Être petit|靴{くつ} が 小{ちい}さい です。|Les chaussures sont trop petites.
+いい|Être bien, bon|今日{きょう} は 天気{てんき} が いい です。|Il fait beau aujourd’hui.
+悪{わる}い|Être mauvais|気分{きぶん} が 悪{わる}い です。|Je ne me sens pas bien.
+きれい|Joli, propre|きれい な 花{はな} です ね。|Quelle jolie fleur.
+高{たか}い|Être cher, haut|この 時計{とけい} は 高{たか}い です。|Cette montre est chère.
+安{やす}い|Être bon marché|この 店{みせ} は 安{やす}い です。|Ce magasin n’est pas cher.
+新{あたら}しい|Être nouveau|新{あたら}しい 言葉{ことば} を 覚{おぼ}えます。|J’apprends un nouveau mot.
+古{ふる}い|Être vieux, ancien|古{ふる}い お寺{てら} が 好{す}き です。|J’aime les vieux temples.
+# La météo
+天気{てんき}|Temps, météo|明日{あした} の 天気{てんき} は どう です か？|Quel temps fera-t-il demain ?
+雨{あめ}|Pluie|雨{あめ} が 降{ふ}って います。|Il pleut.
+雪{ゆき}|Neige|冬{ふゆ} に 雪{ゆき} が 降{ふ}ります。|En hiver, il neige.
+風{かぜ}|Vent|風{かぜ} が 強{つよ}い です。|Le vent est fort.
+太陽{たいよう}|Soleil|太陽{たいよう} が まぶしい です。|Le soleil est éblouissant.
+雲{くも}|Nuage|白{しろ}い 雲{くも} が 見{み}えます。|On voit des nuages blancs.
+寒{さむ}い|Faire froid|今日{きょう} は とても 寒{さむ}い です。|Il fait très froid aujourd’hui.
+暑{あつ}い|Faire chaud|夏{なつ} は 暑{あつ}い です。|L’été, il fait chaud.
+傘{かさ}|Parapluie|傘{かさ} を 忘{わす}れました。|J’ai oublié mon parapluie.
+# Les saisons
+春{はる}|Printemps|春{はる} に 桜{さくら} が 咲{さ}きます。|Au printemps, les cerisiers fleurissent.
+夏{なつ}|Été|夏{なつ} に 海{うみ} へ 行{い}きます。|En été, je vais à la mer.
+秋{あき}|Automne|秋{あき} は 涼{すず}しい です。|En automne, il fait frais.
+冬{ふゆ}|Hiver|冬{ふゆ} に スキー を します。|En hiver, je fais du ski.
+月{つき}|Lune|月{つき} が きれい です ね。|La lune est belle, n’est-ce pas ?
+星{ほし}|Étoile|星{ほし} が 見{み}えます。|On voit les étoiles.
+空{そら}|Ciel|空{そら} を 見{み}て ください。|Regardez le ciel.
+# En ville
+学校{がっこう}|École|学校{がっこう} は 家{いえ} から 近{ちか}い です。|L’école est près de chez moi.
+病院{びょういん}|Hôpital|病院{びょういん} へ 行{い}きました。|Je suis allé à l’hôpital.
+銀行{ぎんこう}|Banque|銀行{ぎんこう} は 三時{さんじ} に 閉{し}まります。|La banque ferme à trois heures.
+店{みせ}|Magasin|この 店{みせ} は 有名{ゆうめい} です。|Ce magasin est connu.
+コンビニ|Supérette ouverte 24 h/24|コンビニ で おにぎり を 買{か}いました。|J’ai acheté une boulette de riz à la supérette.
+公園{こうえん}|Parc|公園{こうえん} で 走{はし}ります。|Je cours au parc.
+図書館{としょかん}|Bibliothèque|図書館{としょかん} で 本{ほん} を 借{か}りました。|J’ai emprunté un livre à la bibliothèque.
+お寺{てら}|Temple bouddhiste|お寺{てら} は 静{しず}か です。|Le temple est calme.
+神社{じんじゃ}|Sanctuaire shinto|神社{じんじゃ} で お祭{まつ}り が あります。|Il y a une fête au sanctuaire.
+# Se déplacer
+電車{でんしゃ}|Train|電車{でんしゃ} で 行{い}きます。|J’y vais en train.
+地下鉄{ちかてつ}|Métro|地下鉄{ちかてつ} は 速{はや}い です。|Le métro est rapide.
+バス|Bus|バス を 待{ま}って います。|J’attends le bus.
+新幹線{しんかんせん}|Shinkansen (train à grande vitesse)|新幹線{しんかんせん} で 京都{きょうと} へ 行{い}きます。|Je vais à Kyoto en Shinkansen.
+飛行機{ひこうき}|Avion|飛行機{ひこうき} に 初{はじ}めて 乗{の}ります。|Je prends l’avion pour la première fois.
+タクシー|Taxi|タクシー を 呼{よ}んで ください。|Appelez un taxi, s’il vous plaît.
+自転車{じてんしゃ}|Vélo|自転車{じてんしゃ} で 学校{がっこう} へ 行{い}きます。|Je vais à l’école à vélo.
+駅{えき}|Gare, station|駅{えき} で 会{あ}いましょう。|On se retrouve à la gare.
+車{くるま}|Voiture|赤{あか}い 車{くるま} が 欲{ほ}しい です。|Je voudrais une voiture rouge.
+# S’orienter
+ここ|Ici|ここ に 座{すわ}って も いい です か？|Je peux m’asseoir ici ?
+あそこ|Là-bas|あそこ に 山{やま} が 見{み}えます。|On voit une montagne là-bas.
+左{ひだり}|Gauche|左{ひだり} に 曲{ま}がって ください。|Tournez à gauche.
+右{みぎ}|Droite|銀行{ぎんこう} は 右{みぎ} に あります。|La banque est à droite.
+まっすぐ|Tout droit|まっすぐ 行{い}って ください。|Allez tout droit.
+前{まえ}|Devant, avant|駅{えき} の 前{まえ} で 待{ま}ちます。|J’attends devant la gare.
+後{うし}ろ|Derrière|猫{ねこ} は ドア の 後{うし}ろ に います。|Le chat est derrière la porte.
+上{うえ}|Dessus, sur|テーブル の 上{うえ} に 鍵{かぎ} が あります。|Il y a des clés sur la table.
+下{した}|Dessous, sous|椅子{いす} の 下{した} を 見{み}て ください。|Regardez sous la chaise.
+中{なか}|Dedans, dans|かばん の 中{なか} に 何{なに} が あります か？|Qu’est-ce qu’il y a dans le sac ?
+# Le corps
+頭{あたま}|Tête|頭{あたま} が 痛{いた}い です。|J’ai mal à la tête.
+手{て}|Main|手{て} を 洗{あら}って ください。|Lavez-vous les mains.
+足{あし}|Pied, jambe|足{あし} が 疲{つか}れました。|J’ai les jambes fatiguées.
+顔{かお}|Visage|顔{かお} が 赤{あか}い です よ。|Tu es tout rouge.
+目{め}|Œil|目{め} を 閉{と}じて ください。|Fermez les yeux.
+口{くち}|Bouche|口{くち} を 開{あ}けて ください。|Ouvrez la bouche.
+鼻{はな}|Nez|象{ぞう} は 鼻{はな} が 長{なが}い です。|L’éléphant a une longue trompe.
+耳{みみ}|Oreille|耳{みみ} が 冷{つめ}たい です。|J’ai les oreilles froides.
+心{こころ}|Cœur, esprit|彼女{かのじょ} は 心{こころ} が 優{やさ}しい です。|Elle a bon cœur.
+# La santé
+痛{いた}い|Avoir mal|どこ が 痛{いた}い です か？|Vous avez mal où ?
+薬{くすり}|Médicament|薬{くすり} を 飲{の}みました か？|Tu as pris ton médicament ?
+風邪{かぜ}|Rhume|風邪{かぜ} を ひきました。|J’ai attrapé un rhume.
+熱{ねつ}|Fièvre|昨日{きのう} から 熱{ねつ} が あります。|J’ai de la fièvre depuis hier.
+元気{げんき}|En forme|お元気{げんき} です か？|Comment allez-vous ?
+休{やす}む|Se reposer|家{いえ} で ゆっくり 休{やす}んで ください。|Reposez-vous bien à la maison.
+疲{つか}れる|Se fatiguer|今日{きょう} は 少{すこ}し 疲{つか}れました。|Je suis un peu fatigué aujourd’hui.
+# Une journée
+起{お}きる|Se lever, se réveiller|七時{しちじ} に 起{お}きます。|Je me lève à sept heures.
+寝{ね}る|Dormir, se coucher|十一時{じゅういちじ} に 寝{ね}ます。|Je me couche à onze heures.
+洗{あら}う|Laver|皿{さら} を 洗{あら}います。|Je fais la vaisselle.
+着{き}る|Porter, enfiler (un vêtement)|着物{きもの} を 着{き}ました。|J’ai mis un kimono.
+働{はたら}く|Travailler|病院{びょういん} で 働{はたら}いて います。|Je travaille à l’hôpital.
+勉強{べんきょう}する|Étudier|毎日{まいにち} 一時間{いちじかん} 勉強{べんきょう}します。|J’étudie une heure tous les jours.
+会{あ}う|Rencontrer, voir (quelqu’un)|週末{しゅうまつ} に 友達{ともだち} に 会{あ}います。|Je vois un ami ce week-end.
+電話{でんわ}|Téléphone|後{あと}で 電話{でんわ} します。|Je t’appelle plus tard.
+帰{かえ}る|Rentrer|六時{ろくじ} に 家{いえ} に 帰{かえ}ります。|Je rentre à la maison à six heures.
+# La semaine
+月曜日{げつようび}|Lundi|月曜日{げつようび} は 忙{いそが}しい です。|Le lundi, je suis occupé.
+火曜日{かようび}|Mardi|火曜日{かようび} に テスト が あります。|J’ai un contrôle mardi.
+水曜日{すいようび}|Mercredi|水曜日{すいようび} に 会{あ}いましょう か？|On se voit mercredi ?
+木曜日{もくようび}|Jeudi|木曜日{もくようび} は 授業{じゅぎょう} が ありません。|Je n’ai pas cours le jeudi.
+金曜日{きんようび}|Vendredi|金曜日{きんようび} の 夜{よる} は 暇{ひま} です か？|Tu es libre vendredi soir ?
+土曜日{どようび}|Samedi|土曜日{どようび} は 遅{おそ}く 起{お}きます。|Le samedi, je me lève tard.
+日曜日{にちようび}|Dimanche|日曜日{にちようび} は 家{いえ} で 休{やす}みます。|Le dimanche, je me repose à la maison.
+週末{しゅうまつ}|Week-end|週末{しゅうまつ} は 何{なに} を します か？|Tu fais quoi ce week-end ?
+# Les vêtements
+服{ふく}|Vêtement|新{あたら}しい 服{ふく} が 欲{ほ}しい です。|Je voudrais de nouveaux vêtements.
+靴{くつ}|Chaussures|靴{くつ} を 脱{ぬ}いで ください。|Enlevez vos chaussures, s’il vous plaît.
+ズボン|Pantalon|この ズボン は 長{なが}い です。|Ce pantalon est long.
+スカート|Jupe|スカート を はいて います。|Elle porte une jupe.
+帽子{ぼうし}|Chapeau, casquette|帽子{ぼうし} を かぶります。|Je mets un chapeau.
+かばん|Sac|かばん が 重{おも}い です。|Le sac est lourd.
+眼鏡{めがね}|Lunettes|眼鏡{めがね} を なくしました。|J’ai perdu mes lunettes.
+靴下{くつした}|Chaussettes|靴下{くつした} に 穴{あな} が あります。|Il y a un trou dans ma chaussette.
+時計{とけい}|Montre, horloge|時計{とけい} が 止{と}まりました。|La montre s’est arrêtée.
+# Faire les courses
+お金{かね}|Argent|お金{かね} を ためて います。|J’économise de l’argent.
+買{か}う|Acheter|牛乳{ぎゅうにゅう} を 買{か}います。|J’achète du lait.
+売{う}る|Vendre|ここ で 切手{きって} を 売{う}って います か？|On vend des timbres ici ?
+カード|Carte|カード で 払{はら}えます か？|Je peux payer par carte ?
+円{えん}|Yen|五百円{ごひゃくえん} です。|Ça fait cinq cents yens.
+プレゼント|Cadeau|これ は 母{はは} へ の プレゼント です。|C’est un cadeau pour ma mère.
+あげる|Donner, offrir|友達{ともだち} に 花{はな} を あげました。|J’ai offert des fleurs à un ami.
+もらう|Recevoir|手紙{てがみ} を もらいました。|J’ai reçu une lettre.
+要{い}る|Avoir besoin de|袋{ふくろ} は 要{い}りません。|Je n’ai pas besoin de sac.
+# Fruits et légumes
+りんご|Pomme|りんご は 甘{あま}い です。|La pomme est sucrée.
+みかん|Mandarine|冬{ふゆ} は みかん が おいしい です。|En hiver, les mandarines sont bonnes.
+いちご|Fraise|いちご の ケーキ を 食{た}べました。|J’ai mangé un gâteau aux fraises.
+すいか|Pastèque|夏{なつ} は すいか を 食{た}べます。|En été, on mange de la pastèque.
+果物{くだもの}|Fruit|果物{くだもの} を よく 食{た}べます。|Je mange souvent des fruits.
+野菜{やさい}|Légume|野菜{やさい} を たくさん 食{た}べて ください。|Mangez beaucoup de légumes.
+じゃがいも|Pomme de terre|じゃがいも を 切{き}ります。|Je coupe des pommes de terre.
+卵{たまご}|Œuf|卵{たまご} を 三{みっ}つ 使{つか}います。|J’utilise trois œufs.
+# Les plats japonais
+寿司{すし}|Sushi|寿司{すし} を 食{た}べた こと が あります か？|Tu as déjà mangé des sushis ?
+ラーメン|Ramen|ラーメン を 一{ひと}つ お願{ねが}いします。|Un ramen, s’il vous plaît.
+おにぎり|Onigiri (boulette de riz)|おにぎり を 作{つく}りました。|J’ai préparé des onigiri.
+味噌汁{みそしる}|Soupe miso|毎朝{まいあさ} 味噌汁{みそしる} を 飲{の}みます。|Je bois une soupe miso tous les matins.
+天{てん}ぷら|Tempura (beignets)|天{てん}ぷら は 熱{あつ}い うち に 食{た}べます。|Les tempura se mangent bien chauds.
+うどん|Udon (nouilles épaisses)|うどん は 太{ふと}い です。|Les udon sont épaisses.
+カレー|Curry|日本{にほん} の カレー は あまり 辛{から}く ない です。|Le curry japonais n’est pas très piquant.
+弁当{べんとう}|Bento (repas en boîte)|公園{こうえん} で 弁当{べんとう} を 食{た}べました。|J’ai mangé mon bento au parc.
+お好{この}み焼{や}き|Okonomiyaki (galette salée)|大阪{おおさか} で お好{この}み焼{や}き を 食{た}べました。|J’ai mangé un okonomiyaki à Osaka.
+# Les boissons
+お茶{ちゃ}|Thé|お茶{ちゃ} は いかが です か？|Vous voulez du thé ?
+コーヒー|Café|コーヒー に 砂糖{さとう} を 入{い}れます か？|Tu mets du sucre dans ton café ?
+牛乳{ぎゅうにゅう}|Lait|牛乳{ぎゅうにゅう} は 冷蔵庫{れいぞうこ} に あります。|Le lait est au frigo.
+ビール|Bière|ビール を 二{ふた}つ ください。|Deux bières, s’il vous plaît.
+お酒{さけ}|Saké, alcool|お酒{さけ} は 飲{の}みません。|Je ne bois pas d’alcool.
+乾杯{かんぱい}|Santé ! (pour trinquer)|みんな で 乾杯{かんぱい}！|Tous ensemble, santé !
+氷{こおり}|Glaçon, glace|氷{こおり} は 要{い}りません。|Sans glaçons, merci.
+# Les goûts
+辛{から}い|Être piquant|この スープ は 辛{から}い です。|Cette soupe est piquante.
+甘{あま}い|Être sucré|甘{あま}い もの が 好{す}き です。|J’aime ce qui est sucré.
+塩辛{しおから}い|Être salé|スープ が 塩辛{しおから}い です。|La soupe est trop salée.
+酸{す}っぱい|Être acide|レモン は 酸{す}っぱい です。|Le citron est acide.
+苦{にが}い|Être amer|この 薬{くすり} は 苦{にが}い です。|Ce médicament est amer.
+熱{あつ}い|Être brûlant|気{き} を つけて、 熱{あつ}い です よ。|Attention, c’est brûlant.
+冷{つめ}たい|Être froid (au toucher)|冷{つめ}たい 水{みず} を ください。|De l’eau froide, s’il vous plaît.
+# Au restaurant
+レストラン|Restaurant|この レストラン は 安{やす}くて おいしい です。|Ce restaurant est bon et pas cher.
+メニュー|Menu, carte|メニュー を 見{み}せて ください。|Montrez-moi la carte, s’il vous plaît.
+注文{ちゅうもん}|Commande|注文{ちゅうもん} して も いい です か？|On peut commander ?
+箸{はし}|Baguettes|箸{はし} を 使{つか}えます か？|Tu sais te servir de baguettes ?
+スプーン|Cuillère|スプーン を ください。|Une cuillère, s’il vous plaît.
+お会計{かいけい}|Addition|お会計{かいけい} を お願{ねが}いします。|L’addition, s’il vous plaît.
+いただきます|Bon appétit (avant de manger)|おいしそう！ いただきます。|Ça a l’air bon ! Bon appétit.
+ごちそうさまでした|Merci pour ce repas (après)|とても おいしかった です。 ごちそうさまでした。|C’était très bon. Merci pour ce repas.
+# Les émotions
+うれしい|Être content|会{あ}えて うれしい です。|Je suis content de te voir.
+悲{かな}しい|Être triste|この 映画{えいが} は 悲{かな}しい です。|Ce film est triste.
+楽{たの}しい|Être amusant, agréable|旅行{りょこう} は 楽{たの}しかった です。|Le voyage était agréable.
+幸{しあわ}せ|Heureux, bonheur|私{わたし} は とても 幸{しあわ}せ です。|Je suis très heureux.
+怖{こわ}い|Avoir peur, être effrayant|虫{むし} が 怖{こわ}い です。|J’ai peur des insectes.
+寂{さび}しい|Se sentir seul|時々{ときどき} 寂{さび}しい です。|Je me sens parfois seul.
+怒{おこ}る|Se mettre en colère|どうして 怒{おこ}って います か？|Pourquoi tu es en colère ?
+笑{わら}う|Rire, sourire|みんな が 笑{わら}いました。|Tout le monde a ri.
+泣{な}く|Pleurer|泣{な}かないで ください。|Ne pleurez pas.
+心配{しんぱい}|Inquiétude|心配{しんぱい} しないで ください。|Ne vous inquiétez pas.
+# L’amour
+愛{あい}|Amour|愛{あい} は 難{むずか}しい です。|L’amour, c’est compliqué.
+大好{だいす}き|Adorer, aimer très fort|あなた が 大好{だいす}き です。|Je t’aime très fort.
+恋人{こいびと}|Amoureux, amoureuse|恋人{こいびと} が います か？|Tu as quelqu’un dans ta vie ?
+彼{かれ}|Il, petit ami|彼{かれ} は とても 優{やさ}しい です。|Il est très gentil.
+彼女{かのじょ}|Elle, petite amie|彼女{かのじょ} は 歌手{かしゅ} です。|Elle est chanteuse.
+結婚{けっこん}する|Se marier|来年{らいねん} 結婚{けっこん}します。|On se marie l’année prochaine.
+約束{やくそく}|Promesse, rendez-vous|約束{やくそく} を 守{まも}って ください。|Tiens ta promesse.
+手紙{てがみ}|Lettre|彼女{かのじょ} に 手紙{てがみ} を 書{か}きました。|Je lui ai écrit une lettre.
+# À l’école
+学生{がくせい}|Étudiant|妹{いもうと} は 学生{がくせい} です。|Ma petite sœur est étudiante.
+先生{せんせい}|Professeur|先生{せんせい}、 質問{しつもん} が あります。|Professeur, j’ai une question.
+本{ほん}|Livre|この 本{ほん} は 面白{おもしろ}い です。|Ce livre est intéressant.
+言葉{ことば}|Mot, langage|毎日{まいにち} 言葉{ことば} を 一{ひと}つ 覚{おぼ}えます。|J’apprends un mot par jour.
+質問{しつもん}|Question|質問{しつもん} は あります か？|Vous avez des questions ?
+試験{しけん}|Examen|試験{しけん} は 難{むずか}しかった です。|L’examen était difficile.
+宿題{しゅくだい}|Devoirs|宿題{しゅくだい} が 終{お}わりました。|J’ai fini mes devoirs.
+鉛筆{えんぴつ}|Crayon|鉛筆{えんぴつ} を 貸{か}して ください。|Prête-moi un crayon, s’il te plaît.
+習{なら}う|Apprendre (avec quelqu’un)|ピアノ を 習{なら}って います。|J’apprends le piano.
+# Parler
+話{はな}す|Parler|日本語{にほんご} を 少{すこ}し 話{はな}します。|Je parle un peu japonais.
+言{い}う|Dire|もう 一度{いちど} 言{い}って ください。|Répétez encore une fois, s’il vous plaît.
+聞{き}く|Écouter, demander|毎日{まいにち} 音楽{おんがく} を 聞{き}きます。|J’écoute de la musique tous les jours.
+読{よ}む|Lire|ひらがな を 読{よ}む こと が できます。|Je sais lire les hiragana.
+書{か}く|Écrire|ここ に 名前{なまえ} を 書{か}いて ください。|Écrivez votre nom ici.
+漢字{かんじ}|Kanji (caractères chinois)|漢字{かんじ} は 難{むずか}しい です。|Les kanjis sont difficiles.
+ひらがな|Hiragana (alphabet japonais)|ひらがな を 練習{れんしゅう} します。|Je m’entraîne à écrire les hiragana.
+わかる|Comprendre|わかりました か？|Vous avez compris ?
+ゆっくり|Lentement, tranquillement|ゆっくり 話{はな}して ください。|Parlez lentement, s’il vous plaît.
+意味{いみ}|Sens, signification|この 言葉{ことば} の 意味{いみ} は 何{なん} です か？|Que veut dire ce mot ?
+# Au travail
+仕事{しごと}|Travail|仕事{しごと} は 何{なん} です か？|Quel est votre métier ?
+会社{かいしゃ}|Entreprise|会社{かいしゃ} に 遅{おく}れました。|Je suis arrivé en retard au travail.
+会議{かいぎ}|Réunion|三時{さんじ} から 会議{かいぎ} が あります。|J’ai une réunion à partir de trois heures.
+医者{いしゃ}|Médecin|医者{いしゃ} に なりたい です。|Je veux devenir médecin.
+料理人{りょうりにん}|Cuisinier|兄{あに} は 料理人{りょうりにん} です。|Mon grand frère est cuisinier.
+警察{けいさつ}|Police|警察{けいさつ} を 呼{よ}んで ください！|Appelez la police !
+歌手{かしゅ}|Chanteur|あの 歌手{かしゅ} は 人気{にんき} が あります。|Ce chanteur a du succès.
+忙{いそが}しい|Être occupé|最近{さいきん} とても 忙{いそが}しい です。|Je suis très occupé en ce moment.
+終{お}わる|Se terminer|授業{じゅぎょう} は 五時{ごじ} に 終{お}わります。|Le cours se termine à cinq heures.
+# Le téléphone et l’ordinateur
+携帯{けいたい}|Téléphone portable|携帯{けいたい} を 家{いえ} に 忘{わす}れました。|J’ai oublié mon téléphone à la maison.
+パソコン|Ordinateur|パソコン が 遅{おそ}い です。|L’ordinateur est lent.
+写真{しゃしん}|Photo|写真{しゃしん} を 撮{と}って ください。|Prenez une photo, s’il vous plaît.
+番号{ばんごう}|Numéro|電話番号{でんわばんごう} を 教{おし}えて ください。|Donnez-moi votre numéro de téléphone.
+送{おく}る|Envoyer|後{あと}で 写真{しゃしん} を 送{おく}ります。|Je t’envoie la photo plus tard.
+使{つか}う|Utiliser|この アプリ を 毎日{まいにち} 使{つか}います。|J’utilise cette application tous les jours.
+電池{でんち}|Pile, batterie|電池{でんち} が 切{き}れました。|Il n’y a plus de batterie.
+# Les loisirs
+趣味{しゅみ}|Loisir, passe-temps|趣味{しゅみ} は 何{なん} です か？|C’est quoi, tes loisirs ?
+映画{えいが}|Film|映画{えいが} を 見{み}に 行{い}きましょう。|Allons voir un film.
+音楽{おんがく}|Musique|どんな 音楽{おんがく} を 聞{き}きます か？|Tu écoutes quel genre de musique ?
+歌{うた}|Chanson|この 歌{うた} が 大好{だいす}き です。|J’adore cette chanson.
+踊{おど}る|Danser|一緒{いっしょ}に 踊{おど}りましょう！|Dansons ensemble !
+ゲーム|Jeu vidéo|弟{おとうと} と ゲーム を します。|Je joue aux jeux vidéo avec mon petit frère.
+漫画{まんが}|Manga|漫画{まんが} を 集{あつ}めて います。|Je collectionne les mangas.
+アニメ|Dessin animé japonais|アニメ で 日本語{にほんご} を 覚{おぼ}えました。|J’ai appris le japonais avec des animés.
+絵{え}|Dessin, tableau|絵{え} を 描{か}く の が 好{す}き です。|J’aime dessiner.
+泳{およ}ぐ|Nager|海{うみ} で 泳{およ}ぎました。|J’ai nagé dans la mer.
+# La nature
+海{うみ}|Mer|海{うみ} が 見{み}たい です。|J’ai envie de voir la mer.
+山{やま}|Montagne|山{やま} に 登{のぼ}ります。|Je fais l’ascension d’une montagne.
+花{はな}|Fleur|花{はな} を もらいました。|On m’a offert des fleurs.
+木{き}|Arbre|大{おお}きい 木{き} の 下{した} で 休{やす}みます。|Je me repose sous un grand arbre.
+桜{さくら}|Cerisier, fleur de cerisier|桜{さくら} が 満開{まんかい} です。|Les cerisiers sont en pleine floraison.
+川{かわ}|Rivière|川{かわ} の 水{みず} は きれい です。|L’eau de la rivière est claire.
+島{しま}|Île|日本{にほん} に は 島{しま} が たくさん あります。|Il y a beaucoup d’îles au Japon.
+森{もり}|Forêt|森{もり} の 中{なか} を 歩{ある}きます。|Je marche dans la forêt.
+火{ひ}|Feu|火{ひ} を 消{け}して ください。|Éteignez le feu.
+温泉{おんせん}|Source chaude, bain thermal|温泉{おんせん} に 入{はい}りたい です。|J’ai envie d’aller aux sources chaudes.
+# En voyage
+旅行{りょこう}|Voyage|日本{にほん} を 旅行{りょこう} したい です。|J’ai envie de voyager au Japon.
+空港{くうこう}|Aéroport|空港{くうこう} まで お願{ねが}いします。|À l’aéroport, s’il vous plaît.
+パスポート|Passeport|パスポート を 見{み}せて ください。|Montrez-moi votre passeport.
+ホテル|Hôtel|ホテル を 予約{よやく} しました。|J’ai réservé un hôtel.
+切符{きっぷ}|Billet, ticket|切符{きっぷ} を 二枚{にまい} ください。|Deux billets, s’il vous plaît.
+地図{ちず}|Carte, plan|地図{ちず} を 見{み}て も わかりません。|Même avec un plan, je ne m’y retrouve pas.
+荷物{にもつ}|Bagage|荷物{にもつ} を 預{あず}けたい です。|Je voudrais déposer mes bagages.
+着{つ}く|Arriver|今{いま} 駅{えき} に 着{つ}きました。|Je viens d’arriver à la gare.
+出発{しゅっぱつ}|Départ|何時{なんじ} に 出発{しゅっぱつ} します か？|On part à quelle heure ?
+外国人{がいこくじん}|Étranger|京都{きょうと} に は 外国人{がいこくじん} が 多{おお}い です。|Il y a beaucoup d’étrangers à Kyoto.
+# Des verbes utiles
+作{つく}る|Fabriquer, préparer|ケーキ を 作{つく}りました。|J’ai fait un gâteau.
+探{さが}す|Chercher|鍵{かぎ} を 探{さが}して います。|Je cherche mes clés.
+待{ま}つ|Attendre|ちょっと 待{ま}って ください。|Attendez un instant, s’il vous plaît.
+開{あ}ける|Ouvrir|窓{まど} を 開{あ}けましょう か？|J’ouvre la fenêtre ?
+閉{し}める|Fermer|ドア を 閉{し}めて ください。|Fermez la porte, s’il vous plaît.
+座{すわ}る|S’asseoir|どうぞ、 座{すわ}って ください。|Je vous en prie, asseyez-vous.
+歩{ある}く|Marcher|駅{えき} まで 歩{ある}きます。|Je marche jusqu’à la gare.
+走{はし}る|Courir|廊下{ろうか} を 走{はし}らないで ください。|Ne courez pas dans le couloir.
+助{たす}ける|Aider, secourir|助{たす}けて ください！|Aidez-moi, s’il vous plaît !
+始{はじ}める|Commencer|さあ、 始{はじ}めましょう！|Allez, commençons !
+# D’autres verbes utiles
+思{おも}う|Penser|いい と 思{おも}います。|Je pense que c’est bien.
+覚{おぼ}える|Retenir, mémoriser|私{わたし} を 覚{おぼ}えて います か？|Tu te souviens de moi ?
+忘{わす}れる|Oublier|約束{やくそく} を 忘{わす}れないで ください。|N’oublie pas ta promesse.
+住{す}む|Habiter|どこ に 住{す}んで います か？|Tu habites où ?
+遊{あそ}ぶ|Jouer, s’amuser|また 遊{あそ}びましょう。|Amusons-nous encore ensemble une prochaine fois.
+掃除{そうじ}|Ménage|日曜日{にちようび} に 掃除{そうじ} を します。|Je fais le ménage le dimanche.
+料理{りょうり}|Cuisine, plat|母{はは} の 料理{りょうり} が 一番{いちばん} です。|La cuisine de ma mère est la meilleure.
+運転{うんてん}|Conduite|夜{よる} の 運転{うんてん} は 嫌{きら}い です。|Je n’aime pas conduire la nuit.
+変{か}える|Changer|髪型{かみがた} を 変{か}えました。|J’ai changé de coiffure.
+手伝{てつだ}う|Donner un coup de main|手伝{てつだ}いましょう か？|Je vous donne un coup de main ?
+# Dire quand et combien
+いつも|Toujours|彼{かれ} は いつも 親切{しんせつ} です。|Il est toujours gentil.
+よく|Souvent, bien|ここ に よく 来{き}ます か？|Tu viens souvent ici ?
+時々{ときどき}|Parfois|時々{ときどき} 一人{ひとり} で 映画{えいが} を 見{み}ます。|Je regarde parfois un film seul.
+まだ|Encore, pas encore|まだ 食{た}べて いません。|Je n’ai pas encore mangé.
+もう|Déjà|もう 十二時{じゅうにじ} です！|Il est déjà midi !
+早{はや}く|Vite, tôt|早{はや}く 来{き}て ください！|Venez vite !
+たくさん|Beaucoup|本{ほん} が たくさん あります。|Il y a beaucoup de livres.
+少{すこ}し|Un peu|少{すこ}し 休{やす}みましょう。|Reposons-nous un peu.
+とても|Très|日本{にほん} は とても 楽{たの}しい です。|Le Japon, c’est vraiment bien.
+一緒{いっしょ}に|Ensemble|一緒{いっしょ}に 行{い}きません か？|On y va ensemble ?
+# Relier ses phrases
+そして|Et, et puis|安{やす}い です。 そして おいしい です。|Ce n’est pas cher. Et puis c’est bon.
+でも|Mais|高{たか}い です。 でも 好{す}き です。|C’est cher. Mais ça me plaît.
+だから|Donc, alors|雨{あめ} です。 だから 家{いえ} に います。|Il pleut. Alors je reste à la maison.
+から|Parce que, à partir de|寒{さむ}い から 窓{まど} を 閉{し}めました。|J’ai fermé la fenêtre parce qu’il fait froid.
+それから|Ensuite|食{た}べて、 それから 寝{ね}ました。|J’ai mangé, ensuite j’ai dormi.
+たぶん|Peut-être, sans doute|たぶん 明日{あした} は 雨{あめ} です。|Il pleuvra sans doute demain.
+もし|Si, au cas où|もし 時間{じかん} が あれば、 来{き}て ください。|Si vous avez le temps, venez.
+# Les contraires
+長{なが}い|Être long|彼女{かのじょ} は 髪{かみ} が 長{なが}い です。|Elle a les cheveux longs.
+短{みじか}い|Être court|冬{ふゆ} は 日{ひ} が 短{みじか}い です。|En hiver, les journées sont courtes.
+速{はや}い|Être rapide|電車{でんしゃ} は バス より 速{はや}い です。|Le train est plus rapide que le bus.
+遅{おそ}い|Être lent, tardif|亀{かめ} は 遅{おそ}い です。|La tortue est lente.
+重{おも}い|Être lourd|この 箱{はこ} は 重{おも}い です。|Cette boîte est lourde.
+軽{かる}い|Être léger|新{あたら}しい パソコン は 軽{かる}い です。|Le nouvel ordinateur est léger.
+簡単{かんたん}|Facile, simple|この 問題{もんだい} は 簡単{かんたん} です。|Cet exercice est facile.
+難{むずか}しい|Être difficile|発音{はつおん} は 難{むずか}しく ない です。|La prononciation n’est pas difficile.
+近{ちか}い|Être proche|海{うみ} は ここ から 近{ちか}い です。|La mer est proche d’ici.
+遠{とお}い|Être loin|会社{かいしゃ} は 家{いえ} から 遠{とお}い です。|Le bureau est loin de chez moi.
+# Les gens
+かわいい|Être mignon|赤{あか}ちゃん は かわいい です。|Le bébé est mignon.
+かっこいい|Être classe, beau|今日{きょう} は かっこいい です ね！|Tu es classe aujourd’hui !
+優{やさ}しい|Être gentil, doux|祖母{そぼ} は 優{やさ}しい です。|Ma grand-mère est gentille.
+面白{おもしろ}い|Être intéressant, drôle|この ゲーム は 面白{おもしろ}い です。|Ce jeu est intéressant.
+頭{あたま} が いい|Être intelligent|弟{おとうと} は 頭{あたま} が いい です。|Mon petit frère est intelligent.
+若{わか}い|Être jeune|祖父{そふ} は 気持{きも}ち が 若{わか}い です。|Mon grand-père est jeune dans sa tête.
+有名{ゆうめい}|Connu, célèbre|この 俳優{はいゆう} は 有名{ゆうめい} です。|Cet acteur est célèbre.
+静{しず}か|Calme, silencieux|図書館{としょかん} は 静{しず}か です。|La bibliothèque est silencieuse.
+# Les fêtes
+誕生日{たんじょうび}|Anniversaire|お誕生日{たんじょうび} おめでとう！|Joyeux anniversaire !
+おめでとう|Félicitations|合格{ごうかく} おめでとう！|Félicitations pour ta réussite !
+お祭{まつ}り|Fête, festival|夏{なつ} に お祭{まつ}り が あります。|Il y a une fête en été.
+クリスマス|Noël|メリー クリスマス！|Joyeux Noël !
+お正月{しょうがつ}|Nouvel An|お正月{しょうがつ} に 家族{かぞく} が 集{あつ}まります。|La famille se réunit au Nouvel An.
+花火{はなび}|Feu d’artifice|花火{はなび} を 見{み}に 行{い}きました。|Je suis allé voir le feu d’artifice.
+花見{はなみ}|Hanami (sortie sous les cerisiers)|公園{こうえん} で 花見{はなみ} を しました。|On a admiré les cerisiers au parc.
+着物{きもの}|Kimono|着物{きもの} を 着{き}て みたい です。|J’aimerais essayer un kimono.
+ケーキ|Gâteau|誕生日{たんじょうび} の ケーキ を 買{か}いました。|J’ai acheté un gâteau d’anniversaire.
+# Pour s’encourager
+頑張{がんば}って|Courage ! Bon courage !|試験{しけん}、 頑張{がんば}って！|Bon courage pour ton examen !
+夢{ゆめ}|Rêve|私{わたし} の 夢{ゆめ} は 歌手{かしゅ} です。|Mon rêve, c’est d’être chanteur.
+希望{きぼう}|Espoir|希望{きぼう} を 捨{す}てないで ください。|Ne perdez pas espoir.
+できる|Pouvoir, être capable|あなた なら できます！|Toi, tu peux le faire !
+練習{れんしゅう}|Entraînement|毎日{まいにち} 少{すこ}し 練習{れんしゅう} します。|Je m’entraîne un peu chaque jour.
+毎日{まいにち}|Tous les jours|毎日{まいにち} 単語{たんご} を 一{ひと}つ 習{なら}います。|J’apprends un mot tous les jours.
+お疲{つか}れさまでした|Bravo pour le travail accompli|今日{きょう} も お疲{つか}れさまでした。|Bravo pour le travail d’aujourd’hui.

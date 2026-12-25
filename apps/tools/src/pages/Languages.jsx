@@ -73,7 +73,7 @@ export default function Languages() {
             ) : !language ? (
               <>
                 <h2 className="text-[22px] font-semibold tracking-tight text-dark leading-tight pt-2">Quelle langue veux-tu apprendre ?</h2>
-                <LanguageList saving={saving} onPick={pick} className="pc:grid pc:grid-cols-2" />
+                <LanguageList started={choice?.start} saving={saving} onPick={pick} className="pc:grid pc:grid-cols-2" />
                 {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
               </>
             ) : (
@@ -81,7 +81,7 @@ export default function Languages() {
                 {/* Mobile : mot, mots précédents, aide. PC : l'aide passe sous le mot */}
                 <div className="contents pc:flex pc:flex-col pc:gap-6 pc:min-w-0">
                   <WordCard word={words[0]} language={language} kicker="Mot du jour" />
-                  <ReadingHelp />
+                  <ReadingHelp sounds={language.sounds} />
                 </div>
                 <PastWords words={words.slice(1)} language={language} onOpen={setOpened} />
               </div>
@@ -93,7 +93,7 @@ export default function Languages() {
       {picking && (
         <BottomSheet onClose={() => setPicking(false)}>
           <h2 className="text-[20px] font-semibold tracking-tight text-dark">Langue à apprendre</h2>
-          <LanguageList current={language?.id} saving={saving} onPick={pick} />
+          <LanguageList current={language?.id} started={choice?.start} saving={saving} onPick={pick} />
           {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
         </BottomSheet>
       )}
@@ -106,7 +106,7 @@ export default function Languages() {
   )
 }
 
-function LanguageList({ current, saving, onPick, className = '' }) {
+function LanguageList({ current, started, saving, onPick, className = '' }) {
   return (
     <div className={`flex flex-col gap-3 ${className}`}>
       {LANGUAGES.map(({ id, name, native, sign, words }) => (
@@ -118,7 +118,7 @@ function LanguageList({ current, saving, onPick, className = '' }) {
             <span lang={id} className="block text-[13px] text-muted">{native}</span>
           </span>
           <span className={`shrink-0 text-[13px] ${words ? 'font-semibold text-dark' : 'text-muted'}`}>
-            {!words ? 'Bientôt' : saving === id ? 'Un instant…' : current === id ? 'En cours' : 'Commencer'}
+            {!words ? 'Bientôt' : saving === id ? 'Un instant…' : current === id ? 'En cours' : started?.[id] ? 'Reprendre' : 'Commencer'}
           </span>
         </button>
       ))}
@@ -143,12 +143,14 @@ function WordCard({ word, language, kicker }) {
     <section className="relative rounded-[24px] overflow-hidden border border-line bg-surface">
       <div className="relative fond" style={{ backgroundImage: `url(${FOND})` }}>
         <div className="voile absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30" />
+        {/* Bassin de koï, Ciel doré (voile masqué) : le mot reste lisible sur le dessin */}
+        <div className="absolute inset-0 opacity-70" style={{ background: 'linear-gradient(90deg, var(--c-surface) 45%, transparent)' }} />
         <div className="relative p-5 pc:p-7 min-h-[230px] pc:min-h-[300px] flex flex-col">
           <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{kicker}</p>
           <p className="text-[12px] text-muted mt-0.5">{word.theme}</p>
           <div className="mt-auto pt-6 flex items-end gap-4">
             <div className="flex-1 min-w-0">
-              <p lang={language.id} className={`${word.word.length > 5 ? 'text-[36px] pc:text-[52px]' : 'text-[52px] pc:text-[72px]'} font-semibold text-dark leading-[1.15] [word-break:keep-all]`}>{word.word}</p>
+              <p lang={language.id} className={`${word.word.length > 5 ? 'text-[36px] pc:text-[52px]' : 'text-[52px] pc:text-[72px]'} font-semibold text-dark leading-[1.15] [word-break:keep-all]`}><Written text={word.word} parts={word.wordParts} size="text-[15px] pc:text-[18px]" /></p>
               <p className="mt-1.5 text-[17px] text-dark/85">{word.said}</p>
               <p className="mt-1 text-[17px] font-semibold tracking-tight text-dark">{word.meaning}</p>
             </div>
@@ -160,7 +162,7 @@ function WordCard({ word, language, kicker }) {
         <p className="text-[12px] text-muted">Dans une phrase</p>
         <div className="mt-2 flex items-start gap-4">
           <div className="flex-1 min-w-0">
-            <p lang={language.id} className="text-[21px] font-medium text-dark leading-snug [word-break:keep-all]">{word.phrase}</p>
+            <p lang={language.id} className="text-[21px] font-medium text-dark leading-snug [word-break:keep-all]"><Written text={word.phrase} parts={word.phraseParts} /></p>
             <p className="mt-1.5 text-[14px] text-muted leading-snug">{word.phraseSaid}</p>
             <p className="mt-2 text-[15px] text-dark leading-snug">{word.translation}</p>
           </div>
@@ -168,12 +170,18 @@ function WordCard({ word, language, kicker }) {
         </div>
         {noVoice && (
           <p role="alert" className="mt-4 text-[13px] text-warn leading-snug">
-            Le son n’a pas marché : cet appareil n’a pas de voix en {language.name.toLowerCase()}. Tu peux en ajouter une dans ses réglages, à « Synthèse vocale ».
+            Le son n’a pas marché : cet appareil n’a pas de voix en {language.name.toLowerCase()}. Tu peux en ajouter une dans ses réglages, à « Synthèse vocale ».
           </p>
         )}
       </div>
     </section>
   )
+}
+
+// Japonais : la lecture en hiragana, en petit au-dessus des kanjis
+function Written({ text, parts, size = 'text-[10px]' }) {
+  if (!parts) return text
+  return parts.map((p, n) => (p.reading ? <ruby key={n}>{p.text}<rt className={`${size} font-normal text-muted select-none`}>{p.reading}</rt></ruby> : p.text))
 }
 
 function ListenButton({ on, onClick, label, big }) {
@@ -219,23 +227,14 @@ function PastWords({ words, language, onOpen }) {
   )
 }
 
-// La prononciation est écrite pour un lecteur français (lib/hangul.js)
-const SOUNDS = [
-  ['o', 'ouvert, comme dans « porte »'],
-  ['ô', 'fermé, comme dans « vélo »'],
-  ['eu', 'comme dans « feu », lèvres étirées'],
-  ['an, in, on', 'le n s’entend : « ane », « ine », « one »'],
-  ['r', 'très léger, entre le r roulé et le l'],
-  ['h', 'soufflé, comme dans « hello »'],
-]
-function ReadingHelp() {
+function ReadingHelp({ sounds }) {
   return (
     <section className="order-last pc:order-none rounded-[24px] bg-surface border border-line p-5">
       <h2 className="text-[17px] font-semibold tracking-tight text-dark">Lire la prononciation</h2>
       <dl className="mt-3 flex flex-col gap-2.5">
-        {SOUNDS.map(([sound, how]) => (
+        {sounds.map(([sound, how]) => (
           <div key={sound} className="flex items-baseline gap-3">
-            <dt className="w-[72px] shrink-0 text-[14px] font-semibold text-dark">{sound}</dt>
+            <dt className="w-[92px] shrink-0 text-[14px] font-semibold text-dark">{sound}</dt>
             <dd className="text-[14px] text-muted leading-snug">{how}</dd>
           </div>
         ))}

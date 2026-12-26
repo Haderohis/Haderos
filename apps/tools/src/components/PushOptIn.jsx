@@ -11,7 +11,7 @@ const NOMIN = { minWidth: 0, minHeight: 0 }
 
 const readPerm = () => (pushSupported() ? Notification.permission : 'unsupported')
 
-// Accueil : activer les notifications du mot du jour sur cet appareil. Affiché tant que ce n'est pas activé.
+// Accueil : activer les notifications (mot du jour, veille d'un événement) sur cet appareil. Affiché tant que ce n'est pas activé.
 // Bloqué : rien dans le navigateur (c'est un refus), mais dans l'app installée le téléphone peut bloquer sans
 // avoir jamais posé la question, et le site ne peut pas la reposer → étapes pour le régler dans le téléphone.
 // Écarté avec la croix, il revient un mois après (il n'est plus dans Paramètres).
@@ -61,7 +61,7 @@ export default function PushOptIn({ name }) {
   const text = blocked ? 'Ton téléphone les bloque pour l’app'
     : problem === 'device' ? 'Cet appareil n’a pas pu être enregistré. Vérifie ta connexion et réessaie.'
     : problem === 'unanswered' ? 'L’autorisation n’a pas été donnée. Réessaie et choisis « Autoriser ».'
-    : `Quand ${name} t’écrit, même app fermée`
+    : `Quand ${name} t’écrit et la veille d’un événement`
   const alert = !blocked && !!problem
 
   return (

@@ -1,6 +1,6 @@
 // Notifications push (PWA) : abonnement de l'appareil, enregistré dans push_subscriptions.
-// Utilisé pour la fin du minuteur de repos (Sport) et le mot du jour (accueil) : la notification arrive même app fermée.
-// Clé VAPID publique (la clé privée est uniquement dans les secrets Supabase, communs à rest-alarm et daily-message).
+// Utilisé pour la fin du minuteur de repos (Sport), le mot du jour (accueil) et la veille d'un événement (calendrier) : la notification arrive même app fermée.
+// Clé VAPID publique (la clé privée est uniquement dans les secrets Supabase, communs à rest-alarm, daily-message et event-reminder).
 import { supabase } from './supabase'
 
 export const VAPID_PUBLIC_KEY = 'BJYakykJaVv-uGXqqsDb18I5p0t6-9h8XUN7XtSc-9jk3fMXVMm_NxEU5vEsptRdrTKKHSJ1xYRJQ2U-_O_fVIg'

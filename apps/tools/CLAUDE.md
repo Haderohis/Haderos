@@ -139,7 +139,7 @@ RLS : SELECT/INSERT si lié à une dépense accessible. DELETE si payer ou debto
 
 ### `notifications`
 `id` · `user_id` · `type` · `message` · `read` · `data` (jsonb) · `created_at`
-Types : `timeline_shared` (message simple) · `new_expense` · `reimbursement` · `collection_share_request` · `collection_share_accepted` · `calendar_share_request` · `calendar_share_accepted` · `calendar_event_shared`
+Types : `timeline_shared` (message simple) · `new_expense` · `reimbursement` · `collection_share_request` · `collection_share_accepted` · `calendar_share_request` · `calendar_share_accepted` · `calendar_event_shared` · `calendar_reminder` (message simple)
 - `collection_share_request` / `calendar_share_request` : `data = { share_id, owner_id, recipient_name }`
 - `calendar_event_shared` : message simple, pas de `data`
 RLS : SELECT/UPDATE par `user_id` ; INSERT par tout utilisateur authentifié.
@@ -738,6 +738,7 @@ Refonte 2026-12 (style de l'accueil) : semaine dans une carte arrondie (n'est pl
 - `calendar_share_request` : envoyé à l'invitation de partage
 - `calendar_share_accepted` : envoyé à l'acceptation (géré par `useNotifications.js`)
 - `calendar_event_shared` : envoyé au partenaire quand `is_shared=true` (ajout ou modif)
+- **Rappel la veille** (demande utilisateur 2026-12-26) : fonction `supabase/functions/event-reminder`, lancée par pg_cron (`supabase/event_reminder.sql`), à 19 h heure de Paris (2e passage à 20 h pour les ajouts tardifs). Push + ligne `calendar_reminder` dans la cloche pour l'auteur et, si `is_shared`, les personnes au partage accepté. Une seule notification par personne, jour de début seulement, jamais deux fois (`calendar_reminders`). Anniversaires et voyages non compris.
 
 ### Présentiel
 - Toggle discret à droite du label de date dans le panel du jour — icône maison + texte "Présentiel"

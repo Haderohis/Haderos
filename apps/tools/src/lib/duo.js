@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { deletePhotos, storePhoto } from './photos'
-import { PROFILE_COLS, notify, personFirstName } from './globalShare'
+import { PROFILE_COLS, loadProfiles, notify, personFirstName } from './globalShare'
 
 // Objectif à deux : des jeux, et une photo des deux personnes dans chaque jeu.
 // Tables, droits et tampon (qui a ajouté la photo) : supabase/duo_goal.sql et duo_photos.sql
@@ -20,13 +20,12 @@ export async function fetchJoinedGoals(userId) {
 /** L'autre personne d'un objectif à deux (null si elle l'a quitté). */
 export const partnerIdOf = (goal, userId) => (goal.user_id === userId ? goal.partner_id : goal.user_id)
 
-/** Ajoute à chaque objectif à deux le profil de l'autre personne (`goal.partner`) : il peut y en avoir un par personne. */
+/** Ajoute à chaque objectif à deux (Play Together, Challenge Valorant) le profil de l'autre personne (`goal.partner`). */
 export async function withPartners(goals, userId) {
-  const ids = [...new Set(goals.filter(g => g.kind === DUO_KIND).map(g => partnerIdOf(g, userId)).filter(Boolean))]
+  const ids = [...new Set(goals.filter(g => g.partner_id).map(g => partnerIdOf(g, userId)))]
   if (!ids.length) return goals
-  const { data } = await supabase.from('profiles').select(PROFILE_COLS).in('id', ids)
-  const people = Object.fromEntries((data ?? []).map(p => [p.id, p]))
-  return goals.map(g => (g.kind === DUO_KIND ? { ...g, partner: people[partnerIdOf(g, userId)] ?? null } : g))
+  const people = Object.fromEntries((await loadProfiles(ids)).map(p => [p.id, p]))
+  return goals.map(g => (g.partner_id ? { ...g, partner: people[partnerIdOf(g, userId)] ?? null } : g))
 }
 
 /** Un album par personne : texte d'erreur s'il y en a déjà un avec elle, créé par l'un ou par l'autre. */

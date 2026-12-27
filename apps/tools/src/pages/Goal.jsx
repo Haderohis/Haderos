@@ -21,11 +21,12 @@ import { compLabel } from '../lib/challengeStats'
 import { StatsCard, TftStats } from '../components/ChallengeStats'
 import { useInfiniteList } from '../hooks/useInfiniteList'
 import { TftIcon } from '../components/GoalsCard'
-import { RankedGoal } from '../components/RankedChallenge'
+import { RankedGoal, RankedShareSheet } from '../components/RankedChallenge'
 import DuoAlbum, { DuoShareSheet } from '../components/DuoAlbum'
 import { ShareButton } from '../components/Share'
 import { DUO_KIND } from '../lib/duo'
 import { isRankedKind } from '../lib/ranked'
+import { canDuo } from '../lib/rankedDuo'
 import { DisableGoal, EnableGoalButton } from '../components/GoalOff'
 import { goalsOff, refreshGoalsOff } from '../lib/goalsOff'
 import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, goalTitle, ladder, pastSets, rankLabel, targetLabel, targetOf, tacticsUrl, tftStats, tierAt, tierIndex } from '../lib/tft'
@@ -84,11 +85,12 @@ export default function Goal() {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
         <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark pc:static pc:translate-x-0 pc:ml-4 pc:text-[24px] max-w-[60%] truncate"><RevealText text={titled ? goalTitle(titled) : goal === null ? 'Objectif' : ''} /></h1>
-        {goal?.kind === DUO_KIND && !off && (
+        {goal && (goal.kind === DUO_KIND || canDuo(goal.kind)) && !off && (
           <div className="ml-auto"><ShareButton label="Partager l’objectif" shared={!!goal.partner_id} onClick={() => setSharing(true)} /></div>
         )}
       </header>
-      {sharing && goal && <DuoShareSheet goal={goal} user={user} onClose={() => setSharing(false)} onGoalChange={load} onLeft={leave} />}
+      {sharing && goal?.kind === DUO_KIND && <DuoShareSheet goal={goal} user={user} onClose={() => setSharing(false)} onGoalChange={load} onLeft={leave} />}
+      {sharing && goal && canDuo(goal.kind) && <RankedShareSheet goal={goal} user={user} onClose={() => setSharing(false)} onGoalChange={load} onLeft={leave} />}
 
       <main className="pt-[92px] pb-28 px-4 pc:px-8 pc:pb-10">
         <div className="max-w-xl mx-auto flex flex-col gap-4 pc-page">
@@ -106,7 +108,7 @@ export default function Goal() {
           ) : goal.kind === DUO_KIND ? (
             <DuoAlbum goal={goal} user={user} onGoalChange={load} onShare={() => setSharing(true)} onDeleted={leave} />
           ) : isRankedKind(goal.kind) ? (
-            <RankedGoal goal={goal} user={user} onGoalChange={load} onDeleted={leave} />
+            <RankedGoal goal={goal} user={user} onGoalChange={load} onShare={() => setSharing(true)} onDeleted={leave} />
           ) : goal.kind === 'tft_master' ? (
             <TftMaster goal={goal} user={user} onGoalChange={load} onDeleted={leave} />
           ) : (

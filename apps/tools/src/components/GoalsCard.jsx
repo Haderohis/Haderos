@@ -16,6 +16,7 @@ import { MAX_DEX } from '../lib/pokemon'
 import { RANKED, RANKED_KINDS, isRankedKind } from '../lib/ranked'
 import { DuoIcon, DuoTile } from './DuoAlbum'
 import { DUO_KIND, DUO_NAME, duoError, duoTaken, fetchDuoGames, fetchJoinedGoals, notifyPartner, withPartners } from '../lib/duo'
+import { sideOf } from '../lib/rankedDuo'
 import { personFirstName, personName } from '../lib/globalShare'
 import { useProfile } from '../hooks/useProfile'
 import { RankChooser, RankedIcon, RankedTile, rankedConfig, rankedNewDefaults } from './RankedChallenge'
@@ -37,8 +38,8 @@ export const GOAL_TYPES = [
   { kind: 'soon', label: 'D’autres objectifs', text: 'Bientôt.', ready: false },
 ]
 
-// Types encore possibles (prêts et pas déjà créés). Play Together : toujours, un avec chaque personne.
-export const availableTypes = (goals) => GOAL_TYPES.filter(t => t.ready && (t.kind === DUO_KIND || !(goals ?? []).some(g => g.kind === t.kind)))
+// Types encore possibles (prêts et pas déjà créés par moi). Play Together : toujours, un avec chaque personne.
+export const availableTypes = (goals) => GOAL_TYPES.filter(t => t.ready && (t.kind === DUO_KIND || !(goals ?? []).some(g => g.kind === t.kind && !g.joined)))
 
 function isMissingTable(error) {
   return !!error && (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message ?? ''))
@@ -57,20 +58,21 @@ export function useGoals(user) {
       refreshGoalsOff(),
     ])
     if (isMissingTable(g.error)) { setMissing(true); setGoals([]); return }
-    const all = [...(g.data ?? []), ...joined]
+    const all = [...(g.data ?? []), ...joined.map(x => ({ ...x, joined: true }))]
     // Tout est réuni avant d'être affiché : deux chargements en même temps ne doublent pas les parties
     const idsOf = (test) => all.filter(x => test(x.kind)).map(x => x.id)
     const tftIds = idsOf(k => k === 'tft_master'), rankedIds = idsOf(isRankedKind), duoIds = idsOf(k => k === DUO_KIND)
     const [tft, ranked, duo, named] = await Promise.all([
       tftIds.length ? supabase.from('tft_games').select('id, goal_id, placement, tier, division, lp, played_at').in('goal_id', tftIds).order('played_at') : null,
       // LoL / Valorant : ignoré si la table ranked_games n'est pas encore créée
-      rankedIds.length ? supabase.from('ranked_games').select('id, goal_id, result, tier, division, lp, played_at').in('goal_id', rankedIds).order('played_at') : null,
+      rankedIds.length ? supabase.from('ranked_games').select('id, goal_id, user_id, result, tier, division, lp, played_at').in('goal_id', rankedIds).order('played_at') : null,
       duoIds.length ? fetchDuoGames(duoIds) : null,
       withPartners(all, user.id),
     ])
     // Ensemble : sans ses parties, une carte montrait d'abord un mauvais chiffre puis repartait
-    setGoals(named)
-    setGames([...(tft?.data ?? []), ...(ranked?.data ?? []), ...(duo?.games ?? [])])
+    // Challenge à deux : ma carte montre mon rang et mes parties
+    setGoals(named.map(x => (isRankedKind(x.kind) ? sideOf(x, user.id) : x)))
+    setGames([...(tft?.data ?? []), ...(ranked?.data ?? []).filter(x => x.user_id === user.id), ...(duo?.games ?? [])])
   }, [user])
   useEffect(() => { load() }, [load])
   // Affichables, séparés : les désactivés passent toujours en dernier
@@ -255,7 +257,7 @@ export function TftIcon({ size = 44 }) {
 // 1. choisir le type (grandes cartes), 2. renseigner les infos du type choisi.
 export function NewGoalSheet({ user, goals, onClose, onCreated }) {
   const { dark: kaizen } = useTheme()
-  const taken = new Set((goals ?? []).map(g => g.kind).filter(k => k !== DUO_KIND))
+  const taken = new Set((goals ?? []).filter(g => g.kind !== DUO_KIND && !g.joined).map(g => g.kind))
   const duos = (goals ?? []).filter(g => g.kind === DUO_KIND && g.partner)
   const [kind, setKind] = useState(null) // null = étape 1
   const [dir, setDir] = useState('next')

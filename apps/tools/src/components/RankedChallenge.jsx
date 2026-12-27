@@ -16,6 +16,16 @@ import {
   RANKED, apexBase, isApexTier, needsTargetLp, pastValues, rankName, rankValue, rankedStats, targetFor, targetName, tierDef,
 } from '../lib/ranked'
 import { teinte } from '../lib/palette'
+import { canDuo, setDuoAccount, setDuoPartner, sideOf } from '../lib/rankedDuo'
+import { notifyPartner, partnerIdOf } from '../lib/duo'
+import { useSharePeople } from '../lib/shares'
+import { personFirstName, personName } from '../lib/globalShare'
+import { useProfile } from '../hooks/useProfile'
+import { scrollToTop } from '../lib/scroll'
+import { ShareIcon, ShareSheet } from './Share'
+import TopTabs from './TopTabs'
+import ContentSwap from './ContentSwap'
+import RankedVersus from './RankedVersus'
 
 // Challenge LoL / Challenge Valorant : même principe que Challenge TFT (lib/ranked.js pour les rangs).
 
@@ -210,7 +220,7 @@ export function RankedTile({ goal, games, onOpen }) {
     >
       {kaizen && <div className="voile absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
       <div className="relative p-5 flex flex-col h-full">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{goal.title}</p>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit max-w-full truncate">{goal.title}{goal.partner ? ` · avec ${personFirstName(goal.partner)}` : ''}</p>
         <div className="flex items-center gap-3 mt-2">
           <div className="flex-1 min-w-0">
             {s.reached ? (
@@ -236,7 +246,7 @@ export function RankedTile({ goal, games, onOpen }) {
 }
 
 // Champs du formulaire « Nouvel objectif » pour LoL / Valorant
-export function RankedNewFields({ def, value, onChange }) {
+export function RankedNewFields({ def, value, onChange, withTarget = true }) {
   const set = (patch) => onChange({ ...value, ...patch })
   return (
     <>
@@ -260,10 +270,10 @@ export function RankedNewFields({ def, value, onChange }) {
         <span className="text-[12px] font-medium text-muted">Rang de départ</span>
         <RankChooser def={def} value={value.start} onChange={start => set({ start })} />
       </div>
-      <div className="flex flex-col gap-1.5">
+      {withTarget && <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang à atteindre</span>
         <RankChooser def={def} value={value.target} onChange={target => set({ target })} mode="target" start={value.start} />
-      </div>
+      </div>}
     </>
   )
 }
@@ -273,13 +283,112 @@ export const rankedConfig = (v) => ({
   start: { ...v.start, lp: Number(v.start.lp) || 0 }, target: { ...v.target, lp: Number(v.target.lp) || 0 },
 })
 
+// ── À deux (Valorant, supabase/valorant_duo.sql) ─────────────────────────────
+
+// Même fenêtre de partage que partout, à une seule personne : le créateur peut arrêter, l'autre quitter.
+export function RankedShareSheet({ goal, user, onClose, onGoalChange, onLeft }) {
+  const me = useProfile(user)
+  const owner = goal.user_id === user.id
+  const other = goal.partner_id && partnerIdOf(goal, user.id)
+  const shares = useSharePeople(other ? [other] : [])
+  return (
+    <ShareSheet title={`${goal.title} à deux`} onClose={onClose} userId={user.id} shares={shares} max={1} addLabel="Ajouter"
+      stopNote={owner ? 'Ses stats ne seront plus dans ton objectif. Les tiennes restent.' : 'Tu ne verras plus cet objectif.'}
+      onAdd={async person => {
+        const error = await setDuoPartner(goal.id, person.id)
+        if (error) return error
+        await notifyPartner(person.id, personName(me), goal.title)
+        await onGoalChange()
+      }}
+      onStop={async () => {
+        const error = await setDuoPartner(goal.id, null)
+        if (error) return error
+        if (owner) await onGoalChange()
+        else onLeft()
+      }} />
+  )
+}
+
+// Compte Riot et rang de départ de la 2e personne, à remplir par l'une ou l'autre.
+// La 2e personne y trouve aussi « Désactiver » et « Quitter » (elle ne règle pas le reste de l'objectif).
+function DuoAccountSheet({ def, goal, mine, name, onClose, onSaved, onLeft }) {
+  const c = goal.config?.duo ?? {}
+  const [value, setValue] = useState({ riot_name: c.riot_name ?? '', riot_tag: c.riot_tag ?? '', region: c.region ?? goal.config?.region ?? def.regions[0].key, start: c.start ?? def.defaultStart })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [confirm, setConfirm] = useState(false)
+  const run = async (request, after) => {
+    setBusy(true); setError(null)
+    const err = await request
+    setBusy(false)
+    if (err) setError(err)
+    else after()
+  }
+  const { target, ...account } = rankedConfig({ ...value, target: goal.config?.target ?? def.defaultTarget })
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex items-center gap-3">
+        <RankedIcon kind={goal.kind} size={40} />
+        <p className="flex-1 min-w-0 truncate text-[20px] font-semibold tracking-tight text-dark">{mine ? 'Ton compte Riot' : `Compte de ${name}`}</p>
+      </div>
+      <RankedNewFields def={def} value={value} onChange={setValue} withTarget={false} />
+      {error && <p role="alert" className="text-[12px]" style={{ color: CORAL }}>{error}</p>}
+      <button disabled={busy || !account.riot_name || !account.riot_tag} onClick={() => run(setDuoAccount(goal.id, account), onSaved)} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">Enregistrer</button>
+      {mine && <DisableGoal goal={goal} onDone={onLeft} />}
+      {mine && (confirm ? (
+        <div className="flex gap-2">
+          <button onClick={() => setConfirm(false)} className="flex-1 h-11 rounded-full bg-soft border border-line text-dark text-[13px] font-semibold">Annuler</button>
+          <button disabled={busy} onClick={() => run(setDuoPartner(goal.id, null), onLeft)} className="flex-1 h-11 rounded-full text-[13px] font-semibold text-white disabled:opacity-50" style={{ background: CORAL }}>Quitter</button>
+        </div>
+      ) : (
+        <button onClick={() => setConfirm(true)} className="h-11 rounded-full border text-[13px] font-semibold" style={{ color: CORAL, borderColor: CORAL + '55' }}>Quitter l’objectif</button>
+      ))}
+    </BottomSheet>
+  )
+}
+
+// Partie de l'autre personne : on la lit, on ne la modifie pas
+function RankedGameView({ def, game, name, onClose }) {
+  const facts = [
+    [def.pickLabel, game.pick], [def.mapLabel, game.map],
+    ['K / M / A', game.kills != null && game.deaths != null ? `${game.kills} / ${game.deaths} / ${game.assists ?? 0}` : null],
+    ['Rang après', game.tier ? rankName(def, game) : null],
+  ].filter(([label, v]) => label && v)
+  return (
+    <BottomSheet onClose={onClose}>
+      <div className="flex items-center gap-3">
+        <ResultBadge result={game.result} />
+        <div className="flex-1 min-w-0">
+          <p className="text-[20px] font-semibold tracking-tight text-dark">{RESULTS[game.result]?.label}</p>
+          <p className="text-[12px] text-muted truncate">{name} · {shortDate(game.played_at)}</p>
+        </div>
+        <IncidentChip incident={game.incident} />
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {facts.map(([label, v]) => <Stat key={label} label={label} value={v} />)}
+      </div>
+      <div>
+        <p className="text-[12px] font-medium text-muted">Review</p>
+        <p className="mt-1.5 text-[15px] text-dark whitespace-pre-wrap">{game.comment?.trim() || <span className="text-muted">Pas encore écrite.</span>}</p>
+      </div>
+    </BottomSheet>
+  )
+}
+
 // ── Écran de l'objectif ──────────────────────────────────────────────────────
-export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
+export function RankedGoal({ goal, user, onGoalChange, onShare, onDeleted }) {
   const def = RANKED[goal.kind]
-  const { dark } = useTheme()
   const [games, setGames] = useState(null)
   const [missing, setMissing] = useState(false)
   const [sheet, setSheet] = useState(null) // { kind: 'game', game } | { kind: 'settings' } | { kind: 'stats' }
+
+  // À deux : onglets « Toi », l'autre personne, « Comparer »
+  const otherId = canDuo(goal.kind) && goal.partner_id ? partnerIdOf(goal, user.id) : null
+  const other = useSharePeople(otherId ? [otherId] : [])?.[0]?.person
+  const name = personFirstName(other)
+  const [tab, setTab] = useState('me') // 'me' | 'other' | 'versus'
+  const shownTab = otherId ? tab : 'me'
+  const theirs = shownTab === 'other'
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('ranked_games').select('*').eq('goal_id', goal.id).order('played_at')
@@ -287,12 +396,14 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
     setGames(data ?? [])
   }, [goal.id])
   useEffect(() => { load() }, [load])
-  const s = useMemo(() => rankedStats(def, goal, games ?? []), [def, goal, games])
-  const recent = useMemo(() => [...s.list].reverse(), [s.list])
-  const { shown, more, ref: endRef } = useInfiniteList(recent) // 10 parties, puis la suite en défilant (demande utilisateur)
+  const statsFor = useCallback((id) => rankedStats(def, sideOf(goal, id), (games ?? []).filter(g => g.user_id === id)), [def, goal, games])
+  const mineStats = useMemo(() => statsFor(user.id), [statsFor, user.id])
+  const otherStats = useMemo(() => (otherId ? statsFor(otherId) : null), [statsFor, otherId])
+  const s = theirs ? otherStats : mineStats
+  const view = sideOf(goal, theirs ? otherId : user.id)
   const closeSheet = useCallback(() => setSheet(null), [])
 
-  // Synchro Riot (LoL seulement : l'API Valorant n'est pas ouverte aux clés de développeur)
+  // Synchro Riot (à deux : les deux comptes en une fois, le résultat de l'autre est dans data.duo)
   const [sync, setSync] = useState(null) // { running } | { ok, text } | { error, text }
   const [keyModal, setKeyModal] = useState(false)
   const runSync = useCallback(async (silent = false) => {
@@ -303,24 +414,35 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
       setSync(silent ? null : { error: true, text: `Synchro impossible : la fonction ${def.sync} n\u2019est pas encore déployée sur Supabase.` })
       return
     }
+    const henrik = def.syncKey === 'HENRIKDEV_API_KEY'
+    const errorText = (r) => (henrik && r.error === 'no_key' ? 'Clé HenrikDev absente : ajoute le secret HENRIKDEV_API_KEY dans Supabase (Edge Functions → Secrets).'
+      : henrik && r.error === 'key_invalid' ? 'Clé HenrikDev refusée : vérifie le secret HENRIKDEV_API_KEY dans Supabase.'
+      : henrik && r.error === 'rate_limited' ? 'Trop de requêtes vers HenrikDev : réessaie dans 2 minutes.'
+      : r.error === 'api' ? `L’API HenrikDev ne répond pas (${r.status}) : réessaie plus tard.` : null)
+      ?? SYNC_ERRORS[r.error]
+      ?? (r.error === 'db' ? `Lance d\u2019abord ${otherId ? 'valorant_duo.sql' : 'ranked_games_riot_sync.sql'} dans Supabase.` : `Synchro impossible (${r.error}${r.status ? ' ' + r.status : ''}).`)
+    const count = (data.imported ?? 0) + (data.duo?.imported ?? 0)
+    // Même sans mon compte, les parties de l'autre ont pu arriver
+    if (!data.error || data.duo?.imported != null) { onGoalChange(); load() }
+    if (otherId && !data.duo) {
+      setSync({ error: true, text: `Redéploie la fonction ${def.sync} dans Supabase pour synchroniser vos deux comptes.` })
+      return
+    }
     if (data.error) {
-      const henrik = def.syncKey === 'HENRIKDEV_API_KEY'
-      const keyText = henrik && data.error === 'no_key' ? 'Clé HenrikDev absente : ajoute le secret HENRIKDEV_API_KEY dans Supabase (Edge Functions → Secrets).'
-        : henrik && data.error === 'key_invalid' ? 'Clé HenrikDev refusée : vérifie le secret HENRIKDEV_API_KEY dans Supabase.'
-        : data.error === 'api' ? `L’API HenrikDev ne répond pas (${data.status}) : réessaie plus tard.` : null
-      const text = keyText ?? SYNC_ERRORS[data.error] ?? (data.error === 'db' ? 'Lance d\u2019abord ranked_games_riot_sync.sql dans Supabase.' : `Synchro impossible (${data.error}${data.status ? ' ' + data.status : ''}).`)
-      setSync(silent && data.error === 'missing_riot_id' ? null : { error: true, text })
+      setSync(silent && data.error === 'missing_riot_id' ? null : { error: true, text: errorText(data) })
       if (data.error === 'key_invalid' && !henrik && (!silent || !sessionStorage.getItem('riot_key_modal'))) {
         sessionStorage.setItem('riot_key_modal', '1')
         setKeyModal(true)
       }
       return
     }
-    setSync({ ok: true, text: data.imported ? `${data.imported} nouvelle${data.imported > 1 ? 's' : ''} partie${data.imported > 1 ? 's' : ''} importée${data.imported > 1 ? 's' : ''}` : 'À jour : aucune nouvelle partie classée' })
-    onGoalChange()
-    load()
-  }, [def.sync, goal.id, load, onGoalChange])
-  useEffect(() => { if (def.sync && goal.config?.riot_tag) runSync(true) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    if (data.duo?.error && data.duo.error !== 'missing_riot_id') {
+      setSync({ error: true, text: `Compte de ${name} : ${errorText(data.duo)}` })
+      return
+    }
+    setSync({ ok: true, text: count ? `${count} nouvelle${count > 1 ? 's' : ''} partie${count > 1 ? 's' : ''} importée${count > 1 ? 's' : ''}` : 'À jour : aucune nouvelle partie classée' })
+  }, [def.sync, def.syncKey, goal.id, load, onGoalChange, otherId, name])
+  useEffect(() => { if (def.sync && (goal.config?.riot_tag || goal.config?.duo?.riot_tag)) runSync(true) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveGame = async (values) => {
     const g = sheet?.game
@@ -338,9 +460,61 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
   }
 
   if (games == null) return <div className="h-[200px] rounded-[24px] bg-surface border border-line animate-pulse" />
+
+  // Réglages de qui ? Le créateur règle l'objectif ; le compte de la 2e personne se remplit à deux
+  const duoSide = !!otherId && (theirs ? otherId : user.id) === goal.partner_id
+  const canSet = duoSide || goal.user_id === user.id && !theirs
+  const side = (
+    <RankedSide
+      def={def} view={view} s={s} missing={missing} sync={sync} onSync={() => runSync(false)} setSheet={setSheet}
+      theirs={theirs} name={name} noAccount={duoSide && !view.config?.riot_name}
+      onSettings={canSet ? () => setSheet({ kind: duoSide ? 'account' : 'settings' }) : null}
+      onDuo={canDuo(goal.kind) && !otherId ? onShare : null}
+    />
+  )
+
+  return (
+    <>
+      {otherId && <TopTabs label="Vue" value={tab} onChange={t => { setTab(t); scrollToTop() }} options={[['me', 'Toi'], ['other', name], ['versus', 'Comparer']]} />}
+      {otherId ? (
+        <ContentSwap id={shownTab} className="flex flex-col gap-4">
+          {shownTab === 'versus' ? <RankedVersus def={def} a={mineStats} b={otherStats} name={name} /> : side}
+        </ContentSwap>
+      ) : side}
+
+      {keyModal && <RiotKeyModal kicker={def.title} onClose={() => setKeyModal(false)} onRetry={async () => { setKeyModal(false); await runSync() }} />}
+      {sync?.text && (
+        <div key={sync.text} className="sync-toast fixed left-4 right-4 bottom-[76px] pc-bottom z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
+          style={sync.error ? { color: CORAL, borderColor: CORAL + '55', animationDuration: '7s' } : { borderColor: 'var(--c-line-strong, rgba(255,255,255,0.12))' }}
+          onAnimationEnd={() => setSync(null)} role="status">
+          <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${sync.error ? '' : 'bg-aurora'}`} style={sync.error ? { background: CORAL } : undefined} />
+          <span className={`flex-1 ${sync.error ? '' : 'text-dark'}`}>{sync.text}</span>
+          <button onClick={() => setSync(null)} className="text-muted" style={NOMIN} aria-label="Fermer">×</button>
+        </div>
+      )}
+      {sheet?.kind === 'game' && theirs && <RankedGameView def={def} game={sheet.game} name={name} onClose={closeSheet} />}
+      {sheet?.kind === 'game' && !theirs && (
+        <RankedGameSheet def={def} game={sheet.game} lastRank={s.current} synced={!!def.sync && !!view.config?.last_sync} games={s.list} missing={missing} onClose={() => setSheet(null)} onSave={saveGame} onDelete={deleteGame} />
+      )}
+      {sheet?.kind === 'stats' && <RankedDetailStats def={def} list={s.list} onClose={closeSheet} />}
+      {sheet?.kind === 'settings' && (
+        <RankedSettings def={def} goal={goal} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
+      )}
+      {sheet?.kind === 'account' && (
+        <DuoAccountSheet def={def} goal={goal} mine={!theirs} name={name} onClose={closeSheet} onSaved={async () => { setSheet(null); await onGoalChange(); runSync(false) }} onLeft={onDeleted} />
+      )}
+    </>
+  )
+}
+
+// Tout ce qui concerne une personne : rang, bilan, parties. theirs : l'autre personne, en lecture seule
+function RankedSide({ def, view, s, missing, sync, onSync, setSheet, theirs, name, noAccount, onSettings, onDuo }) {
+  const { dark } = useTheme()
+  const recent = useMemo(() => [...s.list].reverse(), [s.list])
+  const { shown, more, ref: endRef } = useInfiniteList(recent) // 10 parties, puis la suite en défilant (demande utilisateur)
   const n = s.list.length
   const last10 = s.list.slice(-10)
-  const url = def.link(goal.config)
+  const url = def.link(view.config)
   const tName = targetName(def, s.target)
 
   return (
@@ -354,9 +528,9 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
         <div className="relative p-5 flex flex-col gap-1">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">Objectif · {tName}</p>
-            <button onClick={() => setSheet({ kind: 'settings' })} className="w-9 h-9 -mr-1 rounded-full bg-black/30 border border-line flex items-center justify-center text-dark" style={NOMIN} aria-label="Réglages de l'objectif">
+            {onSettings && <button onClick={onSettings} className="w-9 h-9 -mr-1 rounded-full bg-black/30 border border-line flex items-center justify-center text-dark" style={NOMIN} aria-label="Réglages de l'objectif">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
-            </button>
+            </button>}
           </div>
           {s.reached ? (
             <p className="text-[34px] leading-tight font-semibold tracking-tight text-dark">Objectif atteint</p>
@@ -374,7 +548,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
           {def.sync && (
             <div className="flex items-center gap-2 mt-3">
               <button
-                onClick={() => runSync(false)}
+                onClick={onSync}
                 disabled={sync?.running}
                 className="h-9 px-3.5 rounded-full bg-black/30 border border-line-strong text-[12px] font-semibold text-dark flex items-center gap-2 disabled:opacity-60"
                 style={NOMIN}
@@ -382,26 +556,30 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={sync?.running ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.6-6.4" /><path d="M21 3v6h-6" /></svg>
                 {sync?.running ? 'Synchro…' : def.game === 'lol' ? 'Synchroniser avec Riot' : 'Synchroniser'}
               </button>
-              {goal.config?.last_sync && !sync?.running && (
-                <span className="text-[11px] text-muted truncate">maj {new Date(goal.config.last_sync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+              {view.config?.last_sync && !sync?.running && (
+                <span className="text-[11px] text-muted truncate">maj {new Date(view.config.last_sync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+              )}
+              {onDuo && (
+                <button onClick={onDuo} className="ml-auto h-9 px-3.5 shrink-0 rounded-full bg-black/30 border border-line-strong text-[12px] font-semibold text-dark flex items-center gap-2" style={NOMIN}>
+                  <ShareIcon size={14} />À deux
+                </button>
               )}
             </div>
           )}
         </div>
       </section>
 
-      {keyModal && <RiotKeyModal kicker={def.title} onClose={() => setKeyModal(false)} onRetry={async () => { setKeyModal(false); await runSync() }} />}
-      {sync?.text && (
-        <div key={sync.text} className="sync-toast fixed left-4 right-4 bottom-[76px] pc-bottom z-30 max-w-md mx-auto rounded-[16px] border bg-elevated/95 backdrop-blur px-4 py-3 text-[13px] flex items-start gap-3 shadow-[0_12px_30px_-10px_rgb(0_0_0/0.8)]"
-          style={sync.error ? { color: CORAL, borderColor: CORAL + '55', animationDuration: '7s' } : { borderColor: 'var(--c-line-strong, rgba(255,255,255,0.12))' }}
-          onAnimationEnd={() => setSync(null)} role="status">
-          <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${sync.error ? '' : 'bg-aurora'}`} style={sync.error ? { background: CORAL } : undefined} />
-          <span className={`flex-1 ${sync.error ? '' : 'text-dark'}`}>{sync.text}</span>
-          <button onClick={() => setSync(null)} className="text-muted" style={NOMIN} aria-label="Fermer">×</button>
-        </div>
+      {noAccount && (
+        <section className="rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-3">
+          <div>
+            <p className="text-[15px] font-semibold text-dark">{theirs ? `Ajoute le compte Riot de ${name}` : 'Ajoute ton compte Riot'}</p>
+            <p className="text-[13px] text-muted mt-0.5">{theirs ? 'Ses parties classées arriveront toutes seules.' : 'Tes parties classées arriveront toutes seules.'}</p>
+          </div>
+          <button onClick={onSettings} className="h-11 rounded-full bg-primary text-on-primary text-[14px] font-semibold">Ajouter le compte</button>
+        </section>
       )}
 
-      {s.toReview > 0 && (
+      {!theirs && s.toReview > 0 && (
         <div className="rounded-[16px] bg-surface border border-line px-4 py-3 text-[13px] text-dark flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-aurora shrink-0" />
           {s.toReview} partie{s.toReview > 1 ? 's' : ''} à reviewer : touche-{s.toReview > 1 ? 'les' : 'la'} dans la liste.
@@ -460,7 +638,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
         {url && <a href={url} target="_blank" rel="noreferrer" className="text-[12px] text-accent underline underline-offset-2">{def.linkLabel}</a>}
       </div>
       {n === 0 ? (
-        <EmptyState kicker={def.title} title="Aucune partie" subtitle="Ajoute ta première partie avec sa review." />
+        <EmptyState kicker={def.title} title="Aucune partie" subtitle={theirs ? 'Ses parties arriveront à la prochaine synchro.' : 'Ajoute ta première partie avec sa review.'} />
       ) : (
         <div className="flex flex-col gap-2">
           {shown.map(g => (
@@ -477,7 +655,7 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
               </div>
               <div className="flex flex-col items-end gap-1 shrink-0">
                 {g.delta != null || g.tier ? <Delta def={def} delta={g.delta} className="text-[14px]" /> : null}
-                {!g.comment?.trim() && <span className="text-[10px] font-semibold text-aurora w-fit">Review à écrire</span>}
+                {!theirs && !g.comment?.trim() && <span className="text-[10px] font-semibold text-aurora w-fit">Review à écrire</span>}
               </div>
             </button>
           ))}
@@ -487,19 +665,11 @@ export function RankedGoal({ goal, user, onGoalChange, onDeleted }) {
 
       </div>
 
-      <div className="fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto pc-action [--slot:0px]">
+      {!theirs && <div className={`fixed bottom-4 left-4 right-4 z-10 max-w-xl mx-auto pc-action ${canDuo(def.kind) ? '[--slot:48px]' : '[--slot:0px]'}`}>
         <button onClick={() => setSheet({ kind: 'game', game: null })} className="w-full h-12 bg-primary rounded-full text-on-primary text-[14px] font-semibold">
           Ajouter une partie
         </button>
-      </div>
-
-      {sheet?.kind === 'game' && (
-        <RankedGameSheet def={def} game={sheet.game} lastRank={s.current} synced={!!def.sync && !!goal.config?.last_sync} games={games} missing={missing} onClose={() => setSheet(null)} onSave={saveGame} onDelete={deleteGame} />
-      )}
-      {sheet?.kind === 'stats' && <RankedDetailStats def={def} list={s.list} onClose={closeSheet} />}
-      {sheet?.kind === 'settings' && (
-        <RankedSettings def={def} goal={goal} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
-      )}
+      </div>}
     </div>
   )
 }
@@ -694,7 +864,9 @@ function RankedSettings({ def, goal, onClose, onSaved, onDeleted }) {
   })
   const [confirmDel, setConfirmDel] = useState(false)
   const save = async () => {
-    await supabase.from('goals').update({ title: title.trim() || goal.title, config: { ...c, ...rankedConfig(value) } }).eq('id', goal.id)
+    // Relue juste avant : la synchro ou l'autre personne a pu la changer entre-temps
+    const { data } = await supabase.from('goals').select('config').eq('id', goal.id).maybeSingle()
+    await supabase.from('goals').update({ title: title.trim() || goal.title, config: { ...(data?.config ?? c), ...rankedConfig(value) } }).eq('id', goal.id)
     onSaved()
   }
   const del = async () => {

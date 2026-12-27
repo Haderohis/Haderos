@@ -779,6 +779,15 @@ Demande utilisateur (2026-12-19) : « même principe que Challenge TFT ». Saisi
 - Table `ranked_games` (`supabase/ranked_games.sql`, à lancer par l'utilisateur) : `game`, `result` win|loss|draw (nul = Valorant), `pick` (champion/agent), `role` (LoL), `map` (Valorant), `kills/deaths/assists`, rang APRÈS la partie, `comment` obligatoire, `incident`. Si la table manque : carte « Table à créer ».
 - Pas encore : courbe du rang, célébration de palier, reset de saison.
 
+### Challenge Valorant à deux (demande utilisateur 2026-12-27, Valorant seulement pour le moment)
+- SQL à lancer : `supabase/valorant_duo.sql`, puis redéployer `valorant-sync`. Sans eux, l'objectif seul marche comme avant et l'app affiche la consigne.
+- **Un seul objectif, rang visé commun** : `goals.partner_id` = la 2e personne. Compte du créateur à la racine de `config`, celui de l'autre dans `config.duo = { user_id, riot_name, riot_tag, region, start, live, last_sync }`. `sideOf(goal, personId)` (`lib/rankedDuo.js`) rend l'objectif vu d'un côté : tout le reste (`rankedStats`, écran, carte) marche comme pour un objectif seul. Rejoindre un challenge n'empêche pas d'avoir le sien (`goal.joined`).
+- Parties : `ranked_games.user_id` = la personne ; unique par (objectif, personne, partie), car une partie jouée ensemble a deux lignes. Chacun lit les deux, ne modifie que les siennes (`RankedGameView` = lecture seule).
+- Écritures par RPC : `set_valorant_partner` (ajouter, arrêter, quitter), `set_valorant_duo_account` (l'une ou l'autre personne). Ne pas écrire `config.duo` depuis l'app.
+- `valorant-sync` : importe les deux comptes à chaque appel (clé de service, après vérification avec le jeton) ; réponse = la personne connectée, l'autre dans `duo`. Jusqu'à 30 parties au premier import. Une erreur sur un compte ne bloque pas l'autre.
+- Écran : `TopTabs` Toi / l'autre / Comparer. Comparer = `components/RankedVersus.jsx` (rangs, face à face, agents, victoires ensemble ou séparément, courbes des deux rangs, cartes) ; calculs `compareSides` / `rankCurves`. « Ensemble » = même `match_id` et même résultat. Une couleur par personne, la même partout.
+- L'étendre à LoL : `canDuo`, la condition `kind` des deux RPC, et `lol-sync` à adapter pour deux comptes.
+
 ### Liste des parties et « Plus de stats » (TFT, LoL, Valorant ; demande utilisateur 2026-12-23)
 - Liste : 10 dernières parties, puis 10 de plus en arrivant en bas (`hooks/useInfiniteList.js`). Les stats comptent toujours toutes les parties (du set en cours pour TFT).
 - Bilan = un seul encart « Statistiques » (`StatsCard`) avec le bouton « Plus de stats » à droite du titre et une brique par chiffre (demandes utilisateur) → écran plein `components/ChallengeStats.jsx`, calculs dans `lib/challengeStats.js`. TFT : places 1 à 8 (toucher une place = récap des compos qui y ont fini, demande utilisateur), compos (trait principal, 6 et 8 regroupés), champions, objets terminés. LoL : champions, positions, objets. Valorant : agents, cartes, kills par arme.

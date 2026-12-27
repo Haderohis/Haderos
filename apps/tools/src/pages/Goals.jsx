@@ -36,9 +36,6 @@ export default function Goals() {
               ))}
             </>
           )}
-          {!canAdd && goals?.length > 0 && (
-            <p className="text-[12px] text-muted text-center px-6 mt-1">Un seul objectif par type. D’autres types d’objectifs arrivent bientôt.</p>
-          )}
         </div>
       </main>
       {canAdd && (

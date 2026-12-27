@@ -7,7 +7,7 @@ import { useProfile } from '../hooks/useProfile'
 import { Img, autoSharePhotos, isServerPhoto } from '../lib/photos'
 import { notify, personFirstName, personInitials, personName } from '../lib/globalShare'
 import {
-  DUO_NAME_MAX, addDuoGame, addDuoPhoto, deleteDuoGame, duoError, fetchDuoGames, fetchDuoPeople,
+  DUO_NAME_MAX, addDuoGame, addDuoPhoto, deleteDuoGame, duoError, duoTaken, fetchDuoGames, fetchDuoGoals, fetchDuoPeople,
   notifyPartner, removeDuoPhoto, renameDuoGame, setDuoPhotoDate,
 } from '../lib/duo'
 import { toDateStr } from '../lib/date'
@@ -77,7 +77,7 @@ export function DuoTile({ goal, games, onOpen }) {
     >
       {kaizen && <div className="voile absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/30" />}
       <div className="relative p-5 flex flex-col h-full">
-        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit">{goal.title}</p>
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-aurora w-fit max-w-full truncate">{goal.title}{goal.partner ? ` · avec ${personFirstName(goal.partner)}` : ''}</p>
         <div className="flex items-center gap-3 mt-2">
           <div className="flex-1 min-w-0">
             <p className="text-[44px] leading-none font-semibold tracking-tight text-dark"><AnimatedNumber value={withPhoto.length} /><span className="text-[16px] text-muted font-medium ml-1">/ {games.length}</span></p>
@@ -127,6 +127,8 @@ export function DuoShareSheet({ goal, user, onClose, onGoalChange, onLeft }) {
     <ShareSheet title={`Partager ${goal.title}`} onClose={onClose} userId={user.id} shares={shares} max={1} canStop={!owner}
       stopNote="Tu ne verras plus cet objectif. Les photos que tu as ajoutées restent dans l’album."
       onAdd={async person => {
+        const no = duoTaken(await fetchDuoGoals(), person, user.id)
+        if (no) return no
         const { error } = await supabase.from('goals').update({ partner_id: person.id }).eq('id', goal.id)
         if (error) return duoError(error)
         await notifyPartner(person.id, personName(me), goal.title)

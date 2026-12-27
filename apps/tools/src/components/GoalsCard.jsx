@@ -15,8 +15,8 @@ import { PokeballIcon, pokemonProgress } from './PokemonSet'
 import { MAX_DEX } from '../lib/pokemon'
 import { RANKED, RANKED_KINDS, isRankedKind } from '../lib/ranked'
 import { DuoIcon, DuoTile } from './DuoAlbum'
-import { DUO_KIND, DUO_NAME, duoError, fetchDuoGames, fetchJoinedGoals, notifyPartner } from '../lib/duo'
-import { personName } from '../lib/globalShare'
+import { DUO_KIND, DUO_NAME, duoError, duoTaken, fetchDuoGames, fetchJoinedGoals, notifyPartner, withPartners } from '../lib/duo'
+import { personFirstName, personName } from '../lib/globalShare'
 import { useProfile } from '../hooks/useProfile'
 import { RankChooser, RankedIcon, RankedTile, rankedConfig, rankedNewDefaults } from './RankedChallenge'
 import { teinte } from '../lib/palette'
@@ -37,8 +37,8 @@ export const GOAL_TYPES = [
   { kind: 'soon', label: 'D’autres objectifs', text: 'Bientôt.', ready: false },
 ]
 
-// Types encore possibles (prêts et pas déjà créés)
-export const availableTypes = (goals) => GOAL_TYPES.filter(t => t.ready && !(goals ?? []).some(g => g.kind === t.kind))
+// Types encore possibles (prêts et pas déjà créés). Play Together : toujours, un avec chaque personne.
+export const availableTypes = (goals) => GOAL_TYPES.filter(t => t.ready && (t.kind === DUO_KIND || !(goals ?? []).some(g => g.kind === t.kind)))
 
 function isMissingTable(error) {
   return !!error && (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|schema cache/i.test(error.message ?? ''))
@@ -61,14 +61,15 @@ export function useGoals(user) {
     // Tout est réuni avant d'être affiché : deux chargements en même temps ne doublent pas les parties
     const idsOf = (test) => all.filter(x => test(x.kind)).map(x => x.id)
     const tftIds = idsOf(k => k === 'tft_master'), rankedIds = idsOf(isRankedKind), duoIds = idsOf(k => k === DUO_KIND)
-    const [tft, ranked, duo] = await Promise.all([
+    const [tft, ranked, duo, named] = await Promise.all([
       tftIds.length ? supabase.from('tft_games').select('id, goal_id, placement, tier, division, lp, played_at').in('goal_id', tftIds).order('played_at') : null,
       // LoL / Valorant : ignoré si la table ranked_games n'est pas encore créée
       rankedIds.length ? supabase.from('ranked_games').select('id, goal_id, result, tier, division, lp, played_at').in('goal_id', rankedIds).order('played_at') : null,
       duoIds.length ? fetchDuoGames(duoIds) : null,
+      withPartners(all, user.id),
     ])
     // Ensemble : sans ses parties, une carte montrait d'abord un mauvais chiffre puis repartait
-    setGoals(all)
+    setGoals(named)
     setGames([...(tft?.data ?? []), ...(ranked?.data ?? []), ...(duo?.games ?? [])])
   }, [user])
   useEffect(() => { load() }, [load])
@@ -254,7 +255,8 @@ export function TftIcon({ size = 44 }) {
 // 1. choisir le type (grandes cartes), 2. renseigner les infos du type choisi.
 export function NewGoalSheet({ user, goals, onClose, onCreated }) {
   const { dark: kaizen } = useTheme()
-  const taken = new Set((goals ?? []).map(g => g.kind))
+  const taken = new Set((goals ?? []).map(g => g.kind).filter(k => k !== DUO_KIND))
+  const duos = (goals ?? []).filter(g => g.kind === DUO_KIND && g.partner)
   const [kind, setKind] = useState(null) // null = étape 1
   const [dir, setDir] = useState('next')
   const [title, setTitle] = useState('')
@@ -369,6 +371,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
                       <div className="flex-1 min-w-0">
                         <p className="text-[17px] font-semibold tracking-tight text-dark truncate">{t.label}</p>
                         <p className="text-[13px] text-muted mt-0.5 truncate">{t.short ?? t.text}</p>
+                        {t.kind === DUO_KIND && duos.length > 0 && <span className="inline-block mt-2 max-w-full truncate text-[11px] font-medium px-2.5 py-1 rounded-full bg-soft text-muted">Déjà avec {duos.map(g => personFirstName(g.partner)).join(', ')}</span>}
                         {done && <span className="inline-block mt-2 text-[11px] font-medium px-2.5 py-1 rounded-full bg-soft text-muted">Déjà créé · un seul par type</span>}
                       </div>
                       {!done && (
@@ -439,9 +442,9 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
               )}
 
               {kind === DUO_KIND && (
-                <FormCard title="Avec qui ?" hint="Obligatoire : vous ajoutez tous les deux des jeux et des photos.">
+                <FormCard title="Avec qui ?" hint="Une seule personne par objectif. Tu peux en créer un autre avec quelqu’un d’autre.">
                   <SharePanel userId={user.id} draft max={1} shares={draftShares(partner ? [partner] : [])}
-                    onAdd={p => { setPartner(p); setError(null) }} onStop={() => setPartner(null)} />
+                    onAdd={p => { const no = duoTaken(goals, p, user.id); if (no) return no; setPartner(p); setError(null) }} onStop={() => setPartner(null)} />
                 </FormCard>
               )}
 

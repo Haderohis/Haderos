@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { deletePhotos, storePhoto } from './photos'
-import { PROFILE_COLS, notify } from './globalShare'
+import { PROFILE_COLS, notify, personFirstName } from './globalShare'
 
 // Objectif à deux : des jeux, et une photo des deux personnes dans chaque jeu.
 // Tables, droits et tampon (qui a ajouté la photo) : supabase/duo_goal.sql et duo_photos.sql
@@ -16,6 +16,24 @@ export async function fetchJoinedGoals(userId) {
   const { data } = await supabase.from('goals').select('*').eq('partner_id', userId).eq('archived', false).order('created_at')
   return data ?? []
 }
+
+/** L'autre personne d'un objectif à deux (null si elle l'a quitté). */
+export const partnerIdOf = (goal, userId) => (goal.user_id === userId ? goal.partner_id : goal.user_id)
+
+/** Ajoute à chaque objectif à deux le profil de l'autre personne (`goal.partner`) : il peut y en avoir un par personne. */
+export async function withPartners(goals, userId) {
+  const ids = [...new Set(goals.filter(g => g.kind === DUO_KIND).map(g => partnerIdOf(g, userId)).filter(Boolean))]
+  if (!ids.length) return goals
+  const { data } = await supabase.from('profiles').select(PROFILE_COLS).in('id', ids)
+  const people = Object.fromEntries((data ?? []).map(p => [p.id, p]))
+  return goals.map(g => (g.kind === DUO_KIND ? { ...g, partner: people[partnerIdOf(g, userId)] ?? null } : g))
+}
+
+/** Un album par personne : texte d'erreur s'il y en a déjà un avec elle, créé par l'un ou par l'autre. */
+export const duoTaken = (goals, person, userId) =>
+  (goals ?? []).some(g => g.kind === DUO_KIND && partnerIdOf(g, userId) === person.id)
+    ? `Tu as déjà un ${DUO_NAME} avec ${personFirstName(person)}.`
+    : null
 
 // Photos d'un jeu : table duo_photos (supabase/duo_photos.sql). Avant ce SQL, un jeu n'avait qu'une photo,
 // dans duo_games.photo : elle est encore lue (id null), et reste possible tant que la table manque.
@@ -43,9 +61,19 @@ export async function fetchDuoPeople(goal) {
   return Object.fromEntries((data ?? []).map(p => [p.id, p]))
 }
 
+/** Mes objectifs à deux en cours (créés ou rejoints), pour ne pas en faire deux avec la même personne. */
+export async function fetchDuoGoals() {
+  const { data } = await supabase.from('goals').select('id, kind, user_id, partner_id').eq('kind', DUO_KIND).eq('archived', false)
+  return data ?? []
+}
+
 export const duoError = (error) =>
   ['42P01', '42703', 'PGRST204', 'PGRST205'].includes(error?.code)
     ? 'Lance d’abord supabase/duo_goal.sql dans Supabase.'
+    : error?.code === '23505'
+      ? /goals_one_per_kind/.test(error.message)
+        ? `Pour créer un autre ${DUO_NAME}, lance d’abord supabase/duo_plusieurs.sql dans Supabase.`
+        : `Tu as déjà un ${DUO_NAME} avec cette personne.`
     : error?.message ?? 'Une erreur est survenue.'
 
 export const notifyPartner = (partnerId, myName, title) =>

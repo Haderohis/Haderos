@@ -2,9 +2,10 @@ import { useCallback, useMemo, useState } from 'react'
 import BottomSheet from './BottomSheet'
 import ContentSwap from './ContentSwap'
 import EmptyState from './EmptyState'
+import LineupPicker from './LineupPicker'
 import Pill from './Pill'
 import { StatsScreen } from './ChallengeStats'
-import { AGENTS, KINDS, MAPS, MID, SIDES, clipsUrl, clock, embedUrl, firstChoice, lineupsFor, mapsOf, watchUrl } from '../lib/valorantLineups'
+import { KINDS, MID, SIDES, clipsUrl, clock, embedUrl, firstChoice, lineupsFor, watchUrl } from '../lib/valorantLineups'
 
 // Line-ups Valorant selon l'agent et la carte (demande utilisateur 2026-12-28), ouvert depuis Challenge Valorant.
 // Vidéos YouTube lues au bon moment dans le lecteur YouTube : data/valorantLineups.js.
@@ -30,7 +31,6 @@ export default function ValorantLineups({ games, onClose }) {
   }
 
   const all = useMemo(() => lineupsFor(agent, map), [agent, map])
-  const available = useMemo(() => mapsOf(agent), [agent])
   const sites = SITES.filter(([id]) => all.some(l => l.site === id))
   const hasSides = all.some(l => l.side)
   // Rangée par site : même ordre à l'écran et avec « Suivante »
@@ -38,10 +38,7 @@ export default function ValorantLineups({ games, onClose }) {
 
   return (
     <StatsScreen title="Line-ups" onClose={onClose} escape={false}>
-      <div className="sticky top-[92px] z-20 pc-full flex gap-2 p-1.5 rounded-[20px] bg-elevated border border-line-strong shadow-[0_10px_30px_-12px_rgb(0_0_0/0.8)] pc:max-w-[560px]">
-        <Choice label="Agent" value={agent} onChange={a => choose({ agent: a })} options={AGENTS.map(a => [a, a])} />
-        <Choice label="Carte" value={map} onChange={m => choose({ map: m })} options={MAPS.map(m => [m, available.includes(m) ? m : `${m} (aucune)`])} />
-      </div>
+      <LineupPicker agent={agent} map={map} onChange={choose} />
 
       {(sites.length > 1 || hasSides) && (
         <div className="pc-full flex flex-wrap gap-2">
@@ -83,24 +80,12 @@ export default function ValorantLineups({ games, onClose }) {
       </ContentSwap>
 
       <p className="px-1 text-[12px] text-muted text-center leading-snug">
-        Vidéos YouTube de leurs auteurs. Une carte modifiée par Riot peut rendre une line-up fausse.{' '}
+        Vidéos YouTube de leurs auteurs, visuels © Riot Games. Une carte modifiée par Riot peut rendre une line-up fausse.{' '}
         <a href={clipsUrl(agent, map)} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">Plus de clips sur tracker.gg</a>
       </p>
 
       {open != null && list[open] && <Player list={list} index={open} onIndex={setOpen} onClose={close} />}
     </StatsScreen>
-  )
-}
-
-function Choice({ label, value, onChange, options }) {
-  return (
-    <label className="relative flex-1 min-w-0">
-      <span className="absolute left-3 top-1.5 text-[10px] font-medium text-muted pointer-events-none z-10">{label}</span>
-      <select value={value} onChange={e => onChange(e.target.value)}
-        className="h-12 w-full rounded-[14px] bg-soft border border-line pl-3 pt-4 text-[15px] font-semibold text-dark outline-none field-picker field-picker-sm">
-        {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
-      </select>
-    </label>
   )
 }
 

@@ -2,12 +2,24 @@
 -- Elle a un compte Haderos (goals.partner_id), ou elle est ajoutée avec son seul tag Riot (config.duo.guest).
 -- À exécuter une fois dans Supabase → SQL Editor, puis redéployer la fonction valorant-sync. Sans risque à relancer
 -- (à relancer si tu l'as lancé avant le 28 décembre 2026 : ajout par tag Riot).
--- Prérequis : goals_migration.sql, ranked_games.sql, ranked_games_riot_sync.sql. Aucune partie existante n'est touchée.
+-- Prérequis : goals_migration.sql et ranked_games.sql. Le reste (import automatique, armes) est ajouté ici s'il manque. Aucune partie existante n'est touchée.
 --
 -- Le compte de la 2e personne est dans goals.config.duo = { user_id, riot_name, riot_tag, region, start, live, last_sync }.
 -- Le créateur garde le sien à la racine de config, comme avant. Le rang visé (config.target) est commun.
 
 begin;
+
+-- ─── Import automatique des parties, si ranked_games_riot_sync.sql et ranked_games_details.sql n'ont pas été lancés ───
+alter table public.ranked_games add column if not exists match_id text;
+alter table public.ranked_games add column if not exists source text not null default 'manual'; -- manual | riot
+alter table public.ranked_games add column if not exists details jsonb;
+alter table public.ranked_games alter column comment drop not null;
+alter table public.ranked_games alter column tier drop not null;
+alter table public.ranked_games alter column lp drop not null;
+alter table public.ranked_games drop constraint if exists ranked_games_comment_check;
+alter table public.ranked_games drop constraint if exists ranked_games_review_required;
+alter table public.ranked_games add constraint ranked_games_review_required
+  check (match_id is not null or length(btrim(coalesce(comment, ''))) > 0);
 
 -- ─── La deuxième personne (déjà fait si duo_goal.sql a été lancé) ────────────
 alter table public.goals add column if not exists partner_id uuid references auth.users(id) on delete set null;

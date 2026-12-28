@@ -790,9 +790,10 @@ Demande utilisateur (2026-12-19) : « même principe que Challenge TFT ». Saisi
 - L'étendre à LoL : `canDuo`, la condition `kind` des deux RPC, et `lol-sync` à adapter pour deux comptes.
 
 ### Line-ups Valorant (demande utilisateur 2026-12-28)
-- Carte « Line-ups » du challenge (`def.lineups`, son propre côté seulement) → écran plein `components/ValorantLineups.jsx` (chargé à la demande) : agent + carte en haut (fixes), filtres site et côté, liste par site, lecture dans une fenêtre. Agent et carte de départ : dernier choix (`localStorage` `valorant_lineups`), sinon les plus joués.
+- Carte « Line-ups » du challenge (`def.lineups`, son propre côté seulement) → écran plein `components/ValorantLineups.jsx` (chargé à la demande) : choix en images (`components/LineupPicker.jsx`, demande utilisateur 2026-12-28 : pas de liste déroulante), rappel fixe du choix au défilement, filtres site et côté, liste par site, lecture dans une fenêtre. Agent et carte de départ : dernier choix (`localStorage` `valorant_lineups`), sinon les plus joués.
 - Données : `data/valorantLineups.js` (format en tête de fichier), vidéos YouTube publiques lues dans le lecteur YouTube (`youtube-nocookie`) entre deux repères `start` / `end`, tirés des chapitres écrits par les auteurs. Aucune vidéo ni image copiée ; auteur et année toujours affichés. Avant d'ajouter une vidéo : vérifier que `youtube.com/oembed?url=…` répond 200 (existe et lecture intégrée permise).
 - « Toutes à la suite » = vidéo sans chapitre par line-up. Côté non précisé par l'auteur : visible dans Attaque et dans Défense, sans étiquette.
+- Visuels : `assets/valorant/*.webp` via `lib/valorantVisuals.js` (valorant-api.com, réduits ; © Riot Games affiché en bas). Tout agent ou carte ajouté aux données doit avoir ses fichiers.
 - Trous connus : Deadlock (Abyss, Summit, Sunset), Raze (seulement Bind et Lotus), Gekko (Bind). Le lien tracker.gg en bas complète.
 - `StatsScreen` (`ChallengeStats.jsx`) sert de cadre ; `escape={false}` dès qu'un écran ouvre une fenêtre par-dessus.
 

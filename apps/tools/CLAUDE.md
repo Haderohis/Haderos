@@ -789,6 +789,13 @@ Demande utilisateur (2026-12-19) : « même principe que Challenge TFT ». Saisi
 - Écran : `TopTabs` Toi / l'autre / Comparer. Bouton `SyncButton` sur les trois onglets (Comparer : demande utilisateur 2026-12-28). Comparer = `components/RankedVersus.jsx` (rangs, face à face, agents, victoires ensemble ou séparément, courbes des deux rangs, cartes) ; calculs `compareSides` / `rankCurves`. « Ensemble » = même `match_id` et même résultat. Une couleur par personne, la même partout.
 - L'étendre à LoL : `canDuo`, la condition `kind` des deux RPC, et `lol-sync` à adapter pour deux comptes.
 
+### Line-ups Valorant (demande utilisateur 2026-12-28)
+- Carte « Line-ups » du challenge (`def.lineups`, son propre côté seulement) → écran plein `components/ValorantLineups.jsx` (chargé à la demande) : agent + carte en haut (fixes), filtres site et côté, liste par site, lecture dans une fenêtre. Agent et carte de départ : dernier choix (`localStorage` `valorant_lineups`), sinon les plus joués.
+- Données : `data/valorantLineups.js` (format en tête de fichier), vidéos YouTube publiques lues dans le lecteur YouTube (`youtube-nocookie`) entre deux repères `start` / `end`, tirés des chapitres écrits par les auteurs. Aucune vidéo ni image copiée ; auteur et année toujours affichés. Avant d'ajouter une vidéo : vérifier que `youtube.com/oembed?url=…` répond 200 (existe et lecture intégrée permise).
+- « Toutes à la suite » = vidéo sans chapitre par line-up. Côté non précisé par l'auteur : visible dans Attaque et dans Défense, sans étiquette.
+- Trous connus : Deadlock (Abyss, Summit, Sunset), Raze (seulement Bind et Lotus), Gekko (Bind). Le lien tracker.gg en bas complète.
+- `StatsScreen` (`ChallengeStats.jsx`) sert de cadre ; `escape={false}` dès qu'un écran ouvre une fenêtre par-dessus.
+
 ### Liste des parties et « Plus de stats » (TFT, LoL, Valorant ; demande utilisateur 2026-12-23)
 - Liste : 10 dernières parties, puis 10 de plus en arrivant en bas (`hooks/useInfiniteList.js`). Les stats comptent toujours toutes les parties (du set en cours pour TFT).
 - Bilan = un seul encart « Statistiques » (`StatsCard`) avec le bouton « Plus de stats » à droite du titre et une brique par chiffre (demandes utilisateur) → écran plein `components/ChallengeStats.jsx`, calculs dans `lib/challengeStats.js`. TFT : places 1 à 8 (toucher une place = récap des compos qui y ont fini, demande utilisateur), compos (trait principal, 6 et 8 regroupés), champions, objets terminés. LoL : champions, positions, objets. Valorant : agents, cartes, kills par arme.

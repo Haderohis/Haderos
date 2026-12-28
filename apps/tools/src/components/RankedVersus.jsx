@@ -7,14 +7,14 @@ import { useTheme } from '../contexts/ThemeContext'
 import { apexBase, rankName } from '../lib/ranked'
 import { compareSides, rankCurves } from '../lib/rankedDuo'
 import { FOND_BAS } from '../lib/visuels'
+import { teinte } from '../lib/palette'
+import { agentImage, mapImage } from '../lib/valorantVisuals'
 
 // Onglet « Comparer » d'un challenge à deux (demande utilisateur 2026-12-27). Calculs : lib/rankedDuo.js.
 // a = la personne connectée (« Toi »), b = l'autre ; une couleur chacun, la même dans tout l'écran.
 // sync = le bouton « Synchroniser » (demande utilisateur 2026-12-28).
 
-// Vert contre orange, comme les visuels « Alpha vs Omega » de Valorant (demande utilisateur 2026-12-28) :
-// les mêmes dans les trois thèmes, donc pas de teinte().
-const COLOR = { a: '#7EDD5B', b: '#FF7A22' }
+const COLOR = { a: teinte('#7FD4F0'), b: teinte('#FF8A4C') }
 const CARD = 'rounded-[24px] bg-surface border border-line p-4'
 const H2 = 'text-[15px] font-semibold tracking-tight text-dark'
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`
@@ -64,76 +64,78 @@ function Ranks({ def, a, b, name, gap, sync }) {
   )
 }
 
-// Face à face en affiche « Alpha vs Omega » (demande utilisateur 2026-12-28) : fond menthe, un camp vert à gauche,
-// un camp orange à droite, pans coupés, nids d'abeille. Dessin maison, aucune image de Riot.
-// Anton (licence libre) ressemble à la police du jeu, qui est payante.
-const INK = '#14201A'
+// Face à face inspiré des visuels « Alpha vs Omega » de Valorant, mais dans la charte du site (demandes utilisateur
+// 2026-12-28 : la version menthe / vert / orange tranchait trop) : carte et couleurs du thème, on ne garde du jeu
+// que les pans coupés, l'opposition gauche / droite et la police. Anton (licence libre) ressemble à celle du jeu.
 const ANTON = { fontFamily: "'Anton', 'Arial Narrow', sans-serif" }
 const CUT = 'polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%)'
-const RAIL = 'polygon(0 0, 100% 0, 100% 34px, 70% 44px, 70% calc(50% - 66px), 100% calc(50% - 56px), 100% calc(50% + 56px), 70% calc(50% + 66px), 70% calc(100% - 44px), 100% calc(100% - 34px), 100% 100%, 0 100%)'
-const HEX = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="42" viewBox="0 0 24 42"><path d="M12 0v7M12 7l12 7v14l-12 7L0 28V14zM12 35v7" fill="none" stroke="#A9D3A0" stroke-width="1.2"/></svg>')}")`
+const SLANT = { a: 'polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%)', b: 'polygon(0 0, 100% 0, 100% 100%, 12px 100%)' }
+// Trait plein au bord extérieur, puis la couleur de la personne qui s'efface vers le centre
+const glow = (who) => {
+  const c = COLOR[who]
+  return `linear-gradient(${who === 'a' ? 90 : 270}deg, ${c} 0 3px, ${c}59 3px, ${c}14 100%)`
+}
 
-// Qui mène, en gros, à la couleur de la personne
-function Leader({ score, name }) {
+// Qui mène, en gros : son agent le plus joué devant la carte où il gagne le plus, en transparence (demande
+// utilisateur 2026-12-28). À égalité, les deux agents, un de chaque côté.
+const FADE = 'linear-gradient(90deg, transparent, #000 18%)' // les images larges sont rognées : bord intérieur fondu
+const heroOf = (side) => side.topPicks.map(p => agentImage(p.name)).find(Boolean)
+const mapOf = (maps, who) => {
+  const wins = (m) => (who === 'b' ? 0 : m.a * (m.rateA ?? 0)) + (who === 'a' ? 0 : m.b * (m.rateB ?? 0))
+  return maps.filter(m => mapImage(m.name)).sort((x, y) => wins(y) - wins(x))[0]
+}
+
+function Leader({ score, name, a, b, maps }) {
   const lead = score.a === score.b ? null : score.a > score.b ? 'a' : 'b'
   const top = Math.max(score.a, score.b), low = Math.min(score.a, score.b)
+  const map = mapOf(maps, lead)
+  const agent = (side, className) => {
+    const src = heroOf(side)
+    return src && <img src={src} alt="" className={`absolute bottom-0 h-[94%] object-cover object-top ${className}`} style={{ WebkitMaskImage: FADE, maskImage: FADE }} />
+  }
   return (
-    <div className="mt-3 h-[72px] pl-4 pr-6 flex items-center gap-4 uppercase"
-      style={{ ...ANTON, clipPath: CUT, background: lead ? COLOR[lead] : INK, color: lead ? INK : '#E6F5E0' }}>
-      <p className="flex-1 min-w-0 flex gap-[0.25em] text-[30px] leading-[1.35] tracking-[0.01em]">
-        {lead === 'b' ? <><span className="truncate">{name}</span><span className="shrink-0">mène</span></> : lead ? 'Tu mènes' : 'Égalité'}
-      </p>
-      <p className="shrink-0 text-[40px] leading-[1.35]" aria-label={`${top} à ${low}`}>{top}<span className="mx-1.5 opacity-60">-</span>{low}</p>
+    <div className="relative mt-3 h-[172px] overflow-hidden bg-soft text-dark" style={{ clipPath: CUT }}>
+      {map && <img src={mapImage(map.name)} alt="" className="absolute inset-0 w-full h-full object-cover opacity-40" />}
+      <div className="absolute inset-0" style={{ background: lead ? `linear-gradient(90deg, ${COLOR[lead]} 0 3px, ${COLOR[lead]}73 3px, ${COLOR[lead]}00 75%)` : `linear-gradient(90deg, ${COLOR.a}59, transparent 45%, transparent 55%, ${COLOR.b}59)` }} />
+      {lead ? agent(lead === 'a' ? a : b, 'right-0 w-[52%]') : <>{agent(a, 'left-0 w-[36%] -scale-x-100')}{agent(b, 'right-0 w-[36%]')}</>}
+      <div className={`relative h-full flex flex-col justify-end pb-3 uppercase [text-shadow:0_2px_12px_rgb(0_0_0/0.6)] ${lead ? 'pl-4 w-[58%]' : 'items-center'}`} style={ANTON}>
+        <p className="max-w-full text-[32px] leading-[1.2] tracking-[0.01em]">
+          {lead === 'b' ? <><span className="block truncate pt-1">{name}</span>mène</> : lead ? 'Tu mènes' : 'Égalité'}
+        </p>
+        <p className="text-[44px] leading-[1.25]" aria-label={`${top} à ${low}`}>{top}<span className="mx-1.5 opacity-60">-</span>{low}</p>
+      </div>
     </div>
   )
 }
 
-function Duels({ duels, score, name }) {
-  // Bord vertical d'un camp, avec le nom écrit dessus
-  const rail = (who, label) => (
-    <div className={`absolute inset-y-0 w-[26px] ${who === 'a' ? 'left-0' : 'right-0'}`}>
-      <div className="absolute inset-0" style={{ background: COLOR[who], clipPath: RAIL, transform: who === 'b' ? 'scaleX(-1)' : undefined }} />
-      <span className="absolute left-0 top-1/2 w-[104px] text-center truncate uppercase text-[13px] leading-[26px] tracking-[0.06em]"
-        style={{ ...ANTON, transformOrigin: '0 0', transform: who === 'a' ? 'translateY(52px) rotate(-90deg)' : 'translate(26px, -52px) rotate(90deg)' }}>{label}</span>
-    </div>
-  )
-  // Le meilleur des deux : bloc plein à sa couleur ; l'autre : bloc clair
+function Duels({ duels, score, name, a, b, maps }) {
+  // Le meilleur des deux : bloc à sa couleur ; l'autre : bloc neutre, chiffre en retrait
   const value = (d, who) => {
     const [, n, unit] = show(d, d[who]).match(/^(\S+)(.*)$/)
     return (
-      <div className={`h-11 min-w-0 flex items-center px-2.5 whitespace-nowrap ${who === 'b' ? 'justify-end' : ''}`}
-        style={{
-          background: d.lead === who ? COLOR[who] : 'rgba(255,255,255,0.75)',
-          clipPath: who === 'a' ? 'polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%)' : 'polygon(0 0, 100% 0, 100% 100%, 12px 100%)',
-        }}>
-        <span className={`text-[24px] leading-[1.35] ${d.lead && d.lead !== who ? 'opacity-70' : ''}`}>{n}{unit && <span className="text-[14px]">{unit}</span>}</span>
+      <div className={`h-11 min-w-0 flex items-center px-3 whitespace-nowrap bg-soft ${who === 'b' ? 'justify-end' : ''} ${d.lead && d.lead !== who ? 'text-muted' : 'text-dark'}`}
+        style={{ ...ANTON, clipPath: SLANT[who], backgroundImage: d.lead === who ? glow(who) : undefined }}>
+        <span className="text-[22px] leading-[1.35]">{n}{unit && <span className="text-[14px]">{unit}</span>}</span>
         {d.lead === who && <span className="sr-only"> (devant)</span>}
       </div>
     )
   }
-  const stripes = (who) => (
-    <div className={`flex gap-2 ${who === 'b' ? 'flex-row-reverse' : ''}`}>
-      {[44, 32, 20].map(w => <span key={w} className="h-3" style={{ width: w, background: COLOR[who], clipPath: who === 'a' ? 'polygon(0 0, calc(100% - 10px) 0, 100% 100%, 10px 100%)' : 'polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%)' }} />)}
-    </div>
-  )
   return (
-    <section className="relative rounded-[24px] overflow-hidden" style={{ backgroundColor: '#E6F5E0', color: INK }}>
-      <div aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: HEX, WebkitMaskImage: 'linear-gradient(90deg, #000, transparent 38%, transparent 62%, #000)', maskImage: 'linear-gradient(90deg, #000, transparent 38%, transparent 62%, #000)' }} />
-      {rail('a', 'Toi')}
-      {rail('b', name)}
-      <div className="relative mx-[34px] pt-4 pb-4">
-        <h2 className="text-[15px] font-semibold tracking-tight">Face à face</h2>
-        <Leader score={score} name={name} />
-        <div className="mt-3 flex flex-col gap-1.5 uppercase" style={ANTON}>
-          {duels.map(d => (
-            <div key={d.key} className="grid grid-cols-[1fr_84px_1fr] items-center gap-x-1">
-              {value(d, 'a')}
-              <span className="text-[13px] leading-[1.3] tracking-[0.03em] text-center">{d.label}</span>
-              {value(d, 'b')}
-            </div>
-          ))}
-        </div>
-        <div aria-hidden="true" className="mt-4 flex justify-between">{stripes('a')}{stripes('b')}</div>
+    <section className={CARD}>
+      <h2 className={H2}>Face à face</h2>
+      <Leader score={score} name={name} a={a} b={b} maps={maps} />
+      <div className="mt-3 flex justify-between gap-6 text-[12px] text-muted">
+        <span className="shrink-0 flex items-center gap-1.5"><Dot who="a" />Toi</span>
+        <span className="min-w-0 flex items-center gap-1.5"><span className="truncate">{name}</span><Dot who="b" /></span>
+      </div>
+      <div className="mt-2 flex flex-col gap-1.5">
+        {duels.map(d => (
+          <div key={d.key} className="grid grid-cols-[1fr_92px_1fr] items-center gap-x-1">
+            {value(d, 'a')}
+            <span className="text-[12px] leading-[1.3] text-muted text-center">{d.label}</span>
+            {value(d, 'b')}
+          </div>
+        ))}
       </div>
     </section>
   )
@@ -291,7 +293,7 @@ export default function RankedVersus({ def, a, b, name, sync }) {
     <div className="contents pc:grid pc:grid-cols-2 pc:gap-4 pc:items-start">
       <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
         <Ranks def={def} a={a} b={b} name={name} gap={c.gap} sync={sync} />
-        <Duels duels={c.duels} score={c.score} name={name} />
+        <Duels duels={c.duels} score={c.score} name={name} a={a} b={b} maps={c.maps} />
         <Agents def={def} a={a} b={b} name={name} />
       </div>
       <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">

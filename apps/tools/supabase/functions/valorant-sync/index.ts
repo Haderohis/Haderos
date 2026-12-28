@@ -38,7 +38,8 @@ function parseTier(name?: string | null) {
 }
 
 type Account = { riot_name?: string; riot_tag?: string; region?: string }
-type Side = { userId: string; account: Account; since: string }
+// guest : personne sans compte Haderos, ses parties sont rangées chez le créateur (ranked_games.guest)
+type Side = { userId: string; account: Account; since: string; guest?: boolean }
 
 /** Erreur rendue à l'app pour un compte, sans bloquer l'autre. */
 function errorOf(err: unknown) {
@@ -91,6 +92,9 @@ Deno.serve(async (req) => {
       return { name, tag, region, who: `${encodeURIComponent(name)}/${encodeURIComponent(tag)}`, findMe }
     }
 
+    // La colonne guest n'est lue que s'il y a une personne ajoutée par tag : sans le SQL à deux, elle n'existe pas
+    const hasGuest = !goal.partner_id && !!goal.config?.duo?.guest
+
     const syncSide = async (side: Side) => {
       const { name, tag, region, who, findMe } = prepare(side)
       if (!name || !tag) return { error: 'missing_riot_id' }
@@ -106,7 +110,9 @@ Deno.serve(async (req) => {
 
       // 3. Dernières parties compétitives : résultat, agent, carte, KDA.
       // Page suivante seulement si les 10 sont nouvelles (premier import, longue absence), 3 pages au plus.
-      const { data: existing } = await admin.from('ranked_games').select('match_id').eq('goal_id', goal.id).eq('user_id', side.userId).not('match_id', 'is', null)
+      let seen = admin.from('ranked_games').select('match_id').eq('goal_id', goal.id).eq('user_id', side.userId).not('match_id', 'is', null)
+      if (hasGuest) seen = seen.eq('guest', !!side.guest)
+      const { data: existing } = await seen
       const known = new Set((existing ?? []).map((g: any) => g.match_id))
       const rows: any[] = []
       for (let page = 0; page < 3; page++) {
@@ -136,6 +142,7 @@ Deno.serve(async (req) => {
           rows.push({
             goal_id: goal.id,
             user_id: side.userId,
+            ...(side.guest ? { guest: true } : null),
             game: 'valorant',
             match_id: id,
             source: 'riot',
@@ -171,6 +178,7 @@ Deno.serve(async (req) => {
     const since = new Date(new Date(goal.created_at).getTime() - 3 * 86400000).toISOString()
     const sides: Side[] = [{ userId: goal.user_id, account: cfg, since }]
     if (goal.partner_id) sides.push({ userId: goal.partner_id, account: cfg.duo?.user_id === goal.partner_id ? cfg.duo : {}, since })
+    else if (hasGuest) sides.push({ userId: goal.user_id, account: cfg.duo, since, guest: true })
     if (user.id !== goal.user_id) sides.reverse() // la personne connectée d'abord
 
     const results: any[] = []
@@ -184,16 +192,17 @@ Deno.serve(async (req) => {
       const same = (a: Account, b: Account) => a?.riot_name === b?.riot_name && a?.riot_tag === b?.riot_tag
       sides.forEach((side, i) => {
         if (results[i].error) return
-        if (side.userId === goal.user_id) { if (same(config, side.account)) Object.assign(config, { live: results[i].live, last_sync }) }
+        if (side.guest) { if (config.duo?.guest && same(config.duo, side.account)) Object.assign(config.duo, { live: results[i].live, last_sync }) }
+        else if (side.userId === goal.user_id) { if (same(config, side.account)) Object.assign(config, { live: results[i].live, last_sync }) }
         else if (now.partner_id === side.userId && config.duo && same(config.duo, side.account)) Object.assign(config.duo, { live: results[i].live, last_sync })
       })
       await admin.from('goals').update({ config }).eq('id', goal.id)
     }
 
     // 4. Parties importées avant les armes : complétées 10 par synchro (sans bloquer l'import si l'API refuse)
-    const { data: old } = await admin.from('ranked_games').select('id, match_id, user_id').eq('goal_id', goal.id).in('user_id', sides.map(s => s.userId)).not('match_id', 'is', null).is('details', null).order('played_at', { ascending: false }).limit(10)
+    const { data: old } = await admin.from('ranked_games').select(hasGuest ? 'id, match_id, user_id, guest' : 'id, match_id, user_id').eq('goal_id', goal.id).in('user_id', sides.map(s => s.userId)).not('match_id', 'is', null).is('details', null).order('played_at', { ascending: false }).limit(10)
     for (const g of old ?? []) {
-      const { region, findMe } = prepare(sides.find(s => s.userId === g.user_id)!)
+      const { region, findMe } = prepare(sides.find(s => s.userId === g.user_id && !!s.guest === !!g.guest)!)
       try {
         const m = await api(`/v4/match/${region}/${g.match_id}`)
         await admin.from('ranked_games').update({ details: detailsOf(m, findMe(m)) }).eq('id', g.id)

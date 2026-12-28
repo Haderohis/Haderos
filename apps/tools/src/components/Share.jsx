@@ -151,7 +151,7 @@ export function SharePanel({ userId, shares, failed, onRetry, onAdd, onStop, onA
 }
 
 /** La fenêtre. Posée au-dessus de tout (y compris d'une photo en plein écran ou d'une autre fenêtre). */
-export function ShareSheet({ title, onClose, ...panel }) {
+export function ShareSheet({ title, onClose, children, ...panel }) {
   return createPortal(
     <div className="relative z-[80]">
       <BottomSheet onClose={onClose}>
@@ -164,6 +164,7 @@ export function ShareSheet({ title, onClose, ...panel }) {
             </button>
           </div>
           <SharePanel {...panel} />
+          {children}
         </div>
       </BottomSheet>
     </div>,

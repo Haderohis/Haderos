@@ -1,5 +1,7 @@
 -- Challenge Valorant à deux : une deuxième personne dans l'objectif, avec son compte Riot et ses parties.
--- À exécuter une fois dans Supabase → SQL Editor, puis redéployer la fonction valorant-sync. Sans risque à relancer.
+-- Elle a un compte Haderos (goals.partner_id), ou elle est ajoutée avec son seul tag Riot (config.duo.guest).
+-- À exécuter une fois dans Supabase → SQL Editor, puis redéployer la fonction valorant-sync. Sans risque à relancer
+-- (à relancer si tu l'as lancé avant le 28 décembre 2026 : ajout par tag Riot).
 -- Prérequis : goals_migration.sql, ranked_games.sql, ranked_games_riot_sync.sql. Aucune partie existante n'est touchée.
 --
 -- Le compte de la 2e personne est dans goals.config.duo = { user_id, riot_name, riot_tag, region, start, live, last_sync }.
@@ -15,6 +17,9 @@ drop policy if exists goals_partner_select on public.goals;
 create policy goals_partner_select on public.goals
   for select using (auth.uid() = partner_id);
 
+-- Parties d'une personne sans compte Haderos : rangées chez le créateur, avec guest = true
+alter table public.ranked_games add column if not exists guest boolean not null default false;
+
 -- Ajouter quelqu'un (créateur), ou arrêter avec p_partner = null (créateur ou 2e personne)
 create or replace function public.set_valorant_partner(p_goal uuid, p_partner uuid) returns boolean
   language plpgsql security definer set search_path = public as $$
@@ -25,7 +30,10 @@ begin
         config = case when p_partner is not distinct from partner_id then config else config - 'duo' end
     where id = p_goal and kind = 'valorant_challenge'
       and (user_id = auth.uid() or (partner_id = auth.uid() and p_partner is null));
-  return found;
+  if not found then return false; end if;
+  -- Un compte Haderos remplace la personne ajoutée par tag
+  if p_partner is not null then delete from public.ranked_games where goal_id = p_goal and guest; end if;
+  return true;
 end $$;
 
 -- Compte Riot et rang de départ de la 2e personne : l'une ou l'autre peut les remplir
@@ -58,11 +66,45 @@ begin
   return true;
 end $$;
 
+-- Personne sans compte Haderos : son seul tag Riot, rempli par le créateur. p_account = null la retire.
+create or replace function public.set_valorant_guest(p_goal uuid, p_account jsonb) returns boolean
+  language plpgsql security definer set search_path = public as $$
+declare
+  g public.goals;
+  old jsonb;
+  acc jsonb;
+begin
+  select * into g from public.goals
+    where id = p_goal and kind = 'valorant_challenge' and partner_id is null and user_id = auth.uid()
+    for update;
+  if g.id is null then return false; end if;
+  old := coalesce(g.config->'duo', '{}'::jsonb);
+  if p_account is null then
+    delete from public.ranked_games where goal_id = g.id and guest;
+    update public.goals set config = config - 'duo' where id = g.id;
+    return true;
+  end if;
+  acc := jsonb_build_object(
+    'guest', true,
+    'riot_name', left(btrim(coalesce(p_account->>'riot_name', '')), 40),
+    'riot_tag', left(btrim(coalesce(p_account->>'riot_tag', '')), 10),
+    'region', left(coalesce(p_account->>'region', 'eu'), 10));
+  if acc->>'riot_name' = '' or acc->>'riot_tag' = '' then return false; end if;
+  if lower(coalesce(old->>'riot_name', '')) = lower(acc->>'riot_name') and lower(coalesce(old->>'riot_tag', '')) = lower(acc->>'riot_tag') then
+    acc := old || acc;
+  else
+    delete from public.ranked_games where goal_id = g.id and guest;
+  end if;
+  update public.goals set config = jsonb_set(config, '{duo}', acc) where id = g.id;
+  return true;
+end $$;
+
 -- ─── Les parties ─────────────────────────────────────────────────────────────
 -- Une partie jouée ensemble existe deux fois : une ligne par personne
 drop index if exists public.ranked_games_match_uidx;
-create unique index if not exists ranked_games_person_match_uidx
-  on public.ranked_games (goal_id, user_id, match_id) where match_id is not null;
+drop index if exists public.ranked_games_person_match_uidx;
+create unique index ranked_games_person_match_uidx
+  on public.ranked_games (goal_id, user_id, guest, match_id) where match_id is not null;
 
 -- Chacun lit les parties des deux, et ne modifie que les siennes (ranked_games_own_all)
 drop policy if exists ranked_games_duo_select on public.ranked_games;
@@ -81,8 +123,8 @@ create policy ranked_games_insert_member on public.ranked_games
     where g.id = goal_id and (g.user_id = auth.uid() or (g.partner_id = auth.uid() and match_id is null))
   ));
 
-revoke all on function public.set_valorant_partner(uuid, uuid), public.set_valorant_duo_account(uuid, jsonb) from public, anon;
-grant execute on function public.set_valorant_partner(uuid, uuid), public.set_valorant_duo_account(uuid, jsonb) to authenticated;
+revoke all on function public.set_valorant_partner(uuid, uuid), public.set_valorant_duo_account(uuid, jsonb), public.set_valorant_guest(uuid, jsonb) from public, anon;
+grant execute on function public.set_valorant_partner(uuid, uuid), public.set_valorant_duo_account(uuid, jsonb), public.set_valorant_guest(uuid, jsonb) to authenticated;
 
 commit;
 

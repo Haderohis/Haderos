@@ -16,7 +16,7 @@ import { MAX_DEX } from '../lib/pokemon'
 import { RANKED, RANKED_KINDS, isRankedKind } from '../lib/ranked'
 import { DuoIcon, DuoTile } from './DuoAlbum'
 import { DUO_KIND, DUO_NAME, duoError, duoTaken, fetchDuoGames, fetchJoinedGoals, notifyPartner, withPartners } from '../lib/duo'
-import { sideOf } from '../lib/rankedDuo'
+import { GUEST, hasGuest, playerOf, sideOf } from '../lib/rankedDuo'
 import { personFirstName, personName } from '../lib/globalShare'
 import { useProfile } from '../hooks/useProfile'
 import { RankChooser, RankedIcon, RankedTile, rankedConfig, rankedNewDefaults } from './RankedChallenge'
@@ -65,14 +65,15 @@ export function useGoals(user) {
     const [tft, ranked, duo, named] = await Promise.all([
       tftIds.length ? supabase.from('tft_games').select('id, goal_id, placement, tier, division, lp, played_at').in('goal_id', tftIds).order('played_at') : null,
       // LoL / Valorant : ignoré si la table ranked_games n'est pas encore créée
-      rankedIds.length ? supabase.from('ranked_games').select('id, goal_id, user_id, result, tier, division, lp, played_at').in('goal_id', rankedIds).order('played_at') : null,
+      // guest (parties d'une personne ajoutée par tag) : lue seulement s'il y en a une, la colonne vient de valorant_duo.sql
+      rankedIds.length ? supabase.from('ranked_games').select(`id, goal_id, user_id, result, tier, division, lp, played_at${all.some(hasGuest) ? ', guest' : ''}`).in('goal_id', rankedIds).order('played_at') : null,
       duoIds.length ? fetchDuoGames(duoIds) : null,
       withPartners(all, user.id),
     ])
     // Ensemble : sans ses parties, une carte montrait d'abord un mauvais chiffre puis repartait
     // Challenge à deux : ma carte montre mon rang et mes parties
-    setGoals(named.map(x => (isRankedKind(x.kind) ? sideOf(x, user.id) : x)))
-    setGames([...(tft?.data ?? []), ...(ranked?.data ?? []).filter(x => x.user_id === user.id), ...(duo?.games ?? [])])
+    setGoals(named.map(x => (!isRankedKind(x.kind) ? x : hasGuest(x) ? { ...x, partner: { id: GUEST, display_name: x.config.duo.riot_name } } : sideOf(x, user.id))))
+    setGames([...(tft?.data ?? []), ...(ranked?.data ?? []).filter(x => playerOf(x) === user.id), ...(duo?.games ?? [])])
   }, [user])
   useEffect(() => { load() }, [load])
   // Affichables, séparés : les désactivés passent toujours en dernier

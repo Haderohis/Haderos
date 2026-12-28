@@ -153,7 +153,7 @@ export function rankedStats(def, goal, games) {
   }
   const topPicks = [...picks.values()].sort((a, b) => b.games - a.games || b.wins - a.wins).slice(0, 5)
   return {
-    list, current, currentValue, target, goalValue, remaining, wins, losses,
+    list, start, startValue, current, currentValue, target, goalValue, remaining, wins, losses,
     winRate: list.length ? Math.round((wins / list.length) * 100) : null,
     gained, streak, kda, topPicks, toReview: list.filter(g => !g.comment?.trim()).length,
     reached: currentValue != null && currentValue >= goalValue,

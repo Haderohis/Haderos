@@ -109,3 +109,12 @@ export function rankCurves(def, a, b) {
   const lo = Math.max(0, Math.floor((Math.min(...vs) - 10) / 100) * 100)
   return { pts: pts.map(p => ({ ...p, x: span ? (p.t - from) / span : 0.5 })), lo, hi: Math.max(Math.ceil((Math.max(...vs) + 10) / 100) * 100, lo + 200) }
 }
+
+/** Rang d'une personne à un moment (t ; sans t : maintenant) et RR gagnés depuis le départ → { rank, value, gained, point } */
+export function rankAt(side, who, pts, t) {
+  const mine = pts.filter(p => p.who === who)
+  const point = t == null ? mine[mine.length - 1] : mine.filter(p => p.t <= t).pop()
+  const now = t == null ? { rank: side.current, value: side.currentValue } : point ? { rank: point.game, value: point.v } : { rank: side.start, value: side.startValue }
+  const from = side.startValue ?? mine[0]?.v
+  return { ...now, point, gained: now.value != null && from != null ? now.value - from : null }
+}

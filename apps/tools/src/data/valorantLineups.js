@@ -8,6 +8,7 @@
 //   « début | - » : fin du passage d'avant (intro, vue de l'adversaire, fin de vidéo), rien n'est affiché.
 //   len : durée de la vidéo en secondes, pour le dernier passage.
 // Les repères viennent des chapitres écrits par les auteurs. Noms des lieux : ceux du jeu en anglais.
+// Suite dans valorantLineupsMore.js.
 export const VIDEOS = [
   // ── Sova ──
   { id: 'NXH_2QDO8J8', agent: 'Sova', by: 'Frost LIVE', year: 2025, len: 728, kind: 'reco', lines: `
@@ -479,7 +480,7 @@ export const VIDEOS = [
 8:37||d|molly|A Main|A Garden
 8:50||d|molly|B Main|B Link
 9:06||d|molly|B Drop|B Gym` },
-  { id: 'UOjxEWdYg7U', agent: 'KAY/O', map: 'Lotus', by: 'Tseeky', len: 691, lines: `
+  { id: 'UOjxEWdYg7U', agent: 'KAY/O', map: 'Lotus', by: 'Tseeky', year: 2023, len: 691, lines: `
 0:08|||flash|C Main, pop flash
 0:30|||flash|C Site, one-way
 0:55|||flash|A Main, one-way

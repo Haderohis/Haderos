@@ -98,23 +98,27 @@ export function compareSides(def, a, b) {
   }
 }
 
-/** Points des deux courbes de rang, placés selon la date → { pts: [{ who, game, x, v }], lo, hi } (x de 0 à 1) */
+/** Points des deux courbes de rang, placés selon la date → { pts: [{ who, game, x, v, start }], lo, hi } (x de 0 à 1).
+ *  Chaque courbe commence à gauche par le rang de départ de la personne : les deux partent donc de 0 RR. */
 export function rankCurves(def, a, b) {
-  const pts = [['a', a], ['b', b]]
-    .flatMap(([who, s]) => s.list.filter(g => g.value != null).map(game => ({ who, game, t: +new Date(game.played_at), v: rankValue(def, game) })))
+  const sides = [['a', a], ['b', b]]
+  const played = sides
+    .flatMap(([who, s]) => s.list.filter(g => g.value != null).map(game => ({ who, game, t: +new Date(game.played_at), v: game.value })))
     .sort((p, q) => p.t - q.t)
-  if (!pts.length) return { pts, lo: 0, hi: 0 }
-  const from = pts[0].t, span = pts[pts.length - 1].t - from
+  if (!played.length) return { pts: [], lo: 0, hi: 0 }
+  const first = played[0], last = played[played.length - 1]
+  const from = first.t - Math.max(3600e3, (last.t - first.t) * 0.05), span = last.t - from
+  const starts = sides.filter(([, s]) => s.startValue != null)
+    .map(([who, s]) => ({ who, start: true, t: from, v: s.startValue, game: { ...s.start, id: `start-${who}`, played_at: first.game.played_at } }))
+  const pts = [...starts, ...played]
   const vs = pts.map(p => p.v)
   const lo = Math.max(0, Math.floor((Math.min(...vs) - 10) / 100) * 100)
-  return { pts: pts.map(p => ({ ...p, x: span ? (p.t - from) / span : 0.5 })), lo, hi: Math.max(Math.ceil((Math.max(...vs) + 10) / 100) * 100, lo + 200) }
+  return { pts: pts.map(p => ({ ...p, x: (p.t - from) / span })), lo, hi: Math.max(Math.ceil((Math.max(...vs) + 10) / 100) * 100, lo + 200) }
 }
 
-/** Rang d'une personne à un moment (t ; sans t : maintenant) et RR gagnés depuis le départ → { rank, value, gained, point } */
+/** Rang d'une personne à un moment (t ; sans t : maintenant) et RR gagnés depuis le départ → { rank, gained, point } */
 export function rankAt(side, who, pts, t) {
-  const mine = pts.filter(p => p.who === who)
-  const point = t == null ? mine[mine.length - 1] : mine.filter(p => p.t <= t).pop()
-  const now = t == null ? { rank: side.current, value: side.currentValue } : point ? { rank: point.game, value: point.v } : { rank: side.start, value: side.startValue }
-  const from = side.startValue ?? mine[0]?.v
-  return { ...now, point, gained: now.value != null && from != null ? now.value - from : null }
+  const point = pts.filter(p => p.who === who && (t == null || p.t <= t)).pop()
+  const rank = t == null ? side.current : point?.game, value = t == null ? side.currentValue : point?.v
+  return { rank, point, gained: value != null && side.startValue != null ? value - side.startValue : null }
 }

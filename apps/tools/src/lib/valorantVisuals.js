@@ -1,5 +1,5 @@
 // Visuels des agents et des cartes Valorant (© Riot Games), pris sur valorant-api.com et réduits en WebP :
-// agent-<id> (buste), face-<id> (visage), map-<id>, mini-<id> (map-<id> recadrée au centre, 160 px, pour les ronds des parties), top-<id> (vue de dessus). Nouvel agent ou nouvelle carte : ajouter les fichiers, et sa couleur ci-dessous.
+// agent-<id> (buste ; tous les agents, face-<id> seulement ceux des line-ups), face-<id> (visage), map-<id>, mini-<id> (map-<id> recadrée au centre, 160 px, pour les ronds des parties), top-<id> (vue de dessus). Nouvel agent ou nouvelle carte : ajouter les fichiers, et sa couleur ci-dessous.
 const files = import.meta.glob('../assets/valorant/*.webp', { eager: true, query: '?url', import: 'default' })
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 const url = (kind, name) => files[`../assets/valorant/${kind}-${slug(name)}.webp`]

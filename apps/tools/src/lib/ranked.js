@@ -55,6 +55,7 @@ export const RANKED = {
     linkLabel: 'Voir sur tracker.gg',
     sync: 'valorant-sync', // Edge Function via l'API non officielle HenrikDev (secret HENRIKDEV_API_KEY)
     syncKey: 'HENRIKDEV_API_KEY',
+    lineups: true, // components/ValorantLineups.jsx
     draws: true,
   },
 }

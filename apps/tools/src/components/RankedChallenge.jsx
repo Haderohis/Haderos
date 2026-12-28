@@ -1,5 +1,5 @@
 import { GameLogo } from './GameLogo'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AnimatedNumber from './AnimatedNumber'
 import { DisableGoal } from './GoalOff'
 import BottomSheet from './BottomSheet'
@@ -26,6 +26,8 @@ import { ShareIcon, ShareSheet } from './Share'
 import TopTabs from './TopTabs'
 import ContentSwap from './ContentSwap'
 import RankedVersus from './RankedVersus'
+
+const ValorantLineups = lazy(() => import('./ValorantLineups'))
 
 // Challenge LoL / Challenge Valorant : même principe que Challenge TFT (lib/ranked.js pour les rangs).
 
@@ -537,6 +539,7 @@ export function RankedGoal({ goal, user, onGoalChange, onShare, onDeleted }) {
         <RankedGameSheet def={def} game={sheet.game} lastRank={s.current} synced={!!def.sync && !!view.config?.last_sync} games={s.list} missing={missing} onClose={() => setSheet(null)} onSave={saveGame} onDelete={deleteGame} />
       )}
       {sheet?.kind === 'stats' && <RankedDetailStats def={def} list={s.list} onClose={closeSheet} />}
+      {sheet?.kind === 'lineups' && <Suspense fallback={null}><ValorantLineups games={s.list} onClose={closeSheet} /></Suspense>}
       {sheet?.kind === 'settings' && (
         <RankedSettings def={def} goal={goal} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
       )}
@@ -617,6 +620,19 @@ function RankedSide({ def, view, s, missing, sync, onSync, setSheet, theirs, nam
           )}
         </div>
       </section>
+
+      {def.lineups && !theirs && (
+        <button onClick={() => setSheet({ kind: 'lineups' })} className="w-full text-left rounded-[24px] bg-surface border border-line p-4 flex items-center gap-3">
+          <span className="w-11 h-11 shrink-0 rounded-full bg-soft border border-line flex items-center justify-center text-dark">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7" /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" /></svg>
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-semibold tracking-tight text-dark">Line-ups</span>
+            <span className="block text-[12px] text-muted mt-0.5">En vidéo, selon ton agent et la carte</span>
+          </span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-muted" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+        </button>
+      )}
 
       {noAccount && (
         <section className="rounded-[24px] bg-surface border border-line p-4 flex flex-col gap-3">

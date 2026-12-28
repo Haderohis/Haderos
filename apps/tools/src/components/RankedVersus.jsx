@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import '@fontsource/anton'
 import EmptyState from './EmptyState'
-import { AxisRow, HitZones, Marker, TipRow, labelIndices } from './ChartKit'
+import { AxisRow, HitZones, Marker, labelIndices } from './ChartKit'
 import { RankEmblem } from './RankedChallenge'
 import { useTheme } from '../contexts/ThemeContext'
 import { apexBase, rankName } from '../lib/ranked'
-import { compareSides, rankCurves } from '../lib/rankedDuo'
+import { compareSides, rankAt, rankCurves } from '../lib/rankedDuo'
 import { FOND_BAS } from '../lib/visuels'
 import { teinte } from '../lib/palette'
 import { agentImage, mapImage } from '../lib/valorantVisuals'
@@ -141,6 +141,8 @@ function Duels({ duels, score, name, a, b, maps }) {
   )
 }
 
+// Au-dessus des courbes : les deux rangs et la montée depuis le départ, maintenant ou au point touché (demande
+// utilisateur 2026-12-28).
 function Curves({ def, a, b, name }) {
   const [sel, setSel] = useState(null)
   const { pts, lo, hi } = useMemo(() => rankCurves(def, a, b), [def, a, b])
@@ -158,16 +160,28 @@ function Curves({ def, a, b, name }) {
     return t.apex ? t.label : `${t.label} ${def.divisions[(v % span) / 100]}`
   }
   const s = sel != null ? pts[sel] : null
-  const tip = s && { pct: x(s), label: `${s.who === 'a' ? 'Toi' : name} · ${shortDate(s.game.played_at)}`, value: rankName(def, s.game) }
+  const from = shortDate(pts[0].game.played_at), to = shortDate((s ?? pts[pts.length - 1]).game.played_at)
+  const at = { a: rankAt(a, 'a', pts, s?.t), b: rankAt(b, 'b', pts, s?.t) }
+  const readout = (who, label) => {
+    const { rank, gained } = at[who]
+    return (
+      <div className="min-w-0">
+        <p className="flex items-center gap-1.5 text-[12px] text-muted"><Dot who={who} /><span className="truncate">{label}</span></p>
+        <p className="mt-1 text-[15px] leading-[1.3] font-semibold text-dark">{rank ? rankName(def, rank) : 'Rang inconnu'}</p>
+        {gained != null && <p className={`text-[13px] font-semibold ${gained > 0 ? 'text-success' : gained < 0 ? 'text-danger' : 'text-muted'}`}>{show({ signed: true, suffix: ` ${def.unit}` }, gained)}</p>}
+      </div>
+    )
+  }
   // Un libellé par jour, réparti sur la largeur
   const days = pts.filter((p, i) => !i || shortDate(p.game.played_at) !== shortDate(pts[i - 1].game.played_at))
   return (
     <section className={CARD}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className={H2}>Vos rangs</h2>
-        <Legend name={name} />
+      <h2 className={H2}>Vos rangs</h2>
+      <p className="text-[12px] text-muted mt-0.5">{from === to ? `Le ${to}` : `Du ${from} au ${to}`}</p>
+      <div className="mt-3 mb-5 grid grid-cols-2 gap-4" aria-live="polite">
+        {readout('a', 'Toi')}
+        {readout('b', name)}
       </div>
-      <TipRow tip={tip} hint="Touche un point pour le détail" className="mt-1 ml-[66px]" />
       <div className="relative h-[170px] ml-[66px]">
         {lines.map(v => (
           <div key={v} className="absolute left-0 right-0 border-t border-dashed border-line-strong/60" style={{ top: `${y(v)}%` }}>
@@ -180,7 +194,8 @@ function Curves({ def, a, b, name }) {
         {pts.map(p => (
           <span key={p.game.id} data-late className="absolute w-[7px] h-[7px] -ml-[3.5px] -mt-[3.5px] rounded-full pointer-events-none" style={{ left: `${x(p)}%`, top: `${y(p.v)}%`, background: COLOR[p.who] }} />
         ))}
-        {s && <Marker pctX={x(s)} pctY={y(s.v)} />}
+        {s && <Marker pctX={x(s)} />}
+        {s && ['b', 'a'].map(who => at[who].point && <Marker key={who} hideLine pctX={x(at[who].point)} pctY={y(at[who].point.v)} />)}
         <HitZones points={pts.map(p => ({ pct: x(p) }))} selected={sel} onSelect={setSel} label={i => `${pts[i].who === 'a' ? 'Toi' : name}, ${shortDate(pts[i].game.played_at)} : ${rankName(def, pts[i].game)}`} />
       </div>
       <AxisRow className="ml-[66px]" labels={labelIndices(days.length, 4).map(i => ({ pct: x(days[i]), text: shortDate(days[i].game.played_at) }))} />

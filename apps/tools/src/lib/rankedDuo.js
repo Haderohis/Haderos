@@ -1,22 +1,39 @@
 import { supabase } from './supabase'
 import { rankValue } from './ranked'
+import { partnerIdOf } from './duo'
 
 // Challenge à deux (Valorant seulement pour le moment, demande utilisateur 2026-12-27) : supabase/valorant_duo.sql.
 // Un seul objectif et un rang visé commun ; chacun a son compte Riot, son rang de départ et ses parties.
-// Compte du créateur : racine de goal.config. Compte de la 2e personne (goal.partner_id) : goal.config.duo.
+// Compte du créateur : racine de goal.config. Compte de la 2e personne : goal.config.duo.
+// Elle a un compte Haderos (goal.partner_id), ou elle est ajoutée avec son seul tag Riot (config.duo.guest,
+// demande utilisateur 2026-12-28) : ses parties sont alors chez le créateur, avec ranked_games.guest.
 
 export const canDuo = (kind) => kind === 'valorant_challenge'
 
+export const GUEST = 'guest'
+export const hasGuest = (goal) => canDuo(goal.kind) && !goal.partner_id && !!goal.config?.duo?.guest
+/** L'autre personne : son id, GUEST si elle n'a pas de compte Haderos, ou null si l'objectif est seul. */
+export const otherOf = (goal, userId) =>
+  !canDuo(goal.kind) ? null : goal.partner_id ? partnerIdOf(goal, userId) : hasGuest(goal) ? GUEST : null
+/** À qui est une partie (même valeurs que otherOf). */
+export const playerOf = (game) => (game.guest ? GUEST : game.user_id)
+/** « Pseudo#TAG » → { riot_name, riot_tag }, ou null si c'est incomplet. */
+export function parseRiotId(text) {
+  const i = text.lastIndexOf('#')
+  const riot_name = text.slice(0, i).trim(), riot_tag = text.slice(i + 1).trim()
+  return i > 0 && riot_name && riot_tag ? { riot_name, riot_tag } : null
+}
+
 /** L'objectif vu du côté d'une personne : même forme qu'un objectif seul, donc mêmes calculs (rankedStats). */
 export function sideOf(goal, personId) {
-  if (!goal.partner_id || personId === goal.user_id) return goal
+  if (personId === goal.user_id) return goal
   const duo = goal.config?.duo
-  return { ...goal, config: { ...(duo?.user_id === personId ? duo : null), target: goal.config?.target } }
+  return { ...goal, config: { ...((duo?.guest ? GUEST : duo?.user_id) === personId ? duo : null), target: goal.config?.target } }
 }
 
 const MISSING = ['PGRST202', '42883', '42703', 'PGRST204']
 export const duoSqlError = (error) =>
-  MISSING.includes(error?.code) ? 'Lance d’abord supabase/valorant_duo.sql dans Supabase.' : error?.message ?? 'Une erreur est survenue.'
+  MISSING.includes(error?.code) ? 'Lance (ou relance) d’abord supabase/valorant_duo.sql dans Supabase.' : error?.message ?? 'Une erreur est survenue.'
 
 const call = async (fn, args) => {
   const { data, error } = await supabase.rpc(fn, args)
@@ -27,6 +44,8 @@ const call = async (fn, args) => {
 export const setDuoPartner = (goalId, partnerId) => call('set_valorant_partner', { p_goal: goalId, p_partner: partnerId })
 /** Compte Riot et rang de départ de la 2e personne. Renvoie un texte d'erreur ou null. */
 export const setDuoAccount = (goalId, account) => call('set_valorant_duo_account', { p_goal: goalId, p_account: account })
+/** Personne ajoutée avec son seul tag Riot ({ riot_name, riot_tag, region }), retirée avec null. */
+export const setDuoGuest = (goalId, account) => call('set_valorant_guest', { p_goal: goalId, p_account: account })
 
 // ── Comparaison ──
 

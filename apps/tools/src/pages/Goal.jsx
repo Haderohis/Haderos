@@ -26,7 +26,7 @@ import DuoAlbum, { DuoShareSheet } from '../components/DuoAlbum'
 import { ShareButton } from '../components/Share'
 import { DUO_KIND } from '../lib/duo'
 import { isRankedKind } from '../lib/ranked'
-import { canDuo } from '../lib/rankedDuo'
+import { canDuo, hasGuest } from '../lib/rankedDuo'
 import { DisableGoal, EnableGoalButton } from '../components/GoalOff'
 import { goalsOff, refreshGoalsOff } from '../lib/goalsOff'
 import { DIVISIONS, MASTER_VALUE, REGIONS, SET_RESET_RANK, TIERS, TIER_COLORS, goalTitle, ladder, pastSets, rankLabel, targetLabel, targetOf, tacticsUrl, tftStats, tierAt, tierIndex } from '../lib/tft'
@@ -86,7 +86,7 @@ export default function Goal() {
         </button>
         <h1 className="absolute left-1/2 -translate-x-1/2 text-[18px] font-semibold tracking-tight text-dark pc:static pc:translate-x-0 pc:ml-4 pc:text-[24px] max-w-[60%] truncate"><RevealText text={titled ? goalTitle(titled) : goal === null ? 'Objectif' : ''} /></h1>
         {goal && (goal.kind === DUO_KIND || canDuo(goal.kind)) && !off && (
-          <div className="ml-auto"><ShareButton label="Partager l’objectif" shared={!!goal.partner_id} onClick={() => setSharing(true)} /></div>
+          <div className="ml-auto"><ShareButton label="Partager l’objectif" shared={!!goal.partner_id || hasGuest(goal)} onClick={() => setSharing(true)} /></div>
         )}
       </header>
       {sharing && goal?.kind === DUO_KIND && <DuoShareSheet goal={goal} user={user} onClose={() => setSharing(false)} onGoalChange={load} onLeft={leave} />}

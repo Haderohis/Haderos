@@ -102,10 +102,12 @@ export function targetPoints(def, t) {
 export const needsTargetLp = (def, tier) => isApexTier(def, tier) && tierIdx(def, tier) !== firstApex(def)
 
 export function rankedStats(def, goal, games) {
-  const start = goal.config?.start ?? null
   const sorted = [...games].sort((a, b) => a.played_at.localeCompare(b.played_at))
+  // Personne ajoutée par son seul tag : pas de rang de départ saisi, on part de sa première partie connue
+  const first = sorted.find(g => g.tier)
+  const start = goal.config?.start ?? (first ? { tier: first.tier, division: first.division, lp: first.lp } : null)
   // Une partie importée de Riot peut ne pas avoir de rang : l'écart est alors porté par la suivante qui en a un
-  let prev = rankValue(def, start)
+  let prev = rankValue(def, goal.config?.start)
   const list = sorted.map(g => {
     const v = g.tier ? rankValue(def, g) : null
     const delta = prev != null && v != null ? v - prev : null

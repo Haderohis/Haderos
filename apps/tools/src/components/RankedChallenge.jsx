@@ -16,8 +16,8 @@ import {
   RANKED, apexBase, isApexTier, needsTargetLp, pastValues, rankName, rankValue, rankedStats, targetFor, targetName, tierDef,
 } from '../lib/ranked'
 import { teinte } from '../lib/palette'
-import { canDuo, setDuoAccount, setDuoPartner, sideOf } from '../lib/rankedDuo'
-import { notifyPartner, partnerIdOf } from '../lib/duo'
+import { GUEST, canDuo, hasGuest, otherOf, parseRiotId, playerOf, setDuoAccount, setDuoGuest, setDuoPartner, sideOf } from '../lib/rankedDuo'
+import { notifyPartner } from '../lib/duo'
 import { useSharePeople } from '../lib/shares'
 import { personFirstName, personName } from '../lib/globalShare'
 import { useProfile } from '../hooks/useProfile'
@@ -246,7 +246,7 @@ export function RankedTile({ goal, games, onOpen }) {
 }
 
 // Champs du formulaire « Nouvel objectif » pour LoL / Valorant
-export function RankedNewFields({ def, value, onChange, withTarget = true }) {
+export function RankedNewFields({ def, value, onChange, withStart = true, withTarget = true }) {
   const set = (patch) => onChange({ ...value, ...patch })
   return (
     <>
@@ -266,10 +266,10 @@ export function RankedNewFields({ def, value, onChange, withTarget = true }) {
           </select>
         </label>
       </div>
-      <div className="flex flex-col gap-1.5">
+      {withStart && <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang de départ</span>
         <RankChooser def={def} value={value.start} onChange={start => set({ start })} />
-      </div>
+      </div>}
       {withTarget && <div className="flex flex-col gap-1.5">
         <span className="text-[12px] font-medium text-muted">Rang à atteindre</span>
         <RankChooser def={def} value={value.target} onChange={target => set({ target })} mode="target" start={value.start} />
@@ -289,8 +289,10 @@ export const rankedConfig = (v) => ({
 export function RankedShareSheet({ goal, user, onClose, onGoalChange, onLeft }) {
   const me = useProfile(user)
   const owner = goal.user_id === user.id
-  const other = goal.partner_id && partnerIdOf(goal, user.id)
-  const shares = useSharePeople(other ? [other] : [])
+  const guest = hasGuest(goal) ? goal.config.duo : null
+  const other = guest ? null : otherOf(goal, user.id)
+  const people = useSharePeople(other ? [other] : [])
+  const shares = guest ? [{ id: GUEST, status: 'accepted', person: { id: GUEST, display_name: `${guest.riot_name}#${guest.riot_tag}` } }] : people
   return (
     <ShareSheet title={`${goal.title} à deux`} onClose={onClose} userId={user.id} shares={shares} max={1} addLabel="Ajouter"
       stopNote={owner ? 'Ses stats ne seront plus dans ton objectif. Les tiennes restent.' : 'Tu ne verras plus cet objectif.'}
@@ -301,11 +303,39 @@ export function RankedShareSheet({ goal, user, onClose, onGoalChange, onLeft }) 
         await onGoalChange()
       }}
       onStop={async () => {
-        const error = await setDuoPartner(goal.id, null)
+        const error = guest ? await setDuoGuest(goal.id, null) : await setDuoPartner(goal.id, null)
         if (error) return error
         if (owner) await onGoalChange()
         else onLeft()
-      }} />
+      }}>
+      {!other && !guest && <GuestForm goal={goal} onAdded={async () => { await onGoalChange(); onClose() }} />}
+    </ShareSheet>
+  )
+}
+
+// Quelqu'un sans compte Haderos : son tag Riot suffit (demande utilisateur 2026-12-28)
+function GuestForm({ goal, onAdded }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const id = parseRiotId(text)
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!id) { setError('Écris son pseudo et son tag, par exemple Pseudo#EUW.'); return }
+    setBusy(true); setError(null)
+    const err = await setDuoGuest(goal.id, { ...id, region: goal.config?.region })
+    if (err) { setError(err); setBusy(false); return }
+    await onAdded()
+  }
+  return (
+    <form onSubmit={submit} className="pt-4 border-t border-line flex flex-col gap-2">
+      <label htmlFor="duo-riot-id" className="text-[13px] text-muted">Pas de compte Haderos ? Son tag Riot suffit.</label>
+      <div className="flex gap-2">
+        <input id="duo-riot-id" value={text} onChange={e => { setText(e.target.value); setError(null) }} placeholder="Pseudo#TAG" autoComplete="off" autoCapitalize="off" spellCheck={false} className={`${inputCls} flex-1 min-w-0`} />
+        <button disabled={busy || !text.trim()} className="h-11 px-4 shrink-0 rounded-full bg-primary text-on-primary text-[13px] font-semibold disabled:opacity-40">{busy ? 'Ajout…' : 'Ajouter'}</button>
+      </div>
+      {error && <p role="alert" className="text-[12px]" style={{ color: CORAL }}>{error}</p>}
+    </form>
   )
 }
 
@@ -313,6 +343,7 @@ export function RankedShareSheet({ goal, user, onClose, onGoalChange, onLeft }) 
 // La 2e personne y trouve aussi « Désactiver » et « Quitter » (elle ne règle pas le reste de l'objectif).
 function DuoAccountSheet({ def, goal, mine, name, onClose, onSaved, onLeft }) {
   const c = goal.config?.duo ?? {}
+  const guest = hasGuest(goal)
   const [value, setValue] = useState({ riot_name: c.riot_name ?? '', riot_tag: c.riot_tag ?? '', region: c.region ?? goal.config?.region ?? def.regions[0].key, start: c.start ?? def.defaultStart })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -331,9 +362,9 @@ function DuoAccountSheet({ def, goal, mine, name, onClose, onSaved, onLeft }) {
         <RankedIcon kind={goal.kind} size={40} />
         <p className="flex-1 min-w-0 truncate text-[20px] font-semibold tracking-tight text-dark">{mine ? 'Ton compte Riot' : `Compte de ${name}`}</p>
       </div>
-      <RankedNewFields def={def} value={value} onChange={setValue} withTarget={false} />
+      <RankedNewFields def={def} value={value} onChange={setValue} withTarget={false} withStart={!guest} />
       {error && <p role="alert" className="text-[12px]" style={{ color: CORAL }}>{error}</p>}
-      <button disabled={busy || !account.riot_name || !account.riot_tag} onClick={() => run(setDuoAccount(goal.id, account), onSaved)} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">Enregistrer</button>
+      <button disabled={busy || !account.riot_name || !account.riot_tag} onClick={() => run(guest ? setDuoGuest(goal.id, account) : setDuoAccount(goal.id, account), onSaved)} className="h-12 shrink-0 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">Enregistrer</button>
       {mine && <DisableGoal goal={goal} onDone={onLeft} />}
       {mine && (confirm ? (
         <div className="flex gap-2">
@@ -383,9 +414,10 @@ export function RankedGoal({ goal, user, onGoalChange, onShare, onDeleted }) {
   const [sheet, setSheet] = useState(null) // { kind: 'game', game } | { kind: 'settings' } | { kind: 'stats' }
 
   // À deux : onglets « Toi », l'autre personne, « Comparer »
-  const otherId = canDuo(goal.kind) && goal.partner_id ? partnerIdOf(goal, user.id) : null
-  const other = useSharePeople(otherId ? [otherId] : [])?.[0]?.person
-  const name = personFirstName(other)
+  const otherId = otherOf(goal, user.id)
+  const guest = otherId === GUEST
+  const other = useSharePeople(otherId && !guest ? [otherId] : [])?.[0]?.person
+  const name = guest ? goal.config.duo.riot_name : personFirstName(other)
   const [tab, setTab] = useState('me') // 'me' | 'other' | 'versus'
   const shownTab = otherId ? tab : 'me'
   const theirs = shownTab === 'other'
@@ -396,7 +428,7 @@ export function RankedGoal({ goal, user, onGoalChange, onShare, onDeleted }) {
     setGames(data ?? [])
   }, [goal.id])
   useEffect(() => { load() }, [load])
-  const statsFor = useCallback((id) => rankedStats(def, sideOf(goal, id), (games ?? []).filter(g => g.user_id === id)), [def, goal, games])
+  const statsFor = useCallback((id) => rankedStats(def, sideOf(goal, id), (games ?? []).filter(g => playerOf(g) === id)), [def, goal, games])
   const mineStats = useMemo(() => statsFor(user.id), [statsFor, user.id])
   const otherStats = useMemo(() => (otherId ? statsFor(otherId) : null), [statsFor, otherId])
   const s = theirs ? otherStats : mineStats
@@ -442,7 +474,15 @@ export function RankedGoal({ goal, user, onGoalChange, onShare, onDeleted }) {
     }
     setSync({ ok: true, text: count ? `${count} nouvelle${count > 1 ? 's' : ''} partie${count > 1 ? 's' : ''} importée${count > 1 ? 's' : ''}` : 'À jour : aucune nouvelle partie classée' })
   }, [def.sync, def.syncKey, goal.id, load, onGoalChange, otherId, name])
-  useEffect(() => { if (def.sync && (goal.config?.riot_tag || goal.config?.duo?.riot_tag)) runSync(true) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // À l'ouverture, puis dès que le compte de l'autre personne est ajouté ou changé
+  const duo = otherId ? goal.config?.duo : null
+  const duoAccount = duo?.riot_tag ? `${duo.riot_name}#${duo.riot_tag} ${duo.region}` : ''
+  const opened = useRef(false)
+  useEffect(() => {
+    const first = !opened.current
+    opened.current = true
+    if (def.sync && (duoAccount || first && goal.config?.riot_tag)) runSync(first)
+  }, [duoAccount]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveGame = async (values) => {
     const g = sheet?.game
@@ -462,7 +502,7 @@ export function RankedGoal({ goal, user, onGoalChange, onShare, onDeleted }) {
   if (games == null) return <div className="h-[200px] rounded-[24px] bg-surface border border-line animate-pulse" />
 
   // Réglages de qui ? Le créateur règle l'objectif ; le compte de la 2e personne se remplit à deux
-  const duoSide = !!otherId && (theirs ? otherId : user.id) === goal.partner_id
+  const duoSide = !!otherId && (theirs ? guest || otherId === goal.partner_id : user.id === goal.partner_id)
   const canSet = duoSide || goal.user_id === user.id && !theirs
   const side = (
     <RankedSide
@@ -501,7 +541,7 @@ export function RankedGoal({ goal, user, onGoalChange, onShare, onDeleted }) {
         <RankedSettings def={def} goal={goal} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); onGoalChange() }} onDeleted={onDeleted} />
       )}
       {sheet?.kind === 'account' && (
-        <DuoAccountSheet def={def} goal={goal} mine={!theirs} name={name} onClose={closeSheet} onSaved={async () => { setSheet(null); await onGoalChange(); runSync(false) }} onLeft={onDeleted} />
+        <DuoAccountSheet def={def} goal={goal} mine={!theirs} name={name} onClose={closeSheet} onSaved={() => { setSheet(null); onGoalChange() }} onLeft={onDeleted} />
       )}
     </>
   )

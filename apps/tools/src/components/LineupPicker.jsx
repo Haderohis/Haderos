@@ -37,7 +37,7 @@ export default function LineupPicker({ agent, map, onChange }) {
       <div className="pc-full flex flex-col gap-3 pc:-mt-4 pc:grid pc:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] pc:gap-5">
         <Stage agent={agent} map={map} />
         <div className="contents pc:flex pc:flex-col pc:justify-between pc:gap-4">
-          <Rail label="Agent" value={agent} className="pc:grid pc:grid-cols-10">
+          <Rail label="Agent" value={agent} className="pc:grid pc:grid-cols-8">
             {AGENTS.map(a => (
               <button key={a} data-on={a === agent} aria-pressed={a === agent} aria-label={a} title={a} onClick={() => onChange({ agent: a })} style={NOMIN}
                 className="group w-[60px] pc:w-auto shrink-0 flex flex-col items-center gap-1">

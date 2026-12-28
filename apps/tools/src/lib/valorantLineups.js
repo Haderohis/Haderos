@@ -1,4 +1,6 @@
 import { VIDEOS } from '../data/valorantLineups'
+import { MORE_VIDEOS } from '../data/valorantLineupsMore'
+import { placeOf } from './valorantPlaces'
 
 // Line-ups de Challenge Valorant (demande utilisateur 2026-12-28). Données et format : data/valorantLineups.js.
 
@@ -7,11 +9,13 @@ export const KINDS = {
   mur: 'Mur', ult: 'Ultime', setup: 'Setup', cage: 'Cage', grenade: 'Grenade',
 }
 export const SIDES = { a: 'Attaque', d: 'Défense' }
-export const MID = 'mid' // Mid, et ce qui ne vise pas un site précis
+
+// Cartes refaites par Riot en 2026 : une vidéo d'avant peut être fausse (Lotus : seul le site A a changé, mars 2026)
+const reworked = (map, site, year) => year < 2026 && (map === 'Breeze' || (map === 'Lotus' && (!site || site === 'A')))
 
 const seconds = (t) => t.split(':').reduce((n, x) => n * 60 + Number(x), 0)
 export const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-const siteOf = (zone) => /^([ABC])(?![\wÀ-ÿ])/.exec(zone)?.[1] ?? MID
+const siteOf = (zone) => /^([ABC])(?![\wÀ-ÿ])/.exec(zone)?.[1] ?? null
 
 function parse(video) {
   const rows = video.lines.trim().split('\n').map(l => l.split('|'))
@@ -19,19 +23,22 @@ function parse(video) {
     if (map === '-') return []
     const start = seconds(t)
     const end = rows[i + 1] ? seconds(rows[i + 1][0]) : video.len ?? null
+    const on = map || video.map, site = siteOf(zone)
     return [{
       key: `${video.id}-${start}`, video: video.id, by: video.by, year: video.year ?? null, agent: video.agent,
-      map: map || video.map, side: side || null, kind: kind || video.kind || null, zone, from: from || null, site: siteOf(zone), start, end,
+      map: on, side: side || null, kind: kind || video.kind || null, zone, from: from || null, start, end,
+      spot: placeOf(on, zone), origin: placeOf(on, from, site), old: reworked(on, site, video.year),
     }]
   })
 }
 
-export const LINEUPS = VIDEOS.flatMap(parse)
+export const LINEUPS = [...VIDEOS, ...MORE_VIDEOS].flatMap(parse)
 const sorted = (list) => [...new Set(list)].sort((a, b) => a.localeCompare(b, 'fr'))
 export const AGENTS = sorted(LINEUPS.map(l => l.agent))
 export const MAPS = sorted(LINEUPS.map(l => l.map))
 export const mapsOf = (agent) => sorted(LINEUPS.filter(l => l.agent === agent).map(l => l.map))
 export const lineupsFor = (agent, map) => LINEUPS.filter(l => l.agent === agent && l.map === map)
+  .sort((a, b) => a.old - b.old || (b.year ?? 0) - (a.year ?? 0)) // les plus récentes d'abord
 
 // Agent et carte ouverts en premier : le dernier choix, sinon les plus joués de l'historique qui ont des line-ups
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')

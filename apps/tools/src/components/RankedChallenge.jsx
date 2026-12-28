@@ -16,6 +16,7 @@ import {
   RANKED, apexBase, isApexTier, needsTargetLp, pastValues, rankName, rankValue, rankedStats, targetFor, targetName, tierDef,
 } from '../lib/ranked'
 import { teinte } from '../lib/palette'
+import { miniMapImage } from '../lib/valorantVisuals'
 import { GUEST, canDuo, hasGuest, otherOf, parseRiotId, playerOf, setDuoAccount, setDuoGuest, setDuoPartner, sideOf } from '../lib/rankedDuo'
 import { notifyPartner } from '../lib/duo'
 import { useSharePeople } from '../lib/shares'
@@ -185,6 +186,23 @@ export function RankedBar({ def, value, target }) {
         </div>
         <span className="w-[22px]" />
       </div>
+    </div>
+  )
+}
+
+// Rond d'une partie Valorant : image de la carte jouée, cercle vert (victoire) ou rouge (défaite), gris pour un nul
+// (demande utilisateur 2026-12-28). La lettre reste : la couleur seule ne suffit pas à tout le monde.
+const RING = { win: 'border-success', loss: 'border-danger', draw: 'border-line-strong' }
+function GameBadge({ def, game, size = 40, fluid = false }) {
+  if (def.game !== 'valorant') return <ResultBadge result={game.result} size={size} fluid={fluid} />
+  const r = RESULTS[game.result] ?? RESULTS.draw
+  const image = game.map && miniMapImage(game.map)
+  return (
+    <div role="img" aria-label={[r.label, game.map].filter(Boolean).join(', ')} title={[r.label, game.map].filter(Boolean).join(' · ')}
+      className={`relative shrink-0 rounded-full overflow-hidden border-2 bg-soft flex items-center justify-center font-bold ${RING[game.result] ?? RING.draw} ${image ? 'text-white' : 'text-dark'}`}
+      style={fluid ? { width: '100%', aspectRatio: '1', fontSize: 12 } : { width: size, height: size, fontSize: size * 0.36 }}>
+      {image && <img src={image} alt="" className="absolute inset-0 w-full h-full object-cover brightness-75" />}
+      <span className="relative" style={image ? { textShadow: '0 1px 3px rgb(0 0 0 / 0.9)' } : undefined}>{r.short}</span>
     </div>
   )
 }
@@ -390,7 +408,7 @@ function RankedGameView({ def, game, name, onClose }) {
   return (
     <BottomSheet onClose={onClose}>
       <div className="flex items-center gap-3">
-        <ResultBadge result={game.result} />
+        <GameBadge def={def} game={game} />
         <div className="flex-1 min-w-0">
           <p className="text-[20px] font-semibold tracking-tight text-dark">{RESULTS[game.result]?.label}</p>
           <p className="text-[12px] text-muted truncate">{name} · {shortDate(game.played_at)}</p>
@@ -671,7 +689,7 @@ function RankedSide({ def, view, s, missing, sync, onSync, setSheet, theirs, nam
         <section className="rounded-[24px] bg-surface border border-line p-4">
           <p className="text-[12px] text-muted mb-2.5">10 dernières parties</p>
           <div className="grid grid-cols-10 gap-1">
-            {last10.map(g => <ResultBadge key={g.id} result={g.result} fluid />)}
+            {last10.map(g => <GameBadge key={g.id} def={def} game={g} fluid />)}
           </div>
         </section>
       )}
@@ -708,7 +726,7 @@ function RankedSide({ def, view, s, missing, sync, onSync, setSheet, theirs, nam
         <div className="flex flex-col gap-2">
           {shown.map(g => (
             <button key={g.id} onClick={() => setSheet({ kind: 'game', game: g })} className="text-left rounded-[24px] bg-surface border border-line p-4 flex items-center gap-3" style={{ minHeight: 0 }}>
-              <ResultBadge result={g.result} />
+              <GameBadge def={def} game={g} size={44} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <p className="text-[15px] font-semibold text-dark truncate">{[g.pick, def.roles?.find(r => r.key === g.role)?.label, g.map].filter(Boolean).join(' · ') || RESULTS[g.result]?.label}</p>

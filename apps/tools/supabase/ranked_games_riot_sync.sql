@@ -15,4 +15,10 @@ alter table public.ranked_games drop constraint if exists ranked_games_review_re
 alter table public.ranked_games add constraint ranked_games_review_required
   check (match_id is not null or length(btrim(coalesce(comment, ''))) > 0);
 
-create unique index if not exists ranked_games_match_uidx on public.ranked_games (goal_id, match_id) where match_id is not null;
+-- Remplacé par un index par personne si valorant_duo.sql est déjà passé (une partie jouée à deux y a deux lignes)
+do $$
+begin
+  if to_regclass('public.ranked_games_person_match_uidx') is null then
+    create unique index if not exists ranked_games_match_uidx on public.ranked_games (goal_id, match_id) where match_id is not null;
+  end if;
+end $$;

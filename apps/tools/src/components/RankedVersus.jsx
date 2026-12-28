@@ -10,6 +10,7 @@ import { teinte } from '../lib/palette'
 
 // Onglet « Comparer » d'un challenge à deux (demande utilisateur 2026-12-27). Calculs : lib/rankedDuo.js.
 // a = la personne connectée (« Toi »), b = l'autre ; une couleur chacun, la même dans tout l'écran.
+// sync = le bouton « Synchroniser » (demande utilisateur 2026-12-28).
 
 const COLOR = { a: teinte('#7FD4F0'), b: teinte('#FF8A4C') }
 const CARD = 'rounded-[24px] bg-surface border border-line p-4'
@@ -31,7 +32,7 @@ const show = (d, v) => {
   return `${v < 0 ? '−' : d.signed && v > 0 ? '+' : ''}${n}${d.suffix ?? ''}`
 }
 
-function Ranks({ def, a, b, name, gap }) {
+function Ranks({ def, a, b, name, gap, sync }) {
   const { dark } = useTheme()
   const side = (who, label, s) => (
     <div className="flex-1 min-w-0 flex flex-col items-center text-center">
@@ -55,6 +56,7 @@ function Ranks({ def, a, b, name, gap }) {
             {gap === 0 ? 'Vous êtes à égalité' : `${gap > 0 ? 'Tu as' : `${name} a`} ${Math.abs(gap)} ${def.unit} d’avance`}
           </p>
         )}
+        {sync && <div className="mt-4 flex items-center justify-center gap-2">{sync}</div>}
       </div>
     </section>
   )
@@ -228,13 +230,18 @@ function Maps({ maps, name }) {
   )
 }
 
-export default function RankedVersus({ def, a, b, name }) {
+export default function RankedVersus({ def, a, b, name, sync }) {
   const c = useMemo(() => compareSides(def, a, b), [def, a, b])
-  if (!a.list.length && !b.list.length) return <EmptyState kicker="Comparer" title="Aucune partie" subtitle="La comparaison arrive avec vos premières parties." />
+  if (!a.list.length && !b.list.length) return (
+    <>
+      <Ranks def={def} a={a} b={b} name={name} gap={c.gap} sync={sync} />
+      <EmptyState kicker="Comparer" title="Aucune partie" subtitle="La comparaison arrive avec vos premières parties." />
+    </>
+  )
   return (
     <div className="contents pc:grid pc:grid-cols-2 pc:gap-4 pc:items-start">
       <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
-        <Ranks def={def} a={a} b={b} name={name} gap={c.gap} />
+        <Ranks def={def} a={a} b={b} name={name} gap={c.gap} sync={sync} />
         <Duels duels={c.duels} score={c.score} name={name} />
         <Agents def={def} a={a} b={b} name={name} />
       </div>

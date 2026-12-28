@@ -518,7 +518,7 @@ export function RankedGoal({ goal, user, onGoalChange, onShare, onDeleted }) {
       {otherId && <TopTabs label="Vue" value={tab} onChange={t => { setTab(t); scrollToTop() }} options={[['me', 'Toi'], ['other', name], ['versus', 'Comparer']]} />}
       {otherId ? (
         <ContentSwap id={shownTab} className="flex flex-col gap-4">
-          {shownTab === 'versus' ? <RankedVersus def={def} a={mineStats} b={otherStats} name={name} /> : side}
+          {shownTab === 'versus' ? <RankedVersus def={def} a={mineStats} b={otherStats} name={name} sync={<SyncButton def={def} sync={sync} onSync={() => runSync(false)} last={view.config?.last_sync} />} /> : side}
         </ContentSwap>
       ) : side}
 
@@ -542,6 +542,26 @@ export function RankedGoal({ goal, user, onGoalChange, onShare, onDeleted }) {
       )}
       {sheet?.kind === 'account' && (
         <DuoAccountSheet def={def} goal={goal} mine={!theirs} name={name} onClose={closeSheet} onSaved={() => { setSheet(null); onGoalChange() }} onLeft={onDeleted} />
+      )}
+    </>
+  )
+}
+
+// Synchro des parties (les deux comptes à deux) et heure de la dernière ; aussi dans l'onglet « Comparer »
+export function SyncButton({ def, sync, onSync, last }) {
+  return (
+    <>
+      <button
+        onClick={onSync}
+        disabled={sync?.running}
+        className="h-9 px-3.5 rounded-full bg-black/30 border border-line-strong text-[12px] font-semibold text-dark flex items-center gap-2 disabled:opacity-60"
+        style={NOMIN}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={sync?.running ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.6-6.4" /><path d="M21 3v6h-6" /></svg>
+        {sync?.running ? 'Synchro…' : def.game === 'lol' ? 'Synchroniser avec Riot' : 'Synchroniser'}
+      </button>
+      {last && !sync?.running && (
+        <span className="text-[11px] text-muted truncate">maj {new Date(last).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
       )}
     </>
   )
@@ -587,18 +607,7 @@ function RankedSide({ def, view, s, missing, sync, onSync, setSheet, theirs, nam
           <RankedBar def={def} value={s.currentValue} target={s.target} />
           {def.sync && (
             <div className="flex items-center gap-2 mt-3">
-              <button
-                onClick={onSync}
-                disabled={sync?.running}
-                className="h-9 px-3.5 rounded-full bg-black/30 border border-line-strong text-[12px] font-semibold text-dark flex items-center gap-2 disabled:opacity-60"
-                style={NOMIN}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={sync?.running ? 'animate-spin' : ''}><path d="M21 12a9 9 0 1 1-2.6-6.4" /><path d="M21 3v6h-6" /></svg>
-                {sync?.running ? 'Synchro…' : def.game === 'lol' ? 'Synchroniser avec Riot' : 'Synchroniser'}
-              </button>
-              {view.config?.last_sync && !sync?.running && (
-                <span className="text-[11px] text-muted truncate">maj {new Date(view.config.last_sync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
-              )}
+              <SyncButton def={def} sync={sync} onSync={onSync} last={view.config?.last_sync} />
               {onDuo && (
                 <button onClick={onDuo} className="ml-auto h-9 px-3.5 shrink-0 rounded-full bg-black/30 border border-line-strong text-[12px] font-semibold text-dark flex items-center gap-2" style={NOMIN}>
                   <ShareIcon size={14} />À deux

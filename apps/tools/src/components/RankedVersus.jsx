@@ -177,7 +177,7 @@ function Curves({ def, a, b, name }) {
   return (
     <section className={CARD}>
       <h2 className={H2}>Vos rangs</h2>
-      <p className="text-[12px] text-muted mt-0.5">{from === to ? `Le ${to}` : `Du ${from} au ${to}`}</p>
+      <p className="text-[12px] text-muted mt-0.5">{s?.start ? `Départ, le ${from}` : from === to ? `Le ${to}` : `Du ${from} au ${to}`}</p>
       <div className="mt-3 mb-5 grid grid-cols-2 gap-4" aria-live="polite">
         {readout('a', 'Toi')}
         {readout('b', name)}
@@ -196,7 +196,7 @@ function Curves({ def, a, b, name }) {
         ))}
         {s && <Marker pctX={x(s)} />}
         {s && ['b', 'a'].map(who => at[who].point && <Marker key={who} hideLine pctX={x(at[who].point)} pctY={y(at[who].point.v)} />)}
-        <HitZones points={pts.map(p => ({ pct: x(p) }))} selected={sel} onSelect={setSel} label={i => `${pts[i].who === 'a' ? 'Toi' : name}, ${shortDate(pts[i].game.played_at)} : ${rankName(def, pts[i].game)}`} />
+        <HitZones points={pts.map(p => ({ pct: x(p) }))} selected={sel} onSelect={setSel} label={i => `${pts[i].who === 'a' ? 'Toi' : name}, ${pts[i].start ? 'départ' : shortDate(pts[i].game.played_at)} : ${rankName(def, pts[i].game)}`} />
       </div>
       <AxisRow className="ml-[66px]" labels={labelIndices(days.length, 4).map(i => ({ pct: x(days[i]), text: shortDate(days[i].game.played_at) }))} />
     </section>

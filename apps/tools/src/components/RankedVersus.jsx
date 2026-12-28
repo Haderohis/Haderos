@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import '@fontsource/anton'
 import EmptyState from './EmptyState'
 import { AxisRow, HitZones, Marker, TipRow, labelIndices } from './ChartKit'
 import { RankEmblem } from './RankedChallenge'
@@ -62,6 +63,23 @@ function Ranks({ def, a, b, name, gap, sync }) {
   )
 }
 
+// Qui mène, en gros, à la couleur de la personne (demande utilisateur 2026-12-28 : « une police type Valorant »).
+// Anton (licence libre) ressemble à celle du jeu, qui est payante. Coin coupé comme dans l'interface du jeu.
+const CUT = 'polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%)'
+function Leader({ score, name }) {
+  const lead = score.a === score.b ? null : score.a > score.b ? 'a' : 'b'
+  const top = Math.max(score.a, score.b), low = Math.min(score.a, score.b)
+  return (
+    <div className={`mt-3 h-[72px] pl-4 pr-6 flex items-center gap-4 uppercase ${lead ? 'text-[#0B0B0D]' : 'bg-soft text-dark'}`}
+      style={{ fontFamily: "'Anton', 'Arial Narrow', sans-serif", clipPath: CUT, ...(lead ? { background: COLOR[lead] } : null) }}>
+      <p className="flex-1 min-w-0 flex gap-[0.25em] text-[30px] leading-[1.35] tracking-[0.01em]">
+        {lead === 'b' ? <><span className="truncate">{name}</span><span className="shrink-0">mène</span></> : lead ? 'Tu mènes' : 'Égalité'}
+      </p>
+      <p className="shrink-0 text-[40px] leading-[1.35]" aria-label={`${top} à ${low}`}>{top}<span className="mx-1.5 opacity-60">-</span>{low}</p>
+    </div>
+  )
+}
+
 function Duels({ duels, score, name }) {
   const value = (d, who) => (
     <span className={`flex items-center gap-1.5 text-[16px] ${who === 'b' ? 'justify-end' : ''} ${d.lead === who ? 'font-semibold text-dark' : d.lead ? 'font-medium text-muted' : 'font-medium text-dark'}`}>
@@ -72,10 +90,8 @@ function Duels({ duels, score, name }) {
   )
   return (
     <section className={CARD}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className={H2}>Face à face</h2>
-        <p className="text-[12px] text-muted shrink-0">{score.a === score.b ? `Égalité ${score.a} à ${score.b}` : `${score.a > score.b ? 'Tu mènes' : `${name} mène`} ${Math.max(score.a, score.b)} à ${Math.min(score.a, score.b)}`}</p>
-      </div>
+      <h2 className={H2}>Face à face</h2>
+      <Leader score={score} name={name} />
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 mt-3 text-[12px] text-muted">
         <span>Toi</span><span /><span className="text-right truncate">{name}</span>
       </div>

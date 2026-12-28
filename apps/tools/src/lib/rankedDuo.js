@@ -53,7 +53,6 @@ const mean = (list, field) => {
   const known = list.filter(g => g[field] != null)
   return known.length ? known.reduce((n, g) => n + g[field], 0) / known.length : null
 }
-const kdaOf = (g) => (g.kills == null || g.deaths == null ? null : (g.kills + (g.assists ?? 0)) / Math.max(1, g.deaths))
 const winRate = (list) => (list.length ? Math.round((list.filter(g => g.result === 'win').length / list.length) * 100) : null)
 
 const DUELS = [
@@ -81,27 +80,6 @@ export function compareSides(def, a, b) {
     return { ...d, label: d.unit ? `${def.unit} ${d.label}` : d.label, a: x, b: y, lead }
   })
 
-  // Parties jouées ensemble : même partie et même résultat (sinon ils étaient l'un contre l'autre)
-  const byMatch = new Map(b.list.filter(g => g.match_id).map(g => [g.match_id, g]))
-  const pairs = a.list.flatMap(g => {
-    const o = g.match_id && byMatch.get(g.match_id)
-    return o && o.result === g.result ? [[g, o]] : []
-  })
-  const shared = new Set(pairs.map(([g]) => g.match_id))
-  const best = { a: 0, b: 0 }
-  for (const [g, o] of pairs) {
-    const x = kdaOf(g), y = kdaOf(o)
-    if (x != null && y != null && x !== y) best[x > y ? 'a' : 'b']++
-  }
-  const together = {
-    games: pairs.length,
-    wins: pairs.filter(([g]) => g.result === 'win').length,
-    winRate: winRate(pairs.map(([g]) => g)),
-    aloneA: winRate(a.list.filter(g => !shared.has(g.match_id))),
-    aloneB: winRate(b.list.filter(g => !shared.has(g.match_id))),
-    best,
-  }
-
   const maps = new Map()
   for (const [who, list] of [['a', a.list], ['b', b.list]]) for (const g of list) {
     const name = g.map?.trim()
@@ -111,7 +89,7 @@ export function compareSides(def, a, b) {
     maps.set(row.key, row)
   }
   return {
-    duels, together,
+    duels,
     score: { a: duels.filter(d => d.lead === 'a').length, b: duels.filter(d => d.lead === 'b').length },
     gap: a.currentValue != null && b.currentValue != null ? a.currentValue - b.currentValue : null,
     maps: [...maps.values()]

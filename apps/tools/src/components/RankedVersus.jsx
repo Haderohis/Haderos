@@ -141,42 +141,6 @@ function Duels({ duels, score, name, a, b, maps }) {
   )
 }
 
-function Together({ t, name }) {
-  const Row = ({ label, rate, note, who }) => (
-    <div>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="min-w-0 truncate text-[13px] text-dark">{label}{note && <span className="text-muted"> · {note}</span>}</p>
-        <p className="shrink-0 text-[14px] font-semibold text-dark">{rate == null ? '–' : `${rate} %`}</p>
-      </div>
-      <div className="h-1.5 mt-1.5 rounded-full bg-soft overflow-hidden">
-        <div className={`bar-fill h-full rounded-full ${who ? '' : 'bg-aurora'}`} style={{ width: `${rate ?? 0}%`, ...(who ? { background: COLOR[who] } : null) }} />
-      </div>
-    </div>
-  )
-  return (
-    <section className={CARD}>
-      <h2 className={H2}>Quand vous jouez ensemble</h2>
-      {t.games === 0 ? (
-        <p className="text-[13px] text-muted mt-2">Aucune partie classée jouée ensemble pour le moment.</p>
-      ) : (
-        <>
-          <p className="text-[12px] text-muted mt-0.5">Pourcentage de victoires</p>
-          <div className="flex flex-col gap-3 mt-3">
-            <Row label="Ensemble" note={plural(t.games, 'partie')} rate={t.winRate} />
-            <Row label="Toi sans l’autre" rate={t.aloneA} who="a" />
-            <Row label={`${name} sans toi`} rate={t.aloneB} who="b" />
-          </div>
-          {t.best.a + t.best.b > 0 && (
-            <p className="mt-4 pt-3 border-t border-line text-[13px] text-muted">
-              Meilleur KDA des deux : <span className="font-semibold text-dark">toi {t.best.a} fois, {name} {t.best.b} fois</span>
-            </p>
-          )}
-        </>
-      )}
-    </section>
-  )
-}
-
 function Curves({ def, a, b, name }) {
   const [sel, setSel] = useState(null)
   const { pts, lo, hi } = useMemo(() => rankCurves(def, a, b), [def, a, b])
@@ -224,28 +188,36 @@ function Curves({ def, a, b, name }) {
   )
 }
 
+// Le visuel de l'agent plutôt que son nom (demande utilisateur 2026-12-28) ; le nom reste lu par les lecteurs d'écran.
 function Agents({ def, a, b, name }) {
   if (!a.topPicks.length && !b.topPicks.length) return null
-  const column = (who, label, picks) => (
-    <div className="min-w-0">
+  const row = (who, label, picks) => (
+    <div className="mt-3">
       <p className="flex items-center gap-1.5 text-[12px] text-muted"><Dot who={who} /><span className="truncate">{label}</span></p>
-      {picks.slice(0, 3).map(p => (
-        <div key={p.name} className="mt-2.5">
-          <p className="text-[14px] font-semibold text-dark truncate">{p.name}</p>
-          <p className="text-[12px] text-muted">{plural(p.games, 'partie')} · {Math.round((p.wins / p.games) * 100)} %</p>
-        </div>
-      ))}
-      {!picks.length && <p className="mt-2.5 text-[13px] text-muted">Pas encore de partie.</p>}
+      {!picks.length && <p className="mt-2 text-[13px] text-muted">Pas encore de partie.</p>}
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        {picks.slice(0, 3).map(p => {
+          const src = agentImage(p.name)
+          return (
+            <div key={p.name} className="min-w-0">
+              <div className="relative h-[112px] pc:h-[136px] overflow-hidden bg-soft" style={{ clipPath: CUT, backgroundImage: `linear-gradient(0deg, ${COLOR[who]}73, ${COLOR[who]}0D)` }}>
+                {src
+                  ? <img src={src} alt={p.name} loading="lazy" className="absolute inset-x-0 bottom-0 w-full h-[94%] object-cover object-top" />
+                  : <span className="absolute inset-0 px-2 flex items-center justify-center text-center text-[14px] font-semibold text-dark">{p.name}</span>}
+              </div>
+              <p className="mt-1.5 text-[12px] text-muted truncate"><span className="font-semibold text-dark">{Math.round((p.wins / p.games) * 100)} %</span> · {plural(p.games, 'partie')}</p>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
   return (
     <section className={CARD}>
       <h2 className={H2}>{def.pickLabel}s préférés</h2>
-      <p className="text-[12px] text-muted mt-0.5">Parties jouées et victoires</p>
-      <div className="grid grid-cols-2 gap-4 mt-3">
-        {column('a', 'Toi', a.topPicks)}
-        {column('b', name, b.topPicks)}
-      </div>
+      <p className="text-[12px] text-muted mt-0.5">Victoires et parties jouées</p>
+      {row('a', 'Toi', a.topPicks)}
+      {row('b', name, b.topPicks)}
     </section>
   )
 }
@@ -297,7 +269,6 @@ export default function RankedVersus({ def, a, b, name, sync }) {
         <Agents def={def} a={a} b={b} name={name} />
       </div>
       <div className="contents pc:flex pc:flex-col pc:gap-4 pc:min-w-0">
-        <Together t={c.together} name={name} />
         <Curves def={def} a={a} b={b} name={name} />
         <Maps maps={c.maps} name={name} />
       </div>

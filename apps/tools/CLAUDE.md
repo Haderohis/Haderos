@@ -836,6 +836,15 @@ But : une carte **japonaise** par Pokémon, au choix AR (« Illustration rare »
 - Pas de prix pour une carte déjà dans le classeur (demande utilisateur) : pas de « prix payé », pas de total dépensé, pas de prix Cardmarket dans la feuille d'une case possédée.
 - Comparaison prix trouvé vs base : vert #3FD68A si moins cher, corail si plus cher.
 
+## Objectif Artiste Pokémon (`kind = 'pokemon_artist'`, demande utilisateur 2027-01-02)
+
+Demande : à la création, on choisit un ou plusieurs artistes et toutes leurs cartes sont ajoutées. Pas de SQL à lancer, un seul objectif de ce type (on y ajoute autant d'artistes qu'on veut).
+- Tout est dans `goals.config` → `{ artists: [nom], lang: 'fr'|'ja'|'en', owned: ['fr:sv05-031', …], have, total }`. `owned` est préfixé par la langue : changer de langue ou retirer un artiste ne perd aucune coche. `have` / `total` sont recopiés à l'ouverture pour la carte de l'accueil.
+- Les cartes ne sont **pas** enregistrées : relues chez TCGdex (`cards?illustrator=eq:<nom>`) à chaque ouverture, donc une nouvelle carte d'un artiste arrive seule. Cartes de Pokémon TCG Pocket exclues (`isPaperCard`). Un même artiste écrit de plusieurs façons est regroupé (`artistKey`, `ALIASES`).
+- Écran : `components/PokemonArtist.jsx` (Toutes / Manquantes / Possédées, recherche, filtre par artiste, cartes par année). Rond = cocher, carte = ouvrir en grand avec le prix Cardmarket (caché si possédée).
+- Liste des artistes : `src/data/pokemon-artists.json` (nombre de cartes par langue, image, extensions avec dates), générée par `scripts/build-pokemon-artists.mjs` (10 s). Les artistes et extensions plus récents que le fichier sont trouvés à la volée, sans leur nombre.
+- Limites de TCGdex (2027-01-02) : artiste inconnu pour ~3 % des cartes FR/EN et 13 % des japonaises (surtout neo, e-Card, PCG, VS) ; beaucoup de vieilles cartes japonaises sans image. D'où le français par défaut.
+
 ## Objectif à deux « Play Together » (`kind = 'duo_games'`)
 
 Demande utilisateur (2026-12-23, nom choisi par lui) : objectif disponible uniquement à deux, en le partageant. On ajoute des jeux, puis une photo des deux dans chaque jeu. 4 polaroids par ligne (téléphone compris), nom dessous, tampon holographique aux initiales de la personne qui a ajouté la photo.

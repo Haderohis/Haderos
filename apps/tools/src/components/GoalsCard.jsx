@@ -13,6 +13,8 @@ import { DEFAULT_TARGET, REGIONS, goalTitle, rankLabel, targetLabel, tftStats } 
 import { FOND_BAS } from '../lib/visuels'
 import { PokeballIcon, pokemonProgress } from './PokemonSet'
 import { MAX_DEX } from '../lib/pokemon'
+import { ArtistIcon, ArtistPicker, ArtistTile, LangPicker } from './PokemonArtist'
+import { ARTIST_KIND, newArtistConfig, useArtists } from '../lib/pokemonArtists'
 import { RANKED, RANKED_KINDS, isRankedKind } from '../lib/ranked'
 import { DuoIcon, DuoTile } from './DuoAlbum'
 import { DUO_KIND, DUO_NAME, duoError, duoTaken, fetchDuoGames, fetchJoinedGoals, notifyPartner, withPartners } from '../lib/duo'
@@ -24,8 +26,8 @@ import { teinte } from '../lib/palette'
 import { DisabledGoal } from './GoalOff'
 import { refreshGoalsOff, useGoalsOff } from '../lib/goalsOff'
 
-export const KNOWN_KINDS = ['tft_master', ...RANKED_KINDS, 'pokemon_master_set', DUO_KIND]
-export const TypeIcon = ({ kind, size }) => (kind === DUO_KIND ? <DuoIcon size={size} /> : kind === 'pokemon_master_set' ? <PokeballIcon size={size} /> : isRankedKind(kind) ? <RankedIcon kind={kind} size={size} /> : <TftIcon size={size} />)
+export const KNOWN_KINDS = ['tft_master', ...RANKED_KINDS, 'pokemon_master_set', ARTIST_KIND, DUO_KIND]
+export const TypeIcon = ({ kind, size }) => (kind === DUO_KIND ? <DuoIcon size={size} /> : kind === ARTIST_KIND ? <ArtistIcon size={size} /> : kind === 'pokemon_master_set' ? <PokeballIcon size={size} /> : isRankedKind(kind) ? <RankedIcon kind={kind} size={size} /> : <TftIcon size={size} />)
 
 // Objectifs : carrousel de l'accueil, cartes visuelles réutilisées par la page /goals, création.
 // Chaque type d'objectif a son propre affichage (ici : tft_master). Un type ne peut exister qu'une fois.
@@ -34,6 +36,7 @@ export const GOAL_TYPES = [
   { kind: 'tft_master', label: 'Challenge TFT', text: 'Monter jusqu’au rang de ton choix sur Teamfight Tactics, avec une review de chaque partie.', short: 'Ton rang visé sur TFT', ready: true },
   ...RANKED_KINDS.map(k => ({ kind: k, label: RANKED[k].title, text: RANKED[k].text, short: k === 'lol_challenge' ? 'Ton rang visé en classée LoL' : 'Ton rang visé sur Valorant', ready: true })),
   { kind: 'pokemon_master_set', label: 'Master Set Pokémon', text: 'Une carte japonaise (AR, SAR, CHR ou V full art) de chaque Pokémon, rangée dans un classeur.', short: 'Une carte japonaise par Pokémon', ready: true },
+  { kind: ARTIST_KIND, label: 'Artiste Pokémon', text: 'Toutes les cartes dessinées par un ou plusieurs artistes, à cocher au fur et à mesure.', short: 'Toutes les cartes de tes artistes', ready: true },
   { kind: DUO_KIND, label: DUO_NAME, text: 'Une photo de vous deux dans chaque jeu auquel vous jouez ensemble.', short: 'À deux : une photo par jeu', ready: true },
   { kind: 'soon', label: 'D’autres objectifs', text: 'Bientôt.', ready: false },
 ]
@@ -179,6 +182,7 @@ export function AddGoalTile({ onClick }) {
 export function GoalTile({ goal, games, onOpen }) {
   if (goal.kind === DUO_KIND) return <DuoTile goal={goal} games={games} onOpen={onOpen} />
   if (goal.kind === 'pokemon_master_set') return <PokemonTile goal={goal} onOpen={onOpen} />
+  if (goal.kind === ARTIST_KIND) return <ArtistTile goal={goal} onOpen={onOpen} />
   if (isRankedKind(goal.kind)) return <RankedTile goal={goal} games={games} onOpen={onOpen} />
   return <TftTile goal={goal} games={games} onOpen={onOpen} />
 }
@@ -273,6 +277,9 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
   const rankedValue = rankedDef ? (ranked?.kind === kind ? ranked.value : rankedNewDefaults(rankedDef)) : null
   const setRankedField = (patch) => setRanked({ kind, value: { ...rankedValue, ...patch } })
   const [partner, setPartner] = useState(null) // objectif à deux
+  const [artists, setArtists] = useState([]) // objectif Artiste Pokémon
+  const [cardLang, setCardLang] = useState('fr')
+  const allArtists = useArtists()
   const me = useProfile(user)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
@@ -289,6 +296,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
   const submit = async () => {
     if (!kind || taken.has(kind)) { setError('Cet objectif existe déjà.'); return }
     if (kind === DUO_KIND && !partner) { setError('Choisis la personne avec qui partager l’objectif.'); return }
+    if (kind === ARTIST_KIND && !artists.length) { setError('Choisis au moins un artiste.'); return }
     setSaving(true)
     const { data, error } = await supabase.from('goals').insert({
       user_id: user.id,
@@ -296,6 +304,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
       title: title.trim() || type?.label,
       ...(kind === DUO_KIND ? { partner_id: partner.id } : {}),
       config: kind === DUO_KIND ? {}
+        : kind === ARTIST_KIND ? newArtistConfig(artists, cardLang, allArtists)
         : kind === 'pokemon_master_set'
         ? { slots: {} }
         : rankedDef ? rankedConfig(rankedValue)
@@ -451,6 +460,17 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
                 </FormCard>
               )}
 
+              {kind === ARTIST_KIND && (
+                <FormCard title="Langue des cartes" hint="Les françaises et les anglaises sont les listes les plus complètes. Tu pourras changer plus tard.">
+                  <LangPicker value={cardLang} onChange={setCardLang} />
+                </FormCard>
+              )}
+              {kind === ARTIST_KIND && (
+                <FormCard title="Artistes" hint="Un ou plusieurs : toutes leurs cartes sont ajoutées d’un coup.">
+                  <ArtistPicker value={artists} onChange={v => { setArtists(v); setError(null) }} lang={cardLang} />
+                </FormCard>
+              )}
+
               {kind === 'pokemon_master_set' && (
                 <FormCard title="Comment ça marche">
                   {[
@@ -478,7 +498,7 @@ export function NewGoalSheet({ user, goals, onClose, onCreated }) {
       {kind && (
         <div className="shrink-0 px-4 pt-3 pb-4 border-t border-line bg-base">
           <div className="max-w-xl mx-auto">
-            <button onClick={submit} disabled={saving || (kind === DUO_KIND && !partner)} className="w-full h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
+            <button onClick={submit} disabled={saving || (kind === DUO_KIND && !partner) || (kind === ARTIST_KIND && !artists.length)} className="w-full h-12 rounded-full bg-primary text-on-primary text-[14px] font-semibold disabled:opacity-40">
               {saving ? 'Création…' : 'Créer l’objectif'}
             </button>
           </div>

@@ -5,6 +5,8 @@ import RankUpModal from '../components/RankUpModal'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AnimatedNumber from '../components/AnimatedNumber'
 import PokemonMasterSet from '../components/PokemonSet'
+import PokemonArtist from '../components/PokemonArtist'
+import { ARTIST_KIND } from '../lib/pokemonArtists'
 import { useNavigate, useParams } from 'react-router-dom'
 import { leaveOverlays } from '../hooks/useBackClose'
 import { useAuth } from '../hooks/useAuth'
@@ -105,6 +107,8 @@ export default function Goal() {
             </>
           ) : goal.kind === 'pokemon_master_set' ? (
             <PokemonMasterSet goal={goal} onGoalChange={load} onDeleted={leave} />
+          ) : goal.kind === ARTIST_KIND ? (
+            <PokemonArtist goal={goal} onGoalChange={load} onDeleted={leave} />
           ) : goal.kind === DUO_KIND ? (
             <DuoAlbum goal={goal} user={user} onGoalChange={load} onShare={() => setSharing(true)} onDeleted={leave} />
           ) : isRankedKind(goal.kind) ? (

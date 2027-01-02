@@ -64,7 +64,7 @@ const toEur = (price, currency, rate) => (price == null || price === '' ? null :
 // Sauvegarde de la config : état local immédiat + écriture groupée (0,4 s).
 // Attention : une requête Supabase ne part que si on l'attend (await / .then) ; sans ça rien n'était enregistré.
 // On force aussi l'écriture en quittant la page ou en passant l'app en arrière-plan.
-function useGoalConfig(goal) {
+export function useGoalConfig(goal) {
   const [config, setConfig] = useState(goal.config ?? {})
   const [saveError, setSaveError] = useState(false)
   const timer = useRef(null)
@@ -185,7 +185,7 @@ export default function PokemonMasterSet({ goal, onGoalChange, onDeleted }) {
   )
 }
 
-function Chip({ children }) {
+export function Chip({ children }) {
   return <span className="h-7 px-3 rounded-full bg-black/30 border border-line-strong text-[12px] text-dark flex items-center">{children}</span>
 }
 
